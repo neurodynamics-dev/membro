@@ -100,9 +100,9 @@ e inclua os `.html` alterados no commit. `node testes/carimbo.mjs` acusa o carim
   reunião, o relatório de execução de teste — e toda série que o PMO quiser —
   **se escrevem no próprio portal**, sem baixar o template. Ver
   [Escrever o registro no portal](#escrever-o-registro-no-portal).
-- **Studio** — a comunicação: um criador de peças para as redes, no tamanho
-  exato de cada uma, e o planejamento das publicações — quadro, calendário,
-  ideias, aprovação e o lembrete da véspera por e-mail. Ver [Studio](#studio).
+- **Studio** — a comunicação, que desde a 2.32.0 mora em
+  [studio.neurodynamics.dev](https://studio.neurodynamics.dev), com a mesma
+  conta e o mesmo banco. Ver [Studio](#studio).
 - **Rodapé** — fora do início, o próximo compromisso, quem está no LABBIO
   e a sua sequência; e sempre a ajuda (o tour do SOMA, atalhos do teclado,
   as notas de versão, os bugs e sugestões, pedidos, ouvidoria) e a conta
@@ -684,167 +684,36 @@ não aceita PN novo nelas (`doc_series.pn_origem`).
 
 ## Studio
 
-O espaço da comunicação, em `#/studio` (`mod-studio.js`, o planejamento, e
-`mod-criador.js`, a arte). Entra quem está num dos **grupos de acesso** ou num
-dos **grupos aprovadores** escolhidos em *Studio › Configurações* (contando
-subgrupos, como sempre), e `admin`.
+O espaço da comunicação saiu do SOMA na **2.32.0**: mora em
+[studio.neurodynamics.dev](https://studio.neurodynamics.dev), no repositório
+`studio`, com **a mesma conta e o mesmo banco** (as tabelas `studio_*`, `fotos`
+e o bucket `studio` continuam neste projeto Supabase). O criador, o quadro, o
+calendário, as ideias, a aprovação, o banco de imagens, a publicação no
+Instagram e as métricas estão descritos no README de lá.
 
-### O criador
+O que continua aqui:
 
-Em `#/studio/criar` — o mesmo caminho do gerador de assets do brand e do
-gerador de publicações do processo seletivo, com mais liberdade. Tudo é
-desenhado no navegador, em canvas, no **tamanho exato de cada rede**: feed
-4:5, quadrado, stories, capa de reels, documento do LinkedIn (sai em PDF),
-paisagem, thumbnail do YouTube e vídeo 16:9 e 9:16.
+- **o menu**: o item Studio é um link para lá, para quem está nos grupos dele
+  (a mesma regra de `studio_pode_acessar()`);
+- **os endereços antigos**: `#/studio/...` (os avisos do sino, os e-mails já
+  enviados, os links colados) levam à mesma tela no Studio (`irAoStudio`, na
+  casca): `#/studio` vai ao quadro (`#/quadro`), `#/studio/POST-14` a
+  `#/POST-14`, `#/studio/curadoria` ao banco de imagens; `curadoria/` também;
+- **a imprensa do site**: os vídeos e as matérias da seção Quem somos, em
+  Administração › Site institucional › **Imprensa** (`#/admin/site/imprensa`,
+  `mod-site.js`). Edita quem `site_imprensa_editor()` deixa: a gestão, e a
+  gestão do Studio, que entra na Administração só por esse painel;
+- **a galeria de fotos** da Marca (`#/marca/fotos`, `mod-fotos.js`): as fotos
+  aprovadas no banco de imagens, para toda a equipe;
+- **a leitura**: a Agenda (a camada de publicações), o Início (a sua semana),
+  a busca e o Full mailer (os links das contas) leem as tabelas do Studio,
+  como antes;
+- **as migrações**: as do Studio, de agora em diante, moram em `studio/db/`
+  (`studio-<versão>_<assunto>.sql`) e se registram na mesma tabela
+  `migracoes` daqui.
 
-- **23 modelos**, em `#/studio/modelos`, cada um com prévia: *na mídia*,
-  *projeto em foco* (carrossel de seis lâminas), *aniversário*, *parabéns a
-  parceiros* (a logo do parceiro ao lado da nossa), *boas-vindas*,
-  *conquista*, *evento*, *aviso*, *frase*, *dado*, *bastidores*, *carrossel
-  educativo*, *vaga e processo seletivo*, *artigo publicado*, *agradecimento*,
-  *data comemorativa*, *depoimento*, *enquete*, e os de vídeo — *thumbnail*
-  (e capa de reels), *tela de encerramento* (com os espaços dos elementos do
-  YouTube), *barra de nome* (PNG transparente, para ir sobre o vídeo) e
-  *cartela de título* —, mais uma peça em branco;
-- a peça é uma ou mais **lâminas** (o carrossel), cada uma com um de 17
-  **leiautes** (capa, texto, lista numerada, número, citação, pessoa, evento,
-  na mídia, parceiro, chamada final, foto, artigo, enquete, thumbnail,
-  encerramento, barra de nome, cartela). Acrescentar, duplicar, reordenar e
-  trocar o leiaute de uma lâmina não perde o texto;
-- o **estilo** é da peça: dez temas da paleta oficial e da auxiliar (Void,
-  Cortex, Soma, Íon, Plasma, Dendrito, Synapse, Aura, Papel, Mielina), nove
-  acentos (e uma cor livre), decoração (rede neural, ondas, formas, confete),
-  grade técnica, marcas de corte, destaque (`*palavra*` pinta, marca ou
-  sublinha), alinhamento, tamanho do título, caixa alta, a posição e o
-  tamanho da logo, **a logo do LABBIO ao lado da nossa**, rodapé e contador
-  do carrossel. Nos temas claros, o acento de texto escurece para ler;
-- **fotos**: a peça nova já vem com **fotos do banco** nas lâminas que pedem
-  foto (na família da peça, sem repetir; *Do banco* troca por outra a cada
-  clique). Também: enviar, da **galeria** (o banco de imagens, com a busca por
-  tag e o crédito), do **Unsplash** (com a chave em *Configurações*, a busca
-  acontece ali mesmo e o crédito entra sozinho), **da equipe** (o nome, o
-  cargo e a foto da ficha, para aniversário e boas-vindas) ou por link. Cada
-  uma com enquadramento, zoom e filtro (natural, preto e branco, duotone da
-  marca, véu verde);
-- **baixar** em três resoluções (a Alta é a de 1440 px, o máximo que o
-  Instagram guarda), uma lâmina, todas num ZIP ou em PDF;
-- **salvar no quadro** pede o plano — quando, onde, formato, pilar, quem
-  responde, a legenda (o modelo sugere uma), o primeiro comentário, o texto
-  alternativo, as contas para convidar como collab e as **notas para quem for
-  publicar** — e sobe as artes na resolução Alta para o bucket privado
-  `studio`. A peça inteira vai junto: a arte reabre para editar
-  (`#/studio/POST-14/arte`). Uma peça que ainda não foi salva fica guardada
-  no navegador, para continuar depois.
-
-### Artes prontas
-
-Para a arte feita fora do criador (Figma, Canva, um carrossel gerado por
-código), **Subir artes prontas** (2.31.0) põe as imagens no Studio **como
-estão**, sem redesenhar: PNG ou JPG, até 25 MB cada (o limite do bucket
-`studio`), na ordem do nome do arquivo (01, 02… 10), com a prévia de cada uma
-para reordenar ou tirar antes de salvar. Avisa quando os tamanhos não batem e
-quando passam das 20 imagens de um carrossel do Instagram.
-
-- No **topo do Studio**, ao lado de *Criar publicação*, o botão cria a
-  publicação: o plano e as imagens na mesma janela. Entra em produção, ou
-  direto em aprovação com *Salvar e mandar para aprovação*;
-- na **página de uma publicação**, *Subir artes prontas* (sem arte) ou
-  *Trocar as artes* troca as imagens. A arte nova é uma **versão nova**, pelo
-  mesmo caminho do criador (`studio_publicacao_salvar` com as `imagens`):
-  aprovada volta para aprovação, e as aprovações em curso eram da anterior.
-  As imagens antigas saem do bucket. A peça do criador, se havia, sai junto
-  (`peca` vazia): a arte passa a ser as imagens, e *Fazer no criador* começa
-  uma peça nova. Uma ideia que ganha arte vai para produção.
-
-Não há migração: as imagens vão para o mesmo lugar e o mesmo campo que as do
-criador.
-
-### O planejamento
-
-Cada publicação tem código (`POST-14`) e anda por cinco colunas no **quadro**
-(`#/studio`):
-
-| Coluna | O que é |
-|---|---|
-| **Ideias** | esboços sem data — às vezes só uma frase e o tipo de publicação (`#/studio/ideias`, com pontos de partida por pilar) |
-| **Em produção** | a arte e a legenda sendo feitas |
-| **Em aprovação** | esperando o grupo aprovador |
-| **Pronta para publicar** | aprovada: é só publicar na data |
-| **Publicada** | no ar, com o link |
-
-- **"Pronta" só se alcança pela aprovação.** Quem aprova é alguém de um grupo
-  aprovador que **não** mandou a publicação para aprovação — a mesma regra das
-  revisões de arquivo. Dá para exigir duas ou três aprovações. Devolver pede o
-  porquê, e quem responde é avisado;
-- **mexer na arte ou na legenda de uma publicação aprovada devolve para
-  aprovação**: o que foi aprovado era a versão anterior. Notas, data e o resto
-  do plano não contam;
-- o **calendário** (`#/studio/calendario`) mostra o mês, com a cor do status;
-  arrastar muda a data, e o que não tem data fica ao lado, para ser arrastado;
-- na **véspera** da data, quem responde pela publicação (e quem aprova, se ela
-  ainda não foi aprovada) recebe um lembrete no sino e **por e-mail** — o
-  único aviso do Studio que sai por e-mail mesmo para quem escolheu resumo ou
-  "só no portal": é compromisso com dia marcado. O `pg_cron` roda o lembrete
-  de hora em hora, das 8h às 20h; sem ele, quem abre o Studio dispara;
-- a página da publicação (`#/studio/POST-14`) tem a arte para baixar (uma a
-  uma ou num ZIP), o plano, a aprovação, o histórico e, para quem publica, o
-  passo a passo de cada rede (como convidar um colaborador no Instagram, onde
-  vai o link no LinkedIn…).
-
-A classificação vem dos blogs de conteúdo: o **pilar** diz por que publicar
-(educar, inspirar, conectar, entreter, institucional, convidar), o **tipo** diz
-o que é (aniversário, na mídia…), o **formato** diz o que ela é na rede
-(imagem única, carrossel, stories, reels, documento, vídeo, só texto) e as
-**redes** dizem onde.
-
-### O banco de imagens
-
-Em `#/studio/banco` (`mod-fotos.js`, 2.24.0; o nome e a avaliação de agora,
-2.26.0): é por aqui que as fotos entram no banco de imagens da marca, a
-galeria da Marca. Uma decisão basta, sem votação:
-
-- **Para avaliar**: uma foto de cada vez, dentro de uma peça da NRO (Feed
-  4:5, Story 9:16, Banda 1:1, Site 4:5), na paleta escolhida ou na família do
-  tema (*Auto*), com o tema, as tags, o autor, a origem e o link do banco.
-  *Aprovar* põe no banco na hora, e a foto guarda a peça e a paleta em que foi
-  vista; *Rejeitar* tira a foto de vista (não há tela de rejeitadas); *Pular*
-  deixa para o fim da fila. Arrastar o cartão para a direita aprova, para a esquerda rejeita e
-  para cima pula; as setas fazem o mesmo, **Z** desfaz a última decisão e
-  **E** (ou tocar na foto) troca a peça. Os temas filtram;
-- **fotos novas, só o admin**: *Pôr por link* lê endereços do Unsplash e do
-  Pexels colados (um por linha ou todos juntos, também os em português);
-  *Buscar nos bancos* busca no Unsplash e no Pexels, com as chaves de
-  *Configurações*. As fotos vão para a avaliação, com o tema e as tags; uma
-  rejeitada posta de novo (a foto continua no banco de dados, só fora de vista)
-  volta para a avaliação;
-- **o endereço da imagem**: com a chave do banco, a página pergunta à API pela
-  imagem e a guarda no banco de imagens (`fotos.imagem`). É ela que o criador
-  usa no canvas; sem ela, a foto aparece na galeria, mas não entra numa peça.
-
-Aprova e rejeita a gestão do Studio (quem aprova as publicações, e `admin`);
-fotos novas, só `admin`. Quem só entra no Studio vê a avaliação, sem decidir.
-Os endereços antigos, `#/studio/curadoria` e `#/studio/banco/rejeitadas`, levam ao banco de imagens. O banco
-também se lê sem conta, pela função `fotos_banco_publico` (as aprovadas, só
-os campos públicos): é por ela que o Claude busca fotos para peças,
-wallpapers e banners.
-
-### Configurações
-
-Em `#/studio/config`: os **grupos de acesso** e os **grupos aprovadores**,
-quantas aprovações bastam e o lembrete; as **contas** da equipe em cada rede,
-com o usuário (entra no rodapé das artes e na tela de encerramento) e o
-**link** (entra no rodapé dos e-mails do Full mailer; sem link, o e-mail monta
-o endereço pelo usuário quando a rede permite), e as chaves do Unsplash e do
-Pexels (2.24.0);
-a **imprensa do site** — os vídeos e as matérias da seção *Quem somos* do site
-institucional e da página *A NeuroDynamics* do site do processo seletivo, que
-os dois leem na hora por `site_imprensa_publico()`; e os **recursos de
-imagem** — pastas do Drive, álbuns compartilhados, repositórios com fotos da
-equipe.
-
-Acesso e contas são da gestão do Studio (admin e quem aprova); a imprensa,
-dela e de `admin`/`pessoal`, como o painel do site; os recursos, de quem
-entra no Studio.
+`mod-studio.js`, `mod-criador.js` e a pasta `studio/` ficam neste repositório
+por uma versão, como volta segura (nenhuma rota os carrega), e saem na 2.33.0.
 
 ## Treinamentos
 
@@ -1265,10 +1134,10 @@ navegador; o membro copia o endereço e cola na janela de horários.
 | `mod-selecao.js` | O processo seletivo, por dentro: as oito abas do Comitê de Seleção (`#/selecao`, `#/selecao/<aba>`) |
 | `mod-projetos.js` | Os projetos: equipe, supervisor, Pokémon e rol (`#/projetos`, `#/projetos/<código>`) |
 | `mod-arquivos.js` | O controle de arquivos: a lista de todos os arquivos (filtra por emissor), tela do arquivo, revisões, templates, visão geral e configurações (`#/arquivos`, `#/arquivos/<código>`) |
-| `mod-studio.js` | O planejamento do Studio: quadro, calendário, ideias, a publicação e as configurações (`#/studio`, `#/studio/POST-14`) |
+| `mod-studio.js` | O planejamento do Studio, até a 2.31.1. Desde a 2.32.0 mora no repositório `studio`; fica aqui por uma versão, sem rota que o carregue |
 | `mod-treinamentos.js` | A formação da equipe: para você, o catálogo, o módulo com a verificação, os certificados em PDF, o editor com a importação do texto dos agentes de IA, o acompanhamento e o README de conteúdo (`#/treinamentos`, `#/treinamentos/NRO-TRE-003`) |
-| `mod-criador.js` | O criador do Studio: o motor de desenho, os 23 modelos, o editor, a galeria, baixar e salvar no quadro (`#/studio/criar`, `#/studio/modelos`) |
-| `studio/` | As marcas que o criador desenha: o imagotipo da NRO, o símbolo e a logo do LABBIO (do repositório do site), servidas daqui para o canvas poder exportar |
+| `mod-criador.js` | O criador do Studio, até a 2.31.1. Desde a 2.32.0 mora no repositório `studio`; fica aqui por uma versão, sem rota que o carregue |
+| `studio/` | As marcas que o criador desenhava; desde a 2.32.0, em `studio/public/marcas/` no repositório do Studio. Sai na 2.33.0 |
 | `admin.html`   | Encaminhamento — o painel virou `#/admin` |
 | `quiosque.html`, `quiosque.css`, `quiosque.js` | O quiosque do check-in do LABBIO, para a tela da entrada: entra uma vez com a conta do quiosque (sem segredo no código), widgets que giram, a chegada e a hora do dia; `?layout=b` para a composição de faixa e palco. Ver `PUBLICACAO-2.19.md` |
 | `mailer/`      | Ícones e logos recoloridas que os e-mails do Full mailer mostram por link ([detalhes](mailer/README.md)) |
