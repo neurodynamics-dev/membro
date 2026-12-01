@@ -38,7 +38,7 @@ const NOTAS_VERSAO = [
     ['melhoria', 'Os endereços antigos (`#/studio/POST-14`, `#/studio/criar`, os dos avisos do sino e dos e-mails já enviados) levam à mesma tela no Studio novo.'],
     ['melhoria', 'A **imprensa do site** (os vídeos e as matérias da seção Quem somos) saiu das configurações do Studio e mora em Administração › Site institucional › **Imprensa**. Quem gere o Studio continua editando: a Administração abre para ela só esse painel.'],
     ['melhoria', 'A Agenda, o Início e a busca continuam mostrando as publicações do Studio, e o POST-N citado num texto leva até ela.'],
-    ['aviso', 'A galeria de fotos continua aqui, em Marca › Galeria de fotos. A avaliação das fotos novas é no Studio.']] },
+    ['aviso', 'A galeria de fotos continua aqui, em Marca › Galeria de fotos, só com as fotos. A avaliação das fotos novas é no Studio, e os vídeos, os ícones, os áudios e as fotos da equipe que não foram para fora ficam no banco de imagens do Studio.']] },
   { v:'2.31.1', data:'2026-11-27', titulo:'A agenda segue os grupos e o desligamento', itens:[
     ['melhoria', 'Convidar um **grupo** para um evento agora liga o grupo ao evento: ele aparece na lista de convidados, com as pessoas dele. Num evento que se repete, **quem entrar no grupo** depois passa a ser convidado das próximas ocorrências, e recebe um convite só para a série.'],
     ['melhoria', 'Quem é **desligado** (ou vira egresso) sai dos convites de todos os eventos que ainda vão acontecer, sem e-mail de cancelamento. As reuniões que já passaram ficam como estavam.'],

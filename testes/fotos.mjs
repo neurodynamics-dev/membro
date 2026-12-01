@@ -55,6 +55,21 @@ try {
     confere('tag e tema juntos: nada, e o vazio oferece limpar', (await p.locator('.ft-tile').count()) === 0 && (await p.locator('.vazio button:has-text("Limpar filtros")').count()) === 1);
     await p.click('.vazio button:has-text("Limpar filtros")'); await p.waitForTimeout(200);
     confere('limpar volta às três', (await p.locator('.ft-tile').count()) === 3);
+    /* Studio 1.3.0: o banco guarda também vídeos, ícones e as fotos da equipe; aqui, só as fotos (e as da equipe que foram para fora) */
+    await p.evaluate(() => {
+      const base = __stubDados.fotos.find(f => f.status === 'aprovada');
+      __stubDados.fotos.push({ ...base, id: 'v-1', banco: 'pixabay', banco_id: 'v-1', tipo: 'video', descricao: 'Um vídeo de b-roll' },
+        { ...base, id: 'e-1', banco: 'propria', banco_id: 'equipe/a/1.jpg', tipo: 'foto', publica: false, imagem: null, descricao: 'Da equipe, só no Studio' },
+        { ...base, id: 'e-2', banco: 'propria', banco_id: 'equipe/a/2.jpg', tipo: 'foto', publica: true,
+          imagem: 'https://images.unsplash.com/photo-equipe', descricao: 'Da equipe, levada para fora' });
+      fotosM.galeria = null;
+    });
+    await ir(p, '#/'); await ir(p, '#/marca/fotos', 900);
+    const titulos = await p.locator('.ft-tile h3').allInnerTexts();
+    confere('a galeria da Marca mostra só as fotos: sem vídeo, e sem as da equipe que não foram para fora',
+      titulos.length === 4 && titulos.includes('Da equipe, levada para fora') && !titulos.some(x => /vídeo|só no Studio/.test(x)), titulos);
+    await p.evaluate(() => { __stubDados.fotos = __stubDados.fotos.filter(f => !['v-1', 'e-1', 'e-2'].includes(f.id)); fotosM.galeria = null; });
+    await ir(p, '#/'); await ir(p, '#/marca/fotos', 900);
 
     await p.click('.ft-tile-foto[aria-label="Pessoas programando em monitores"]'); await p.waitForTimeout(200);
     const det = await p.locator('#modal').innerText();
