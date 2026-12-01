@@ -33,6 +33,12 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.32.0', data:'2026-12-01', titulo:'O Studio sai do SOMA', itens:[
+    ['novo', 'O **Studio** agora tem endereço próprio, [studio.neurodynamics.dev](https://studio.neurodynamics.dev), com a **mesma conta** e o **mesmo banco**: as publicações, as artes, as aprovações e o banco de imagens são os de sempre. No menu, o Studio virou um link para lá.'],
+    ['melhoria', 'Os endereços antigos (`#/studio/POST-14`, `#/studio/criar`, os dos avisos do sino e dos e-mails já enviados) levam à mesma tela no Studio novo.'],
+    ['melhoria', 'A **imprensa do site** (os vídeos e as matérias da seção Quem somos) saiu das configurações do Studio e mora em Administração › Site institucional › **Imprensa**. Quem gere o Studio continua editando: a Administração abre para ela só esse painel.'],
+    ['melhoria', 'A Agenda, o Início e a busca continuam mostrando as publicações do Studio, e o POST-N citado num texto leva até ela.'],
+    ['aviso', 'A galeria de fotos continua aqui, em Marca › Galeria de fotos. A avaliação das fotos novas é no Studio.']] },
   { v:'2.31.1', data:'2026-11-27', titulo:'A agenda segue os grupos e o desligamento', itens:[
     ['melhoria', 'Convidar um **grupo** para um evento agora liga o grupo ao evento: ele aparece na lista de convidados, com as pessoas dele. Num evento que se repete, **quem entrar no grupo** depois passa a ser convidado das próximas ocorrências, e recebe um convite só para a série.'],
     ['melhoria', 'Quem é **desligado** (ou vira egresso) sai dos convites de todos os eventos que ainda vão acontecer, sem e-mail de cancelamento. As reuniões que já passaram ficam como estavam.'],
