@@ -668,6 +668,13 @@ async function salvarMembro(){
   const novo = lerCampos(CAMPOS_MEMBRO);
   if (!novo.nome) return toast('O nome é obrigatório.', true);
   if (['Desligado','Egresso'].includes(novo.status) && !novo.data_desligamento) novo.data_desligamento = hojeISO();
+  if (!['Desligado','Egresso'].includes(m.status) && ['Desligado','Egresso'].includes(novo.status)){
+    try{
+      const {data,error}=await sb.rpc('patrimonio_responsaveis_membro',{p_registro:m.registro});
+      if(error) throw error;
+      if(data?.status==='ok' && data.itens?.length){ modalTransferenciaPatrimonio(m,novo,data.itens); return; }
+    }catch(e){ falha(e,'Antes de concluir o desligamento, verifique os itens de patrimônio deste membro'); return; }
+  }
   try{
     const { error } = await sb.from('membros').update(novo).eq('registro', m.registro);
     if (error) throw error;
@@ -691,6 +698,40 @@ async function salvarMembro(){
     await carregarFicha(); renderFicha();
     toast('Dados salvos.');
   }catch(e){ falha(e, 'Erro ao salvar'); }
+}
+
+/* O desligamento começa pelo repasse dos itens. A RPC agrupa os avisos por
+   novo responsável; o estado do membro só muda depois de todos os destinos
+   obrigatórios terem sido confirmados. */
+function modalTransferenciaPatrimonio(m, novo, itens){
+  const elegiveis=state.membros.filter(x=>x.status==='Ativo'&&x.registro!==m.registro);
+  abreModal(`<h3>Itens sob responsabilidade de ${esc(m.nome)}</h3>
+    <p class="small muted">Atribua cada item a outro membro ou a alguém externo. Cada novo responsável receberá um único e-mail com todos os itens transferidos.</p>
+    <div class="pat-desligamento">${itens.map(i=>`<div class="pat-dl-row" data-item="${esc(i.id)}"><div><b>${esc(i.codigo||'Sem etiqueta')} ${esc(i.descricao)}</b><small>${esc(i.local||'Sem local')}</small></div>
+      <select aria-label="Novo responsável por ${esc(i.descricao)}" data-pat-reg onchange="preencherContatoTransferencia(this)"><option value="">Escolha um responsável</option><option value="externo">Responsável externo</option>${elegiveis.map(x=>`<option value="${x.registro}">${esc(x.nome)}</option>`).join('')}</select>
+      <input data-pat-nome placeholder="Nome externo" aria-label="Nome do responsável externo" disabled>
+      <input data-pat-email type="email" placeholder="E-mail para notificação" aria-label="E-mail do novo responsável">
+      <input data-pat-tel type="tel" placeholder="Telefone" aria-label="Telefone do novo responsável"></div>`).join('')}</div>
+    <div class="acts"><button class="btn ghost" onclick="fechaModal()">Voltar à ficha</button><button class="btn solid" onclick="confirmarTransferenciaPatrimonio(${m.registro})">Transferir e concluir desligamento</button></div>`);
+}
+function preencherContatoTransferencia(sel){
+  const row=sel.closest('[data-item]'), ext=sel.value==='externo', m=state.membros.find(x=>String(x.registro)===sel.value);
+  row.querySelector('[data-pat-nome]').disabled=!ext;row.querySelector('[data-pat-nome]').value='';
+  row.querySelector('[data-pat-email]').value=m?.email_nro||'';row.querySelector('[data-pat-tel]').value=m?.telefone||'';
+}
+async function confirmarTransferenciaPatrimonio(registro){
+  const transferencias=[...document.querySelectorAll('.pat-dl-row')].map(row=>{
+    const select=row.querySelector('[data-pat-reg]'), externo=select.value==='externo';
+    const membro=state.membros.find(x=>String(x.registro)===select.value);
+    return {item_id:row.dataset.item,responsavel_registro:membro?.registro||null,responsavel_externo:externo?row.querySelector('[data-pat-nome]').value.trim():null,
+      email:row.querySelector('[data-pat-email]').value.trim(),telefone:row.querySelector('[data-pat-tel]').value.trim()};
+  });
+  if(transferencias.some(x=>(!x.responsavel_registro&&!x.responsavel_externo)||!x.email))return toast('Escolha um novo responsável e informe um e-mail para cada item.',true);
+  try{
+    const {data,error}=await sb.rpc('patrimonio_desligamento_transferir',{p_registro:registro,p_transferencias:transferencias});
+    if(error)throw error;if(data?.status!=='ok')throw new Error(data?.status||'Não foi possível transferir os itens.');
+    fechaModal();await salvarMembro();
+  }catch(e){falha(e,'Não foi possível concluir o repasse dos itens');}
 }
 
 function modalMembro(){
