@@ -350,7 +350,9 @@ begin
       estado=case when not p_aprovar then 'recusada' when aprovada_responsavel_em is not null then 'aprovada' else estado end where id=p_id;
   elsif p_etapa='prorrogacao' and public.patrimonio_gestor(v_reg) and v_mov.extensao_solicitada is not null then
     update public.patrimonio_movimentacoes set prazo_ate=case when p_aprovar then extensao_solicitada else prazo_ate end,
-      extensao_aprovada_em=case when p_aprovar then now() else null end,extensao_solicitada=null where id=p_id;
+      extensao_aprovada_em=case when p_aprovar then now() else null end,
+      aviso_prazo_enviado_em=case when p_aprovar then null else aviso_prazo_enviado_em end,
+      extensao_solicitada=null where id=p_id;
   else return jsonb_build_object('status','sem_permissao'); end if;
   update public.patrimonio_movimentacoes set estado='aprovada' where id=p_id and aprovada_coordenacao_em is not null and aprovada_responsavel_em is not null;
   update public.patrimonio_itens i set local=m.local_destino,
