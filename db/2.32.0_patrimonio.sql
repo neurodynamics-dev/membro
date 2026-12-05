@@ -2,8 +2,6 @@ begin;
 
 -- Patrimônio da NeuroDynamics. O cadastro e as decisões são RPCs; as tabelas
 -- não ficam abertas para escrita direta pelo navegador.
-create sequence if not exists public.patrimonio_etiqueta_seq;
-
 create table if not exists public.patrimonio_itens (
   id uuid primary key default gen_random_uuid(),
   tipo text not null check (tipo in ('equipe','pessoal','comodato')),
@@ -38,7 +36,7 @@ create table if not exists public.patrimonio_itens (
 
 create table if not exists public.patrimonio_etiquetas (
   id uuid primary key default gen_random_uuid(),
-  codigo text not null unique default ('ND-' || lpad(nextval('public.patrimonio_etiqueta_seq')::text, 6, '0')),
+  codigo text not null unique,
   tipo text not null check (tipo in ('equipe','pessoal','custodia')),
   tamanho text not null check (tamanho in ('grande','pequena')),
   estado text not null default 'estoque' check (estado in ('estoque','reservada','ativa','comprometida','substituida')),
@@ -49,6 +47,23 @@ create table if not exists public.patrimonio_etiquetas (
   vinculada_em timestamptz,
   unique (id, item_id)
 );
+
+-- Códigos públicos iguais ao padrão do Authenticator: sorteio forte de 60
+-- bits, alfabeto Crockford e grupos XXXX-XXXX-XXXX. A segunda checagem evita
+-- colisão também com códigos de etiqueta, além das verificações de documentos.
+create or replace function public.patrimonio_codigo_novo()
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare v_codigo text;
+begin
+  loop
+    v_codigo := public.doc_novo_verificador();
+    exit when not exists(select 1 from public.patrimonio_etiquetas where codigo=v_codigo);
+  end loop;
+  return v_codigo;
+end $$;
+revoke execute on function public.patrimonio_codigo_novo() from public, anon, authenticated;
+alter table public.patrimonio_etiquetas alter column codigo set default public.patrimonio_codigo_novo();
+
 create unique index if not exists patrimonio_uma_etiqueta_ativa_por_item
   on public.patrimonio_etiquetas(item_id) where estado = 'ativa';
 create index if not exists patrimonio_itens_estado on public.patrimonio_itens(estado, criado_em desc);
@@ -282,8 +297,10 @@ end $$;
 create or replace function public.patrimonio_consultar(p_codigo text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v_e public.patrimonio_etiquetas%rowtype; v_i public.patrimonio_itens%rowtype;
+        v_codigo text := public.doc_normalizar_verificador(p_codigo);
 begin
-  select * into v_e from public.patrimonio_etiquetas where upper(codigo)=upper(btrim(p_codigo));
+  if v_codigo is null then return jsonb_build_object('status','invalido'); end if;
+  select * into v_e from public.patrimonio_etiquetas where codigo=v_codigo;
   if not found then return jsonb_build_object('status','nao_encontrado'); end if;
   if v_e.estado='comprometida' or v_e.estado='substituida' then
     return jsonb_build_object('status','identificacao_comprometida'); end if;
@@ -300,9 +317,10 @@ end $$;
 
 create or replace function public.patrimonio_identificacao_sinalizar(p_codigo text, p_relato text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_id uuid;
+declare v_id uuid; v_codigo text := public.doc_normalizar_verificador(p_codigo);
 begin
-  select id into v_id from public.patrimonio_etiquetas where upper(codigo)=upper(btrim(p_codigo));
+  if v_codigo is null then return jsonb_build_object('status','invalido'); end if;
+  select id into v_id from public.patrimonio_etiquetas where codigo=v_codigo;
   if v_id is null then return jsonb_build_object('status','nao_encontrado'); end if;
   insert into public.patrimonio_identificacao_alertas(etiqueta_id,relato) values(v_id,left(nullif(btrim(p_relato),''),1000));
   return jsonb_build_object('status','ok');

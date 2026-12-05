@@ -66,21 +66,41 @@ function patLista(){
 function patNome(reg){ return pat.membros.find(x=>Number(x.registro)===Number(reg))?.nome||''; }
 
 function patFormulario(){
-  const f=pat.form||{tipo:'equipe',danos:false,responsavel_registro:String(patEu()||''),sme_registro:'',retorno_em:'',local:'',origem:''}; pat.form=f;
+  const f=pat.form||{tipo:'',etapa:'tipo',danos:false,responsavel_registro:'',sme_registro:'',retorno_em:'',local:'',origem:''}; pat.form=f;
   const etiquetas=pat.etiquetas.filter(e=>e.tipo===patTipoEtiqueta(f.tipo));
   $('#main').innerHTML=cabecalho({espaco:'Patrimônio',titulo:'Adicionar item',voltar:['Inventário','#/patrimonio']})+
-    etapas([['item','Identificação'],['pessoas','Responsáveis'],['etiqueta','Etiqueta']],f.etapa||'item')+
-    `<div class="fluxo-corpo pat-form">${f.etapa==='pessoas'?patFormPessoas(f):f.etapa==='etiqueta'?patFormEtiqueta(f,etiquetas):patFormItem(f)}
-    <div class="barra-acoes"><span class="salvo ${f.etapa==='etiqueta'?'ok':''}">${f.tipo==='equipe'?'O cadastro da equipe exige aprovação.': 'Este cadastro entra no inventário imediatamente.'}</span><div class="dir">${f.etapa!=='item'?'<button class="btn ghost" onclick="pat.form.etapa=pat.form.etapa===\'etiqueta\'?\'pessoas\':\'item\';patFormulario()">Voltar</button>':''}${f.etapa==='etiqueta'?'<button class="btn solid" onclick="patSalvar()">Registrar item</button>':'<button class="btn solid" onclick="patProximaEtapa()">Continuar</button>'}</div></div></div>`;
+    etapas([['tipo','Tipo de bem'],['item','Identificação'],['pessoas','Responsáveis'],['etiqueta','Etiqueta']],f.etapa||'tipo')+
+    `<div class="fluxo-corpo pat-form">${f.etapa==='tipo'?patFormTipo(f):f.etapa==='pessoas'?patFormPessoas(f):f.etapa==='etiqueta'?patFormEtiqueta(f,etiquetas):patFormItem(f)}
+    <div class="barra-acoes"><span class="salvo ${f.etapa==='etiqueta'?'ok':''}" aria-live="polite">${f.etapa==='tipo'?'Escolha o tipo para mostrar as perguntas adequadas.':f.tipo==='equipe'?'O cadastro da equipe exige aprovação.':'Este cadastro entra no inventário imediatamente.'}</span><div class="dir">${f.etapa==='item'||f.etapa==='pessoas'||f.etapa==='etiqueta'?`<button type="button" class="btn ghost" onclick="patVoltarEtapa()">Voltar</button>`:''}${f.etapa==='etiqueta'?'<button type="button" class="btn solid" onclick="patSalvar()">Registrar item</button>':`<button type="button" class="btn solid" onclick="patProximaEtapa()">${f.etapa==='tipo'?'Confirmar tipo e continuar':'Continuar'}</button>`}</div></div></div>`;
   if(f.etapa==='etiqueta')patEtiquetaFiltro();
 }
+function patFormTipo(f){
+  const tipos=[['equipe','Patrimônio da equipe','Pede origem do recurso e aprovação antes de entrar no inventário.'],['pessoal','Bem pessoal','Registro simples, sem aprovação nem origem do recurso.'],['comodato','Bem em comodato','Pede proprietário, número patrimonial, instruções de guarda e retorno.']];
+  return `<section class="card"><h3>Que tipo de bem você vai registrar?</h3><p class="small muted">A escolha define quais informações serão solicitadas.</p><div class="pat-tipos" role="radiogroup" aria-label="Tipo de bem">${tipos.map(([v,n,d])=>`<label class="pat-tipo-opcao ${f.tipo===v?'selecionada':''}"><input type="radio" name="pat-tipo" value="${v}" ${f.tipo===v?'checked':''} onchange="patTrocarTipo(this.value)"><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div></section>`;
+}
+function patTrocarTipo(tipo){
+  if(!['equipe','pessoal','comodato'].includes(tipo))return;
+  const f=pat.form;f.tipo=tipo;
+  if(tipo!=='equipe')f.origem='';
+  if(tipo!=='comodato')Object.assign(f,{organizacao_proprietaria:'',numero_patrimonio:'',instrucoes_guarda:'',retorno_em:'',observacoes:''});
+  // Preserve the active radio's click/change sequence; replacing its parent
+  // during `change` can swallow the following confirmation click in browsers.
+  document.querySelectorAll('.pat-tipo-opcao').forEach(el=>{
+    const input=el.querySelector('input[name="pat-tipo"]');
+    el.classList.toggle('selecionada',input?.value===tipo);
+  });
+}
+function patVoltarEtapa(){
+  const f=pat.form;
+  f.etapa=f.etapa==='etiqueta'?'pessoas':f.etapa==='pessoas'?'item':'tipo';
+  patFormulario();
+}
 function patFormItem(f){
-  return `<section class="card"><h3>Identificação do bem</h3><div class="form-grid">
-    <div class="fld"><label for="pat-tipo">Tipo de bem</label><select id="pat-tipo" onchange="pat.form.tipo=this.value;patFormulario()"><option value="equipe" ${f.tipo==='equipe'?'selected':''}>Patrimônio da equipe</option><option value="pessoal" ${f.tipo==='pessoal'?'selected':''}>Bem pessoal</option><option value="comodato" ${f.tipo==='comodato'?'selected':''}>Bem em comodato</option></select></div>
-    <div class="fld"><label for="pat-descricao">Descrição</label><input id="pat-descricao" value="${esc(f.descricao||'')}" placeholder="Ex.: osciloscópio digital"></div>
+  return `<section class="card"><div class="pat-tipo-resumo"><div><small>TIPO DE BEM</small><b>${esc(PAT_TIPO[f.tipo])}</b></div><button class="btn ghost mini" onclick="pat.form.etapa='tipo';patFormulario()">Alterar tipo</button></div><h3>Identificação do bem</h3><div class="form-grid">
+    <div class="fld full"><label for="pat-descricao">Descrição</label><input id="pat-descricao" value="${esc(f.descricao||'')}" placeholder="Ex.: osciloscópio digital"></div>
     <div class="fld full"><label for="pat-foto">Foto do item</label><input id="pat-foto" type="file" accept="image/*" capture="environment" onchange="pat.form.foto_file=this.files[0]"><small class="mini">${f.foto_file?`Imagem selecionada: ${esc(f.foto_file.name)}`:'Obrigatória. Use a câmera ou escolha uma imagem salva no dispositivo.'}</small></div>
     <div class="fld"><label for="pat-local">Localização</label><input id="pat-local" value="${esc(f.local||'')}" placeholder="Sala, armário ou bancada"></div>
-    <div class="fld"><label for="pat-origem">Origem do recurso</label><input id="pat-origem" value="${esc(f.origem||'')}" placeholder="Projeto, doação ou compra"></div>
+    ${f.tipo==='equipe'?`<div class="fld"><label for="pat-origem">Origem do recurso</label><input id="pat-origem" value="${esc(f.origem||'')}" placeholder="Projeto, doação ou compra"></div>`:''}
     <div class="fld full"><label><input id="pat-danos" type="checkbox" ${f.danos?'checked':''} onchange="pat.form.danos=this.checked"> O item apresenta danos?</label></div>
     ${f.danos?`<div class="fld full"><label for="pat-danos-desc">Descrição dos danos</label><textarea id="pat-danos-desc" rows="2">${esc(f.danos_descricao||'')}</textarea></div>`:''}
     ${f.tipo==='comodato'?`<div class="fld"><label for="pat-org">Organização proprietária</label><input id="pat-org" value="${esc(f.organizacao_proprietaria||'')}"></div><div class="fld"><label for="pat-numero">Número patrimonial</label><input id="pat-numero" value="${esc(f.numero_patrimonio||'')}"></div><div class="fld full"><label for="pat-guarda">Instruções de guarda</label><textarea id="pat-guarda" rows="2">${esc(f.instrucoes_guarda||'')}</textarea></div><div class="fld"><label for="pat-retorno">Data de retorno</label><input id="pat-retorno" type="date" value="${esc(f.retorno_em||'')}"><small class="mini">Deixe em branco se não houver prazo definido.</small></div><div class="fld full"><label for="pat-obs">Observações</label><textarea id="pat-obs" rows="2">${esc(f.observacoes||'')}</textarea></div>`:''}
@@ -105,10 +125,16 @@ function patFormEtiqueta(f, etiquetas){
 function patEtiquetaFiltro(){ const t=$('#pat-etq-tamanho')?.value; const sel=$('#pat-etq-id');if(!sel)return;sel.querySelectorAll('option').forEach(o=>o.disabled=o.dataset.size!==t);if(sel.selectedOptions[0]?.disabled)sel.value=sel.querySelector('option:not(:disabled)')?.value||''; }
 function patProximaEtapa(){
   const f=pat.form;
-  if(f.etapa==='item'){
+  if(!f)return;
+  if(f.etapa==='tipo'){
+    f.tipo=$('#main input[name="pat-tipo"]:checked')?.value||'';
+    if(!f.tipo)return toast('Escolha o tipo do bem para continuar.',true);
+    f.responsavel_registro=String(patEu()||'');
+    f.etapa='item';
+  }else if(f.etapa==='item'){
     f.foto_file=$('#pat-foto')?.files?.[0]||f.foto_file;
     if(!f.foto_file) return toast('Anexe uma foto do item.',true);
-    f.tipo=$('#pat-tipo').value; f.descricao=$('#pat-descricao').value.trim(); f.local=$('#pat-local').value.trim(); f.origem=$('#pat-origem').value.trim(); f.danos=$('#pat-danos').checked; f.danos_descricao=$('#pat-danos-desc')?.value.trim()||'';
+    f.descricao=$('#pat-descricao').value.trim(); f.local=$('#pat-local').value.trim(); f.origem=f.tipo==='equipe'?$('#pat-origem').value.trim():''; f.danos=$('#pat-danos').checked; f.danos_descricao=$('#pat-danos-desc')?.value.trim()||'';
     if(f.tipo==='comodato'){ f.organizacao_proprietaria=$('#pat-org').value.trim();f.numero_patrimonio=$('#pat-numero').value.trim();f.instrucoes_guarda=$('#pat-guarda').value.trim();f.retorno_em=$('#pat-retorno').value;f.observacoes=$('#pat-obs').value.trim(); }
     if(f.descricao.length<3) return toast('Informe a descrição do item.',true);
     if(f.tipo==='comodato'&&(!f.organizacao_proprietaria||!f.numero_patrimonio||!f.instrucoes_guarda)) return toast('Informe a organização, o número patrimonial e as instruções de guarda.',true);
@@ -116,7 +142,7 @@ function patProximaEtapa(){
   }else if(f.etapa==='pessoas'){
     f.responsavel_registro=$('#pat-resp-membro').value;f.responsavel_externo=$('#pat-resp-externo').value.trim();f.responsavel_email=$('#pat-resp-email').value.trim();f.responsavel_telefone=$('#pat-resp-tel').value.trim();f.sme_registro=$('#pat-sme').value;f.sme_externo=$('#pat-sme-ext').value.trim();
     f.etapa='etiqueta';
-  }
+  }else return;
   patFormulario();
 }
 async function patSalvar(){
@@ -184,8 +210,8 @@ async function patImprimirLista(lista){
   try{await carregarLib(`vendor/qrcode-generator-1.4.4.js?v=${CARIMBO}`);}catch(e){return falha(e,'O gerador de QR Code não carregou');}
   const win=window.open('','_blank');if(!win)return toast('Permita a abertura da janela de impressão.',true);
   const grande=lista[0].tamanho==='grande', width=grande?'100mm':'25mm', height=grande?'60mm':'15mm';
-  const pages=lista.map(e=>{const logo=grande?`https://brand.neurodynamics.dev/assets/logo-imagotipo-${e.tipo==='equipe'?'white':'black'}.svg`:`https://brand.neurodynamics.dev/assets/icon-square-solid-${e.tipo==='equipe'?'white':'black'}.svg`;const q=window.qrcode(0,'M');q.addData(`https://patrimonio.neurodynamics.dev/?codigo=${encodeURIComponent(e.codigo)}`);q.make();const svg=q.createSvgTag(grande?3:2,0);const texto=e.tipo==='custodia'?'Bem de organização sob guarda da NeuroDynamics':'Não é bem da UFMG';return `<article class="tag ${e.tipo} ${grande?'grande':'pequena'}"><img class="logo" src="${logo}" alt="NeuroDynamics"><div class="tx"><b>${texto}</b><strong>${e.codigo}</strong></div><div class="qr">${svg}</div></article>`;}).join('');
-  win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Etiquetas do patrimônio</title><style>*{box-sizing:border-box}html,body{margin:0}body{font-family:Arial,sans-serif}.tag{width:${width};height:${height};display:flex;align-items:center;padding:2mm;gap:2mm;page-break-after:always;overflow:hidden;color:#111}.tag:last-child{page-break-after:auto}.equipe{background:#2384cd;color:#fff}.pessoal{background:#f4d346;color:#111}.custodia{background:#ed6548;color:#111}.logo{object-fit:contain}.grande .logo{width:22mm;max-height:16mm}.pequena .logo{width:3mm;height:3mm}.grande .tx{display:flex;flex-direction:column;gap:3mm;flex:1;text-align:center;font-size:8pt}.grande strong{font-size:12pt;letter-spacing:.05em}.pequena{gap:.5mm;padding:.7mm}.pequena .tx{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;font-size:3.8pt;line-height:1.05;text-align:center}.pequena strong{font-size:5pt;white-space:nowrap}.qr{background:#fff;padding:1mm;line-height:0}.grande .qr svg{width:24mm;height:24mm}.pequena .qr{padding:.3mm}.pequena .qr svg{width:10mm;height:10mm}@page{size:${width} ${height};margin:0}@media screen{.tag{margin:8mm auto;box-shadow:0 0 0 1px #ccc}}</style><body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),500)</script></body></html>`);win.document.close();
+  const pages=lista.map(e=>{const logo=grande?`https://brand.neurodynamics.dev/assets/logo-imagotipo-${e.tipo==='equipe'?'white':'black'}.svg`:`https://brand.neurodynamics.dev/assets/icon-square-solid-${e.tipo==='equipe'?'white':'black'}.svg`;const logoTag=`<img class="logo" src="${logo}" alt="NeuroDynamics">`;const q=window.qrcode(0,'M');q.addData(`https://patrimonio.neurodynamics.dev/?codigo=${encodeURIComponent(e.codigo)}`);q.make();const svg=q.createSvgTag(grande?3:2,0);const texto=e.tipo==='custodia'?'Bem patrimoniado por outra organização sob guarda da NeuroDynamics':'Não é bem da UFMG';return `<article class="tag ${e.tipo} ${grande?'grande':'pequena'}">${grande?logoTag:`<div class="qr">${svg}</div>`}<div class="tx">${grande?'':logoTag}<b>${texto}</b><strong>${e.codigo}</strong></div>${grande?`<div class="qr">${svg}</div>`:''}</article>`;}).join('');
+  win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Etiquetas do patrimônio</title><style>*{box-sizing:border-box}html,body{margin:0}body{font-family:Arial,sans-serif}.tag{width:${width};height:${height};display:flex;align-items:center;padding:2mm;gap:2mm;page-break-after:always;overflow:hidden;color:#111}.tag:last-child{page-break-after:auto}.equipe{background:#2384cd;color:#fff}.pessoal{background:#f4d346;color:#111}.custodia{background:#ed6548;color:#111}.logo{object-fit:contain}.grande .logo{width:22mm;max-height:16mm}.pequena .logo{width:3mm;height:3mm}.grande .tx{display:flex;flex-direction:column;gap:3mm;flex:1;text-align:center;font-size:8pt}.grande strong{font-size:12pt;letter-spacing:.05em}.pequena{gap:.5mm;padding:.7mm}.pequena .tx{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;font-size:3.6pt;line-height:1.05;text-align:center}.pequena .logo{width:3mm;height:2.5mm;margin-bottom:.4mm}.pequena strong{font-size:4pt;letter-spacing:.01em;white-space:nowrap}.qr{background:#fff;padding:1mm;line-height:0;flex:none}.grande .qr svg{width:24mm;height:24mm}.pequena .qr{padding:.3mm}.pequena .qr svg{width:8mm;height:8mm}@page{size:${width} ${height};margin:0}@media screen{.tag{margin:8mm auto;box-shadow:0 0 0 1px #ccc}}</style><body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),500)</script></body></html>`);win.document.close();
 }
 
 function patMovimentacoes(){

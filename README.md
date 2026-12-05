@@ -100,8 +100,9 @@ e inclua os `.html` alterados no commit. `node testes/carimbo.mjs` acusa o carim
   Movimentações têm prazo e aprovações; campanhas permitem confirmar presença
   ou sinalizar perda. Ao desligar alguém, o SOMA lista os bens sob a
   responsabilidade dela e agrupa os e-mails de transferência. A tela de
-  Etiquetas gera lotes em dois tamanhos para impressão pelo navegador. A
-  consulta sem login mora no repositório Patrimônio.
+  Etiquetas gera seis variantes em dois tamanhos para impressão pelo
+  navegador. Os códigos são aleatórios de 60 bits no formato do Authenticator
+  (`XXXX-XXXX-XXXX`). A consulta sem login mora no repositório Patrimônio.
 - **Arquivos** — o controle de documentos e registros que era a planilha
   NRO-PUB-001: código `NRO-XXX-YYY-Z`, revisão, status, template, relações
   entre arquivos, e nenhuma versão valendo antes de alguém revisar. A ata de
