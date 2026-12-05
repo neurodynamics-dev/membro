@@ -94,6 +94,14 @@ e inclua os `.html` alterados no commit. `node testes/carimbo.mjs` acusa o carim
   número (`TRB-5`), com a ficha de trabalho, o quadro, os documentos, os
   responsáveis e convidados de fora; em **Pessoas e trabalhos**, a equipe de
   cada um se monta arrastando os rostos. Ver [Trabalhos](#trabalhos).
+- **Patrimônio** (`#/patrimonio`) — inventário da equipe, itens pessoais e
+  bens em comodato. Cadastro de bens da equipe exige aprovação; cada item
+  tem foto, código/etiqueta, localização, responsável, SME e origem do recurso.
+  Movimentações têm prazo e aprovações; campanhas permitem confirmar presença
+  ou sinalizar perda. Ao desligar alguém, o SOMA lista os bens sob a
+  responsabilidade dela e agrupa os e-mails de transferência. A tela de
+  Etiquetas gera lotes em dois tamanhos para impressão pelo navegador. A
+  consulta sem login mora no repositório Patrimônio.
 - **Arquivos** — o controle de documentos e registros que era a planilha
   NRO-PUB-001: código `NRO-XXX-YYY-Z`, revisão, status, template, relações
   entre arquivos, e nenhuma versão valendo antes de alguém revisar. A ata de
@@ -1512,6 +1520,11 @@ remove, quando a equipe decidir.
   `pessoal`.
 - **Projetos** (`#/projetos`) todos veem; criar é do PMO e de `admin`, e
   editar e cuidar da equipe é deles e do supervisor do projeto.
+- **Patrimônio** (`#/patrimonio`): todos os membros ativos consultam e
+  registram itens; aprovar bens da equipe, gerar etiquetas, gerir campanhas,
+  movimentações e atribuições de responsáveis é de `admin`, Pessoal e
+  NRO_COORD_OFFICE. A consulta sem login só recebe os campos públicos da RPC;
+  nenhuma tabela do inventário fica legível ou gravável diretamente pela API.
 - **Trabalhos** (`#/projetos/trabalhos`) todos veem; criar e trocar os
   responsáveis é de `admin`, do Depto. de Pessoal, da liderança e do PMO;
   editar e pôr e tirar gente é deles e dos responsáveis; pôr e tirar

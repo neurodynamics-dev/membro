@@ -21,13 +21,13 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- design system (cópia gerada pelo brand: scripts/distribuir.mjs) e o CSS próprio do SOMA -->
-<link rel="stylesheet" href="ds/tokens.css?v=3f84306e25">
-<link rel="stylesheet" href="ds/neuro.css?v=3f84306e25">
-<link rel="stylesheet" href="ds/casca.css?v=3f84306e25">
-<link rel="stylesheet" href="ds/select.css?v=3f84306e25">
-<link rel="stylesheet" href="soma.css?v=3f84306e25">
-<script defer src="ds/select.js?v=3f84306e25"></script>
-<script src="ds/casca.js?v=3f84306e25"></script>
+<link rel="stylesheet" href="ds/tokens.css?v=f2a40cf14d">
+<link rel="stylesheet" href="ds/neuro.css?v=f2a40cf14d">
+<link rel="stylesheet" href="ds/casca.css?v=f2a40cf14d">
+<link rel="stylesheet" href="ds/select.css?v=f2a40cf14d">
+<link rel="stylesheet" href="soma.css?v=f2a40cf14d">
+<script defer src="ds/select.js?v=f2a40cf14d"></script>
+<script src="ds/casca.js?v=f2a40cf14d"></script>
 </head>
 <body>
 
@@ -266,11 +266,11 @@ const CONFIG = {
    é a 2.16.0. Acompanha a query dos módulos carregados sob demanda, para
    um deploy não deixar módulo velho em cache, e as notas de cada versão
    moram em mod-versoes.js (#/versoes). */
-const VERSAO = '2.31.1';
+const VERSAO = '2.32.0';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = '3f84306e25';
+const CARIMBO = 'f2a40cf14d';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
@@ -1393,6 +1393,9 @@ function acoesDaCasca(){
     ['Meus certificados', 'Os treinamentos concluídos, com o certificado em PDF', '#/treinamentos/certificados'],
     ['OKRs', 'Os objetivos da equipe e o desdobramento de cada um', '#/okrs'],
     ['Projetos', 'As equipes e o rol de arquivos de cada projeto', '#/projetos'],
+    ['Patrimônio', 'Bens da equipe, bens pessoais e itens em comodato', '#/patrimonio'],
+    ['Adicionar item ao patrimônio', 'Registrar um bem e identificar o responsável', '#/patrimonio/novo'],
+    ['Etiquetas do patrimônio', 'Gerar e imprimir etiquetas com QR Code', '#/patrimonio/etiquetas'],
     ['Arquivos', 'Todos os arquivos: o rol de documentos e registros (NRO-PUB-001)', '#/arquivos'],
     ['Visão geral dos arquivos', 'O que aguarda você, os mexidos por último e os emissores', '#/arquivos/visao'],
     ['Para revisar', 'As versões de arquivo que aguardam revisão', '#/arquivos/revisoes'],
@@ -1797,6 +1800,7 @@ const ROTAS = {
      menu, a porta é o rodapé (e a versão escrita nele) */
   versoes:     { desenha:'pageVersoes', modulo:'versoes' },
   projetos:    { desenha:'pageProjetos', modulo:'projetos' },
+  patrimonio:  { desenha:'pagePatrimonio', modulo:'patrimonio' },
   arquivos:    { desenha:'pageArquivos', modulo:'arquivos' },
   /* todos veem; quem gere (gereTreinamentos) edita, publica e atribui —
      a própria tela devolve para "Para você" quem abre uma rota de gestão */
@@ -1968,6 +1972,13 @@ function arvoreDoMenu(){
       { sub:'trabalhos', rot:'Trabalhos', tambem:'^trb-\\d+$' },
       { sub:'alocacao', rot:'Pessoas e trabalhos' },
       ...meusTrabalhos().map(t => ({ sub:t.codigo, rot:t.referencia, pf:t.codigo }))] },
+    { r:'patrimonio', rot:'Patrimônio', ic:'etiqueta', filhos: [
+      { sub:'', rot:'Inventário', tambem:'^[0-9a-f-]{36}$' },
+      { sub:'novo', rot:'Adicionar item' },
+      { sub:'aprovacoes', rot:'Aprovações' },
+      { sub:'movimentacoes', rot:'Movimentações' },
+      { sub:'inventario', rot:'Campanhas de inventário' },
+      { sub:'etiquetas', rot:'Etiquetas' }] },
     /* a primeira tela é o rol inteiro; cada emissor é o mesmo rol, já
        filtrado, e a tela de um arquivo (#/arquivos/NRO-PES-007) acende o
        emissor dele. Revisar, templates, visão geral e configurações vêm

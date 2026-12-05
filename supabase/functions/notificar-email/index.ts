@@ -1187,6 +1187,54 @@ async function enviarConfirmacoes(): Promise<Record<string, unknown>> {
   return { confirmacoes: enviados.length, confirmacoes_falhas: falhas.length, ...(erro ? { confirmacoes_detalhe: erro } : {}) };
 }
 
+type EnvioPatrimonio = {
+  id: number; para_email: string; para_nome: string; assunto: string;
+  dados: Record<string, unknown>;
+};
+
+/** E-mails de aprovação, prazos e repasse agrupado de bens. */
+async function enviarPatrimonio(): Promise<Record<string, unknown>> {
+  let lote: EnvioPatrimonio[];
+  try { lote = (await rpc("patrimonio_emails_lote", { p_limite: LOTE })) as EnvioPatrimonio[]; }
+  catch (e) {
+    return /PGRST202|404|patrimonio_emails_lote/.test(String(e))
+      ? { patrimonio: "sem_migracao_2_32" }
+      : { patrimonio: "erro", patrimonio_detalhe: String(e) };
+  }
+  if (!lote?.length) return { patrimonio: 0 };
+  const enviados: number[] = [], falhas: number[] = [];
+  let erro = "";
+  for (const e of lote) {
+    const d = e.dados || {};
+    const link = `${PORTAL}/#/patrimonio${d.id ? `/${encodeURIComponent(String(d.id))}` : ""}`;
+    const itens = Array.isArray(d.itens) ? d.itens as Array<Record<string, unknown>> : [];
+    const lista = itens.map((i) => texto(`<b>${esc(String(i.codigo || ""))}</b> ${esc(String(i.descricao || "Item"))}${i.local ? `, ${esc(String(i.local))}` : ""}`)).join("");
+    const textoItens = itens.map((i) => `- ${String(i.codigo || "")} ${String(i.descricao || "Item")}${i.local ? ` — ${String(i.local)}` : ""}`).join("\n");
+    const prazo = d.prazo ? ` O prazo registrado é ${esc(String(d.prazo))}.` : "";
+    const resumo = d.tipo === "transferencia"
+      ? "Itens foram atribuídos a você. Confira a lista e os locais no SOMA."
+      : d.tipo === "prorrogacao"
+        ? `Uma prorrogação de prazo aguarda aprovação do NRO_COORD_OFFICE.${prazo}`
+        : d.tipo === "prazo"
+          ? `O prazo de movimentação terminou. Você pode solicitar um novo prazo de até seis meses no SOMA.${prazo}`
+          : d.tipo === "movimentacao"
+            ? `Uma solicitação de movimentação aguarda sua aprovação no SOMA.${prazo}`
+            : "Há uma atualização no inventário da NeuroDynamics. Consulte os detalhes no SOMA.";
+    const corpoHTML = moldura({ assunto: e.assunto, categoria: "Patrimônio", preheader: "Patrimônio da NeuroDynamics",
+      miolo: titulo(e.assunto) + esp(14) + texto(esc(resumo)) + (lista ? esp(10) + lista : "")
+        + esp(22) + botao(link, "Abrir no SOMA") + esp(10)
+        + texto("Se você não esperava este aviso, consulte a equipe responsável pelo patrimônio.") });
+    const corpoTexto = `${e.assunto}\n\n${resumo}\n${textoItens ? `\n${textoItens}\n` : ""}\n${link}\n`;
+    try {
+      const motivo = await enviarUm(e.para_email, e.para_nome || "", e.assunto, corpoHTML, corpoTexto);
+      if (motivo) { falhas.push(e.id); erro = motivo; } else enviados.push(e.id);
+    } catch (x) { falhas.push(e.id); erro = String(x); }
+  }
+  try { await rpc("patrimonio_emails_baixa", { p: { enviados, falhas, erro } }); }
+  catch (x) { return { patrimonio: enviados.length, patrimonio_falhas: falhas.length, patrimonio_detalhe: `enviou, mas não deu baixa: ${String(x)}` }; }
+  return { patrimonio: enviados.length, patrimonio_falhas: falhas.length, ...(erro ? { patrimonio_detalhe: erro } : {}) };
+}
+
 async function rpc(nome: string, corpo: unknown): Promise<unknown> {
   const r = await fetch(`${URL_BASE}/rest/v1/rpc/${nome}`, {
     method: "POST",
@@ -1536,7 +1584,7 @@ async function passada(): Promise<[Record<string, unknown>, number]> {
      tenha aviso nenhum para ninguém, e o lembrete tem hora */
   const docs = { ...push, ...(await enviarDocumentos()), ...(await enviarAgenda()), ...(await enviarProgramados()),
                  ...(await enviarPS()), ...(await enviarNewsletters()), ...(await enviarLabbio()),
-                 ...(await enviarConfirmacoes()) };
+                 ...(await enviarConfirmacoes()), ...(await enviarPatrimonio()) };
 
   let destinos: Destinatario[];
   try {

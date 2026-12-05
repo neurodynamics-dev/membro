@@ -33,6 +33,11 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.32.0', data:'2026-12-05', titulo:'Patrimônio da equipe no SOMA', itens:[
+    ['novo', '**Patrimônio**, em SOMA › Patrimônio: registre bens da equipe, bens pessoais e bens em comodato com foto, localização, origem do recurso, responsáveis e referência técnica. Bens da equipe aguardam aprovação; itens pessoais e em comodato entram direto no inventário.'],
+    ['novo', 'Gere etiquetas azuis, amarelas e laranjas em 10 × 6 cm ou 2,5 × 1,5 cm, imprima lotes pelo navegador e consulte os itens sem login em `patrimonio.neurodynamics.dev`. A consulta permite contato e relato de identificação comprometida.'],
+    ['novo', 'Solicite movimentações com prazo e aprovações, faça campanhas de inventário e sinalize itens perdidos. Ao desligar um membro, transfira os bens sob responsabilidade dele e notifique cada novo responsável por e-mail. Requer `db/2.32.0_patrimonio.sql` e o site do repositório Patrimônio.']
+  ]},
   { v:'2.31.1', data:'2026-11-27', titulo:'A agenda segue os grupos e o desligamento', itens:[
     ['melhoria', 'Convidar um **grupo** para um evento agora liga o grupo ao evento: ele aparece na lista de convidados, com as pessoas dele. Num evento que se repete, **quem entrar no grupo** depois passa a ser convidado das próximas ocorrências, e recebe um convite só para a série.'],
     ['melhoria', 'Quem é **desligado** (ou vira egresso) sai dos convites de todos os eventos que ainda vão acontecer, sem e-mail de cancelamento. As reuniões que já passaram ficam como estavam.'],
