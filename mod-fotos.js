@@ -42,6 +42,11 @@ const FT_FAM_NOME = Object.fromEntries(FT_FAMS);
 const FT_ENQ = [['feed','Feed 4:5', 4 / 5], ['story','Story 9:16', 9 / 16], ['banda','Banda 1:1', 1], ['site','Site 4:5', 4 / 5]];
 const FT_BANCO = { unsplash:'Unsplash', pexels:'Pexels', link:'link' };
 const FT_COLS = 'id,banco,banco_id,pagina,imagem,descricao,tema,tags,autor,licenca,busca,origem,status,votos_sim,votos_nao,votos_talvez,enquadramento,paleta,decidida_em';
+/* desde o Studio 1.3.0, o banco guarda também vídeos, ícones, áudios e as fotos da equipe;
+   a galeria da Marca mostra só as fotos, e as da equipe só quando a gestão as levou para fora.
+   Com '*', a tela funciona com ou sem a migração do Studio (sem ela, não há a coluna tipo). */
+const FT_COLS_GAL = '*';
+const ftSoFotos = l => (l || []).filter(f => (f.tipo || 'foto') === 'foto' && (f.banco !== 'propria' || (f.publica && f.imagem)));
 
 /* ---------------- dados comuns ---------------- */
 async function ftTemas(){
@@ -516,9 +521,9 @@ async function fotoGaleria(cab){
   $('#main').innerHTML = cab('Galeria de fotos', 'fotos') + estado.carregando('lista');
   try {
     await ftTemas();
-    const { data, error } = await sb.from('fotos').select(FT_COLS).eq('status', 'aprovada').order('decidida_em', { ascending:false });
+    const { data, error } = await sb.from('fotos').select(FT_COLS_GAL).eq('status', 'aprovada').order('decidida_em', { ascending:false });
     if (error) throw error;
-    fotosM.galeria = data || [];
+    fotosM.galeria = ftSoFotos(data);
   } catch(e){
     $('#main').innerHTML = cab('Galeria de fotos', 'fotos') + estado.erro({ texto:'A galeria não abriu: ' + e.message + '. Falta aplicar a migração db/2.24.0_fotos.sql?' });
     return;
@@ -627,8 +632,8 @@ async function fotoEscolher(aoEscolher){
   try {
     await ftTemas();
     if (!fotosM.galeria){
-      const { data, error } = await sb.from('fotos').select(FT_COLS).eq('status', 'aprovada').order('decidida_em', { ascending:false });
-      if (error) throw error; fotosM.galeria = data || [];
+      const { data, error } = await sb.from('fotos').select(FT_COLS_GAL).eq('status', 'aprovada').order('decidida_em', { ascending:false });
+      if (error) throw error; fotosM.galeria = ftSoFotos(data);
     }
     ftEscolherLista();
   } catch(e){ const el = $('#ft-esc'); if (el) el.innerHTML = estado.erro({ texto:'A galeria não abriu: ' + e.message + '.' }); }
@@ -653,8 +658,8 @@ async function ftEscolhe(id){
 async function fotoDoBanco({ familia, evitar = [] } = {}){
   await ftTemas();
   if (!fotosM.galeria){
-    const { data, error } = await sb.from('fotos').select(FT_COLS).eq('status', 'aprovada').order('decidida_em', { ascending:false });
-    if (error) throw error; fotosM.galeria = data || [];
+    const { data, error } = await sb.from('fotos').select(FT_COLS_GAL).eq('status', 'aprovada').order('decidida_em', { ascending:false });
+    if (error) throw error; fotosM.galeria = ftSoFotos(data);
   }
   const usaveis = fotosM.galeria.filter(f => f.imagem && !evitar.includes(f.id));
   if (!usaveis.length) return null;
