@@ -7,7 +7,9 @@
 
    Dois lugares usam este módulo:
    - Administração › Site institucional (#/admin/site[/numeros|
-     /producao]): a gestão escreve e publica tudo;
+     /producao]): a gestão escreve e publica tudo; e a imprensa da
+     seção Quem somos (#/admin/site/imprensa, 2.37.0), que morava no
+     Studio até ele sair do SOMA;
    - a página do projeto no portal (#/projetos/<CÓDIGO>): o
      supervisor acrescenta números e produção da página dele, que
      chegam como rascunho; a gestão do site publica. Quem vê a
@@ -19,11 +21,11 @@
 
    Depende da casca para: sb, $, esc, toast, falha, abreModal,
    fechaModal, confirma, ic, ibtn, fmtD, nomeDe, podeGerir, podeStudio,
-   state.
+   podeAprovarStudio, can, state.
    ============================================================ */
 
 const siteM = { projetos:[], somaProjetos:[], numeros:[], saidas:[], sel:null, idioma:'pt',
-                aba:'', alvo:null, contexto:null, ed:null };
+                aba:'', alvo:null, contexto:null, ed:null, imprensa:null };
 
 const SITE_URL_PUB = 'https://neurodynamics.dev';
 /* o português primeiro; o inglês é a coluna base (o site abre em inglês) */
@@ -96,7 +98,12 @@ const siteSaidasDe = id => siteM.saidas.filter(s => s.site_projeto_id === id)
 /* ============================================================
    ADMINISTRAÇÃO › SITE INSTITUCIONAL
    ============================================================ */
+/* o topo do painel: os projetos do site e a imprensa (2.37.0) */
+const siteAbasTopo = atual => `<nav class="abas" aria-label="Site institucional" style="margin-bottom:14px">${[...(podeGerir() ? [['projetos', 'Projetos', '#/admin/site']] : []), ['imprensa', 'Imprensa', '#/admin/site/imprensa']]
+  .map(([k, l, h]) => `<a href="${h}" class="${atual === k ? 'on' : ''}"${atual === k ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 async function siteAdmin(el, aba){
+  /* a gestão do Studio entra no painel só pela imprensa: os projetos são da gestão da equipe */
+  if (aba === 'imprensa' || !podeGerir()){ siteM.alvo = el; siteM.contexto = 'admin'; return siImprensa(); }
   siteM.alvo = el; siteM.contexto = 'admin'; siteM.aba = ['numeros','producao'].includes(aba) ? aba : '';
   el.innerHTML = '<div class="carregando"><span class="spin"></span> Carregando os projetos…</div>';
   try{ await siteCarregar(); }
@@ -113,10 +120,9 @@ function siteDesenharAdmin(){
   const el = siteM.alvo; if (!el) return;
   const espera = id => siteNumerosDe(id).filter(n => !n.publicado).length + siteSaidasDe(id).filter(s => !s.publicado).length;
   el.innerHTML = `
+    ${siteAbasTopo('projetos')}
     <p class="small muted" style="margin-bottom:12px">Cada projeto publicado tem uma página em neurodynamics.dev/#/projects/&lt;slug&gt;.
-      Vídeos e matérias da seção Quem somos: ${podeStudio()
-        ? `<a href="#/studio/config/imprensa" style="text-decoration:underline">Studio › Configurações › Imprensa</a>.`
-        : 'Studio, pela gestão do Studio.'}</p>
+      Os vídeos e as matérias da seção Quem somos estão na aba <a href="#/admin/site/imprensa" style="text-decoration:underline">Imprensa</a>.</p>
     ${siteM.semMigracao ? `<div class="aviso-box warn">Números e produção dependem da migração <b>2.21.0_site_projetos.sql</b>. O texto das páginas continua editável.</div>` : ''}
     <div class="adm-grade">
       <div class="card">
@@ -552,3 +558,107 @@ registrarBusca({
   fonte:'site', rotulo:'Site',
   buscar: (t) => siteGestor() ? filtrarSimples(siteM.projetos.map(p => ({ titulo:p.nome, sub:'Página do site', href:'#/admin/site' })), t, 6) : []
 });
+
+/* ============================================================
+   ADMINISTRAÇÃO › SITE INSTITUCIONAL › IMPRENSA (2.32.0)
+   Os vídeos e as matérias da seção Quem somos do site institucional
+   e da página A NeuroDynamics do site do processo seletivo, que os
+   dois leem na hora por site_imprensa_publico(). Moravam em Studio ›
+   Configurações › Imprensa até o Studio sair do SOMA; a tabela e as
+   regras são as mesmas (v23): edita a gestão do Studio, admin e o
+   Depto. de Pessoal (site_imprensa_editor()).
+   ============================================================ */
+function siYoutubeId(v){
+  const t = String(v || '').trim();
+  if (/^[\w-]{11}$/.test(t)) return t;
+  const m = t.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
+  return m ? m[1] : '';
+}
+async function siImprensa(){
+  const el = siteM.alvo; if (!el) return;
+  const { data, error } = await sb.from('site_imprensa').select('*').order('ordem').order('criado_em');
+  if (error){ el.innerHTML = `<div class="aviso-box err">A imprensa não carregou: ${esc(error.message)}. Falta a migração v23?</div>`; return; }
+  siteM.imprensa = data || [];
+  const pode = siteImprensaPode();
+  const lista = tipo => siteM.imprensa.filter(i => i.tipo === tipo);
+  const linha = (i, n, tot) => `<div class="st-imp${i.publicado ? '' : ' off'}">
+      ${i.tipo === 'video' ? `<span class="st-imp-th">${i.youtube ? `<img src="https://img.youtube.com/vi/${esc(i.youtube)}/mqdefault.jpg" alt="" loading="lazy">` : ic('play')}</span>`
+        : `<span class="st-imp-th txt">${ic('doc')}</span>`}
+      <span class="tx"><span class="nm">${esc(i.titulo || i.veiculo || 'Sem título')}</span>
+        <span class="sub">${esc([i.titulo ? i.veiculo : '', i.ano].filter(Boolean).join(', '))}${i.publicado ? '' : ', <b>fora do site</b>'}</span></span>
+      ${pode ? `<span class="bts">${n ? ibtn('back', 'Subir', `siImpOrdem('${i.id}',-1)`, 'cima') : ''}${n < tot - 1 ? ibtn('chevron', 'Descer', `siImpOrdem('${i.id}',1)`, 'baixo') : ''}
+        ${ibtn(i.publicado ? 'eye' : 'x', i.publicado ? 'Tirar do site' : 'Pôr no site', `siImpPublicar('${i.id}',${!i.publicado})`)}
+        ${ibtn('pencil', 'Editar', `siImpModal('${i.tipo}','${i.id}')`)}${ibtn('trash', 'Apagar', `siImpApagar('${i.id}')`)}</span>` : ''}</div>`;
+  const vs = lista('video'), ms = lista('materia');
+  el.innerHTML = `${siteAbasTopo('imprensa')}${pode ? '' : '<div class="aviso-box info">Somente leitura. Edição: gestão do Studio, admin e Depto. de Pessoal.</div>'}
+    <p class="small muted" style="line-height:1.6;margin-bottom:14px">A seção <b>Quem somos</b> do <a href="https://neurodynamics.dev/#/about" target="_blank" rel="noopener">site institucional</a>
+      e a página <b>A NeuroDynamics</b> do <a href="https://selecao.neurodynamics.dev" target="_blank" rel="noopener">site do processo seletivo</a> leem daqui, na hora.
+      A ordem aqui é a ordem lá. O título de vídeo é opcional: sem ele, o veículo vira o rótulo.</p>
+    <div class="st-cfg-2">
+      <section class="card"><h3 style="display:flex;align-items:center;gap:10px">${ic('play')} Vídeos (${vs.length})
+          ${pode ? `<button class="btn ghost mini" style="margin-left:auto" onclick="siImpModal('video')">${ic('plus')} Vídeo</button>` : ''}</h3>
+        <div class="st-imps">${vs.map((i, n) => linha(i, n, vs.length)).join('') || '<p class="small muted">Nenhum vídeo: o carrossel some do site.</p>'}</div></section>
+      <section class="card"><h3 style="display:flex;align-items:center;gap:10px">${ic('doc')} Matérias escritas (${ms.length})
+          ${pode ? `<button class="btn ghost mini" style="margin-left:auto" onclick="siImpModal('materia')">${ic('plus')} Matéria</button>` : ''}</h3>
+        <div class="st-imps">${ms.map((i, n) => linha(i, n, ms.length)).join('') || '<p class="small muted">Nenhuma matéria: os cartões somem do site.</p>'}</div></section>
+    </div>`;
+}
+function siImpModal(tipo, id){
+  const i = siteM.imprensa.find(x => x.id === id) || {};
+  const video = tipo === 'video';
+  abreModal(`<h3>${video ? ic('play') + ' Vídeo' : ic('doc') + ' Matéria'} ${id ? '' : 'nova'}</h3>
+    ${video ? `<div class="fld"><label for="im-yt">Link do YouTube</label><input id="im-yt" value="${esc(i.youtube ? 'https://youtu.be/' + i.youtube : '')}"
+        placeholder="https://www.youtube.com/watch?v=…" oninput="siImpPrevia()"><p class="mini">Vídeo "não listado" funciona; "privado", não. O canal precisa permitir incorporar.</p></div>
+      <div id="im-prev" class="st-imp-prev"></div>` : ''}
+    <div class="fld"><label for="im-tit">${video ? 'Título (opcional)' : 'Manchete, como foi publicada'}</label><input id="im-tit" value="${esc(i.titulo || '')}"></div>
+    <div class="st-plano-2"><div class="fld"><label for="im-vei">Veículo</label><input id="im-vei" value="${esc(i.veiculo || '')}" placeholder="TV UFMG, Globo Esporte…"></div>
+      <div class="fld"><label for="im-ano">Ano</label><input id="im-ano" value="${esc(i.ano || '')}" placeholder="${new Date().getFullYear()}"></div></div>
+    <div class="fld"><label for="im-url">${video ? 'Link da matéria (opcional: vira o botão “Fonte”)' : 'Link da matéria'}</label><input id="im-url" type="url" value="${esc(i.url || '')}" placeholder="https://…"></div>
+    <label class="cr-chave"><input type="checkbox" id="im-pub" ${i.publicado === false ? '' : 'checked'}> No site</label>
+    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
+      <button class="btn solid" onclick="siImpSalvar('${tipo}','${id || ''}')">Salvar</button></div>`, 'largo', true);
+  if (video) siImpPrevia();
+}
+function siImpPrevia(){
+  const id = siYoutubeId($('#im-yt')?.value), el = $('#im-prev'); if (!el) return;
+  el.innerHTML = id ? `<img src="https://img.youtube.com/vi/${esc(id)}/mqdefault.jpg" alt=""><span class="mono small">${esc(id)}</span>`
+    : ($('#im-yt').value.trim() ? '<span class="small" style="color:var(--bad)">Não reconheci o link do YouTube.</span>' : '');
+}
+async function siImpSalvar(tipo, id){
+  const d = { tipo, titulo: $('#im-tit').value.trim() || null, veiculo: $('#im-vei').value.trim() || null,
+    ano: $('#im-ano').value.trim() || null, url: $('#im-url').value.trim() || null, publicado: $('#im-pub').checked };
+  if (tipo === 'video'){ d.youtube = siYoutubeId($('#im-yt').value); if (!d.youtube) return toast('Cole o link do vídeo no YouTube.', true);
+    if (!d.titulo && !d.veiculo) return toast('Sem título, o veículo é o rótulo: preencha um dos dois.', true); }
+  else { if (!d.titulo || !d.url) return toast('A matéria precisa da manchete e do link.', true); }
+  if (d.url && !/^https?:\/\//i.test(d.url)) return toast('O link precisa começar com https://', true);
+  if (!id) d.ordem = (Math.max(0, ...siteM.imprensa.filter(x => x.tipo === tipo).map(x => x.ordem || 0)) + 10);
+  const q = id ? sb.from('site_imprensa').update(d).eq('id', id) : sb.from('site_imprensa').insert(d);
+  const { error } = await q;
+  if (error) return toast('Não foi possível salvar: ' + error.message, true);
+  fechaModal(); toast('Salvo e publicado no site.'); siImprensa();
+}
+async function siImpOrdem(id, d){
+  const i = siteM.imprensa.find(x => x.id === id);
+  const lista = siteM.imprensa.filter(x => x.tipo === i.tipo);
+  const n = lista.indexOf(i), outro = lista[n + d]; if (!outro) return;
+  /* reescreve a ordem da lista inteira, de 10 em 10: nada empata */
+  [lista[n], lista[n + d]] = [lista[n + d], lista[n]];
+  const r = await Promise.all(lista.map((x, k) => (x.ordem === (k + 1) * 10) ? null : sb.from('site_imprensa').update({ ordem: (k + 1) * 10 }).eq('id', x.id)));
+  if (r.some(x => x?.error)) toast('A ordem não salvou inteira.', true);
+  siImprensa();
+}
+async function siImpPublicar(id, v){
+  const { error } = await sb.from('site_imprensa').update({ publicado: v }).eq('id', id);
+  if (error) return toast(error.message, true);
+  toast(v ? 'No site.' : 'Fora do site.'); siImprensa();
+}
+async function siImpApagar(id){
+  if (!await confirma('Apagar da imprensa? Para só esconder do site, use o olho.', 'Apagar')) return;
+  const { error } = await sb.from('site_imprensa').delete().eq('id', id);
+  if (error) return toast(error.message, true);
+  siImprensa();
+}
+
+
+/* quem edita a imprensa: a mesma regra de site_imprensa_editor() (v23) */
+const siteImprensaPode = () => can() || podeAprovarStudio();

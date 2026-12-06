@@ -16,7 +16,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ds/tokens.css?v=adfa8c6853">
+<link rel="stylesheet" href="ds/tokens.css?v=f668d6527b">
 <style>
 /* ============ TEMAS ============
    Tokens, papéis e tema vêm de ds/tokens.css (o mesmo do SOMA). Aqui só os
@@ -699,7 +699,7 @@ footer{border-top:1px solid var(--line)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <!-- tour.html?ensaio: a jornada de quem chega, com uma pessoa simulada e sem tocar no banco (tour-ensaio.js) -->
-<script>if (/[?&]ensaio(=|&|$)/.test(location.search)) document.write('<script src="tour-ensaio.js?v=adfa8c6853"><\/script>');</script>
+<script>if (/[?&]ensaio(=|&|$)/.test(location.search)) document.write('<script src="tour-ensaio.js?v=f668d6527b"><\/script>');</script>
 <script>
 /* ============================================================
    TOUR DO SOMA — membro.neurodynamics.dev/tour
@@ -1410,7 +1410,7 @@ function espacos(){
     { rot:'OKRs', ic:'alvo', tem:true, rota:'#/okrs', ds:'Os objetivos da equipe e o desdobramento de cada um.' },
     { rot:'Projetos', ic:'projeto', tem:true, rota:'#/projetos', ds:'Cada projeto: equipe, supervisor e o rol de arquivos.' },
     { rot:'Arquivos', ic:'pasta', tem:true, rota:'#/arquivos', ds:'Documentos e registros oficiais, com código e revisão.' },
-    { rot:'Studio', ic:'studio', tem: log ? podeStudio() : null, rota:'#/studio', ds:'As peças e o planejamento das redes.',
+    { rot:'Studio', ic:'studio', tem: log ? podeStudio() : null, rota:'#/studio', ds:'As peças e o planejamento das redes, em studio.neurodynamics.dev (a mesma conta).',
       porque:'Aparece para quem está nos grupos do Studio (a comunicação). Precisa? Peça em Serviços, Solicitação de acesso.' },
     { rot:'Marca', ic:'imagem', tem:true, rota:'#/marca', ds:'Assinaturas, modelos, interfaces e manual da marca.' },
     { rot:'Equipe', ic:'users', tem:true, rota:'#/equipe', ds:'Organograma, presença no LABBIO e reporte semanal.' },
