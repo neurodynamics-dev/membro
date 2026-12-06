@@ -33,6 +33,79 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.34.0', data:'2026-12-06', titulo:'Patrimônio: IDs, histórico do bem, manifesto autenticado e campanhas de inventário', itens:[
+    ['melhoria', 'A etiqueta passa a se chamar **ID**, e o bem ganha um **registro** próprio (`PAT-0042`), que não muda quando o ID é trocado. O endereço do bem no SOMA é o registro (`#/patrimonio/PAT-0042`); o ID continua abrindo o bem.'],
+    ['novo', 'Um bem pode ter **vários IDs**, um em cada peça de um bem de várias peças (gabinete, monitor, fonte), com o nome da parte. Cada ID se troca ou se retira sozinho, com motivo, e o ID retirado ou trocado continua informando, na consulta pública, o que aconteceu.'],
+    ['novo', 'O **histórico** do bem virou uma linha do tempo, no SOMA e na consulta pública: cadastro, IDs, danos, manutenções e calibrações (com validade), conferências de inventário, movimentações, mudanças de responsável, transferência de posse, acessórios incluídos ou separados, manutenção e desfazimento. Dá para comentar, em público ou só no SOMA.'],
+    ['novo', 'Novas situações do bem: **inativo aguardando manutenção** (volta à operação ao registrar a manutenção) e **desfazimento**, com a forma (descarte, doação, devolução, venda) e o motivo. A coordenação pode **incorporar à equipe** um bem pessoal, com os acessórios.'],
+    ['melhoria', 'O **manifesto de movimentação** só existe depois da aprovação final. Ele diz que os bens pertencem exclusivamente à NeuroDynamics, e não à UFMG nem a outra instituição (o que facilita a saída pelas portarias), não tem mais campos de assinatura e é **autenticado em auth.neurodynamics.dev**, que mostra também se a movimentação ainda vale. A prorrogação aprovada emite um manifesto novo e revoga o anterior.'],
+    ['melhoria', 'A aprovação não move mais o bem: quem leva **registra a saída** no SOMA e, na volta, o retorno. Movimentação aprovada sem saída até o prazo expira, e o manifesto é revogado.'],
+    ['novo', '**Campanhas de inventário**: a coordenação escolhe os bens (por busca, tipo e local) e quem confere cada um. Quem foi designado recebe um e-mail e **lembretes cada vez mais próximos** até registrar, para cada bem, onde está e o estado de conservação. Bem não encontrado, danificado ou inoperante avisa a coordenação; a campanha atrasada também.'],
+    ['melhoria', 'O e-mail do patrimônio ganhou a paleta própria do módulo, da marca.'],
+    ['aviso', 'Precisa da migração `db/2.34.0_patrimonio_ids_historico_campanhas.sql`, depois da 2.33.0, do site do repositório Patrimônio e do Authenticator atualizados, e da função `notificar-email` publicada de novo.']
+  ]},
+  { v:'2.33.0', data:'2026-12-06', titulo:'Patrimônio: etiquetas da Zebra, conjuntos e movimentação com retorno', itens:[
+    ['melhoria', 'O cadastro pergunta primeiro o **tipo do bem** (da equipe, pessoal ou em comodato), e só pede o que o tipo exige: bem pessoal tem proprietário (você, outro membro ou alguém de fora) e não pede origem do recurso nem aprovação; comodato pede a organização, o número patrimonial, as instruções de guarda e a devolução (ou prazo indeterminado). A foto é obrigatória: câmera, imagem do dispositivo, imagem colada ou endereço da internet.'],
+    ['novo', 'O **código da etiqueta** mudou para uma letra, três números, duas letras e o dígito verificador (`K394TW-9`), sem as letras e os números que se confundem. Um caractere trocado ou dois invertidos não formam outro código válido. Os códigos `ND-000001` continuam valendo.'],
+    ['novo', 'A etiqueta se vincula **pelo código escrito nela**: o SOMA diz qual rolo pegar (azul para bem da equipe, amarela para bem pessoal, vermelha para comodato) e confere o código enquanto você digita. Também dá para registrar o item e vincular a etiqueta depois.'],
+    ['novo', '**Etiquetas › Gerar lote**: lotes de até 500 etiquetas, no desenho da marca, num arquivo para a **Zebra** (ZPL, em 203 ou 300 dpi). Azul e amarela saem do mesmo arquivo; a vermelha tem o seu. Com o Zebra Browser Print instalado, o lote vai direto para a impressora.'],
+    ['novo', '**Conjuntos**: periféricos e acessórios acompanham o item principal. Cada um tem a sua etiqueta, todos ficam no mesmo local e se movimentam juntos.'],
+    ['melhoria', 'A **movimentação** é temporária: destino, quem responde por ela (membro ou pessoa de fora) e prazo de até seis meses. Aprovada, o conjunto vai para o destino; no retorno, volta ao local de origem. A prorrogação, de até seis meses, passa pelo responsável pelo item e pela coordenação, como o pedido.'],
+    ['novo', 'Cada movimentação tem número e **manifesto** em PDF (botão *Manifesto* na movimentação e no item): o conjunto, o trajeto, as aprovações e os campos de assinatura da saída e do retorno, para acompanhar os itens.'],
+    ['melhoria', 'Os **e-mails do patrimônio** trazem o pedido completo (número, conjunto, origem, destino, prazo, quem pediu, quem leva e as aprovações) e o botão certo para cada caso; a aprovação já leva ao manifesto. Quem pediu uma prorrogação recebe a resposta.'],
+    ['novo', '**Relatos da consulta**: quem consulta uma etiqueta em `patrimonio.neurodynamics.dev` relata etiqueta comprometida ou item encontrado, e a coordenação recebe e-mail. Para trocar a etiqueta, *Substituir etiqueta* vincula outra, com outro código; a antiga passa a dizer que foi substituída.'],
+    ['melhoria', 'Cada item tem **histórico**, **PDF** (o mesmo da consulta pública) e endereço pelo código (`#/patrimonio/K394TW-9`). Na campanha de inventário, confira digitando o código; *Não encontrado* avisa a coordenação, que decide se o item está perdido. O item perdido continua na consulta pública, para quem o achar avisar.'],
+    ['correcao', 'O desligamento só pede repasse dos bens da equipe e em comodato (os pessoais aparecem para conferir) e aceita um responsável para todos de uma vez. E-mails do patrimônio que falham passam a contar a tentativa.'],
+    ['aviso', 'Precisa da migração `db/2.33.0_patrimonio_etiquetas_e_conjuntos.sql`, depois da 2.32.0, e do site do repositório Patrimônio atualizado.']
+  ]},
+  { v:'2.32.0', data:'2026-12-05', titulo:'Patrimônio da equipe no SOMA', itens:[
+    ['novo', '**Patrimônio**, em SOMA › Patrimônio: registre bens da equipe, bens pessoais e bens em comodato com foto, localização, origem do recurso, responsáveis e referência técnica. Bens da equipe aguardam aprovação; itens pessoais e em comodato entram direto no inventário.'],
+    ['novo', 'Gere etiquetas azuis, amarelas e laranjas em 10 × 6 cm ou 2,5 × 1,5 cm, imprima lotes pelo navegador e consulte os itens sem login em `patrimonio.neurodynamics.dev`. A consulta permite contato e relato de identificação comprometida.'],
+    ['novo', 'Solicite movimentações com prazo e aprovações, faça campanhas de inventário e sinalize itens perdidos. Ao desligar um membro, transfira os bens sob responsabilidade dele e notifique cada novo responsável por e-mail. Requer `db/2.32.0_patrimonio.sql` e o site do repositório Patrimônio.']
+  ]},
+  { v:'2.31.1', data:'2026-11-27', titulo:'A agenda segue os grupos e o desligamento', itens:[
+    ['melhoria', 'Convidar um **grupo** para um evento agora liga o grupo ao evento: ele aparece na lista de convidados, com as pessoas dele. Num evento que se repete, **quem entrar no grupo** depois passa a ser convidado das próximas ocorrências, e recebe um convite só para a série.'],
+    ['melhoria', 'Quem é **desligado** (ou vira egresso) sai dos convites de todos os eventos que ainda vão acontecer, sem e-mail de cancelamento. As reuniões que já passaram ficam como estavam.'],
+    ['correcao', 'As novas ocorrências de uma série copiam os convidados do último encontro: uma mudança feita em *este e os seguintes* não some mais nas semanas geradas depois. E quem veio pelo grupo e foi marcado como **opcional** continua opcional ao salvar.'],
+    ['aviso', 'Para tirar sozinha uma pessoa que está num grupo convidado, desvincule o grupo antes (as pessoas continuam convidadas). Precisa da migração `db/2.31.1_agenda_grupos.sql`, depois da 28.0.']
+  ]},
+  { v:'2.31.0', data:'2026-11-11', titulo:'Artes prontas no Studio', itens:[
+    ['novo', '**Subir artes prontas**: imagens feitas fora do criador (Figma, Canva, um carrossel já pronto) entram no Studio **como estão**, sem ser redesenhadas, e seguem o caminho de sempre até a aprovação. No topo do Studio, o botão cria a publicação: o plano (nome, data, rede, legenda) e as imagens na mesma janela, e *Salvar e mandar para aprovação* faz tudo de uma vez.'],
+    ['novo', 'Na página de uma publicação, *Subir artes prontas* põe a arte que falta, e *Trocar as artes* troca a que já tem (a feita no criador também). A arte nova é uma versão nova: numa publicação aprovada, ela volta para aprovação, como acontece ao editar a arte.'],
+    ['melhoria', 'As imagens entram na ordem do nome do arquivo (01, 02… 10) e podem ser reordenadas ou tiradas antes de salvar. PNG ou JPG, até 25 MB cada. O Studio avisa quando os tamanhos não batem (no carrossel do Instagram, todas saem no formato da primeira) e quando passam de 20 imagens.']
+  ]},
+  { v:'2.27.1', data:'2026-11-04', titulo:'Capas do LinkedIn em inglês, mais nítidas', itens:[
+    ['melhoria', 'As **capas do LinkedIn** agora são todas em inglês: 19 capas, 7 com a foto inteira e 12 com a foto e a faixa. As fotos que só tinham versão em português ganharam a sua em inglês.'],
+    ['melhoria', 'Os downloads ficaram **mais nítidos**: as capas saem das fotos no tamanho original do banco de imagens, em JPG de alta qualidade, sem borrar o texto.'],
+    ['melhoria', 'Os filtros só aparecem quando há o que escolher: com tudo em inglês, sai o de idioma e fica o de estilo.']
+  ]},
+  { v:'2.27.0', data:'2026-11-04', titulo:'Capas do LinkedIn na Marca', itens:[
+    ['novo', '**Marca › Capas do LinkedIn**: 25 capas feitas com as fotos do banco de imagens, cada uma em dois tamanhos: **Perfil**, para o banner do seu perfil, com a logo, e **Página da empresa**, para a capa da página da NeuroDynamics. Filtre por idioma (inglês ou português) e por estilo (a foto inteira com uma frase, como nas grandes marcas, ou a foto com a faixa chapada).'],
+    ['melhoria', 'Os arquivos vêm no dobro do tamanho que o LinkedIn pede, para ficarem nítidos, e já baixam com o nome certo. As capas moram no manual da marca (Downloads, LinkedIn), e esta tela lê de lá: capa nova no manual aparece aqui sozinha.']
+  ]},
+  { v:'2.26.0', data:'2026-11-03', titulo:'O banco de imagens, uma foto de cada vez', itens:[
+    ['novo', 'A curadoria agora se chama **Banco de imagens** (Studio › Banco de imagens). A avaliação voltou a mostrar **uma foto de cada vez, dentro das peças da NRO** (feed, story, banda e site, na paleta que quiser): **Aprovar** põe a foto no banco na hora, com a peça e a paleta em que foi vista; **Rejeitar** manda para as rejeitadas. Uma decisão basta, sem votação.'],
+    ['novo', 'Arrastar para a direita aprova e para a esquerda rejeita; para cima, ou *Pular*, deixa para depois. As setas fazem o mesmo, **Z** desfaz a última decisão e **E** troca a peça. Tocar na foto também troca a peça.'],
+    ['melhoria', 'Fotos novas (*Buscar nos bancos* e *Pôr por link*) só o **admin** põe, e elas vão para a avaliação, não direto para o banco. Uma rejeitada posta de novo volta para a avaliação.'],
+    ['melhoria', 'Em **Rejeitadas**, escolha as fotos e ponha no banco ou devolva à avaliação. Quem só entra no Studio vê as peças, sem decidir.'],
+    ['aviso', 'O endereço antigo, `#/studio/curadoria`, leva ao banco de imagens. Precisa da migração `db/2.26.0_banco_de_imagens.sql`, depois da 2.25.0.']
+  ]},
+  { v:'2.25.0', data:'2026-11-03', titulo:'O banco de fotos sem votação, e as peças chapadas', itens:[
+    ['novo', '**Curadoria de fotos sem votação**: quem gere o Studio escolhe as fotos que servem nas **sugestões** e *Pôr no banco* leva todas de uma vez. Uma foto escolhida na busca dos bancos ou posta por link entra direto no banco. O que não serve vai para **Descartadas**, de onde volta quando quiser.'],
+    ['novo', 'No **criador**, a peça nova já vem com fotos do banco nas lâminas que pedem foto, na família da peça quando o banco tem, sem repetir foto. O botão **Do banco** troca por outra a cada clique. As lâminas de pessoa (aniversário, boas-vindas) continuam esperando a foto da equipe.'],
+    ['novo', 'O banco de fotos também se lê **sem conta**, pela função `fotos_banco_publico`, só com as aprovadas e os campos públicos. É por ela que o Claude busca fotos para peças, wallpapers e banners do LinkedIn.'],
+    ['melhoria', 'As peças do criador ficaram **chapadas**: o tema Cortex perdeu o degradê e os halos, a foto de fundo ganhou um véu uniforme (na força de *Escurecer*) no lugar dos degradês, e a foto em faixa termina numa borda reta, com o fio de acento.'],
+    ['aviso', 'As fotos escolhidas pela equipe na primeira campanha que ainda estavam na fila entraram no banco. Os votos da 2.24.0 ficam guardados, só como histórico, e *Meus votos* saiu.']
+  ]},
+  { v:'2.24.0', data:'2026-11-03', titulo:'O banco de fotos: a curadoria no Studio e a galeria na Marca', itens:[
+    ['novo', '**Curadoria de fotos**, no Studio: uma foto de cada vez, dentro de uma peça da marca (Feed, Story, Banda ou Site), na paleta escolhida. *Aprovar*, *Descartar* ou *Talvez* pelos botões, arrastando o cartão ou pelas setas; *Desfazer* apaga o último voto. A fila já traz a primeira campanha: 90 fotos em 11 temas.'],
+    ['novo', 'A foto entra na galeria quando chega ao número de aprovações do Studio, com mais "sim" que "não". A gestão do Studio aprova ou tira da galeria à mão. Em *Meus votos*, cada um muda ou desfaz os seus.'],
+    ['novo', '**Pôr por link** e **Buscar nos bancos**: endereços do Unsplash e do Pexels colados, ou a busca nos dois bancos com as chaves das configurações, com o tema e as tags.'],
+    ['novo', '**Galeria de fotos**, em Serviços, Marca: as fotos aprovadas para toda a equipe, com busca por texto, por tag e por tema, o autor, a licença e *Copiar a lista* (em JSON, para colar numa conversa com o Claude ou em outra ferramenta).'],
+    ['novo', 'No **criador**, a fonte **Galeria**: as fotos aprovadas entram na peça com o crédito.'],
+    ['melhoria', 'Em *Studio, Configurações, Contas*, a chave do **Pexels**, ao lado da do Unsplash.'],
+    ['aviso', 'A página avulsa `/curadoria/` leva agora à curadoria no Studio.']
+  ]},
   { v:'2.23.0', data:'2026-10-30', titulo:'Os trabalhos e os arquivos em pastas', itens:[
     ['novo', '**Trabalhos**, em Projetos: projetos pequenos, citados pelo número (**TRB-5**) e com uma referência no lugar do nome. Cada um tem a ficha de trabalho (PS de origem, datas, alocação, complexidade e esforço, escopo, justificativa, entregáveis, dependências, critérios de sucesso e o cenário em quatro quadrantes), os responsáveis, um projeto se houver, e o tipo: estudo de viabilidade, início de projeto, etapa de projeto ou campanha.'],
     ['novo', 'O **quadro** do trabalho é um quadro de Atividades (T5-1, T5-2…), aberto dentro da página do trabalho. Os **documentos** são os arquivos do rol que dizem respeito a ele, e links para o que mora fora.'],

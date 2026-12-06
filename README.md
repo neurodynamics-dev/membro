@@ -94,6 +94,14 @@ e inclua os `.html` alterados no commit. `node testes/carimbo.mjs` acusa o carim
   número (`TRB-5`), com a ficha de trabalho, o quadro, os documentos, os
   responsáveis e convidados de fora; em **Pessoas e trabalhos**, a equipe de
   cada um se monta arrastando os rostos. Ver [Trabalhos](#trabalhos).
+- **Patrimônio** (`#/patrimonio`) — inventário da equipe, itens pessoais e
+  bens em comodato. Cadastro de bens da equipe exige aprovação; cada item
+  tem foto, código/etiqueta, localização, responsável, SME e origem do recurso.
+  Movimentações têm prazo e aprovações; campanhas permitem confirmar presença
+  ou sinalizar perda. Ao desligar alguém, o SOMA lista os bens sob a
+  responsabilidade dela e agrupa os e-mails de transferência. A tela de
+  Etiquetas gera lotes em dois tamanhos para impressão pelo navegador. A
+  consulta sem login mora no repositório Patrimônio.
 - **Arquivos** — o controle de documentos e registros que era a planilha
   NRO-PUB-001: código `NRO-XXX-YYY-Z`, revisão, status, template, relações
   entre arquivos, e nenhuma versão valendo antes de alguém revisar. A ata de
@@ -718,7 +726,10 @@ paisagem, thumbnail do YouTube e vídeo 16:9 e 9:16.
   sublinha), alinhamento, tamanho do título, caixa alta, a posição e o
   tamanho da logo, **a logo do LABBIO ao lado da nossa**, rodapé e contador
   do carrossel. Nos temas claros, o acento de texto escurece para ler;
-- **fotos**: enviar, do **Unsplash** (com a chave em *Configurações*, a busca
+- **fotos**: a peça nova já vem com **fotos do banco** nas lâminas que pedem
+  foto (na família da peça, sem repetir; *Do banco* troca por outra a cada
+  clique). Também: enviar, da **galeria** (o banco de imagens, com a busca por
+  tag e o crédito), do **Unsplash** (com a chave em *Configurações*, a busca
   acontece ali mesmo e o crédito entra sozinho), **da equipe** (o nome, o
   cargo e a foto da ficha, para aniversário e boas-vindas) ou por link. Cada
   uma com enquadramento, zoom e filtro (natural, preto e branco, duotone da
@@ -732,6 +743,29 @@ paisagem, thumbnail do YouTube e vídeo 16:9 e 9:16.
   `studio`. A peça inteira vai junto: a arte reabre para editar
   (`#/studio/POST-14/arte`). Uma peça que ainda não foi salva fica guardada
   no navegador, para continuar depois.
+
+### Artes prontas
+
+Para a arte feita fora do criador (Figma, Canva, um carrossel gerado por
+código), **Subir artes prontas** (2.31.0) põe as imagens no Studio **como
+estão**, sem redesenhar: PNG ou JPG, até 25 MB cada (o limite do bucket
+`studio`), na ordem do nome do arquivo (01, 02… 10), com a prévia de cada uma
+para reordenar ou tirar antes de salvar. Avisa quando os tamanhos não batem e
+quando passam das 20 imagens de um carrossel do Instagram.
+
+- No **topo do Studio**, ao lado de *Criar publicação*, o botão cria a
+  publicação: o plano e as imagens na mesma janela. Entra em produção, ou
+  direto em aprovação com *Salvar e mandar para aprovação*;
+- na **página de uma publicação**, *Subir artes prontas* (sem arte) ou
+  *Trocar as artes* troca as imagens. A arte nova é uma **versão nova**, pelo
+  mesmo caminho do criador (`studio_publicacao_salvar` com as `imagens`):
+  aprovada volta para aprovação, e as aprovações em curso eram da anterior.
+  As imagens antigas saem do bucket. A peça do criador, se havia, sai junto
+  (`peca` vazia): a arte passa a ser as imagens, e *Fazer no criador* começa
+  uma peça nova. Uma ideia que ganha arte vai para produção.
+
+Não há migração: as imagens vão para o mesmo lugar e o mesmo campo que as do
+criador.
 
 ### O planejamento
 
@@ -771,13 +805,45 @@ o que é (aniversário, na mídia…), o **formato** diz o que ela é na rede
 (imagem única, carrossel, stories, reels, documento, vídeo, só texto) e as
 **redes** dizem onde.
 
+### O banco de imagens
+
+Em `#/studio/banco` (`mod-fotos.js`, 2.24.0; o nome e a avaliação de agora,
+2.26.0): é por aqui que as fotos entram no banco de imagens da marca, a
+galeria da Marca. Uma decisão basta, sem votação:
+
+- **Para avaliar**: uma foto de cada vez, dentro de uma peça da NRO (Feed
+  4:5, Story 9:16, Banda 1:1, Site 4:5), na paleta escolhida ou na família do
+  tema (*Auto*), com o tema, as tags, o autor, a origem e o link do banco.
+  *Aprovar* põe no banco na hora, e a foto guarda a peça e a paleta em que foi
+  vista; *Rejeitar* tira a foto de vista (não há tela de rejeitadas); *Pular*
+  deixa para o fim da fila. Arrastar o cartão para a direita aprova, para a esquerda rejeita e
+  para cima pula; as setas fazem o mesmo, **Z** desfaz a última decisão e
+  **E** (ou tocar na foto) troca a peça. Os temas filtram;
+- **fotos novas, só o admin**: *Pôr por link* lê endereços do Unsplash e do
+  Pexels colados (um por linha ou todos juntos, também os em português);
+  *Buscar nos bancos* busca no Unsplash e no Pexels, com as chaves de
+  *Configurações*. As fotos vão para a avaliação, com o tema e as tags; uma
+  rejeitada posta de novo (a foto continua no banco de dados, só fora de vista)
+  volta para a avaliação;
+- **o endereço da imagem**: com a chave do banco, a página pergunta à API pela
+  imagem e a guarda no banco de imagens (`fotos.imagem`). É ela que o criador
+  usa no canvas; sem ela, a foto aparece na galeria, mas não entra numa peça.
+
+Aprova e rejeita a gestão do Studio (quem aprova as publicações, e `admin`);
+fotos novas, só `admin`. Quem só entra no Studio vê a avaliação, sem decidir.
+Os endereços antigos, `#/studio/curadoria` e `#/studio/banco/rejeitadas`, levam ao banco de imagens. O banco
+também se lê sem conta, pela função `fotos_banco_publico` (as aprovadas, só
+os campos públicos): é por ela que o Claude busca fotos para peças,
+wallpapers e banners.
+
 ### Configurações
 
 Em `#/studio/config`: os **grupos de acesso** e os **grupos aprovadores**,
 quantas aprovações bastam e o lembrete; as **contas** da equipe em cada rede,
 com o usuário (entra no rodapé das artes e na tela de encerramento) e o
 **link** (entra no rodapé dos e-mails do Full mailer; sem link, o e-mail monta
-o endereço pelo usuário quando a rede permite), e a chave do Unsplash;
+o endereço pelo usuário quando a rede permite), e as chaves do Unsplash e do
+Pexels (2.24.0);
 a **imprensa do site** — os vídeos e as matérias da seção *Quem somos* do site
 institucional e da página *A NeuroDynamics* do site do processo seletivo, que
 os dois leem na hora por `site_imprensa_publico()`; e os **recursos de
@@ -1383,6 +1449,24 @@ São mantidos em *Agenda › Configurações › Eventos predefinidos* por `admi
 verdade, cada uma com os seus convidados e respostas. Editar, reagendar ou
 excluir pergunta: **este evento** ou **este e os seguintes**.
 
+**Grupos convidados** (2.31.1). Convidar um grupo liga o grupo ao evento
+(`eventos.grupo_ids`), além de convidar as pessoas dele e dos grupos abaixo.
+O grupo aparece na lista de convidados; tirar sozinha uma pessoa que está
+nele pede para desvincular o grupo antes, e desvincular deixa as pessoas
+convidadas. Num evento que se repete, **quem entra no grupo** (pela ficha,
+por um subgrupo ou voltando a Ativo) passa a ser convidado das ocorrências
+de hoje em diante, com um convite só por série; as ocorrências que a série
+gera depois copiam a lista do último encontro e já nascem com quem está no
+grupo. Sair do grupo não tira ninguém das reuniões.
+
+**Desligamento.** Quando a ficha passa a Desligado ou Egresso, a pessoa sai
+dos convidados de todo evento que ainda não terminou, e os e-mails da agenda
+que ainda não saíram para ela são descartados, sem aviso de cancelamento. As
+reuniões que já passaram ficam como estavam. Quem está desligado também não
+entra em convite novo. Tudo isso roda no banco, pelo gatilho
+`agenda_membro_mudou` em `membros`, valha a mudança da ficha, de Grupos ou de
+Trabalhos.
+
 **Reagendar sem apagar.** Mudar data ou horário (na página ou arrastando na
 grade) mantém o evento, os convidados e as respostas, e pergunta se avisa os
 convidados por e-mail.
@@ -1436,6 +1520,11 @@ remove, quando a equipe decidir.
   `pessoal`.
 - **Projetos** (`#/projetos`) todos veem; criar é do PMO e de `admin`, e
   editar e cuidar da equipe é deles e do supervisor do projeto.
+- **Patrimônio** (`#/patrimonio`): todos os membros ativos consultam e
+  registram itens; aprovar bens da equipe, gerar etiquetas, gerir campanhas,
+  movimentações e atribuições de responsáveis é de `admin`, Pessoal e
+  NRO_COORD_OFFICE. A consulta sem login só recebe os campos públicos da RPC;
+  nenhuma tabela do inventário fica legível ou gravável diretamente pela API.
 - **Trabalhos** (`#/projetos/trabalhos`) todos veem; criar e trocar os
   responsáveis é de `admin`, do Depto. de Pessoal, da liderança e do PMO;
   editar e pôr e tirar gente é deles e dos responsáveis; pôr e tirar
@@ -1573,4 +1662,4 @@ O envio de newsletter exige três votos distintos de integrantes ativos da lider
 
 Tipos de evento com ata usam a série NRO-PUB-003 por padrão. O botão cria e salva o rascunho antes de abrir Arquivos, respeitando a permissão de criação da série. Reabrir o evento reutiliza o PN.
 
-Marca guarda só o que exige login: os modelos e templates (miniaturas do `brand.neurodynamics.dev`, documentos controlados resolvidos pelo rol e por `doc_pode_ler`), a assinatura de e-mail e o vínculo de cada modelo com uma série. Logos, wallpapers, kit de interface e prompts ficam no manual público. Configure a série de cada peça em `#/marca/config`. O importador do Studio aceita JSON ou Markdown com bloco JSON, validado contra o README gerado no próprio editor; fotos são adicionadas na interface.
+Marca guarda só o que exige login: os modelos e templates (miniaturas do `brand.neurodynamics.dev`, documentos controlados resolvidos pelo rol e por `doc_pode_ler`), a **galeria de fotos** (`#/marca/fotos`, 2.24.0: as fotos aprovadas no banco de imagens do Studio, com busca por texto, por tag e por tema, o detalhe de cada uma com autor, licença e a peça da aprovação, e *Copiar a lista*, que leva as fotos filtradas em JSON para colar numa conversa com o Claude ou em outra ferramenta), as **capas do LinkedIn** (`#/marca/linkedin`, 2.27.0: lidas do manifesto `downloads/linkedin/index.json` do manual, com filtro por idioma e estilo (cada um só aparece quando o manifesto tem mais de uma opção; desde a 2.27.1, as capas são todas em inglês), e o download de cada uma no tamanho do perfil ou da página da empresa, com o nome do arquivo certo; os arquivos não têm cópia no portal), a assinatura de e-mail e o vínculo de cada modelo com uma série. Logos, wallpapers, kit de interface e prompts ficam no manual público. Configure a série de cada peça em `#/marca/config`. O importador do Studio aceita JSON ou Markdown com bloco JSON, validado contra o README gerado no próprio editor; fotos são adicionadas na interface.
