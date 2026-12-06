@@ -141,9 +141,9 @@ conforme quem entra é menu que ninguém aprende.
 #/treinamentos/config[/geral|readme]  a gestão, quem gere, a nota, o README
                             (#/treinamentos/gestao ainda abre)
 #/treinamentos/certificado/CERT-3F9A-C21B  conferir um certificado
-#/studio[/<sub>[/<sub2>]]   leva ao Studio (2.32.0: studio.neurodynamics.dev/#/<sub>/<sub2>;
+#/studio[/<sub>[/<sub2>]]   leva ao Studio (2.37.0: studio.neurodynamics.dev/#/<sub>/<sub2>;
                             #/studio vai a #/quadro, a curadoria ao #/banco)
-#/admin/site/imprensa       a imprensa do site (os vídeos e as matérias de Quem somos, 2.32.0)
+#/admin/site/imprensa       a imprensa do site (os vídeos e as matérias de Quem somos, 2.37.0)
 #/selecao[/<aba>]           processo seletivo (candidatos, avaliacao, agenda,
                             dinamica, publicacoes, faq, config)
 #/selecao/candidatos/<id>   a ficha de um candidato

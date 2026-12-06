@@ -94,13 +94,21 @@ e inclua os `.html` alterados no commit. `node testes/carimbo.mjs` acusa o carim
   número (`TRB-5`), com a ficha de trabalho, o quadro, os documentos, os
   responsáveis e convidados de fora; em **Pessoas e trabalhos**, a equipe de
   cada um se monta arrastando os rostos. Ver [Trabalhos](#trabalhos).
+- **Patrimônio** (`#/patrimonio`) — inventário da equipe, itens pessoais e
+  bens em comodato. Cadastro de bens da equipe exige aprovação; cada item
+  tem foto, código/etiqueta, localização, responsável, SME e origem do recurso.
+  Movimentações têm prazo e aprovações; campanhas permitem confirmar presença
+  ou sinalizar perda. Ao desligar alguém, o SOMA lista os bens sob a
+  responsabilidade dela e agrupa os e-mails de transferência. A tela de
+  Etiquetas gera lotes em dois tamanhos para impressão pelo navegador. A
+  consulta sem login mora no repositório Patrimônio.
 - **Arquivos** — o controle de documentos e registros que era a planilha
   NRO-PUB-001: código `NRO-XXX-YYY-Z`, revisão, status, template, relações
   entre arquivos, e nenhuma versão valendo antes de alguém revisar. A ata de
   reunião, o relatório de execução de teste — e toda série que o PMO quiser —
   **se escrevem no próprio portal**, sem baixar o template. Ver
   [Escrever o registro no portal](#escrever-o-registro-no-portal).
-- **Studio** — a comunicação, que desde a 2.32.0 mora em
+- **Studio** — a comunicação, que desde a 2.37.0 mora em
   [studio.neurodynamics.dev](https://studio.neurodynamics.dev), com a mesma
   conta e o mesmo banco. Ver [Studio](#studio).
 - **Rodapé** — fora do início, o próximo compromisso, quem está no LABBIO
@@ -684,7 +692,7 @@ não aceita PN novo nelas (`doc_series.pn_origem`).
 
 ## Studio
 
-O espaço da comunicação saiu do SOMA na **2.32.0**: mora em
+O espaço da comunicação saiu do SOMA na **2.37.0**: mora em
 [studio.neurodynamics.dev](https://studio.neurodynamics.dev), no repositório
 `studio`, com **a mesma conta e o mesmo banco** (as tabelas `studio_*`, `fotos`
 e o bucket `studio` continuam neste projeto Supabase). O criador, o quadro, o
@@ -713,7 +721,7 @@ O que continua aqui:
   `migracoes` daqui.
 
 `mod-studio.js`, `mod-criador.js` e a pasta `studio/` ficam neste repositório
-por uma versão, como volta segura (nenhuma rota os carrega), e saem na 2.33.0.
+por uma versão, como volta segura (nenhuma rota os carrega), e saem na 2.38.0.
 
 ## Treinamentos
 
@@ -1134,10 +1142,10 @@ navegador; o membro copia o endereço e cola na janela de horários.
 | `mod-selecao.js` | O processo seletivo, por dentro: as oito abas do Comitê de Seleção (`#/selecao`, `#/selecao/<aba>`) |
 | `mod-projetos.js` | Os projetos: equipe, supervisor, Pokémon e rol (`#/projetos`, `#/projetos/<código>`) |
 | `mod-arquivos.js` | O controle de arquivos: a lista de todos os arquivos (filtra por emissor), tela do arquivo, revisões, templates, visão geral e configurações (`#/arquivos`, `#/arquivos/<código>`) |
-| `mod-studio.js` | O planejamento do Studio, até a 2.31.1. Desde a 2.32.0 mora no repositório `studio`; fica aqui por uma versão, sem rota que o carregue |
+| `mod-studio.js` | O planejamento do Studio, até a 2.31.1. Desde a 2.37.0 mora no repositório `studio`; fica aqui por uma versão, sem rota que o carregue |
 | `mod-treinamentos.js` | A formação da equipe: para você, o catálogo, o módulo com a verificação, os certificados em PDF, o editor com a importação do texto dos agentes de IA, o acompanhamento e o README de conteúdo (`#/treinamentos`, `#/treinamentos/NRO-TRE-003`) |
-| `mod-criador.js` | O criador do Studio, até a 2.31.1. Desde a 2.32.0 mora no repositório `studio`; fica aqui por uma versão, sem rota que o carregue |
-| `studio/` | As marcas que o criador desenhava; desde a 2.32.0, em `studio/public/marcas/` no repositório do Studio. Sai na 2.33.0 |
+| `mod-criador.js` | O criador do Studio, até a 2.31.1. Desde a 2.37.0 mora no repositório `studio`; fica aqui por uma versão, sem rota que o carregue |
+| `studio/` | As marcas que o criador desenhava; desde a 2.37.0, em `studio/public/marcas/` no repositório do Studio. Sai na 2.38.0 |
 | `admin.html`   | Encaminhamento — o painel virou `#/admin` |
 | `quiosque.html`, `quiosque.css`, `quiosque.js` | O quiosque do check-in do LABBIO, para a tela da entrada: entra uma vez com a conta do quiosque (sem segredo no código), widgets que giram, a chegada e a hora do dia; `?layout=b` para a composição de faixa e palco. Ver `PUBLICACAO-2.19.md` |
 | `mailer/`      | Ícones e logos recoloridas que os e-mails do Full mailer mostram por link ([detalhes](mailer/README.md)) |
@@ -1381,6 +1389,11 @@ remove, quando a equipe decidir.
   `pessoal`.
 - **Projetos** (`#/projetos`) todos veem; criar é do PMO e de `admin`, e
   editar e cuidar da equipe é deles e do supervisor do projeto.
+- **Patrimônio** (`#/patrimonio`): todos os membros ativos consultam e
+  registram itens; aprovar bens da equipe, gerar etiquetas, gerir campanhas,
+  movimentações e atribuições de responsáveis é de `admin`, Pessoal e
+  NRO_COORD_OFFICE. A consulta sem login só recebe os campos públicos da RPC;
+  nenhuma tabela do inventário fica legível ou gravável diretamente pela API.
 - **Trabalhos** (`#/projetos/trabalhos`) todos veem; criar e trocar os
   responsáveis é de `admin`, do Depto. de Pessoal, da liderança e do PMO;
   editar e pôr e tirar gente é deles e dos responsáveis; pôr e tirar

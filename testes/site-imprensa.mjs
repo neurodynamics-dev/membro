@@ -1,4 +1,4 @@
-/* 2.32.0: a imprensa do site (os vídeos e as matérias da seção Quem
+/* 2.37.0: a imprensa do site (os vídeos e as matérias da seção Quem
    somos) em Administração › Site institucional › Imprensa. Morava em
    Studio › Configurações › Imprensa até o Studio sair do SOMA; a tabela
    (site_imprensa) e a regra (site_imprensa_editor, da v23) são as

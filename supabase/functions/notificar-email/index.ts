@@ -52,6 +52,7 @@ const CHAVE_SERVICO = env("SUPABASE_SERVICE_ROLE_KEY");
    renomeação para soma.neurodynamics.dev — e é só isto, porque o
    e-mail não tem nada de congelado como o UID do iCal. */
 import { esc, moldura, esp, titulo, texto, botao, MONO } from "./marca.ts";
+import { patrimonioEmail, type EnvioPatrimonio } from "./patrimonio.ts";
 const PORTAL = env("PORTAL_URL") || "https://membro.neurodynamics.dev";
 /* As imagens continuam sendo servidas por endereço absoluto: e-mail
    já enviado não se reescreve, então o caminho tem de seguir no ar. */
@@ -1187,6 +1188,31 @@ async function enviarConfirmacoes(): Promise<Record<string, unknown>> {
   return { confirmacoes: enviados.length, confirmacoes_falhas: falhas.length, ...(erro ? { confirmacoes_detalhe: erro } : {}) };
 }
 
+/** E-mails do patrimônio: aprovações, movimentações, prazos, relatos e
+    repasse agrupado de bens. O texto mora em patrimonio.ts. */
+async function enviarPatrimonio(): Promise<Record<string, unknown>> {
+  let lote: EnvioPatrimonio[];
+  try { lote = (await rpc("patrimonio_emails_lote", { p_limite: LOTE })) as EnvioPatrimonio[]; }
+  catch (e) {
+    return /PGRST202|404|patrimonio_emails_lote/.test(String(e))
+      ? { patrimonio: "sem_migracao_2_32" }
+      : { patrimonio: "erro", patrimonio_detalhe: String(e) };
+  }
+  if (!lote?.length) return { patrimonio: 0 };
+  const enviados: number[] = [], falhas: number[] = [];
+  let erro = "";
+  for (const e of lote) {
+    const m = patrimonioEmail(e, PORTAL);
+    try {
+      const motivo = await enviarUm(e.para_email || "", e.para_nome || "", m.assunto, m.html, m.texto);
+      if (motivo) { falhas.push(e.id!); erro = motivo; } else enviados.push(e.id!);
+    } catch (x) { falhas.push(e.id!); erro = String(x); }
+  }
+  try { await rpc("patrimonio_emails_baixa", { p: { enviados, falhas, erro } }); }
+  catch (x) { return { patrimonio: enviados.length, patrimonio_falhas: falhas.length, patrimonio_detalhe: `enviou, mas não deu baixa: ${String(x)}` }; }
+  return { patrimonio: enviados.length, patrimonio_falhas: falhas.length, ...(erro ? { patrimonio_detalhe: erro } : {}) };
+}
+
 async function rpc(nome: string, corpo: unknown): Promise<unknown> {
   const r = await fetch(`${URL_BASE}/rest/v1/rpc/${nome}`, {
     method: "POST",
@@ -1536,7 +1562,7 @@ async function passada(): Promise<[Record<string, unknown>, number]> {
      tenha aviso nenhum para ninguém, e o lembrete tem hora */
   const docs = { ...push, ...(await enviarDocumentos()), ...(await enviarAgenda()), ...(await enviarProgramados()),
                  ...(await enviarPS()), ...(await enviarNewsletters()), ...(await enviarLabbio()),
-                 ...(await enviarConfirmacoes()) };
+                 ...(await enviarConfirmacoes()), ...(await enviarPatrimonio()) };
 
   let destinos: Destinatario[];
   try {

@@ -668,6 +668,14 @@ async function salvarMembro(){
   const novo = lerCampos(CAMPOS_MEMBRO);
   if (!novo.nome) return toast('O nome é obrigatório.', true);
   if (['Desligado','Egresso'].includes(novo.status) && !novo.data_desligamento) novo.data_desligamento = hojeISO();
+  if (!['Desligado','Egresso'].includes(m.status) && ['Desligado','Egresso'].includes(novo.status) && gestao.patrimonioVisto !== m.registro){
+    try{
+      const {data,error}=await sb.rpc('patrimonio_responsaveis_membro',{p_registro:m.registro});
+      if(error) throw error;
+      if(data?.status==='ok' && (data.itens?.length || data.pessoais?.length)){ modalTransferenciaPatrimonio(m,novo,data.itens||[],data.pessoais||[]); return; }
+    }catch(e){ falha(e,'Antes de concluir o desligamento, verifique os itens de patrimônio deste membro'); return; }
+  }
+  gestao.patrimonioVisto = null;
   try{
     const { error } = await sb.from('membros').update(novo).eq('registro', m.registro);
     if (error) throw error;
@@ -691,6 +699,52 @@ async function salvarMembro(){
     await carregarFicha(); renderFicha();
     toast('Dados salvos.');
   }catch(e){ falha(e, 'Erro ao salvar'); }
+}
+
+/* O desligamento começa pelo repasse dos itens da equipe e em comodato
+   (patrimônio 2.33.0). Os bens pessoais em que a pessoa é dona só
+   aparecem, para conferir: continuam dela. A RPC agrupa os avisos por
+   novo responsável: um e-mail para cada um, com todos os itens. */
+function modalTransferenciaPatrimonio(m, novo, itens, pessoais){
+  const elegiveis=state.membros.filter(x=>x.status==='Ativo'&&x.registro!==m.registro);
+  const opcoes=`<option value="">Escolha um responsável</option><option value="externo">Pessoa de fora</option>${elegiveis.map(x=>`<option value="${x.registro}">${esc(x.nome)}</option>`).join('')}`;
+  abreModal(`<h3>Patrimônio sob responsabilidade de ${esc(m.nome)}</h3>
+    ${itens.length?`<p class="small muted">Atribua cada item a outro membro ou a uma pessoa de fora. Os acessórios seguem o item principal. Cada novo responsável recebe um e-mail com todos os itens dele.</p>
+    ${itens.length>1?`<div class="fld"><label for="pat-dl-todos">Para todos os itens</label><select id="pat-dl-todos" onchange="aplicarTransferenciaTodos(this)">${opcoes}</select></div>`:''}
+    <div class="pat-desligamento">${itens.map(i=>`<div class="pat-dl-row" data-item="${esc(i.id)}"><div><b>${esc(i.codigo||'Sem etiqueta')} ${esc(i.descricao)}</b><small>${esc([i.tipo==='comodato'?'Comodato':'Bem da equipe',i.local||'Sem local',i.acessorios?`${i.acessorios} ${i.acessorios==1?'acessório':'acessórios'}`:''].filter(Boolean).join(', '))}</small></div>
+      <select aria-label="Novo responsável por ${esc(i.descricao)}" data-pat-reg onchange="preencherContatoTransferencia(this)">${opcoes}</select>
+      <input data-pat-nome placeholder="Nome de quem é de fora" aria-label="Nome do responsável de fora" disabled>
+      <input data-pat-email type="email" placeholder="E-mail" aria-label="E-mail do novo responsável">
+      <input data-pat-tel type="tel" placeholder="WhatsApp" aria-label="WhatsApp do novo responsável"></div>`).join('')}</div>`:''}
+    ${pessoais.length?`<h4 class="pat-subtitulo">Bens pessoais (${pessoais.length})</h4><p class="small muted">Continuam registrados em nome de ${esc(m.nome)}. Confira se ficam na equipe ou saem com a pessoa.</p>
+      <ul class="small">${pessoais.map(i=>`<li>${esc((i.codigo?i.codigo+' ':'')+i.descricao)}, ${esc(i.local||'sem local')}</li>`).join('')}</ul>`:''}
+    <div class="acts"><button class="btn ghost" onclick="fechaModal()">Voltar à ficha</button><button class="btn solid" onclick="confirmarTransferenciaPatrimonio(${m.registro},${itens.length})">${itens.length?'Transferir e concluir desligamento':'Concluir desligamento'}</button></div>`, true, true);
+}
+function aplicarTransferenciaTodos(sel){
+  document.querySelectorAll('.pat-dl-row [data-pat-reg]').forEach(s=>{ s.value=sel.value; preencherContatoTransferencia(s); });
+}
+function preencherContatoTransferencia(sel){
+  const row=sel.closest('[data-item]'), ext=sel.value==='externo', m=state.membros.find(x=>String(x.registro)===sel.value);
+  row.querySelector('[data-pat-nome]').disabled=!ext;row.querySelector('[data-pat-nome]').value='';
+  row.querySelector('[data-pat-email]').value=m?.email_nro||'';row.querySelector('[data-pat-tel]').value=m?.telefone||'';
+}
+async function confirmarTransferenciaPatrimonio(registro, n){
+  if(n){
+    const transferencias=[...document.querySelectorAll('.pat-dl-row')].map(row=>{
+      const select=row.querySelector('[data-pat-reg]'), externo=select.value==='externo';
+      const membro=state.membros.find(x=>String(x.registro)===select.value);
+      return {item_id:row.dataset.item,responsavel_registro:membro?.registro||null,responsavel_externo:externo?row.querySelector('[data-pat-nome]').value.trim():null,
+        email:row.querySelector('[data-pat-email]').value.trim(),telefone:row.querySelector('[data-pat-tel]').value.trim()};
+    });
+    if(transferencias.some(x=>!x.responsavel_registro&&!x.responsavel_externo))return toast('Escolha um novo responsável para cada item.',true);
+    if(transferencias.some(x=>x.responsavel_externo&&!x.email))return toast('Informe o e-mail de cada pessoa de fora.',true);
+    try{
+      const {data,error}=await sb.rpc('patrimonio_desligamento_transferir',{p_registro:registro,p_transferencias:transferencias});
+      if(error)throw error;
+      if(data?.status!=='ok')throw new Error({responsavel_invalido:'Responsável inválido.',item_alterado:'Os itens mudaram. Abra a lista de novo.'}[data?.status]||data?.status||'Não foi possível transferir os itens.');
+    }catch(e){return falha(e,'Não foi possível concluir o repasse dos itens');}
+  }
+  gestao.patrimonioVisto=registro; fechaModal(); await salvarMembro();
 }
 
 function modalMembro(){

@@ -8,7 +8,7 @@
    Dois lugares usam este módulo:
    - Administração › Site institucional (#/admin/site[/numeros|
      /producao]): a gestão escreve e publica tudo; e a imprensa da
-     seção Quem somos (#/admin/site/imprensa, 2.32.0), que morava no
+     seção Quem somos (#/admin/site/imprensa, 2.37.0), que morava no
      Studio até ele sair do SOMA;
    - a página do projeto no portal (#/projetos/<CÓDIGO>): o
      supervisor acrescenta números e produção da página dele, que
@@ -98,7 +98,7 @@ const siteSaidasDe = id => siteM.saidas.filter(s => s.site_projeto_id === id)
 /* ============================================================
    ADMINISTRAÇÃO › SITE INSTITUCIONAL
    ============================================================ */
-/* o topo do painel: os projetos do site e a imprensa (2.32.0) */
+/* o topo do painel: os projetos do site e a imprensa (2.37.0) */
 const siteAbasTopo = atual => `<nav class="abas" aria-label="Site institucional" style="margin-bottom:14px">${[...(podeGerir() ? [['projetos', 'Projetos', '#/admin/site']] : []), ['imprensa', 'Imprensa', '#/admin/site/imprensa']]
   .map(([k, l, h]) => `<a href="${h}" class="${atual === k ? 'on' : ''}"${atual === k ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 async function siteAdmin(el, aba){

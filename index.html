@@ -21,13 +21,13 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- design system (cópia gerada pelo brand: scripts/distribuir.mjs) e o CSS próprio do SOMA -->
-<link rel="stylesheet" href="ds/tokens.css?v=3d608926c5">
-<link rel="stylesheet" href="ds/neuro.css?v=3d608926c5">
-<link rel="stylesheet" href="ds/casca.css?v=3d608926c5">
-<link rel="stylesheet" href="ds/select.css?v=3d608926c5">
-<link rel="stylesheet" href="soma.css?v=3d608926c5">
-<script defer src="ds/select.js?v=3d608926c5"></script>
-<script src="ds/casca.js?v=3d608926c5"></script>
+<link rel="stylesheet" href="ds/tokens.css?v=f668d6527b">
+<link rel="stylesheet" href="ds/neuro.css?v=f668d6527b">
+<link rel="stylesheet" href="ds/casca.css?v=f668d6527b">
+<link rel="stylesheet" href="ds/select.css?v=f668d6527b">
+<link rel="stylesheet" href="soma.css?v=f668d6527b">
+<script defer src="ds/select.js?v=f668d6527b"></script>
+<script src="ds/casca.js?v=f668d6527b"></script>
 </head>
 <body>
 
@@ -266,15 +266,15 @@ const CONFIG = {
    é a 2.16.0. Acompanha a query dos módulos carregados sob demanda, para
    um deploy não deixar módulo velho em cache, e as notas de cada versão
    moram em mod-versoes.js (#/versoes). */
-const VERSAO = '2.32.0';
-/* O Studio saiu do SOMA na 2.32.0: mora em studio.neurodynamics.dev, com a
+const VERSAO = '2.37.0';
+/* O Studio saiu do SOMA na 2.37.0: mora em studio.neurodynamics.dev, com a
    mesma conta e o mesmo banco. Os endereços #/studio/... daqui levam para
    lá (irAoStudio), e o menu tem um link para ele. */
 const STUDIO_URL = 'https://studio.neurodynamics.dev/';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = '3d608926c5';
+const CARIMBO = 'f668d6527b';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
@@ -1397,6 +1397,10 @@ function acoesDaCasca(){
     ['Meus certificados', 'Os treinamentos concluídos, com o certificado em PDF', '#/treinamentos/certificados'],
     ['OKRs', 'Os objetivos da equipe e o desdobramento de cada um', '#/okrs'],
     ['Projetos', 'As equipes e o rol de arquivos de cada projeto', '#/projetos'],
+    ['Patrimônio', 'Bens da equipe, bens pessoais e itens em comodato', '#/patrimonio'],
+    ['Adicionar item ao patrimônio', 'Registrar um bem e identificar o responsável', '#/patrimonio/novo'],
+    ['Etiquetas do patrimônio', 'Gerar lotes e imprimir na Zebra', '#/patrimonio/etiquetas'],
+    ['Movimentações do patrimônio', 'Pedidos, aprovações, retornos e prorrogações', '#/patrimonio/movimentacoes'],
     ['Arquivos', 'Todos os arquivos: o rol de documentos e registros (NRO-PUB-001)', '#/arquivos'],
     ['Visão geral dos arquivos', 'O que aguarda você, os mexidos por último e os emissores', '#/arquivos/visao'],
     ['Para revisar', 'As versões de arquivo que aguardam revisão', '#/arquivos/revisoes'],
@@ -1801,11 +1805,12 @@ const ROTAS = {
      menu, a porta é o rodapé (e a versão escrita nele) */
   versoes:     { desenha:'pageVersoes', modulo:'versoes' },
   projetos:    { desenha:'pageProjetos', modulo:'projetos' },
+  patrimonio:  { desenha:'pagePatrimonio', modulo:'patrimonio' },
   arquivos:    { desenha:'pageArquivos', modulo:'arquivos' },
   /* todos veem; quem gere (gereTreinamentos) edita, publica e atribui —
      a própria tela devolve para "Para você" quem abre uma rota de gestão */
   treinamentos:{ desenha:'pageTreinamentos', modulo:'treinamentos' },
-  /* o Studio mora em studio.neurodynamics.dev desde a 2.32.0: os
+  /* o Studio mora em studio.neurodynamics.dev desde a 2.37.0: os
      endereços antigos (os avisos do banco, os e-mails já enviados, os
      links colados) levam para lá, na tela equivalente. O Studio decide
      quem entra, com as mesmas regras do banco. */
@@ -1814,7 +1819,7 @@ const ROTAS = {
   /* O Comitê de Seleção entra em Administração só pelos Relatórios e pelos E-mails —
      a galeria mostra apenas os painéis que o papel permite. */
   /* a gestão do Studio entra para a imprensa do site (Site institucional ›
-     Imprensa, 2.32.0): a galeria só mostra os painéis que o papel permite */
+     Imprensa, 2.37.0): a galeria só mostra os painéis que o papel permite */
   admin:       { desenha:'pageAdmin', modulo:'admin', permite: () => can() || podeSelecao() || podeAprovarStudio(),
                  espera: () => state.studioPronto },
   /* o catálogo vivo dos templates de tela, fora do menu (só admin) */
@@ -1974,6 +1979,15 @@ function arvoreDoMenu(){
       { sub:'trabalhos', rot:'Trabalhos', tambem:'^trb-\\d+$' },
       { sub:'alocacao', rot:'Pessoas e trabalhos' },
       ...meusTrabalhos().map(t => ({ sub:t.codigo, rot:t.referencia, pf:t.codigo }))] },
+    { r:'patrimonio', rot:'Patrimônio', ic:'etiqueta', filhos: [
+      /* o item tem endereço pelo código da etiqueta (#/patrimonio/K394TW-9) ou, sem etiqueta, pelo id */
+      { sub:'', rot:'Inventário', tambem:'^([0-9a-f-]{36}|[A-Z][0-9]{3}[A-Z]{2}-[0-9]|ND-[0-9]{6})$' },
+      { sub:'novo', rot:'Adicionar item' },
+      { sub:'movimentacoes', rot:'Movimentações' },
+      { sub:'inventario', rot:'Campanhas de inventário' },
+      { sub:'aprovacoes', rot:'Aprovações' },
+      { sub:'alertas', rot:'Relatos da consulta' },
+      { sub:'etiquetas', rot:'Impressão de IDs' }] },
     /* a primeira tela é o rol inteiro; cada emissor é o mesmo rol, já
        filtrado, e a tela de um arquivo (#/arquivos/NRO-PES-007) acende o
        emissor dele. Revisar, templates, visão geral e configurações vêm
@@ -1990,7 +2004,7 @@ function arvoreDoMenu(){
       { sub:'templates', rot:'Templates' },
       { sub:'visao', rot:'Visão geral' },
       ...(docGestor() ? [{ sub:'config', rot:'Configurações' }] : [])] },
-    /* o Studio (2.32.0): mora em studio.neurodynamics.dev, com a mesma conta */
+    /* o Studio (2.37.0): mora em studio.neurodynamics.dev, com a mesma conta */
     ...(podeStudio() ? [{ r:'studio', rot:'Studio', ic:'studio', fora: STUDIO_URL }] : []),
     /* os treinamentos: o que os seus grupos pedem é a primeira tela, e a
        página de um treinamento (#/treinamentos/NRO-TRE-003) acende ela */
@@ -2224,7 +2238,7 @@ function linkDaConta(k, cfg = state.studioCfg){
   if (LINK_REDE[k] && /^@?[\w.]+$/.test(u)) return LINK_REDE[k] + u.replace(/^@/, '');
   return '';
 }
-/* #/studio/<sub>/<sub2> → a mesma tela no Studio (2.32.0). O quadro era
+/* #/studio/<sub>/<sub2> → a mesma tela no Studio (2.37.0). O quadro era
    #/studio; lá é #/quadro (o início do Studio é o painel). A imprensa do
    site ficou aqui, em Administração › Site institucional. */
 function rotaNoStudio(sub, sub2){
@@ -2448,7 +2462,7 @@ function logoProjeto(semente, px, rotulo){
 function desenharMenu(){
   const nav = $('#lt-nav'); if (!nav || !state.perfil) return;
   nav.innerHTML = arvoreDoMenu().map(sec => {
-    /* um espaço que mora em outro endereço (o Studio, 2.32.0): só o link */
+    /* um espaço que mora em outro endereço (o Studio, 2.37.0): só o link */
     if (sec.fora) return `<div class="lt-sec" data-r="${sec.r}" data-fora="1">
         <div class="lt-linha"><a class="lt-item" href="${esc(sec.fora)}" target="_blank" rel="noopener">${ic(sec.ic)}<span class="lt-rot">${esc(sec.rot)}</span>${ic('externo', 'lt-fora')}</a></div>
         <div class="lt-sub lt-dica"><div class="lt-voo"><a class="lt-voo-tit" href="${esc(sec.fora)}" target="_blank" rel="noopener" tabindex="-1">${esc(sec.rot)}</a></div></div>

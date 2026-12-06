@@ -1,5 +1,5 @@
 /* 2.24.0 a 2.26.0: o banco de imagens, no que ficou no SOMA. Desde a
-   2.32.0 a avaliação e o criador moram no Studio (studio.neurodynamics.dev,
+   2.37.0 a avaliação e o criador moram no Studio (studio.neurodynamics.dev,
    e o teste deles foi junto: studio/testes/soma/fotos.mjs). Aqui: a
    galeria na Marca (busca por texto e por tag, o detalhe, editar, tirar,
    copiar a lista), o menu, e os endereços antigos (#/studio/banco,
