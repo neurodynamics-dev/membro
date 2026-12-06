@@ -21,13 +21,13 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- design system (cópia gerada pelo brand: scripts/distribuir.mjs) e o CSS próprio do SOMA -->
-<link rel="stylesheet" href="ds/tokens.css?v=672a35a36a">
-<link rel="stylesheet" href="ds/neuro.css?v=672a35a36a">
-<link rel="stylesheet" href="ds/casca.css?v=672a35a36a">
-<link rel="stylesheet" href="ds/select.css?v=672a35a36a">
-<link rel="stylesheet" href="soma.css?v=672a35a36a">
-<script defer src="ds/select.js?v=672a35a36a"></script>
-<script src="ds/casca.js?v=672a35a36a"></script>
+<link rel="stylesheet" href="ds/tokens.css?v=adfa8c6853">
+<link rel="stylesheet" href="ds/neuro.css?v=adfa8c6853">
+<link rel="stylesheet" href="ds/casca.css?v=adfa8c6853">
+<link rel="stylesheet" href="ds/select.css?v=adfa8c6853">
+<link rel="stylesheet" href="soma.css?v=adfa8c6853">
+<script defer src="ds/select.js?v=adfa8c6853"></script>
+<script src="ds/casca.js?v=adfa8c6853"></script>
 </head>
 <body>
 
@@ -266,11 +266,11 @@ const CONFIG = {
    é a 2.16.0. Acompanha a query dos módulos carregados sob demanda, para
    um deploy não deixar módulo velho em cache, e as notas de cada versão
    moram em mod-versoes.js (#/versoes). */
-const VERSAO = '2.33.0';
+const VERSAO = '2.34.0';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = '672a35a36a';
+const CARIMBO = 'adfa8c6853';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
@@ -1981,7 +1981,7 @@ function arvoreDoMenu(){
       { sub:'inventario', rot:'Campanhas de inventário' },
       { sub:'aprovacoes', rot:'Aprovações' },
       { sub:'alertas', rot:'Relatos da consulta' },
-      { sub:'etiquetas', rot:'Etiquetas' }] },
+      { sub:'etiquetas', rot:'Impressão de IDs' }] },
     /* a primeira tela é o rol inteiro; cada emissor é o mesmo rol, já
        filtrado, e a tela de um arquivo (#/arquivos/NRO-PES-007) acende o
        emissor dele. Revisar, templates, visão geral e configurações vêm

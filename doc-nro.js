@@ -1312,77 +1312,94 @@
      aprovações e os campos de assinatura. `m` é o que
      patrimonio_movimentacao_manifesto() devolve em `mov`; `op.url` leva
      o QR à movimentação no SOMA. */
+  /* O MANIFESTO DE MOVIMENTAÇÃO. Só existe depois da aprovação: m é a
+     fotografia emitida em doc_emitidos (m = emissão.dados) e
+     op.autenticacao, a emissão (código verificador, controle, documento).
+     Não tem campo de assinatura: as aprovações, a saída e o retorno ficam
+     registrados no SOMA, e o auth mostra a situação de agora. A
+     declaração de propriedade vem em destaque, para a portaria. */
+  const PROPRIEDADE_ND = 'Os bens relacionados neste manifesto pertencem exclusivamente à NeuroDynamics PD&I. '
+    + 'Não pertencem à UFMG nem a nenhuma outra instituição.';
+  function propriedadeManifesto(itens){
+    const com = (itens || []).filter(i => i.tipo_bem === 'comodato');
+    if (!com.length) return PROPRIEDADE_ND;
+    const orgs = [...new Set(com.map(i => i.organizacao).filter(Boolean))];
+    const deles = `${com.length === (itens || []).length ? 'Os bens relacionados neste manifesto' : 'Os bens marcados como comodato'} pertencem a `
+      + `${orgs.join(', ') || 'outra organização'}, com o número patrimonial indicado, e estão sob guarda da NeuroDynamics PD&I, `
+      + 'que responde por eles e autoriza esta movimentação.';
+    return com.length === (itens || []).length ? deles
+      : `${deles} Os demais pertencem exclusivamente à NeuroDynamics PD&I e não pertencem à UFMG nem a nenhuma outra instituição.`;
+  }
   function manifestoMovimentacao(m, op = {}){
-    const ESTADO = { pendente:'Aguardando aprovação', aprovada:'Aprovada', recusada:'Recusada', concluida:'Concluída (itens devolvidos)',
-                     expirada:'Prazo encerrado', cancelada:'Cancelada' };
+    const a = op.autenticacao || {}, sit = op.situacao || {};
     const TIPO = { equipe:'Equipe', pessoal:'Pessoal', comodato:'Comodato' };
     const dia = v => v ? dataCurta(String(v).slice(0, 10)) : '';
     const hora = v => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? '' :
       `${dataCurta(d.toLocaleDateString('sv-SE', { timeZone:'America/Sao_Paulo' }))}, ${d.toLocaleTimeString('pt-BR', { timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit' })}`; };
-    const num = m.numero ? `nº ${m.numero}` : '';
-    const doc = novo(), w = escritor(doc, { departamento:'Patrimônio', titulo:'Manifesto de movimentação', codigo: m.numero ? `MOV-${m.numero}` : '', rev:'' });
-    /* o título à esquerda, o QR da movimentação à direita */
-    const ladoQr = 24, topo = w.y;
-    if (op.url){ qr(doc, op.url, w.x1 - ladoQr, topo + 1, ladoQr); }
-    w.titulo(`Movimentação ${num}`.trim(), { antes:1 });
-    w.paragrafo(`Situação: **${ESTADO[m.estado] || m.estado || ''}**. ${(m.itens || []).length === 1 ? '1 item' : `${(m.itens || []).length} itens`}, `
-      + `de ${m.origem || 'local não informado'} para ${m.destino || ''}, com retorno até ${dia(m.prazo)}.`
-      + (m.estado === 'aprovada' || m.estado === 'concluida' ? '' : ' **Este manifesto não autoriza a saída dos itens**'
-        + (m.estado === 'pendente' ? ': o pedido ainda não tem as duas aprovações.' : '.')), { largura: w.larg - ladoQr - 6 });
-    if (op.url){ cor(doc, CINZA); fonte(doc, 'normal', 6.5); escreve(doc, 'Movimentação no SOMA', w.x1 - ladoQr / 2, topo + ladoQr + 4, { align:'center' }); }
-    w.y = Math.max(w.y, topo + ladoQr + 6);
+    const itens = m.itens || [];
+    const doc = novo();
+    const cab = { departamento:a.emissor || 'Diretoria', titulo:'Manifesto de movimentação de patrimônio', codigo:a.documento || (m.numero ? `MOV-${m.numero}` : ''), rev:a.revisao || '' };
+    const w = escritor(doc, cab, { rodape:40 });
+    doc.setProperties({ title:`${cab.codigo} Manifesto de movimentação ${m.numero || ''}`, subject:a.codigo ? `Código verificador ${a.codigo}` : '',
+      author:'NeuroDynamics PD&I', creator:'SOMA, NeuroDynamics' });
+    w.titulo(`Movimentação nº ${m.numero || ''}`.trim(), { antes:1 });
+    w.paragrafo(`Autoriza a saída de ${itens.length === 1 ? '1 item' : `${itens.length} itens`} de **${m.origem || 'local não informado'}** para `
+      + `**${m.destino || ''}**, com retorno até **${dia(m.prazo)}**${m.extensao_aprovada_em ? ' (prazo prorrogado)' : ''}.`);
+    /* a propriedade, em destaque */
+    const txt = propriedadeManifesto(itens), pad = 3.2, lh = 5.1;
+    fonte(doc, 'bold', 10.5);
+    const ls = quebra(limpa(txt), w.larg - pad * 2 - 3);
+    const h = ls.length * lh + pad * 2;
+    w.garante(h + 4);
+    doc.setDrawColor(TINTA[0], TINTA[1], TINTA[2]); doc.setLineWidth(.6); doc.rect(w.x0, w.y, w.larg, h);
+    doc.setLineWidth(1.6); doc.line(w.x0 + .8, w.y + .8, w.x0 + .8, w.y + h - .8);
+    cor(doc, TINTA); fonte(doc, 'bold', 10.5);
+    ls.forEach((l, k) => escreve(doc, l, w.x0 + pad + 3, w.y + pad + lh * (k + .78)));
+    w.y += h + 5;
     w.ficha([
       [{ rotulo:'Origem', valor:m.origem || 'Não informada' }, { rotulo:'Destino', valor:m.destino }],
       [{ rotulo:'Pedido por', valor:[m.solicitante, hora(m.criada_em)].filter(Boolean).join(', ') }, { rotulo:'Retorno até', valor:dia(m.prazo) + (m.extensao_aprovada_em ? ' (prorrogado)' : '') }],
-      [{ rotulo:'Responsável pela movimentação', valor:[m.responsavel_mov, m.responsavel_mov_contato].filter(Boolean).join('\n') }, { rotulo:'Responsável pelo item', valor:m.responsavel_item || 'Sem responsável definido' }],
+      [{ rotulo:'Responsável pela movimentação', valor:m.responsavel_mov || '—' }, { rotulo:'Responsável pelo item', valor:m.responsavel_item || 'Sem responsável definido' }],
       [{ rotulo:'Motivo', valor:m.motivo || '—' }]
     ]);
     w.subtitulo('Itens', { tamanho:12 });
-    w.tabela([{ rotulo:'Nº', largura:.35, alinhar:'center' }, { rotulo:'Etiqueta', largura:1.05, negrito:true }, { rotulo:'Descrição', largura:2.6 },
-              { rotulo:'Tipo', largura:.9 }, { rotulo:'Saída', largura:.6, alinhar:'center' }, { rotulo:'Retorno', largura:.7, alinhar:'center' }],
-      (m.itens || []).map((i, k) => [String(k + 1), i.codigo || 'sem etiqueta',
+    w.tabela([{ rotulo:'Nº', largura:.32, alinhar:'center' }, { rotulo:'Registro', largura:.85, negrito:true }, { rotulo:'IDs', largura:1.25 },
+              { rotulo:'Descrição', largura:2.1 }, { rotulo:'Propriedade', largura:1.25 }],
+      itens.map((i, k) => [String(k + 1), i.registro || '', i.codigo || 'sem ID',
         `${i.acessorio ? 'Acessório: ' : ''}${i.descricao || ''}${i.danos ? `\nDanos já registrados: ${i.danos === 'sim' ? 'sim' : i.danos}` : ''}`,
-        TIPO[i.tipo_bem] || '', '[   ]', '[   ]']), { alturaMin:7 });
+        i.tipo_bem === 'comodato' ? `${i.organizacao || 'Outra organização'}${i.numero_patrimonio ? `, nº ${i.numero_patrimonio}` : ''}, sob guarda da NeuroDynamics`
+          : 'NeuroDynamics PD&I']), { alturaMin:7 });
     w.subtitulo('Aprovações', { tamanho:12 });
     w.tabela([{ rotulo:'Etapa', largura:1.4 }, { rotulo:'Aprovado por', largura:1.6 }, { rotulo:'Em', largura:1.1 }], [
-      ['Responsável pelo item', m.aprovada_responsavel_em ? (m.aprovada_responsavel_por || 'Dispensada (pedido do próprio responsável ou item sem responsável)') : 'Aguardando', hora(m.aprovada_responsavel_em)],
-      ['Coordenação (NRO_COORD_OFFICE)', m.aprovada_coordenacao_em ? (m.aprovada_coordenacao_por || '') : 'Aguardando', hora(m.aprovada_coordenacao_em)],
-      ...(m.extensao_aprovada_em ? [['Prorrogação do prazo', `Até ${dia(m.prazo)}`, hora(m.extensao_aprovada_em)]] : []),
-      ...(m.retornada_em ? [['Retorno registrado', m.retornada_por || '', hora(m.retornada_em)]] : [])
+      ['Responsável pelo item', m.aprovada_responsavel_por || 'Dispensada (pedido do próprio responsável ou item sem responsável)', hora(m.aprovada_responsavel_em)],
+      ['Coordenação (NRO_COORD_OFFICE)', m.aprovada_coordenacao_por || '', hora(m.aprovada_coordenacao_em)],
+      ...(m.extensao_aprovada_em ? [['Prorrogação do prazo', `Até ${dia(m.prazo)}`, hora(m.extensao_aprovada_em)]] : [])
     ]);
-    w.nota('Na saída e no retorno, confira cada item pela etiqueta e marque a coluna; anote qualquer dano novo. Este manifesto acompanha os itens durante a movimentação. Cada código de etiqueta pode ser consultado em patrimonio.neurodynamics.dev. '
-      + ((m.itens || []).some(i => i.tipo_bem === 'comodato') ? 'Há objeto de outra organização sob guarda da NeuroDynamics no conjunto. ' : '')
-      + 'Os bens listados não são patrimônio da UFMG.');
-    /* as assinaturas: saída e retorno lado a lado, cada um com quem entrega e quem recebe;
-       só no manifesto que autoriza a saída */
-    if (m.estado === 'aprovada' || m.estado === 'concluida'){
-    w.garante(49);
-    w.subtitulo('Saída e retorno', { tamanho:12 });
-    const larg = (w.larg - 6) / 2, alto = 18;
-    [[['Saída: entregue por', 'Saída: recebido por (responsável pela movimentação)'], 0],
-     [['Retorno: devolvido por', 'Retorno: conferido por (no local de origem)'], 1]].forEach(([rots, lin]) => rots.forEach((rot, col) => {
-      const x = w.x0 + col * (larg + 6), y0 = w.y + lin * (alto + 2.5);
-      doc.setDrawColor(LINHA[0], LINHA[1], LINHA[2]); doc.setLineWidth(.25); doc.rect(x, y0, larg, alto);
-      cor(doc, TINTA); fonte(doc, 'bold', 7.2); escreve(doc, limpa(rot.toUpperCase()), x + 2, y0 + 4.2);
-      cor(doc, CINZA); fonte(doc, 'normal', 7.5);
-      [['Nome', 8.8], ['Assinatura', 13], ['Data e hora', 16.8]].forEach(([r, dy]) => {
-        escreve(doc, r, x + 2, y0 + dy); doc.line(x + 19, y0 + dy + .6, x + larg - 3, y0 + dy + .6);
-      });
-    }));
-    w.y += 2 * alto + 2.5 + 4;
+    const regs = op.registros || [];
+    if (regs.length){
+      w.subtitulo('Registros no SOMA', { tamanho:12 });
+      w.tabela([{ rotulo:'Em', largura:1 }, { rotulo:'Registro', largura:3 }, { rotulo:'Por', largura:1.2 }],
+        regs.map(r => [hora(r.em), r.texto || '', r.membro || 'SOMA']));
     }
-    rodape(doc, { texto:'Manifesto de movimentação' });
+    w.nota(`Este manifesto dispensa assinatura: as aprovações, a saída e o retorno ficam registrados no SOMA. `
+      + `${sit.saida_em ? `Saída registrada em ${hora(sit.saida_em)}. ` : 'A saída é registrada no SOMA por quem leva os itens. '}`
+      + `${sit.retornada_em ? `Retorno registrado em ${hora(sit.retornada_em)}: este manifesto não autoriza nova saída. ` : ''}`
+      + `A autenticidade e a situação atual da movimentação podem ser conferidas pelo QR Code abaixo; cada ID, em patrimonio.neurodynamics.dev.`);
+    if (a.codigo) rodapeAutenticado(doc, a);
+    else rodape(doc, { texto:'Manifesto de movimentação' });
     doc.__nome = `Manifesto de movimentação ${m.numero || ''} ${m.descricao || ''}.pdf`.replace(/\s+/g, ' ');
     return doc;
   }
 
   function fichaPatrimonio(i, op = {}){
     const TIPO = { equipe:'Bem da equipe', pessoal:'Bem pessoal', comodato:'Bem em comodato' };
-    const COR = { equipe:'azul', pessoal:'amarela', comodato:'vermelha' };
-    const ESTADO = { ativo:'Ativo', pendente:'Aguardando aprovação', perdido:'Perdido', baixado:'Baixado', recusado:'Recusado' };
-    const doc = novo(), w = escritor(doc, { departamento:'Patrimônio', titulo:'Ficha do bem', codigo:i.codigo || '', rev:'' });
+    const COR = { equipe:'azul', pessoal:'amarelo', comodato:'vermelho' };
+    const ESTADO = { ativo:'Ativo', pendente:'Aguardando aprovação', manutencao:'Inativo, aguardando manutenção', perdido:'Perdido', baixado:'Desfeito', recusado:'Recusado' };
+    const ids = (i.ids || []).length ? i.ids : (i.codigo ? [{ codigo:i.codigo }] : []);
+    const doc = novo(), w = escritor(doc, { departamento:'Patrimônio', titulo:'Ficha do bem', codigo:i.registro || i.codigo || '', rev:'' });
     w.titulo(i.descricao || 'Item', { antes:1 });
-    w.paragrafo(`${TIPO[i.tipo] || ''}${i.codigo ? `, etiqueta ${COR[i.tipo]} ${i.codigo}` : ', sem etiqueta'}. Situação: ${ESTADO[i.estado] || i.estado || ''}.`);
+    w.paragrafo(`${TIPO[i.tipo] || ''}${i.registro ? `, registro ${i.registro}` : ''}${ids.length ? `, ${ids.length === 1 ? 'ID' : 'IDs'} ${COR[i.tipo]}${ids.length === 1 ? '' : 's'} `
+      + ids.map(x => x.codigo + (x.parte ? ` (${x.parte})` : '')).join(', ') : ', sem ID'}. Situação: ${ESTADO[i.estado] || i.estado || ''}.`);
     /* a foto à esquerda e o QR da consulta à direita */
     const topo = w.y + 1, ladoQr = 32;
     let alto = 0;
@@ -1402,7 +1419,7 @@
     }
     w.y += alto + (alto ? 5 : 0);
     const pares = [
-      ['Localização', i.movimentacao && i.movimentacao.estado === 'aprovada'
+      ['Localização', i.movimentacao && (i.movimentacao.saida_em || i.movimentacao.local)
         ? `${i.movimentacao.local_destino || i.movimentacao.local} (em movimentação até ${dataCurta(String(i.movimentacao.prazo_ate || i.movimentacao.prazo).slice(0, 10))})` : i.local],
       [i.tipo === 'pessoal' ? 'Proprietário' : 'Responsável', i.responsavel || 'Sem responsável definido'],
       ['Contato', [i.email, i.telefone ? `WhatsApp ${i.telefone}` : ''].filter(Boolean).join(', ')],
@@ -1420,15 +1437,16 @@
     ].filter(Boolean).map(([k, v]) => [k, v == null || v === '' ? '—' : String(v)]);
     w.chaveValor(pares);
     w.nota(i.tipo === 'comodato'
-      ? 'Objeto de outra organização sob guarda da NeuroDynamics. Não é bem patrimonial da UFMG.'
-      : 'Objeto fora do patrimônio da UFMG. Registro mantido pela NeuroDynamics no SOMA.');
+      ? `Objeto de ${i.organizacao_proprietaria || i.organizacao || 'outra organização'}, sob guarda da NeuroDynamics PD&I. Registro mantido pela NeuroDynamics no SOMA.`
+      : i.tipo === 'pessoal' ? 'Bem pessoal guardado na NeuroDynamics PD&I. Não pertence à UFMG nem à NeuroDynamics. Registro mantido pela NeuroDynamics no SOMA.'
+      : `${PROPRIEDADE_ND} Registro mantido pela NeuroDynamics no SOMA.`);
     rodape(doc, { texto:'Ficha do bem' });
-    doc.__nome = `Patrimônio ${i.codigo || ''} ${i.descricao || ''}.pdf`.replace(/\s+/g, ' ');
+    doc.__nome = `Patrimônio ${i.registro || i.codigo || ''} ${i.descricao || ''}.pdf`.replace(/\s+/g, ' ');
     return doc;
   }
 
   window.DocNRO = {
-    reporteUnificado, fichaPatrimonio, manifestoMovimentacao, versao: '1', URL_VALIDACAO, precisa, novo, escritor, cabecalho, rodape, rodapeAutenticado, qr,
+    reporteUnificado, fichaPatrimonio, manifestoMovimentacao, propriedadeManifesto, versao: '1', URL_VALIDACAO, precisa, novo, escritor, cabecalho, rodape, rodapeAutenticado, qr,
     declaracaoVinculo, declaracaoParticipacao, registro, registroContas, folhaCheckin, folhaAprovacaoAacc, textoAproveitamento, AACC,
     enquadramentoAacc: enquadramento, professora,
     baixar, blob, abrir,
