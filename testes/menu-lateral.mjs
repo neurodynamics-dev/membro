@@ -78,10 +78,12 @@ console.log('\nAberto (admin, 1440px)');
     icone: s.querySelector('.lt-item svg.ic')?.innerHTML.length || 0 })));
   /* o Studio (v23) é o décimo espaço: aparece para admin e para quem
      está nos grupos dele (Studio › Configurações). Os Treinamentos (v24)
-     tomaram o lugar de Meus pedidos, que virou subitem de Serviços */
+     tomaram o lugar de Meus pedidos, que virou subitem de Serviços; o
+     Patrimônio (2.32.0) vem depois de Projetos; o Studio, desde a 2.37.0,
+     é um link para studio.neurodynamics.dev */
   confere('os espaços, na ordem (admin vê também Studio, Seleção e Administração)',
     arvore.map(s => s.rot).join('|') ===
-      'Agenda|Atividades|Equipe|OKRs|Projetos|Arquivos|Studio|Treinamentos|Biblioteca|Serviços|Seleção|Administração',
+      'Agenda|Atividades|Equipe|OKRs|Projetos|Patrimônio|Arquivos|Studio|Treinamentos|Biblioteca|Serviços|Seleção|Administração',
     arvore.map(s => s.rot));
   confere('todo espaço tem ícone', arvore.every(s => s.icone > 20), arvore);
   confere('Seleção e Administração vêm depois do divisor "Gestão"',

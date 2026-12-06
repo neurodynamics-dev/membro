@@ -33,6 +33,12 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.37.0', data:'2026-12-06', titulo:'O Studio sai do SOMA', itens:[
+    ['novo', 'O **Studio** agora tem endereço próprio, [studio.neurodynamics.dev](https://studio.neurodynamics.dev), com a **mesma conta** e o **mesmo banco**: as publicações, as artes, as aprovações e o banco de imagens são os de sempre. No menu, o Studio virou um link para lá.'],
+    ['melhoria', 'Os endereços antigos (`#/studio/POST-14`, `#/studio/criar`, os dos avisos do sino e dos e-mails já enviados) levam à mesma tela no Studio novo.'],
+    ['melhoria', 'A **imprensa do site** (os vídeos e as matérias da seção Quem somos) saiu das configurações do Studio e mora em Administração › Site institucional › **Imprensa**. Quem gere o Studio continua editando: a Administração abre para ela só esse painel.'],
+    ['melhoria', 'A Agenda, o Início e a busca continuam mostrando as publicações do Studio, e o POST-N citado num texto leva até ela.'],
+    ['aviso', 'A galeria de fotos continua aqui, em Marca › Galeria de fotos, só com as fotos. A avaliação das fotos novas é no Studio, e os vídeos, os ícones, os áudios e as fotos da equipe que não foram para fora ficam no banco de imagens do Studio.']] },
   { v:'2.34.0', data:'2026-12-06', titulo:'Patrimônio: IDs, histórico do bem, manifesto autenticado e campanhas de inventário', itens:[
     ['melhoria', 'A etiqueta passa a se chamar **ID**, e o bem ganha um **registro** próprio (`PAT-0042`), que não muda quando o ID é trocado. O endereço do bem no SOMA é o registro (`#/patrimonio/PAT-0042`); o ID continua abrindo o bem.'],
     ['novo', 'Um bem pode ter **vários IDs**, um em cada peça de um bem de várias peças (gabinete, monitor, fonte), com o nome da parte. Cada ID se troca ou se retira sozinho, com motivo, e o ID retirado ou trocado continua informando, na consulta pública, o que aconteceu.'],

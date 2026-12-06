@@ -141,13 +141,9 @@ conforme quem entra é menu que ninguém aprende.
 #/treinamentos/config[/geral|readme]  a gestão, quem gere, a nota, o README
                             (#/treinamentos/gestao ainda abre)
 #/treinamentos/certificado/CERT-3F9A-C21B  conferir um certificado
-#/studio                    o quadro das publicações
-#/studio/calendario|ideias|modelos
-#/studio/criar[/<modelo>]   o criador (ex.: #/studio/criar/aniversario)
-#/studio/banco[/rejeitadas]   o banco de imagens: avaliar uma foto de cada vez (2.26.0)
-#/studio/POST-14            uma publicação (e Subir artes prontas, 2.31.0)
-#/studio/POST-14/arte       a arte dela, no criador
-#/studio/config[/<aba>]     acesso, contas, imprensa, recursos
+#/studio[/<sub>[/<sub2>]]   leva ao Studio (2.37.0: studio.neurodynamics.dev/#/<sub>/<sub2>;
+                            #/studio vai a #/quadro, a curadoria ao #/banco)
+#/admin/site/imprensa       a imprensa do site (os vídeos e as matérias de Quem somos, 2.37.0)
 #/selecao[/<aba>]           processo seletivo (candidatos, avaliacao, agenda,
                             dinamica, publicacoes, faq, config)
 #/selecao/candidatos/<id>   a ficha de um candidato

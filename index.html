@@ -21,13 +21,13 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- design system (cópia gerada pelo brand: scripts/distribuir.mjs) e o CSS próprio do SOMA -->
-<link rel="stylesheet" href="ds/tokens.css?v=adfa8c6853">
-<link rel="stylesheet" href="ds/neuro.css?v=adfa8c6853">
-<link rel="stylesheet" href="ds/casca.css?v=adfa8c6853">
-<link rel="stylesheet" href="ds/select.css?v=adfa8c6853">
-<link rel="stylesheet" href="soma.css?v=adfa8c6853">
-<script defer src="ds/select.js?v=adfa8c6853"></script>
-<script src="ds/casca.js?v=adfa8c6853"></script>
+<link rel="stylesheet" href="ds/tokens.css?v=374673ecd5">
+<link rel="stylesheet" href="ds/neuro.css?v=374673ecd5">
+<link rel="stylesheet" href="ds/casca.css?v=374673ecd5">
+<link rel="stylesheet" href="ds/select.css?v=374673ecd5">
+<link rel="stylesheet" href="soma.css?v=374673ecd5">
+<script defer src="ds/select.js?v=374673ecd5"></script>
+<script src="ds/casca.js?v=374673ecd5"></script>
 </head>
 <body>
 
@@ -266,11 +266,15 @@ const CONFIG = {
    é a 2.16.0. Acompanha a query dos módulos carregados sob demanda, para
    um deploy não deixar módulo velho em cache, e as notas de cada versão
    moram em mod-versoes.js (#/versoes). */
-const VERSAO = '2.34.0';
+const VERSAO = '2.37.0';
+/* O Studio saiu do SOMA na 2.37.0: mora em studio.neurodynamics.dev, com a
+   mesma conta e o mesmo banco. Os endereços #/studio/... daqui levam para
+   lá (irAoStudio), e o menu tem um link para ele. */
+const STUDIO_URL = 'https://studio.neurodynamics.dev/';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = 'adfa8c6853';
+const CARIMBO = '374673ecd5';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
@@ -1234,7 +1238,7 @@ const PAINEIS = [
   ['relatorios',   'Relatórios',          'Registro', 'Portaria, assinatura, e-mails, autorizados e quadro completo',
                                                        () => can() || podeSelecao()],
   ['auditoria',    'Auditoria',           'Registro', 'Quem mudou o quê, quando', can],
-  ['site',         'Site institucional',  'Conteúdo', 'Os projetos que aparecem em neurodynamics.dev', podeGerir]
+  ['site',         'Site institucional',  'Conteúdo', 'Os projetos e a imprensa que aparecem em neurodynamics.dev', () => podeGerir() || podeAprovarStudio()]
 ];
 const painelPermitido = (p) => !p[4] || p[4]();
 const GRUPOS_PAINEL = ['Portal','Pessoas','Registro','Conteúdo'];
@@ -1417,12 +1421,12 @@ function acoesDaCasca(){
     ['Configurações dos treinamentos', 'Rascunhos, publicados, atribuição e acompanhamento', '#/treinamentos/config'],
     ['README dos treinamentos', 'O guia de conteúdo que vai junto do pedido aos agentes de IA', '#/treinamentos/config/readme']);
   if (podeStudio()) a.push(
-    ['Studio', 'O quadro das publicações: ideias, produção, aprovação', '#/studio'],
+    ['Studio', 'Em studio.neurodynamics.dev: o quadro das publicações, ideias, produção, aprovação', '#/studio'],
     ['Criar publicação', 'Post, carrossel, stories, thumbnail, barra de nome…', '#/studio/criar'],
     ['Calendário de publicações', 'O que sai em cada dia, em cada rede', '#/studio/calendario'],
     ['Nova ideia de publicação', 'Guardar uma ideia, nem que seja uma frase', '#/studio/ideias'],
     ['Modelos de publicação', 'Na mídia, aniversário, projeto, parabéns, encerramento de vídeo…', '#/studio/modelos'],
-    ['Imprensa do site', 'Os vídeos e as matérias da seção Quem somos', '#/studio/config/imprensa'],
+    ['Imprensa do site', 'Os vídeos e as matérias da seção Quem somos', '#/admin/site/imprensa'],
     ['Recursos de imagem', 'Pastas, álbuns e repositórios com fotos da equipe', '#/studio/config/recursos']);
   if (podeSelecao()) a.push(
     ['Processo seletivo', 'Funil, pendências e próximos horários', '#/selecao'],
@@ -1806,16 +1810,18 @@ const ROTAS = {
   /* todos veem; quem gere (gereTreinamentos) edita, publica e atribui —
      a própria tela devolve para "Para você" quem abre uma rota de gestão */
   treinamentos:{ desenha:'pageTreinamentos', modulo:'treinamentos' },
-  /* quem entra no Studio sai dos grupos escolhidos nas configurações
-     dele — e isso só se sabe depois que os grupos e a configuração
-     chegam. "espera" segura a decisão até lá, em vez de mandar para o
-     início quem abriu um link #/studio/POST-14 direto. */
-  studio:      { desenha:'pageStudio', modulo:'studio', permite: () => podeStudio(),
-                 espera: () => state.studioPronto },
+  /* o Studio mora em studio.neurodynamics.dev desde a 2.37.0: os
+     endereços antigos (os avisos do banco, os e-mails já enviados, os
+     links colados) levam para lá, na tela equivalente. O Studio decide
+     quem entra, com as mesmas regras do banco. */
+  studio:      { desenha:'irAoStudio' },
   selecao:     { desenha:'pageSelecao', modulo:'selecao', permite: () => podeSelecao() },
   /* O Comitê de Seleção entra em Administração só pelos Relatórios e pelos E-mails —
      a galeria mostra apenas os painéis que o papel permite. */
-  admin:       { desenha:'pageAdmin', modulo:'admin', permite: () => can() || podeSelecao() },
+  /* a gestão do Studio entra para a imprensa do site (Site institucional ›
+     Imprensa, 2.37.0): a galeria só mostra os painéis que o papel permite */
+  admin:       { desenha:'pageAdmin', modulo:'admin', permite: () => can() || podeSelecao() || podeAprovarStudio(),
+                 espera: () => state.studioPronto },
   /* o catálogo vivo dos templates de tela, fora do menu (só admin) */
   dev:         { desenha:'pageDevTemplates', modulo:'templates', permite: () => can() }
 };
@@ -1998,18 +2004,8 @@ function arvoreDoMenu(){
       { sub:'templates', rot:'Templates' },
       { sub:'visao', rot:'Visão geral' },
       ...(docGestor() ? [{ sub:'config', rot:'Configurações' }] : [])] },
-    /* o Studio: o quadro é a primeira tela, e a página de uma
-       publicação (#/studio/POST-14) acende o quadro */
-    ...(podeStudio() ? [{ r:'studio', rot:'Studio', ic:'studio', filhos: [
-      { sub:'', rot:'Quadro', tambem:'^post-\\d+$' },
-      { sub:'calendario', rot:'Calendário' },
-      { sub:'ideias', rot:'Ideias' },
-      { sep:true },
-      { sub:'criar', rot:'Criar publicação' },
-      { sub:'modelos', rot:'Modelos' },
-      { sub:'banco', rot:'Banco de imagens' },
-      { sep:true },
-      { sub:'config', rot:'Configurações' }] }] : []),
+    /* o Studio (2.37.0): mora em studio.neurodynamics.dev, com a mesma conta */
+    ...(podeStudio() ? [{ r:'studio', rot:'Studio', ic:'studio', fora: STUDIO_URL }] : []),
     /* os treinamentos: o que os seus grupos pedem é a primeira tela, e a
        página de um treinamento (#/treinamentos/NRO-TRE-003) acende ela */
     { r:'treinamentos', rot:'Treinamentos', ic:'capelo', filhos: [
@@ -2242,6 +2238,22 @@ function linkDaConta(k, cfg = state.studioCfg){
   if (LINK_REDE[k] && /^@?[\w.]+$/.test(u)) return LINK_REDE[k] + u.replace(/^@/, '');
   return '';
 }
+/* #/studio/<sub>/<sub2> → a mesma tela no Studio (2.37.0). O quadro era
+   #/studio; lá é #/quadro (o início do Studio é o painel). A imprensa do
+   site ficou aqui, em Administração › Site institucional. */
+function rotaNoStudio(sub, sub2){
+  if (!sub) return '#/quadro';
+  if (sub === 'config' && sub2 === 'imprensa') return null;
+  if (sub === 'curadoria' || sub === 'banco') return '#/banco';
+  return '#/' + [sub, sub2].filter(Boolean).map(encodeURIComponent).join('/');
+}
+function irAoStudio(sub, sub2){
+  const r = rotaNoStudio(sub, sub2);
+  if (r === null){ location.replace(location.pathname + location.search + '#/admin/site/imprensa'); return; }
+  $('#main').innerHTML = cabecalho({ espaco:'Studio', titulo:'O Studio mudou de endereço',
+    lead:`Agora ele mora em <a href="${STUDIO_URL + r}">studio.neurodynamics.dev</a>, com a mesma conta. Abrindo…` });
+  location.replace(STUDIO_URL + r);
+}
 /* a pessoa logada está (contando subgrupos) em algum destes grupos?
    O Studio e os treinamentos perguntam por aqui */
 function estouEmAlgum(ids){
@@ -2450,6 +2462,11 @@ function logoProjeto(semente, px, rotulo){
 function desenharMenu(){
   const nav = $('#lt-nav'); if (!nav || !state.perfil) return;
   nav.innerHTML = arvoreDoMenu().map(sec => {
+    /* um espaço que mora em outro endereço (o Studio, 2.37.0): só o link */
+    if (sec.fora) return `<div class="lt-sec" data-r="${sec.r}" data-fora="1">
+        <div class="lt-linha"><a class="lt-item" href="${esc(sec.fora)}" target="_blank" rel="noopener">${ic(sec.ic)}<span class="lt-rot">${esc(sec.rot)}</span>${ic('externo', 'lt-fora')}</a></div>
+        <div class="lt-sub lt-dica"><div class="lt-voo"><a class="lt-voo-tit" href="${esc(sec.fora)}" target="_blank" rel="noopener" tabindex="-1">${esc(sec.rot)}</a></div></div>
+      </div>`;
     const href = sec.r === 'home' ? '#/' : '#/' + sec.r;
     const filhos = sec.filhos || [];
     const tem = filhos.some(f => f.sub != null);

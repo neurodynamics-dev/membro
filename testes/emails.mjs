@@ -18,7 +18,7 @@
                    dias, sem fim de semana e sem repetir o que já está na
                    fila, com os grupos de cada pílula; tirar e pôr na série;
                    editar; abrir no mailer;
-     Studio      — o link de cada rede, ao lado do usuário;
+     Studio      — (no Studio, desde a 2.37.0: studio/testes/t-03-contas.mjs);
      Papéis      — o Comitê de Seleção escreve e copia, mas não programa;
                    quem só lê não entra;
      e: sem erro de página, sem rolagem horizontal no celular.
@@ -246,24 +246,11 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   await ctx.close();
 }
 
-/* ================= Studio ================= */
-{
-  console.log('\nStudio');
-  const { ctx, p, erros } = await abrir({ hash:'#/studio/config/contas' });
-  await p.waitForSelector('#lk-linkedin');
-  confere('ao lado do usuário, o link de cada rede', (await p.inputValue('#lk-linkedin')) === 'https://www.linkedin.com/company/neurodynamics'
-    && (await p.getAttribute('#lk-instagram', 'placeholder')) === 'https://www.instagram.com/neurodynamics.dev');
-  await p.fill('#ct-youtube', '@nrotv'); await p.waitForTimeout(150);
-  confere('o placeholder mostra o link que sai do usuário', (await p.getAttribute('#lk-youtube', 'placeholder')) === 'https://www.youtube.com/@nrotv');
-  await p.fill('#lk-site', 'neurodynamics.dev'); await p.click('#st-cfg button:has-text("Salvar")'); await p.waitForTimeout(400);
-  confere('link sem https:// é recusado', (await aviso(p)).includes('O link de Site precisa começar com https://'));
-  await p.fill('#lk-site', 'https://neurodynamics.dev'); await p.click('#st-cfg button:has-text("Salvar")'); await p.waitForTimeout(800);
-  const sv = (await escritas(p, 'studio_config')).at(-1);
-  confere('salvar grava usuários e links', sv?.op === 'update' && sv.dados.contas.youtube === '@nrotv'
-    && sv.dados.links.site === 'https://neurodynamics.dev' && sv.dados.links.linkedin === 'https://www.linkedin.com/company/neurodynamics', sv?.dados);
-  confere('sem erro de página', erros.length === 0, erros);
-  await ctx.close();
-}
+/* ================= Studio =================
+   As contas da equipe (o usuário e o link de cada rede) são editadas no
+   Studio, que saiu do SOMA na 2.37.0: o teste de lá é studio/testes/
+   t-03-contas.mjs. Daqui, o Full mailer só lê (studio_config) e o link
+   "Editar as contas no Studio" leva para lá pelo endereço antigo. */
 
 /* ================= Papéis ================= */
 {

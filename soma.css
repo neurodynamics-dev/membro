@@ -229,6 +229,10 @@ body.lt-animando footer#ft{transition:margin-left .22s var(--lt-ease)}
   padding:0 5px;border-radius:9px;background:var(--syn);color:var(--deep);
   font-family:var(--fm);font-size:10px;font-weight:600;vertical-align:1px;margin-left:5px}
 
+/* um espaço que mora em outro endereço (o Studio, 2.37.0): a seta de "abre fora" no fim da linha */
+.lt-item .ic.lt-fora{width:14px;height:14px;margin-left:auto;opacity:.55;flex:none}
+body.lt-recolhida .lt-item .ic.lt-fora{display:none}
+
 /* ============ QUADRO DE ATIVIDADES ============
    Componentes do design system (neuro.css). Ao mexer, mexa lá primeiro. */
 
