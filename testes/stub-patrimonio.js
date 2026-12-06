@@ -28,7 +28,12 @@
     { registro:23, nome:'Diego Prado', email_nro:'diego@neurodynamics.dev', telefone:null }];
   const nome = r => membros.find(m => m.registro === Number(r))?.nome || null;
 
-  const P = window.__pat = { itens:[], etiquetas:[], lotes:[], movs:[], campanhas:[], conferencias:[], alertas:[], eventos:[], emitidos:[] };
+  /* com window.__teste.membro, a pessoa não é da coordenação */
+  const GESTOR = !(window.__teste || {}).membro;
+  const P = window.__pat = { itens:[], etiquetas:[], lotes:[], movs:[], campanhas:[], conferencias:[], alertas:[], eventos:[], emitidos:[],
+    salas:[{ letra:'A', nome:'Sala de eletrônica' }, { letra:'B', nome:'Oficina' }],
+    locais:[{ letra:'A', movel:1, parte:0, descricao:'Gaveta 1' }, { letra:'A', movel:1, parte:1, descricao:'Gaveta 2' }, { letra:'A', movel:2, parte:0, descricao:'Prateleira de cima' },
+      { letra:'B', movel:1, parte:0, descricao:'Caixa de ferramentas' }] };
   const lote = (tipo, tamanho, n) => { const l = { id:uid('10000000'), numero:P.lotes.length + 1, tipo, tamanho, quantidade:n, criado_por:EU, criado_em:agora(), baixado_em:null };
     P.lotes.push(l); for (let i = 0; i < n; i++) P.etiquetas.push({ id:uid('20000000'), codigo:sorteia(), tipo, tamanho, estado:'estoque', item_id:null, lote_id:l.id }); return l; };
   lote('comum', 'grande', 6); lote('custodia', 'grande', 3); lote('comum', 'pequena', 3);
@@ -43,7 +48,7 @@
   const emg = item({ tipo:'comodato', descricao:'Eletromiógrafo', local:'Sala 3', responsavel_registro:4, organizacao_proprietaria:'UFMG, Departamento de Física',
     numero_patrimonio:'UFMG-99812', instrucoes_guarda:'Manter na maleta.', retorno_em:'2027-03-01' }); prende(emg);
   item({ descricao:'Fonte de bancada', local:'Bancada 1', estado:'pendente', criado_por:11, origem:'Doação' });
-  const note = item({ tipo:'pessoal', descricao:'Notebook do Bruno', local:'Mesa 4', responsavel_registro:11, criado_por:11 });
+  const note = item({ tipo:'pessoal', descricao:'Notebook do Bruno', local:'A11, mochila preta', responsavel_registro:11, criado_por:11 });
   const estacao = item({ descricao:'Estação de EEG', local:'Sala 2', responsavel_registro:4 }); prende(estacao, 'ativa', 'Computador'); prende(estacao, 'ativa', 'Amplificador');
   const camp = { id:uid('40000000'), titulo:'Inventário 2026', termina_em:'2099-12-31', instrucoes:'Confira o número de série.', estado:'aberta', criada_em:agora(), encerrada_em:null };
   P.campanhas.push(camp);
@@ -78,7 +83,17 @@
     P.emitidos.push(d); return d.codigo; };
 
   const H = {
-    patrimonio_listar: () => ({ status:'ok', gestor:true, eu:EU, membros, alertas:P.alertas.filter(a => !a.resolvido_em).length,
+    patrimonio_locais_listar: () => ({ status:'ok', gestor:GESTOR, salas:P.salas.map(x => ({ ...x, locais:P.locais.filter(l => l.letra === x.letra)
+      .sort((a, b) => a.movel - b.movel || a.parte - b.parte).map(l => { const codigo = l.letra + l.movel + l.parte;
+        return { ...l, codigo, bens:P.itens.filter(i => new RegExp(`^${codigo}([^0-9A-Z]|$)`, 'i').test((i.local || '').trim())).length }; }) })) }),
+    patrimonio_sala_salvar: ({ p_letra, p_nome }) => { const l = String(p_letra || '').toUpperCase(); if (!/^[A-Z]$/.test(l)) return { status:'letra_invalida' };
+      const x = P.salas.find(y => y.letra === l); if (x) x.nome = p_nome; else P.salas.push({ letra:l, nome:p_nome }); P.salas.sort((a, b) => a.letra < b.letra ? -1 : 1); return { status:'ok', letra:l }; },
+    patrimonio_local_salvar: ({ p }) => { if (!String(p.descricao || '').trim()) return { status:'sem_descricao' };
+      const x = P.locais.find(l => l.letra === p.letra && l.movel === p.movel && l.parte === p.parte);
+      if (x) x.descricao = p.descricao; else P.locais.push({ letra:p.letra, movel:p.movel, parte:p.parte, descricao:p.descricao });
+      return { status:'ok', codigo:p.letra + p.movel + p.parte }; },
+    patrimonio_local_remover: ({ p_codigo }) => { P.locais = P.locais.filter(l => l.letra + l.movel + l.parte !== p_codigo); return { status:'ok' }; },
+    patrimonio_listar: () => ({ status:'ok', gestor:GESTOR, eu:EU, membros, alertas:P.alertas.filter(a => !a.resolvido_em).length,
       conferencias:P.conferencias.filter(x => x.designado === EU && !x.situacao && P.campanhas.find(c => c.id === x.campanha_id).estado === 'aberta').length,
       itens:P.itens.filter(i => i.estado !== 'recusado').map(json) }),
     patrimonio_item_historico: a => ({ status:'ok', eventos:P.eventos.filter(e => e.item_id === a.p_item).reverse(),
@@ -111,11 +126,12 @@
       const pr = P.itens.find(x => x.id === p.principal_id);
       const i = item({ ...p, responsavel_registro: p.responsavel_registro ? Number(p.responsavel_registro) : null, sme_registro: p.sme_registro ? Number(p.sme_registro) : null,
         origem: p.tipo === 'equipe' ? p.origem || null : null, local: pr ? pr.local : p.local, principal_id: pr ? pr.id : null,
-        estado: p.tipo === 'equipe' ? 'pendente' : 'ativo', criado_por:EU, criado_em:agora() });
+        estado: p.tipo === 'equipe' && !GESTOR ? 'pendente' : 'ativo', criado_por:EU, criado_em:agora() });
       delete i.etiqueta_codigo;
-      evento(i.id, p.tipo === 'equipe' ? 'Cadastro enviado para aprovação' : 'Item registrado');
-      if (p.etiqueta_codigo) prender(i, p.etiqueta_codigo, p.tipo === 'equipe' ? 'reservada' : 'ativa');
-      return { status:'ok', id:i.id, aprovacao:p.tipo === 'equipe', codigo:etq(i)?.codigo || null };
+      const direto = p.tipo === 'equipe' && GESTOR;
+      evento(i.id, direto ? 'Bem cadastrado pela coordenação (NRO_COORD_OFFICE), sem aprovação separada' : p.tipo === 'equipe' ? 'Cadastro enviado para aprovação' : 'Bem registrado', 'cadastro');
+      if (p.etiqueta_codigo) prender(i, p.etiqueta_codigo, i.estado === 'pendente' ? 'reservada' : 'ativa');
+      return { status:'ok', id:i.id, aprovacao:i.estado === 'pendente', direto, codigo:etq(i)?.codigo || null };
     },
     patrimonio_item_editar: ({ p_id, p }) => { const i = P.itens.find(x => x.id === p_id); Object.assign(i, { descricao:p.descricao, local:p.local, observacoes:p.observacoes });
       P.itens.filter(a => a.principal_id === i.id).forEach(a => a.local = i.local); evento(i.id, 'Dados do item atualizados'); return { status:'ok' }; },

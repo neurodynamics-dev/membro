@@ -24,10 +24,10 @@ function confere(nome, ok, detalhe){
   console.log(`${ok ? '  ok ' : 'FALHA'}  ${nome}${ok || detalhe === undefined ? '' : ' → ' + JSON.stringify(detalhe)}`);
   if (!ok) falhas++;
 }
-async function abrir(hash, { largura = 1440, altura = 960 } = {}){
+async function abrir(hash, { largura = 1440, altura = 960, teste = null } = {}){
   const ctx = await nav.newContext({ viewport:{ width:largura, height:altura }, acceptDownloads:true }); ctx.setDefaultTimeout(10000);
   const p = await ctx.newPage(), erros = []; p.on('pageerror', e => erros.push(e.message));
-  await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
+  await p.addInitScript(t => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} if (t) window.__teste = t; }, teste);
   await p.route(/^https?:\/\/(?!localhost:8765)/, r => /supabase.*\.js/.test(r.request().url())
     ? r.fulfill({ contentType:'application/javascript', body:STUB }) : r.abort());
   await p.route('http://localhost:8765/**', r => {
@@ -123,7 +123,7 @@ try {
     const t = await abrir('#/patrimonio/novo'), { p } = t;
     await p.click('.pat-tipo:has-text("Bem da equipe")');
     confere('bem da equipe pede a origem do recurso', (await p.locator('#pat-origem').count()) === 1);
-    confere('e avisa que entra após aprovação', (await p.locator('.barra-acoes').innerText()).includes('aprovação'));
+    confere('da coordenação, entra direto no inventário', (await p.locator('.barra-acoes').innerText()).includes('ao registrar'));
     await p.fill('#pat-descricao', 'Fonte 30 V'); await p.fill('#pat-origem', 'Projeto NEBULA');
     await p.locator('#pat-foto-campo input[type=file]:not([capture])').setInputFiles({ name:'f.jpg', mimeType:'image/jpeg', buffer:JPG });
     await p.waitForSelector('.pat-foto-previa img');
@@ -322,6 +322,51 @@ try {
     await fechar(t);
   }
 
+  console.log('Cadastro por quem não é da coordenação');
+  {
+    const t = await abrir('#/patrimonio/novo', { teste:{ membro:true } }), { p } = t;
+    await p.click('.pat-tipo:has-text("Bem da equipe")');
+    confere('bem da equipe de um membro passa pela aprovação', (await p.locator('.barra-acoes').innerText()).includes('após aprovação'));
+    await fechar(t);
+  }
+
+  console.log('Locais de guarda');
+  {
+    const t = await abrir('#/patrimonio/locais'), { p } = t;
+    await p.waitForSelector('.pat-sala');
+    const txt = await main(p);
+    confere('as salas com os códigos de móvel e parte', txt.includes('Sala de eletrônica') && txt.includes('A10') && txt.includes('A11') && txt.includes('A20') && txt.includes('B10'));
+    confere('conta os bens guardados (A11, mochila preta)', (await p.locator('.pat-linha:has-text("A11")').innerText()).includes('1 bem guardado'));
+    await p.click('button:has-text("Dividir A1")'); await p.waitForSelector('#pat-l-desc');
+    confere('dividir o móvel propõe a próxima parte', (await p.locator('#modal').innerText()).includes('A12'));
+    await p.fill('#pat-l-desc', 'Gaveta 3'); await p.click('#pat-modal-ok'); await p.waitForTimeout(700);
+    confere('salva A12', (await rpcs(p, 'patrimonio_local_salvar')).at(-1)?.p?.p?.parte === 2 && (await main(p)).includes('Gaveta 3'));
+    await p.click('.pat-sala:has-text("Oficina") button:has-text("Novo móvel")'); await p.fill('#pat-l-desc', 'Escaninhos'); await p.click('#pat-modal-ok'); await p.waitForTimeout(700);
+    confere('novo móvel na oficina é B20', (await main(p)).includes('B20'));
+    await p.click('.cab button:has-text("Nova sala")'); await p.waitForSelector('#pat-s-nome');
+    confere('a nova sala propõe a próxima letra (C)', (await p.inputValue('#pat-s-letra')) === 'C');
+    await p.fill('#pat-s-nome', 'Sala de reunião'); await p.click('#pat-modal-ok'); await p.waitForTimeout(700);
+    confere('cria a sala C', (await main(p)).includes('Sala de reunião'));
+    await p.locator('.pat-linha:has-text("A10") input[type=checkbox]').check();
+    await p.locator('.pat-linha:has-text("A11") input[type=checkbox]').check();
+    await p.waitForSelector('#pat-loc-previa canvas');
+    confere('a prévia mostra as marcadas', (await p.locator('#pat-loc-previa canvas').count()) === 2);
+    if (CAP) await p.screenshot({ path:`${CAP}/locais.png`, fullPage:true });
+    await p.check('text=Ver em pontos da impressora'); await p.waitForTimeout(500);
+    confere('e em pontos da impressora', (await p.locator('#pat-loc-previa canvas.pontos').count()) === 2);
+    const dl = p.waitForEvent('download', { timeout:15000 });
+    await p.click('#pat-loc-imprimir');
+    const d = await dl, zpl = readFileSync(await d.path(), 'utf8');
+    confere('o arquivo da Zebra tem uma etiqueta por local', d.suggestedFilename() === 'locais-A10-a-A11-pequena.zpl' && (zpl.match(/\^XA/g) || []).length === 2, d.suggestedFilename());
+    confere('com a qualidade: transferência térmica, devagar e o escurecimento', zpl.includes('^MTT') && /\^PR2,2,2/.test(zpl) && /\^MD5/.test(zpl));
+    confere('25 × 15 mm em 203 dpi: 200 × 120 pontos', zpl.includes('^PW200') && zpl.includes('^LL120'));
+    await ir(p, '#/patrimonio/novo'); await p.click('.pat-tipo:has-text("Bem da equipe")');
+    confere('o campo local sugere os códigos, sem obrigar', (await p.getAttribute('#pat-local', 'list')) === 'pat-locais' && (await p.locator('#pat-locais option').count()) >= 4);
+    await ir(p, '#/patrimonio/' + await p.evaluate(() => 'PAT-' + String(__pat.itens.find(x => x.descricao === 'Notebook do Bruno').numero).padStart(4, '0')));
+    confere('o bem mostra o que o código quer dizer', (await main(p)).includes('A11, mochila preta (Gaveta 2, Sala de eletrônica)'));
+    await fechar(t);
+  }
+
   console.log('Etiquetas: o lote para a Zebra');
   {
     const t = await abrir('#/patrimonio/etiquetas'), { p } = t;
@@ -329,6 +374,9 @@ try {
     confere('a prévia mostra azul e amarela juntas', (await p.locator('#pat-previa canvas').count()) === 2);
     await p.selectOption('#pat-lote-tipo', 'custodia'); await p.waitForTimeout(600);
     confere('e a vermelha sozinha', (await p.locator('#pat-previa canvas').count()) === 1);
+    await p.check('#pat-pontos'); await p.waitForTimeout(600);
+    confere('a prévia em pontos da impressora', (await p.locator('#pat-previa canvas.pontos').count()) === 1);
+    await p.uncheck('#pat-pontos');
     if (CAP) await p.screenshot({ path:`${CAP}/etiquetas.png`, fullPage:true });
     await p.selectOption('#pat-lote-tipo', 'comum'); await p.fill('#pat-lote-qtd', '4');
     const dl = p.waitForEvent('download', { timeout:15000 });
@@ -337,7 +385,11 @@ try {
     confere('sem a Zebra local, o lote desce como .zpl', /^ids-lote-\d+-azul-amarelo-grande\.zpl$/.test(d.suggestedFilename()), d.suggestedFilename());
     confere('a arte fixa vai uma vez e cada etiqueta a chama', (zpl.match(/~DG/g) || []).length === 1 && (zpl.match(/\^XG/g) || []).length === 4);
     const cods = await p.evaluate(() => __pat.etiquetas.filter(e => e.lote_id === __pat.lotes.at(-1).id).map(e => e.codigo));
-    confere('cada etiqueta tem o QR da consulta e o código vazado', cods.every(c => zpl.includes(`A HTTPS://PATRIMONIO.NEURODYNAMICS.DEV/${c}`.replace(' ', '')) && zpl.includes(`^FR^FD${c}^FS`)));
+    confere('cada etiqueta tem o QR e o ID em imagem, sem a fonte interna', !zpl.includes('^BQ') && !zpl.includes('^FR') && (zpl.match(/\^GFA,/g) || []).length === 2 * cods.length);
+    confere('600 dpi: 2362 pontos de largura e o arquivo comprimido', await p.evaluate(async (c) => {
+      const z = await PatEtiquetas.zpl({ tipo:'comum', tamanho:'grande', codigos:[c], dpi:600 });
+      return z.includes('^PW2362') && z.length < 200000;
+    }, cods[0]));
     confere('203 dpi: 100 × 60 mm são 800 × 480 pontos', zpl.includes('^PW800') && zpl.includes('^LL480'));
     confere('o lote fica marcado como baixado', await p.evaluate(() => !!__pat.lotes.at(-1).baixado_em));
     await fechar(t);
