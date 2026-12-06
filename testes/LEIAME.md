@@ -137,6 +137,7 @@ e rode daqui.
 | `colisoes.mjs` | nomes globais repetidos entre a casca e os módulos |
 | `origem-e-pills.mjs` | cartão de origem, decisão que concede acesso, pills de grupo, preferência de e-mail |
 | `relatorios-por-papel.mjs` | quais relatórios cada papel alcança — na galeria, na busca e por chamada direta |
+| `patrimonio.mjs` | o patrimônio (2.33.0): tipo antes do cadastro, foto, a cor que o SOMA manda pegar e o código digitado, conjunto, movimentação, campanha, relatos, lote em ZPL e PDF; serve os arquivos sozinho (não precisa do `http.server`) |
 | `carga-por-papel.mjs` | que papel baixa qual módulo (um `leitura` não baixa o `mod-gestao`) |
 | `quadro-e-acesso.mjs` | espaço do quadro, rolagem horizontal, nível de acesso por grupo e o cartão |
 | `ajustes-de-tela.mjs` | ordem dos grupos, quadro padrão, fundo do dropdown, o Full mailer em tela inteira e o comentário que falha |

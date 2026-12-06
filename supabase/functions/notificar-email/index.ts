@@ -1206,20 +1206,27 @@ async function enviarPatrimonio(): Promise<Record<string, unknown>> {
   let erro = "";
   for (const e of lote) {
     const d = e.dados || {};
-    const link = `${PORTAL}/#/patrimonio${d.id ? `/${encodeURIComponent(String(d.id))}` : ""}`;
+    /* o tipo de relato sem item (etiqueta que não está em nenhum) leva à lista de relatos */
+    const link = `${PORTAL}/#/patrimonio${d.id ? `/${encodeURIComponent(String(d.id))}` : d.tipo === "relato" ? "/alertas" : ""}`;
     const itens = Array.isArray(d.itens) ? d.itens as Array<Record<string, unknown>> : [];
     const lista = itens.map((i) => texto(`<b>${esc(String(i.codigo || ""))}</b> ${esc(String(i.descricao || "Item"))}${i.local ? `, ${esc(String(i.local))}` : ""}`)).join("");
-    const textoItens = itens.map((i) => `- ${String(i.codigo || "")} ${String(i.descricao || "Item")}${i.local ? ` — ${String(i.local)}` : ""}`).join("\n");
-    const prazo = d.prazo ? ` O prazo registrado é ${esc(String(d.prazo))}.` : "";
-    const resumo = d.tipo === "transferencia"
-      ? "Itens foram atribuídos a você. Confira a lista e os locais no SOMA."
-      : d.tipo === "prorrogacao"
-        ? `Uma prorrogação de prazo aguarda aprovação do NRO_COORD_OFFICE.${prazo}`
-        : d.tipo === "prazo"
-          ? `O prazo de movimentação terminou. Você pode solicitar um novo prazo de até seis meses no SOMA.${prazo}`
-          : d.tipo === "movimentacao"
-            ? `Uma solicitação de movimentação aguarda sua aprovação no SOMA.${prazo}`
-            : "Há uma atualização no inventário da NeuroDynamics. Consulte os detalhes no SOMA.";
+    const textoItens = itens.map((i) => `- ${String(i.codigo || "")} ${String(i.descricao || "Item")}${i.local ? `, ${String(i.local)}` : ""}`).join("\n");
+    const data = (v: unknown) => { const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v || ""); };
+    const item = d.descricao ? `${String(d.codigo ? d.codigo + " " : "")}${String(d.descricao)}` : "o item";
+    const prazo = d.prazo ? ` Prazo: ${data(d.prazo)}.` : "";
+    const motivo = d.motivo ? ` Motivo: ${String(d.motivo)}.` : "";
+    const resumo = ({
+      transferencia: "Itens do patrimônio foram atribuídos a você. Confira a lista e os locais no SOMA.",
+      cadastro: `O cadastro de ${item} aguarda aprovação do NRO_COORD_OFFICE.`,
+      aprovado: `O cadastro de ${item} foi aprovado e entrou no inventário.`,
+      recusado: `O cadastro de ${item} foi recusado.${motivo}`,
+      movimentacao: `Um pedido de movimentação de ${item}${d.destino ? ` para ${String(d.destino)}` : ""} aguarda a sua aprovação.${prazo}`,
+      mov_aprovada: `A movimentação de ${item}${d.destino ? ` para ${String(d.destino)}` : ""} foi aprovada.${prazo} No retorno, registre-o no SOMA.`,
+      mov_recusada: `A movimentação de ${item} foi recusada.${motivo}`,
+      prorrogacao: `Um pedido de prorrogação da movimentação de ${item} aguarda a sua aprovação.${prazo}`,
+      prazo: `O prazo da movimentação de ${item} terminou.${prazo} Registre o retorno ou peça uma prorrogação de até seis meses no SOMA.`,
+      relato: `${d.relato_tipo === "encontrado" ? "Alguém relatou ter encontrado" : d.relato_tipo === "comprometida" ? "Alguém relatou que a etiqueta está comprometida em" : "Há um relato sobre"} ${item}${d.codigo && !d.descricao ? ` (etiqueta ${String(d.codigo)})` : ""}, pela consulta pública.${d.relato ? ` Relato: ${String(d.relato)}` : ""}${d.contato ? ` Contato: ${String(d.contato)}.` : ""}`,
+    } as Record<string, string>)[String(d.tipo)] || "Há uma atualização no inventário da NeuroDynamics. Consulte os detalhes no SOMA.";
     const corpoHTML = moldura({ assunto: e.assunto, categoria: "Patrimônio", preheader: "Patrimônio da NeuroDynamics",
       miolo: titulo(e.assunto) + esp(14) + texto(esc(resumo)) + (lista ? esp(10) + lista : "")
         + esp(22) + botao(link, "Abrir no SOMA") + esp(10)

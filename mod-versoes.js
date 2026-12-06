@@ -33,6 +33,18 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.33.0', data:'2026-12-06', titulo:'Patrimônio: etiquetas da Zebra, conjuntos e movimentação com retorno', itens:[
+    ['melhoria', 'O cadastro pergunta primeiro o **tipo do bem** (da equipe, pessoal ou em comodato), e só pede o que o tipo exige: bem pessoal tem proprietário (você, outro membro ou alguém de fora) e não pede origem do recurso nem aprovação; comodato pede a organização, o número patrimonial, as instruções de guarda e a devolução (ou prazo indeterminado). A foto é obrigatória: câmera, imagem do dispositivo, imagem colada ou endereço da internet.'],
+    ['novo', 'O **código da etiqueta** mudou para uma letra, três números, duas letras e o dígito verificador (`K394TW-9`), sem as letras e os números que se confundem. Um caractere trocado ou dois invertidos não formam outro código válido. Os códigos `ND-000001` continuam valendo.'],
+    ['novo', 'A etiqueta se vincula **pelo código escrito nela**: o SOMA diz qual rolo pegar (azul para bem da equipe, amarela para bem pessoal, vermelha para comodato) e confere o código enquanto você digita. Também dá para registrar o item e vincular a etiqueta depois.'],
+    ['novo', '**Etiquetas › Gerar lote**: lotes de até 500 etiquetas, no desenho da marca, num arquivo para a **Zebra** (ZPL, em 203 ou 300 dpi). Azul e amarela saem do mesmo arquivo; a vermelha tem o seu. Com o Zebra Browser Print instalado, o lote vai direto para a impressora.'],
+    ['novo', '**Conjuntos**: periféricos e acessórios acompanham o item principal. Cada um tem a sua etiqueta, todos ficam no mesmo local e se movimentam juntos.'],
+    ['melhoria', 'A **movimentação** é temporária: destino, quem responde por ela (membro ou pessoa de fora) e prazo de até seis meses. Aprovada, o conjunto vai para o destino; no retorno, volta ao local de origem. A prorrogação, de até seis meses, passa pelo responsável pelo item e pela coordenação, como o pedido.'],
+    ['novo', '**Relatos da consulta**: quem consulta uma etiqueta em `patrimonio.neurodynamics.dev` relata etiqueta comprometida ou item encontrado, e a coordenação recebe e-mail. Para trocar a etiqueta, *Substituir etiqueta* vincula outra, com outro código; a antiga passa a dizer que foi substituída.'],
+    ['melhoria', 'Cada item tem **histórico**, **PDF** (o mesmo da consulta pública) e endereço pelo código (`#/patrimonio/K394TW-9`). Na campanha de inventário, confira digitando o código; *Não encontrado* avisa a coordenação, que decide se o item está perdido. O item perdido continua na consulta pública, para quem o achar avisar.'],
+    ['correcao', 'O desligamento só pede repasse dos bens da equipe e em comodato (os pessoais aparecem para conferir) e aceita um responsável para todos de uma vez. E-mails do patrimônio que falham passam a contar a tentativa.'],
+    ['aviso', 'Precisa da migração `db/2.33.0_patrimonio_etiquetas_e_conjuntos.sql`, depois da 2.32.0, e do site do repositório Patrimônio atualizado.']
+  ]},
   { v:'2.32.0', data:'2026-12-05', titulo:'Patrimônio da equipe no SOMA', itens:[
     ['novo', '**Patrimônio**, em SOMA › Patrimônio: registre bens da equipe, bens pessoais e bens em comodato com foto, localização, origem do recurso, responsáveis e referência técnica. Bens da equipe aguardam aprovação; itens pessoais e em comodato entram direto no inventário.'],
     ['novo', 'Gere etiquetas azuis, amarelas e laranjas em 10 × 6 cm ou 2,5 × 1,5 cm, imprima lotes pelo navegador e consulte os itens sem login em `patrimonio.neurodynamics.dev`. A consulta permite contato e relato de identificação comprometida.'],

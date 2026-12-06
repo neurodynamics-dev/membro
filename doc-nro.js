@@ -1302,8 +1302,64 @@
     rodape(doc,{texto:'Reporte semanal'});return doc;
   }
 
+  /* A ficha de um bem do patrimônio (2.33.0): a mesma no SOMA e na
+     consulta pública (patrimonio.neurodynamics.dev). i: o item, com os
+     nomes já resolvidos (responsavel, sme, email, telefone); op.foto:
+     {dados, w, h} em JPEG; op.url: o endereço da consulta, que vira o QR;
+     op.interno: o que só a equipe vê (quem registrou, observações). */
+  function fichaPatrimonio(i, op = {}){
+    const TIPO = { equipe:'Bem da equipe', pessoal:'Bem pessoal', comodato:'Bem em comodato' };
+    const COR = { equipe:'azul', pessoal:'amarela', comodato:'vermelha' };
+    const ESTADO = { ativo:'Ativo', pendente:'Aguardando aprovação', perdido:'Perdido', baixado:'Baixado', recusado:'Recusado' };
+    const doc = novo(), w = escritor(doc, { departamento:'Patrimônio', titulo:'Ficha do bem', codigo:i.codigo || '', rev:'' });
+    w.titulo(i.descricao || 'Item', { antes:1 });
+    w.paragrafo(`${TIPO[i.tipo] || ''}${i.codigo ? `, etiqueta ${COR[i.tipo]} ${i.codigo}` : ', sem etiqueta'}. Situação: ${ESTADO[i.estado] || i.estado || ''}.`);
+    /* a foto à esquerda e o QR da consulta à direita */
+    const topo = w.y + 1, ladoQr = 32;
+    let alto = 0;
+    if (op.foto && op.foto.dados){
+      const maxW = w.larg - ladoQr - 10, maxH = 70, k = Math.min(maxW / op.foto.w, maxH / op.foto.h);
+      const fw = op.foto.w * k, fh = op.foto.h * k;
+      w.garante(fh + 4);
+      doc.addImage(op.foto.dados, 'JPEG', w.x0, w.y + 1, fw, fh); alto = fh;
+    }
+    if (op.url){
+      if (!alto) w.garante(ladoQr + 8);
+      const y = alto ? topo : w.y + 1, x = w.x1 - ladoQr;
+      qr(doc, op.url, x, y, ladoQr);
+      cor(doc, CINZA); fonte(doc, 'normal', 7);
+      escreve(doc, op.url.replace(/^https?:\/\//, ''), x + ladoQr / 2, y + ladoQr + 3.5, { align:'center' });
+      alto = Math.max(alto, ladoQr + 5);
+    }
+    w.y += alto + (alto ? 5 : 0);
+    const pares = [
+      ['Localização', i.movimentacao && i.movimentacao.estado === 'aprovada'
+        ? `${i.movimentacao.local_destino || i.movimentacao.local} (em movimentação até ${dataCurta(String(i.movimentacao.prazo_ate || i.movimentacao.prazo).slice(0, 10))})` : i.local],
+      [i.tipo === 'pessoal' ? 'Proprietário' : 'Responsável', i.responsavel || 'Sem responsável definido'],
+      ['Contato', [i.email, i.telefone ? `WhatsApp ${i.telefone}` : ''].filter(Boolean).join(', ')],
+      ['Especialista (SME)', i.sme],
+      i.tipo === 'equipe' ? ['Origem do recurso', i.origem] : null,
+      ['Danos', i.danos ? (i.danos_descricao || 'Sim') : 'Não'],
+      i.tipo === 'comodato' ? ['Proprietário', i.organizacao_proprietaria || i.organizacao] : null,
+      i.tipo === 'comodato' ? ['Número patrimonial', i.numero_patrimonio] : null,
+      i.tipo === 'comodato' ? ['Instruções de guarda', i.instrucoes_guarda] : null,
+      i.tipo === 'comodato' ? ['Devolução', i.retorno_em ? dataCurta(String(i.retorno_em).slice(0, 10)) : 'Prazo indeterminado'] : null,
+      i.principal ? ['Acompanha', [i.principal.codigo, i.principal.descricao].filter(Boolean).join(' ')] : null,
+      (i.acessorios || []).length ? ['Acessórios', i.acessorios.map(a => [a.codigo, a.descricao].filter(Boolean).join(' ')).join('\n')] : null,
+      op.interno && i.criado_por_nome ? ['Registrado por', `${i.criado_por_nome}, ${dataCurta(String(i.criado_em).slice(0, 10))}`] : null,
+      op.interno && i.observacoes ? ['Observações', i.observacoes] : null
+    ].filter(Boolean).map(([k, v]) => [k, v == null || v === '' ? '—' : String(v)]);
+    w.chaveValor(pares);
+    w.nota(i.tipo === 'comodato'
+      ? 'Objeto de outra organização sob guarda da NeuroDynamics. Não é bem patrimonial da UFMG.'
+      : 'Objeto fora do patrimônio da UFMG. Registro mantido pela NeuroDynamics no SOMA.');
+    rodape(doc, { texto:'Ficha do bem' });
+    doc.__nome = `Patrimônio ${i.codigo || ''} ${i.descricao || ''}.pdf`.replace(/\s+/g, ' ');
+    return doc;
+  }
+
   window.DocNRO = {
-    reporteUnificado, versao: '1', URL_VALIDACAO, precisa, novo, escritor, cabecalho, rodape, rodapeAutenticado, qr,
+    reporteUnificado, fichaPatrimonio, versao: '1', URL_VALIDACAO, precisa, novo, escritor, cabecalho, rodape, rodapeAutenticado, qr,
     declaracaoVinculo, declaracaoParticipacao, registro, registroContas, folhaCheckin, folhaAprovacaoAacc, textoAproveitamento, AACC,
     enquadramentoAacc: enquadramento, professora,
     baixar, blob, abrir,
