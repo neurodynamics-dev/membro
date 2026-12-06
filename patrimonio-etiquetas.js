@@ -13,6 +13,13 @@
    (^GB e ^FR), que mostra a cor do rolo. A prévia sai do mesmo desenho
    (desenhar()), com a cor do rolo por baixo.
 
+   2.35.0: a arte vai para a Zebra rasterizada com supersampling (cada
+   ponto da impressora é a média de 4 × 4 amostras), o que mantém os
+   traços finos e as letras pequenas, em vez de cortar o antialiasing
+   ao meio; o arquivo leva também a velocidade e o escurecimento
+   (^PR, ^MD) e o modo de transferência térmica (^MTT). E as etiquetas
+   de local (armários, gavetas, prateleiras): só o logo e o código.
+
    Medidas em milímetros, das maquetes da marca:
      grande  100 × 60, deitada;
      pequena  25 × 15, deitada, com o conteúdo girado (lê-se de baixo
@@ -116,11 +123,17 @@
     const q = window.qrcode(0, M.qr.ec); q.addData(URL_CONSULTA + codigo, 'Alphanumeric'); q.make();
     const n = q.getModuleCount(), m = M.qr.lado / n;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(M.qr.x + c * m, M.qr.y + r * m, m + .01, m + .01);
-    const B = M.caixa;
-    caixaArredondada(g, B.x, B.y, B.w, B.h, B.raio); g.fill();
-    g.fillStyle = CORES[cor] || '#fff'; g.textAlign = 'center';
-    texto(g, codigo, B.x + B.w / 2, B.y + B.h / 2 + B.tam * .36, B.tam, 700, B.w * .88);
+    caixaId(g, M, codigo, CORES[cor] || '#fff');
     g.textAlign = 'left';
+  }
+
+  /* a caixa preta com o ID vazado; a mesma na prévia e na impressora */
+  function caixaId(g, M, codigo, cor){
+    const B = M.caixa;
+    g.fillStyle = '#000'; caixaArredondada(g, B.x, B.y, B.w, B.h, B.raio); g.fill();
+    g.fillStyle = cor; g.textAlign = 'center';
+    texto(g, codigo, B.x + B.w / 2, B.y + B.h / 2 + B.tam * .36, B.tam, 700, B.w * .88);
+    g.textAlign = 'left'; g.fillStyle = '#000';
   }
 
   /* ---------------- a prévia ---------------- */
@@ -138,58 +151,156 @@
   }
 
   /* ---------------- o arquivo da Zebra ---------------- */
-  const DPI_CHAVE = 'nd.patrimonio.dpi';
+  const DPI_CHAVE = 'nd.patrimonio.dpi', CFG_CHAVE = 'nd.patrimonio.zebra';
+  /* velocidade (pol/s) e escurecimento relativo (^MD, -30 a 30): mais
+     devagar e um pouco mais escuro dá traço mais cheio no ribbon */
+  const CFG_PADRAO = { velocidade:2, escuro:5 };
+  function config(v){
+    let c = { ...CFG_PADRAO };
+    try { Object.assign(c, JSON.parse(localStorage.getItem(CFG_CHAVE) || '{}')); } catch {}
+    if (v){ c = { ...c, ...v }; try { localStorage.setItem(CFG_CHAVE, JSON.stringify(c)); } catch {} }
+    c.velocidade = Math.min(6, Math.max(2, Number(c.velocidade) || 2)); c.escuro = Math.min(30, Math.max(-30, Number(c.escuro) || 0));
+    return c;
+  }
+  const cabecalhoZpl = () => { const c = config(); return `^MTT^PR${c.velocidade},${c.velocidade},${c.velocidade}^MD${c.escuro}`; };
+  /* Rasteriza um desenho (g em milímetros) em 1 bit, na grade da
+     impressora: SS × SS amostras por ponto, e o ponto sai preto quando
+     a cobertura passa de LIMIAR. Devolve as linhas em hex (1 = preto). */
+  const LIMIAR = 0.42;
+  /* 600 dpi já tem pontos finos: 2 × 2 amostras bastam e poupam memória */
+  const amostras = dpmm => dpmm > 20 ? 2 : 4;
+  /* A compressão ASCII da Zebra (ACS), que ^GFA e ~DG aceitam: repetições
+     viram contagem (G–Y = 1 a 19, g–z = 20 a 400), o fim da linha em
+     zeros vira ",", em F vira "!", e a linha igual à anterior vira ":".
+     A 600 dpi, sem ela, cada etiqueta passaria de 1 MB. */
+  function contagem(n){
+    let t = '';
+    while (n >= 400){ t += 'z'; n -= 400; }
+    if (n >= 20){ t += String.fromCharCode(102 + Math.floor(n / 20)); n %= 20; }
+    if (n > 0) t += String.fromCharCode(70 + n);
+    return t;
+  }
+  function comprimir(linhas){
+    let ant = null, out = '';
+    for (const l of linhas){
+      if (l === ant){ out += ':'; continue; }
+      ant = l;
+      let fim = l.length, cauda = '';
+      const ult = l[l.length - 1];
+      if (ult === '0' || ult === 'F'){ while (fim > 0 && l[fim - 1] === ult) fim--; cauda = ult === '0' ? ',' : '!'; }
+      for (let i = 0; i < fim;){
+        let j = i; while (j < fim && l[j] === l[i]) j++;
+        const n = j - i; out += (n > 1 ? contagem(n) : '') + l[i]; i = j;
+      }
+      out += cauda;
+    }
+    return out;
+  }
+  function rasterizar(w, h, dpmm, fn){
+    const SS = amostras(dpmm);
+    const W = Math.round(w * dpmm), H = Math.round(h * dpmm), bpr = Math.ceil(W / 8);
+    const c = document.createElement('canvas'); c.width = W * SS; c.height = H * SS;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.scale(dpmm * SS, dpmm * SS); fn(g);
+    const px = g.getImageData(0, 0, W * SS, H * SS).data, HEX = '0123456789ABCDEF', bits = new Uint8Array(W * H);
+    const lim = LIMIAR * SS * SS * 255;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+      let s = 0;
+      /* tinta = opacidade × escuridão: o branco por cima do preto (o código vazado) não imprime */
+      for (let j = 0; j < SS; j++){ const base = ((y * SS + j) * W * SS + x * SS) * 4;
+        for (let i = 0; i < SS; i++){ const o = base + i * 4; s += px[o + 3] * (765 - px[o] - px[o + 1] - px[o + 2]) / 765; } }
+      bits[y * W + x] = s >= lim ? 1 : 0;
+    }
+    const linhas = [];
+    for (let y = 0; y < H; y++){
+      let hex = '';
+      for (let b = 0; b < bpr; b++){
+        let v = 0;
+        for (let i = 0; i < 8; i++){ const x = b * 8 + i; if (x < W && bits[y * W + x]) v |= 0x80 >> i; }
+        hex += HEX[v >> 4] + HEX[v & 15];
+      }
+      linhas.push(hex);
+    }
+    return { W, H, bpr, total:bpr * H, hex:linhas.join('\n') + '\n', acs:comprimir(linhas), bits };
+  }
+  /* desenha os pontos como a Zebra vai imprimir, para conferir na tela */
+  function pontosNaTela(el, r, dpmm, cor, rotulo){
+    const k = Math.max(1, Math.round(4 / dpmm * (window.devicePixelRatio || 1) * 2)), c = document.createElement('canvas');
+    c.width = r.W * k; c.height = r.H * k; c.className = 'pat-etq-previa pontos'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', rotulo);
+    c.style.width = `${r.W / dpmm * 4}px`; c.style.height = `${r.H / dpmm * 4}px`; c.style.imageRendering = 'pixelated';
+    const g = c.getContext('2d'); g.fillStyle = cor || '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+    for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) if (r.bits[y * r.W + x]) g.fillRect(x * k, y * k, k, k);
+    el.appendChild(c); return c;
+  }
   function dpi(v){
     if (v){ try { localStorage.setItem(DPI_CHAVE, String(v)); } catch {} }
     const x = Number(v || (() => { try { return localStorage.getItem(DPI_CHAVE); } catch { return null; } })());
-    return x === 300 ? 300 : 203;
+    return DPMM[x] ? x : 203;
   }
   /* a arte fixa em 1 bit, linha a linha, como o ~DG pede (1 = preto) */
   async function arteFixa(tipo, tamanho, dpmm){
     await preparar();
-    const M = MEDIDA[tamanho], W = Math.round(M.w * dpmm), H = Math.round(M.h * dpmm), bpr = Math.ceil(W / 8);
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d'); g.scale(dpmm, dpmm); desenhar(g, { tipo, tamanho, fixo:true });
-    const px = g.getImageData(0, 0, W, H).data, HEX = '0123456789ABCDEF';
-    let hex = '';
-    for (let y = 0; y < H; y++){
-      for (let b = 0; b < bpr; b++){
-        let v = 0;
-        for (let i = 0; i < 8; i++){ const x = b * 8 + i; if (x < W && px[(y * W + x) * 4 + 3] >= 128) v |= 0x80 >> i; }
-        hex += HEX[v >> 4] + HEX[v & 15];
-      }
-      hex += '\n';
-    }
-    return { W, H, bpr, total:bpr * H, hex };
+    const M = MEDIDA[tamanho];
+    return rasterizar(M.w, M.h, dpmm, g => desenhar(g, { tipo, tamanho, fixo:true }));
+  }
+  const DPMM = { 203:8, 300:11.811, 600:23.622 };
+  const dpmmDe = d => DPMM[d || dpi()] || 8;
+  /* a prévia em pontos de um ID: a arte fixa rasterizada, com o QR e a
+     caixa desenhados por cima na mesma grade */
+  async function previaPontos(el, op){
+    await preparar();
+    const M = MEDIDA[op.tamanho], dpmm = dpmmDe(op.dpi);
+    const r = rasterizar(M.w, M.h, dpmm, g => desenhar(g, { ...op, cor:null }));
+    return pontosNaTela(el, r, dpmm, CORES[op.cor], `Etiqueta ${op.cor} como sai na impressora`);
   }
   const pontos = (mm, dpmm) => Math.round(mm * dpmm);
   /* O ZPL de um lote. codigos: na ordem do rolo. */
-  async function zpl({ tipo, tamanho, codigos, dpi:d }){
-    const dpmm = (d || dpi()) === 300 ? 11.811 : 8, M = MEDIDA[tamanho], P = mm => pontos(mm, dpmm);
-    const arte = await arteFixa(tipo, tamanho, dpmm), nome = `R:NDP${tipo === 'comum' ? 'C' : 'V'}${tamanho === 'grande' ? 'G' : 'P'}.GRF`;
-    /* o QR: a ampliação inteira que mais se aproxima do lado pedido */
-    const q = window.qrcode(0, M.qr.ec); q.addData(URL_CONSULTA + 'K394TW-9', 'Alphanumeric'); q.make();
-    const mod = q.getModuleCount(), mag = Math.max(1, Math.min(10, Math.floor(P(M.qr.lado) / mod)));
-    const ladoQr = mod * mag;
-    const B = M.caixa, out = [];
-    out.push(`~DG${nome},${arte.total},${arte.bpr},\n${arte.hex}`);
-    for (const cod of codigos){
-      const l = [`^XA`, `^CI28`, `^PW${arte.W}`, `^LL${arte.H}`, `^LH0,0`, `^FO0,0^XG${nome},1,1^FS`];
-      if (!M.girada){
-        const qx = P(M.qr.x) + Math.round((P(M.qr.lado) - ladoQr) / 2), qy = P(M.qr.y) + Math.round((P(M.qr.lado) - ladoQr) / 2);
-        const th = P(B.tam), tw = Math.min(Math.round(th * .5), Math.floor(P(B.w) * .85 / 8));
-        l.push(`^FO${qx},${qy}^BQN,2,${mag}^FD${M.qr.ec}M,A${URL_CONSULTA}${cod}^FS`,
-          `^FO${P(B.x)},${P(B.y)}^GB${P(B.w)},${P(B.h)},${P(B.h)},B,4^FS`,
-          `^FO${P(B.x)},${P(B.y) + Math.round((P(B.h) - th) / 2)}^A0N,${th},${tw}^FB${P(B.w)},1,0,C,0^FR^FD${cod}^FS`);
-      } else {
-        /* girada: o quadro (u, v) vira x = v, y = 15 − u */
-        const qx = P(M.qr.y) + Math.round((P(M.qr.lado) - ladoQr) / 2), qy = P(M.h - M.qr.x - M.qr.lado) + Math.round((P(M.qr.lado) - ladoQr) / 2);
-        const bx = P(B.y), by = P(M.h - B.x - B.w), bw = P(B.h), bh = P(B.w);
-        const th = P(B.tam), tw = Math.min(Math.round(th * .5), Math.floor(P(B.w) * .85 / 8));
-        l.push(`^FO${qx},${qy}^BQN,2,${mag}^FD${M.qr.ec}M,A${URL_CONSULTA}${cod}^FS`,
-          `^FO${bx},${by}^GB${bw},${bh},${bw},B,4^FS`,
-          `^FO${bx + Math.round((bw - th) / 2)},${by}^A0B,${th},${tw}^FB${bh},1,0,C,0^FR^FD${cod}^FS`);
+  /* só o retângulo da caixa do ID, em pontos da etiqueta (já girada na pequena) */
+  function imagemId(M, cod, dpmm){
+    const B = M.caixa, folga = .2;
+    const r = M.girada ? { x:B.y, y:M.h - B.x - B.w, w:B.h, h:B.w } : { x:B.x, y:B.y, w:B.w, h:B.h };
+    const x = Math.max(0, Math.floor((r.x - folga) * dpmm)), y = Math.max(0, Math.floor((r.y - folga) * dpmm));
+    const w = (Math.ceil((r.x + r.w + folga) * dpmm) - x) / dpmm, h = (Math.ceil((r.y + r.h + folga) * dpmm) - y) / dpmm;
+    const ras = rasterizar(w, h, dpmm, g => {
+      g.translate(-x / dpmm, -y / dpmm);
+      if (M.girada){ g.translate(0, M.h); g.rotate(-Math.PI / 2); }
+      g.textBaseline = 'alphabetic'; caixaId(g, M, cod, '#fff');
+    });
+    return { ...ras, x, y };
+  }
+  /* o QR em pontos: módulo inteiro, centrado no quadrado pedido */
+  function imagemQr(M, cod, dpmm){
+    const q = window.qrcode(0, M.qr.ec); q.addData(URL_CONSULTA + cod, 'Alphanumeric'); q.make();
+    const n = q.getModuleCount(), lado = Math.round(M.qr.lado * dpmm), m = Math.max(1, Math.floor(lado / n)), L = n * m, bpr = Math.ceil(L / 8);
+    const x0 = M.girada ? M.qr.y : M.qr.x, y0 = M.girada ? M.h - M.qr.x - M.qr.lado : M.qr.y;
+    const linhas = [], HEX = '0123456789ABCDEF';
+    for (let r = 0; r < n; r++){
+      let hex = '';
+      for (let b = 0; b < bpr; b++){
+        let v = 0;
+        for (let i = 0; i < 8; i++){ const x = b * 8 + i; if (x >= L) break;
+          /* a pequena é girada: o módulo (r, c) da arte vai para (c, n − 1 − r) */
+          const escuro = M.girada ? q.isDark(Math.floor(x / m), n - 1 - r) : q.isDark(r, Math.floor(x / m));
+          if (escuro) v |= 0x80 >> i; }
+        hex += HEX[v >> 4] + HEX[v & 15];
       }
+      for (let k = 0; k < m; k++) linhas.push(hex);
+    }
+    return { x:Math.round(x0 * dpmm) + Math.round((lado - L) / 2), y:Math.round(y0 * dpmm) + Math.round((lado - L) / 2), bpr, total:bpr * L, acs:comprimir(linhas), linhas };
+  }
+  async function zpl({ tipo, tamanho, codigos, dpi:d }){
+    const dpmm = dpmmDe(d), M = MEDIDA[tamanho], P = mm => pontos(mm, dpmm);
+    const arte = await arteFixa(tipo, tamanho, dpmm), nome = `R:NDP${tipo === 'comum' ? 'C' : 'V'}${tamanho === 'grande' ? 'G' : 'P'}.GRF`;
+    const out = [];
+    out.push(`~DG${nome},${arte.total},${arte.bpr},${arte.acs}`);
+    for (const cod of codigos){
+      const l = [`^XA`, `^CI28`, cabecalhoZpl(), `^PW${arte.W}`, `^LL${arte.H}`, `^LH0,0`, `^FO0,0^XG${nome},1,1^FS`];
+      /* o QR e o ID em imagem: o QR com módulos de um número inteiro de
+         pontos (o ^BQ para na ampliação 10, pequeno a 600 dpi); o ID com a
+         fonte da prévia (a fonte interna, ^A0 em ^FR, saía ilegível) */
+      const qr = imagemQr(M, cod, dpmm);
+      l.push(`^FO${qr.x},${qr.y}^GFA,${qr.total},${qr.total},${qr.bpr},${qr.acs}^FS`);
+      const id = imagemId(M, cod, dpmm);
+      l.push(`^FO${id.x},${id.y}^GFA,${id.total},${id.total},${id.bpr},${id.acs}^FS`);
       l.push(`^PQ1`, `^XZ`);
       out.push(l.join('\n'));
     }
@@ -223,5 +334,43 @@
     baixar(zpl, nome); return 'arquivo';
   }
 
-  window.PatEtiquetas = { MEDIDA, CORES, TEXTO, URL_CONSULTA, preparar, desenhar, previa, dpi, arteFixa, zpl, enviar, baixar };
+  /* ---------------- etiquetas de local ----------------
+     Discretas (o mobiliário é do LabBio): o logo e o código do local,
+     em preto. Na pequena (25 × 15), o logo em cima e o código grande;
+     na grande (100 × 60), o mesmo, em escala. Cada etiqueta vai inteira
+     como imagem (^GFA), porque só o código muda. */
+  const LOCAL = {
+    pequena: { w:25, h:15, logo:{ h:2.1, y:1.6 }, cod:{ y:13.1, tam:9.4, max:21 } },
+    grande:  { w:100, h:60, logo:{ h:7.5, y:6 }, cod:{ y:52, tam:38, max:86 } }
+  };
+  function desenharLocal(g, { tamanho, codigo }){
+    const L = LOCAL[tamanho];
+    g.fillStyle = '#000'; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+    if (LOGO){ const w = L.logo.h * LOGO.prop; g.drawImage(LOGO, (L.w - w) / 2, L.logo.y, w, L.logo.h); }
+    texto(g, codigo, L.w / 2, L.cod.y, L.cod.tam, 700, L.cod.max);
+    g.textAlign = 'left';
+  }
+  async function previaLocal(el, { tamanho, codigo, pontos:emPontos, dpi:d }){
+    await preparar();
+    const L = LOCAL[tamanho], dpmm = dpmmDe(d);
+    if (emPontos) return pontosNaTela(el, rasterizar(L.w, L.h, dpmm, g => desenharLocal(g, { tamanho, codigo })), dpmm, '#fff', `Etiqueta do local ${codigo} como sai na impressora`);
+    const k = tamanho === 'grande' ? 3 : 8, px = window.devicePixelRatio || 1, c = document.createElement('canvas');
+    c.width = Math.round(L.w * k * px); c.height = Math.round(L.h * k * px); c.style.width = `${L.w * k}px`; c.style.height = `${L.h * k}px`;
+    c.className = 'pat-etq-previa local'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Etiqueta do local ${codigo}`);
+    const g = c.getContext('2d'); g.scale(k * px, k * px); g.fillStyle = '#fff'; caixaArredondada(g, 0, 0, L.w, L.h, tamanho === 'grande' ? 2.5 : 1); g.fill();
+    desenharLocal(g, { tamanho, codigo }); el.appendChild(c); return c;
+  }
+  async function zplLocal({ tamanho, codigos, dpi:d }){
+    await preparar();
+    const L = LOCAL[tamanho], dpmm = dpmmDe(d), out = [];
+    for (const cod of codigos){
+      const r = rasterizar(L.w, L.h, dpmm, g => desenharLocal(g, { tamanho, codigo:cod }));
+      out.push([`^XA`, `^CI28`, cabecalhoZpl(), `^PW${r.W}`, `^LL${r.H}`, `^LH0,0`,
+        `^FO0,0^GFA,${r.total},${r.total},${r.bpr},${r.acs}^FS`, `^PQ1`, `^XZ`].join('\n'));
+    }
+    return out.join('\n') + '\n';
+  }
+
+  window.PatEtiquetas = { DPMM, comprimir, MEDIDA, CORES, TEXTO, URL_CONSULTA, LOCAL, preparar, desenhar, previa, previaPontos, dpi, config, arteFixa, rasterizar, zpl,
+    desenharLocal, previaLocal, zplLocal, enviar, baixar };
 })();

@@ -16,7 +16,7 @@
    que só desce na tela de impressão de IDs.
    ============================================================ */
 
-const pat = { itens:[], membros:[], gestor:false, eu:null, alertas:0, estoque:[],
+const pat = { itens:[], membros:[], gestor:false, eu:null, alertas:0, estoque:[], salas:[], locSel:{}, locTam:'pequena', locPontos:false,
   busca:'', tipo:'todos', situacao:'todos', form:null, campanhas:[], lotes:[], movs:[], conferencias:0, camp:null };
 
 const PAT_TIPO = { equipe:'Bem da equipe', pessoal:'Bem pessoal', comodato:'Comodato' };
@@ -109,7 +109,19 @@ const patWhats = tel => { const d = String(tel || '').replace(/\D/g, ''); return
 async function patCarregar(){
   const d = await patRpc('patrimonio_listar', {}, 'Não foi possível carregar o inventário');
   pat.itens = d.itens || []; pat.membros = d.membros || []; pat.gestor = !!d.gestor; pat.eu = d.eu; pat.alertas = d.alertas || 0; pat.conferencias = d.conferencias || 0;
+  await patCarregarLocais();
 }
+/* os locais de guarda (2.35.0); sem a migração, fica sem sugestões */
+async function patCarregarLocais(){
+  try { const { data } = await sb.rpc('patrimonio_locais_listar'); pat.salas = data?.status === 'ok' ? data.salas || [] : []; }
+  catch { pat.salas = []; }
+}
+const patLocaisTodos = () => pat.salas.flatMap(s => (s.locais || []).map(l => ({ ...l, sala:s.nome })));
+/* "A21, caixa azul" -> o local A21 */
+const patLocalDe = txt => { const m = /^\s*([A-Za-z]\d{2,3})(?![0-9A-Za-z])/.exec(txt || ''); return m ? patLocaisTodos().find(l => l.codigo === m[1].toUpperCase()) : null; };
+const patLocalTxt = txt => { const l = patLocalDe(txt); return l ? `${txt} (${l.descricao}, ${l.sala})` : (txt || ''); };
+const patLocaisLista = () => pat.salas.length ? `<datalist id="pat-locais">${patLocaisTodos().map(l => `<option value="${esc(l.codigo)}">${esc(`${l.descricao}, ${l.sala}`)}</option>`).join('')}</datalist>` : '';
+const patLocalCampo = (id, valor, ph) => `<input id="${id}" value="${esc(valor || '')}" placeholder="${esc(ph)}" ${pat.salas.length ? 'list="pat-locais"' : ''}>${patLocaisLista()}`;
 const patSecoes = atual => navNivel1([
   ['', 'Inventário', '#/patrimonio'],
   ['movimentacoes', 'Movimentações', '#/patrimonio/movimentacoes'],
@@ -117,7 +129,8 @@ const patSecoes = atual => navNivel1([
   ...(pat.gestor ? [
     ['aprovacoes', 'Aprovações', '#/patrimonio/aprovacoes', (n => n ? ` (${n})` : '')(pat.itens.filter(i => i.estado === 'pendente').length)],
     ['alertas', 'Relatos', '#/patrimonio/alertas', pat.alertas ? ` (${pat.alertas})` : ''],
-    ['etiquetas', 'Impressão de IDs', '#/patrimonio/etiquetas']] : [])
+    ['etiquetas', 'Impressão de IDs', '#/patrimonio/etiquetas']] : []),
+  ['locais', 'Locais', '#/patrimonio/locais']
 ], atual, 'Patrimônio');
 const patTopo = (titulo, atual, extra = {}) => cabecalho({ espaco:'Patrimônio', titulo, secoes:patSecoes(atual), ...extra });
 
@@ -133,6 +146,7 @@ async function pagePatrimonio(sub, sub2){
   if (sub === 'novo') return patNovo();
   if (sub === 'movimentacoes') return patMovimentacoes();
   if (sub === 'inventario') return sub2 === 'nova' && pat.gestor ? patCampanhaNova() : patCampanhas();
+  if (sub === 'locais') return patLocais();
   if (['aprovacoes', 'alertas', 'etiquetas'].includes(sub) && !pat.gestor){
     $('#main').innerHTML = patTopo('Patrimônio', '') + estado.vazio({ texto:'Sem permissão para esta seção.' }); return;
   }
@@ -235,7 +249,7 @@ function patForm(){
   $('#main').innerHTML = cabecalho({ espaco:'Patrimônio', titulo: f.editar ? `Editar ${item?.descricao || 'bem'}` : 'Adicionar bem',
       voltar: f.editar ? [item?.descricao || 'Item', item ? patHref(item) : '#/patrimonio'] : ['Inventário', '#/patrimonio'] }) +
     layoutFluxo({ passos: etapas(passos, f.etapa), corpo:`<div class="pat-form">${corpo}</div>`,
-      salvo: f.tipo && !f.editar ? `<span class="salvo">${f.tipo === 'equipe' ? 'Entra no inventário após aprovação da coordenação.' : 'Entra no inventário ao registrar.'}</span>` : '',
+      salvo: f.tipo && !f.editar ? `<span class="salvo">${f.tipo === 'equipe' && !pat.gestor ? 'Entra no inventário após aprovação da coordenação.' : 'Entra no inventário ao registrar.'}</span>` : '',
       acoes: (ix > 0 ? `<button class="btn ghost" onclick="patVoltarEtapa()">Voltar</button>` : `<a class="btn ghost" href="${f.editar && item ? patHref(item) : '#/patrimonio'}">Cancelar</a>`) +
         (f.etapa === 'tipo' ? '' : ultimo ? `<button class="btn solid" id="pat-salvar" onclick="patSalvar()">${f.editar ? 'Salvar alterações' : 'Registrar bem'}</button>`
           : `<button class="btn solid" onclick="patAvancar()">Continuar</button>`) });
@@ -249,7 +263,7 @@ function patVoltarEtapa(){ const f = pat.form; patLerEtapa(f); const p = patPass
 function patFormTipo(f){
   const op = (t, titulo, texto) => `<button type="button" class="pat-tipo${f.tipo === t ? ' on' : ''}" onclick="patEscolherTipo('${t}')">
     ${patCorTag(t)}<span><b>${titulo}</b><small>${texto}</small></span>${ic('chevron')}</button>`;
-  return `<section class="card"><h3>Qual é o tipo do bem? ${dica('O tipo define os campos do cadastro, quem aprova e a cor do ID. Bem da equipe precisa de aprovação do NRO_COORD_OFFICE; bem pessoal e bem em comodato entram no inventário ao registrar.')}</h3>
+  return `<section class="card"><h3>Qual é o tipo do bem? ${dica('O tipo define os campos do cadastro, quem aprova e a cor do ID. Bem da equipe precisa de aprovação do NRO_COORD_OFFICE, a não ser quando quem cadastra é da coordenação; bem pessoal e bem em comodato entram no inventário ao registrar.')}</h3>
     <div class="pat-tipos">
       ${op('equipe', 'Bem da equipe', 'Adquirido pela NeuroDynamics ou para ela. ID azul.')}
       ${op('pessoal', 'Bem pessoal', 'De um membro, de um ex-membro ou de alguém de fora, guardado na equipe. ID amarelo.')}
@@ -288,7 +302,7 @@ function patFormItem(f){
       <select id="pat-principal" onchange="patLerEtapa(pat.form);patForm()"><option value="">Não, é um bem independente</option>${principais.map(i =>
         `<option value="${i.id}" ${f.principal_id === i.id ? 'selected' : ''}>${esc((i.codigo ? i.codigo + ' ' : '') + i.descricao)}</option>`).join('')}</select></div>` : ''}
     ${principal ? `<div class="fld full"><span class="lbl">Localização</span><p class="small">${esc(principal.local || 'Sem local')}, com ${esc(principal.descricao)}.</p></div>`
-      : `<div class="fld"><label for="pat-local">Localização</label><input id="pat-local" value="${esc(f.local || '')}" placeholder="Sala, armário ou bancada"></div>`}
+      : `<div class="fld"><label for="pat-local">Localização</label>${patLocalCampo('pat-local', f.local, 'Ex.: A21, ou sala, armário, bancada')}</div>`}
     ${f.tipo === 'equipe' ? `<div class="fld"><label for="pat-origem">Origem do recurso</label><input id="pat-origem" value="${esc(f.origem || '')}" placeholder="Projeto, edital, doação ou compra"></div>` : ''}
     ${f.tipo === 'comodato' ? `
     <div class="fld"><label for="pat-org">Organização proprietária</label><input id="pat-org" value="${esc(f.organizacao_proprietaria || '')}" placeholder="Ex.: UFMG, Departamento de Física"></div>
@@ -489,7 +503,7 @@ async function patSalvar(){
     const d = await patRpc('patrimonio_item_salvar', { p }, 'Não foi possível registrar o bem');
     if (f.foto_previa) URL.revokeObjectURL(f.foto_previa);
     pat.form = null;
-    toast(d.aprovacao ? 'Cadastro enviado para aprovação da coordenação.' : 'Bem registrado.');
+    toast(d.aprovacao ? 'Cadastro enviado para aprovação da coordenação.' : d.direto ? 'Bem registrado no inventário.' : 'Bem registrado.');
     location.hash = `#/patrimonio/${d.id}`;
   } catch (e){ falha(e, 'Não foi possível salvar'); if (bt) bt.disabled = false; }
 }
@@ -511,7 +525,7 @@ function patItem(i){
   const dados = spec([
     ['Registro', `<span class="pat-codigo">${esc(i.registro || '')}</span>`],
     ['Tipo', esc(PAT_TIPO[i.tipo])],
-    ['Localização', esc(fora ? `${mov.local_destino} (em movimentação; origem: ${i.local || 'sem local'})` : (i.local || ''))],
+    ['Localização', esc(fora ? `${mov.local_destino} (em movimentação; origem: ${patLocalTxt(i.local) || 'sem local'})` : patLocalTxt(i.local))],
     [i.tipo === 'pessoal' ? 'Proprietário' : 'Responsável', esc(resp || 'Sem responsável definido')],
     ['Especialista (SME)', esc(i.sme_nome || i.sme_externo || '')],
     i.tipo === 'equipe' ? ['Origem do recurso', esc(i.origem || '')] : null,
@@ -898,7 +912,7 @@ function patModalSaida(id){
 }
 function patModalRetorno(id){
   const m = pat.movs.find(x => x.id === id);
-  patModal('Registrar retorno', `<div class="fld"><label for="pat-m-local">Local de retorno</label><input id="pat-m-local" value="${esc(m?.local_origem || '')}"></div>`,
+  patModal('Registrar retorno', `<div class="fld"><label for="pat-m-local">Local de retorno</label>${patLocalCampo('pat-m-local', m?.local_origem, 'Ex.: A21')}</div>`,
     `patAcao(()=>patRpc('patrimonio_movimentacao_concluir',{p_id:'${id}',p_local:$('#pat-m-local').value.trim()},'Não foi possível registrar'),'Retorno registrado.','movimentacoes')`, 'Registrar');
 }
 function patModalProrrogar(id){
@@ -927,6 +941,7 @@ async function patCampanhas(){
   $('#main').innerHTML = topo() + estado.carregando('lista');
   try { const d = await patRpc('patrimonio_campanhas_listar', {}, 'Não foi possível carregar as campanhas'); pat.campanhas = d.campanhas || []; }
   catch (e){ $('#main').innerHTML = topo() + estado.erro({ texto:e.message }); return; }
+  let solido = pat.gestor; /* um só botão cheio: o da coordenação é Nova campanha */
   const card = c => {
     const itens = c.itens || [], aberta = c.estado === 'aberta', pct = c.total ? Math.round(c.conferidos / c.total * 100) : 0;
     const meus = itens.filter(i => i.designado === pat.eu);
@@ -934,14 +949,16 @@ async function patCampanhas(){
         <span class="pat-codigo">${esc(i.registro || '')}</span><span class="pat-resumo"><a href="#/patrimonio/${esc(i.registro || i.id)}"><b>${esc(i.descricao)}</b></a>
         <small>${esc([i.codigo ? `ID ${i.codigo}` : 'Sem ID', `Local informado: ${i.local || 'sem local'}`, pat.gestor && i.designado_nome ? `Confere: ${i.designado_nome}` : '',
           i.situacao ? `${i.quem || ''}, ${fmtDT(i.conferido_em)}` : ''].filter(Boolean).join(' · '))}</small>
-        ${i.situacao ? `<small>${esc([PAT_CONSERVACAO[i.conservacao], i.situacao === 'outro_local' ? `encontrado em ${i.local_conferido}` : '', i.comentario].filter(Boolean).join('. '))}</small>` : ''}</span>
+        ${i.situacao ? `<small>${esc([PAT_CONSERVACAO[i.conservacao], i.situacao === 'outro_local' ? `encontrado em ${i.local_conferido}` : '', i.comentario].filter(Boolean).join('. '))}</small>` : ''}
+        ${i.situacao && i.modo === 'camera' ? `<small class="pat-cam-onde">${ic('camera')} ${i.no_labbio ? 'Lido pela câmera no LabBio' : `Lido pela câmera fora do LabBio${i.distancia_m != null ? `, a ${patCamKm(i.distancia_m)}` : ''}`}${i.latitude != null
+          ? ` · <a href="https://www.openstreetmap.org/?mlat=${Number(i.latitude)}&amp;mlon=${Number(i.longitude)}#map=17/${Number(i.latitude)}/${Number(i.longitude)}" target="_blank" rel="noopener">ver no mapa</a>` : ''}</small>` : ''}</span>
         ${i.situacao ? patPill(PAT_SITUACAO, i.situacao) : '<span class="pill p-warn">A conferir</span>'}
         ${aberta && (i.designado === pat.eu || pat.gestor) ? `<button class="btn ghost mini" onclick="patModalConferir('${c.id}','${i.id}')">${i.situacao ? 'Corrigir' : 'Conferir'}</button>` : ''}</div>`;
     return `<section class="card pat-campanha"><div class="pat-mov-topo"><h3>${esc(c.titulo)}</h3>${aberta ? (c.termina_em < hojeISO() ? '<span class="pill p-bad">Atrasada</span>' : '<span class="pill p-ok">Aberta</span>') : '<span class="pill">Encerrada</span>'}</div>
-      <p class="small muted">${aberta ? `Prazo: ${patData(c.termina_em)}` : `Encerrada em ${patData(c.encerrada_em)}`}. ${c.conferidos} de ${c.total} conferidos${c.nao_encontrados ? `, ${c.nao_encontrados} não encontrados` : ''}.</p>
+      <p class="small muted">${aberta ? `Prazo: ${patData(c.termina_em)}` : `Encerrada em ${patData(c.encerrada_em)}`}. ${c.conferidos} de ${c.total} conferidos${c.nao_encontrados ? `, ${c.nao_encontrados} não encontrados` : ''}${c.fora_labbio ? `, ${c.fora_labbio} lidos fora do LabBio` : ''}.</p>
       <div class="pat-progresso" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="${c.total}" aria-valuenow="${c.conferidos}"><span style="width:${pct}%"></span></div>
       ${c.instrucoes ? `<p class="small">${esc(c.instrucoes)}</p>` : ''}
-      ${aberta && meus.some(i => !i.situacao) ? `<div class="pat-conferir"><label for="pat-conf-${c.id}">Conferir pelo ID</label><input id="pat-conf-${c.id}" class="pat-etq-input" placeholder="K394TW-9" autocomplete="off" autocapitalize="characters" spellcheck="false"
+      ${aberta && (meus.some(i => !i.situacao) || pat.gestor && itens.some(i => !i.situacao)) ? `<div class="pat-conferir"><button class="btn ${solido ? 'ghost' : (solido = true, 'solid')} mini" onclick="patCamAbrir('${c.id}')">${ic('camera')} Conferir com a câmera</button><label for="pat-conf-${c.id}">Conferir pelo ID</label><input id="pat-conf-${c.id}" class="pat-etq-input" placeholder="K394TW-9" autocomplete="off" autocapitalize="characters" spellcheck="false"
         onkeydown="if(event.key==='Enter')patConferirCodigo('${c.id}')" oninput="this.value=patCodigoMascara(this.value)"><button class="btn ghost mini" onclick="patConferirCodigo('${c.id}')">Abrir</button></div>` : ''}
       ${pat.gestor && (c.membros || []).length ? `<details><summary>Pessoas designadas (${c.membros.length})</summary><div class="pat-lista">${c.membros.map(m => `<div class="pat-linha">
           <span class="pat-resumo"><b>${esc(m.nome)}</b><small>${m.pendentes ? `${m.pendentes} de ${m.total} a conferir` : `${m.total} conferidos`}${m.lembretes ? ` · ${m.lembretes} ${m.lembretes === 1 ? 'lembrete' : 'lembretes'}, o último em ${fmtDT(m.ultimo_lembrete_em)}` : ''}</small></span>
@@ -969,7 +986,7 @@ function patModalConferir(campanha, item){
     onchange="patConferirMostra()"> ${esc(Array.isArray(l) ? l[0] : l)}</label>`).join('');
   patModal(`Conferir ${esc(i.registro || '')}`, `<p class="small"><b>${esc(i.descricao)}</b>${i.codigo ? `, ID ${esc(i.codigo)}` : ''}. Local informado: <b>${esc(i.local || 'sem local')}</b>.</p>
     <fieldset class="pat-opcoes"><legend>Onde está o bem?</legend>${op('pat-sit', PAT_SITUACAO, i.situacao)}</fieldset>
-    <div class="fld" id="pat-conf-local" hidden><label for="pat-c-local">Onde foi encontrado</label><input id="pat-c-local" value="${esc(i.local_conferido && i.situacao === 'outro_local' ? i.local_conferido : '')}"></div>
+    <div class="fld" id="pat-conf-local" hidden><label for="pat-c-local">Onde foi encontrado</label>${patLocalCampo('pat-c-local', i.local_conferido && i.situacao === 'outro_local' ? i.local_conferido : '', 'Ex.: A21')}</div>
     <fieldset class="pat-opcoes" id="pat-conf-cons" hidden><legend>Estado de conservação</legend>${op('pat-cons', PAT_CONSERVACAO, i.conservacao)}</fieldset>
     <div class="fld"><label for="pat-c-com">Comentário</label><textarea id="pat-c-com" rows="2" placeholder="Obrigatório se danificado ou inoperante">${esc(i.comentario || '')}</textarea></div>`,
     `patConferir('${campanha}','${item}')`, 'Registrar');
@@ -1128,12 +1145,14 @@ async function patEtiquetas(){
       <section class="card"><h3>Em estoque</h3>${spec([
         ['Azul e amarelo, grande', String(n('comum', 'grande')), true], ['Azul e amarelo, pequeno', String(n('comum', 'pequena')), true],
         ['Vermelho, grande', String(n('custodia', 'grande')), true], ['Vermelho, pequeno', String(n('custodia', 'pequena')), true]])}
-        <div class="fld"><label for="pat-dpi">Resolução da impressora ${dica('A Zebra Z4M e a ZM400 saem de fábrica com 203 dpi; há versões de 300 dpi. A resolução está na etiqueta de configuração da impressora.')}</label>
-          <select id="pat-dpi" onchange="PatEtiquetas.dpi(this.value)"><option value="203" ${dpi === 203 ? 'selected' : ''}>203 dpi (8 pontos por mm)</option><option value="300" ${dpi === 300 ? 'selected' : ''}>300 dpi (12 pontos por mm)</option></select></div></section>
+        <div class="fld"><label for="pat-dpi">Resolução da impressora ${dica('A Zebra Z4M e a ZM400 saem de fábrica com 203 dpi; há versões de 300 e de 600 dpi (as mais nítidas para o ID pequeno). A resolução está na etiqueta de configuração da impressora.')}</label>
+          <select id="pat-dpi" onchange="PatEtiquetas.dpi(this.value)"><option value="203" ${dpi === 203 ? 'selected' : ''}>203 dpi (8 pontos por mm)</option><option value="300" ${dpi === 300 ? 'selected' : ''}>300 dpi (12 pontos por mm)</option><option value="600" ${dpi === 600 ? 'selected' : ''}>600 dpi (24 pontos por mm)</option></select></div>
+        ${patQualidadeCampos()}</section>
       <section class="card"><h3>Gerar lote ${dica('Azul e amarelo saem do mesmo arquivo: imprima-o no rolo azul ou no amarelo, conforme a necessidade. O vermelho tem arquivo próprio. Cada lote gera um arquivo para a Zebra (ZPL), na resolução escolhida; se o Zebra Browser Print estiver instalado neste computador, o SOMA envia direto para a impressora.', 'Como imprimir')}</h3><div class="form-grid">
         <div class="fld"><label for="pat-lote-tipo">Cor</label><select id="pat-lote-tipo" onchange="patPreviaLote()"><option value="comum">Azul e amarelo</option><option value="custodia">Vermelho (comodato)</option></select></div>
         <div class="fld"><label for="pat-lote-tam">Tamanho</label><select id="pat-lote-tam" onchange="patPreviaLote()"><option value="grande">${PAT_TAMANHO.grande}</option><option value="pequena">${PAT_TAMANHO.pequena}</option></select></div>
         <div class="fld"><label for="pat-lote-qtd">Quantidade</label><input id="pat-lote-qtd" type="number" min="1" max="500" value="50"></div></div>
+        <label class="pat-check"><input type="checkbox" id="pat-pontos" onchange="patPreviaLote()"> Ver em pontos da impressora</label>
         <div class="pat-previa" id="pat-previa"></div>
         <button class="btn solid" onclick="patGerarLote()">${ic('plus')} Gerar lote</button></section>
     </div>
@@ -1151,7 +1170,8 @@ async function patPreviaLote(){
   const tipo = $('#pat-lote-tipo').value, tamanho = $('#pat-lote-tam').value, vez = (pat._previa = (pat._previa || 0) + 1);
   const cores = tipo === 'comum' ? ['azul', 'amarela'] : ['vermelha'];
   const tmp = document.createElement('div');
-  try { for (const cor of cores) await PatEtiquetas.previa(tmp, { tipo, tamanho, codigo:'K394TW-9', cor }); }
+  const emPontos = $('#pat-pontos')?.checked;
+  try { for (const cor of cores) await (emPontos ? PatEtiquetas.previaPontos : PatEtiquetas.previa)(tmp, { tipo, tamanho, codigo:'K394TW-9', cor }); }
   catch (e){ tmp.innerHTML = `<p class="small muted">Prévia indisponível: ${esc(e.message)}</p>`; }
   if (vez === pat._previa && $('#pat-previa')){ cx.innerHTML = ''; cx.append(...tmp.childNodes); }
 }
@@ -1187,6 +1207,109 @@ function patComoImprimir(){
     <div class="acts"><button class="btn solid" onclick="fechaModal()">Fechar</button></div>`);
 }
 
+/* a velocidade e o escurecimento da Zebra, guardados neste navegador */
+function patQualidadeCampos(){
+  const c = PatEtiquetas.config();
+  return `<div class="fld"><label for="pat-vel">Velocidade ${dica('Mais devagar, o ribbon transfere melhor: traço cheio, letras pequenas e QR mais nítidos. 2 pol/s é o mais lento da Zebra.')}</label>
+      <select id="pat-vel" onchange="PatEtiquetas.config({velocidade:this.value})">${[[2, '2 pol/s (melhor qualidade)'], [3, '3 pol/s'], [4, '4 pol/s'], [6, '6 pol/s (mais rápido)']]
+        .map(([v, l]) => `<option value="${v}" ${c.velocidade === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="fld"><label for="pat-escuro">Escurecimento ${dica('Somado ao da impressora. Suba se o preto sair falhado ou acinzentado; desça se as letras borrarem ou o QR empastar.')}</label>
+      <select id="pat-escuro" onchange="PatEtiquetas.config({escuro:this.value})">${[0, 3, 5, 8, 10, 15].map(v => `<option value="${v}" ${c.escuro === v ? 'selected' : ''}>${v ? '+' + v : 'O da impressora'}</option>`).join('')}</select></div>`;
+}
+
+/* ============================================================
+   LOCAIS DE GUARDA (2.35.0)
+   O código é a letra da sala, o número do móvel e o da parte: A10,
+   A11, A12 são as partes do móvel 1 da sala A. A etiqueta é discreta
+   (o mobiliário é do LabBio): o logo e o código. O campo local do
+   bem continua livre; o código só ajuda a dizer onde guardar.
+   ============================================================ */
+async function patLocais(){
+  $('#main').innerHTML = patTopo('Locais', 'locais') + estado.carregando('lista');
+  try { await carregarLib(`patrimonio-etiquetas.js?v=${CARIMBO}`); await patCarregarLocais(); }
+  catch (e){ $('#main').innerHTML = patTopo('Locais', 'locais') + estado.erro({ texto:e.message }); return; }
+  const g = pat.gestor, todos = patLocaisTodos();
+  Object.keys(pat.locSel).forEach(c => { if (!todos.some(l => l.codigo === c)) delete pat.locSel[c]; });
+  const nSel = Object.keys(pat.locSel).length;
+  const linha = (l, sala) => `<div class="pat-linha${l.parte ? ' acessorio' : ''}">
+      ${g ? `<input type="checkbox" aria-label="Imprimir ${esc(l.codigo)}" ${pat.locSel[l.codigo] ? 'checked' : ''} onchange="patLocalMarcar('${l.codigo}',this.checked)">` : ''}
+      <span class="pat-codigo">${esc(l.codigo)}</span><span class="pat-resumo"><b>${esc(l.descricao)}</b><small>${l.bens ? `${l.bens} ${l.bens === 1 ? 'bem guardado' : 'bens guardados'}` : 'Nenhum bem registrado aqui'}</small></span>
+      ${g ? `<button class="btn ghost mini" onclick="patModalLocal('${sala.letra}',${l.movel},${l.parte})">${ic('pencil')} Editar</button>
+        <button class="btn ghost mini" onclick="patRemoverLocal('${l.codigo}')">Remover</button>` : ''}</div>`;
+  const moveis = sala => { const por = {}; (sala.locais || []).forEach(l => (por[l.movel] = por[l.movel] || []).push(l)); return Object.entries(por); };
+  const cartao = sala => `<section class="card pat-sala"><div class="pat-mov-topo"><h3><span class="pat-codigo">${esc(sala.letra)}</span> ${esc(sala.nome)}</h3>
+      ${g ? `<span class="pat-botoes"><button class="btn ghost mini" onclick="patModalSala('${sala.letra}')">${ic('pencil')} Renomear</button>
+        <button class="btn ghost mini" onclick="patModalLocal('${sala.letra}')">${ic('plus')} Novo móvel</button></span>` : ''}</div>
+    ${(sala.locais || []).length ? moveis(sala).map(([m, ls]) => `<div class="pat-lista pat-movel">${ls.map(l => linha(l, sala)).join('')}
+      ${g && ls.length < 10 ? `<div class="pat-botoes"><button class="btn ghost mini" onclick="patModalLocal('${sala.letra}',${m})">${ic('plus')} Dividir ${esc(sala.letra + m)}: nova parte ${esc(sala.letra + m + (Math.max(...ls.map(x => x.parte)) + 1))}</button></div>` : ''}</div>`).join('')
+      : '<p class="small muted">Nenhum móvel nesta sala.</p>'}</section>`;
+  $('#main').innerHTML = patTopo('Locais', 'locais', {
+      meta:[dica('Cada sala tem uma letra; cada móvel, um número; cada parte do móvel (gaveta, prateleira, porta), um algarismo. A10, A11 e A12 são as gavetas do móvel 1 da sala A; A20 e A21, as prateleiras do móvel 2. Se um móvel se dividir depois, as partes novas continuam a sequência (A13, A14) e as antigas não mudam. No cadastro do bem, escreva o código no campo Localização (A21, ou A21, caixa azul); o campo continua livre para outras formas.', 'Como funciona')],
+      acoes: g ? `<button class="btn ${nSel ? 'ghost' : 'solid'}" onclick="patModalSala()">${ic('plus')} Nova sala</button>` : '' }) +
+    (g ? `<section class="card pat-loc-imp"><h3>Etiquetas ${dica('Discretas, porque o mobiliário é do LabBio: só o logo e o código, em preto. Use um rolo branco ou transparente, se houver. Marque os locais na lista e imprima.', 'Como imprimir')}</h3>
+      <div class="form-grid">
+        <div class="fld"><label for="pat-loc-tam">Tamanho</label><select id="pat-loc-tam" onchange="pat.locTam=this.value;patPreviaLocal()">${['pequena', 'grande'].map(t => `<option value="${t}" ${pat.locTam === t ? 'selected' : ''}>${PAT_TAMANHO[t]}</option>`).join('')}</select></div>
+        <div class="fld"><label for="pat-dpi">Resolução</label><select id="pat-dpi" onchange="PatEtiquetas.dpi(this.value);patPreviaLocal()"><option value="203" ${PatEtiquetas.dpi() === 203 ? 'selected' : ''}>203 dpi</option><option value="300" ${PatEtiquetas.dpi() === 300 ? 'selected' : ''}>300 dpi</option><option value="600" ${PatEtiquetas.dpi() === 600 ? 'selected' : ''}>600 dpi</option></select></div>
+        ${patQualidadeCampos()}</div>
+      <label class="pat-check"><input type="checkbox" ${pat.locPontos ? 'checked' : ''} onchange="pat.locPontos=this.checked;patPreviaLocal()"> Ver em pontos da impressora</label>
+      <div class="pat-previa" id="pat-loc-previa"></div>
+      <div class="pat-botoes"><button class="btn ${nSel ? 'solid' : 'ghost'}" id="pat-loc-imprimir" onclick="patImprimirLocais()" ${nSel ? '' : 'disabled'}>${ic('down')} Imprimir ${nSel ? `${nSel} ${nSel === 1 ? 'etiqueta' : 'etiquetas'}` : 'as marcadas'}</button>
+        ${todos.length ? `<button class="btn ghost mini" onclick="patLocalMarcarTodos(${nSel < todos.length})">${nSel < todos.length ? 'Marcar todos' : 'Desmarcar todos'}</button>` : ''}</div></section>` : '') +
+    (pat.salas.length ? pat.salas.map(cartao).join('') : estado.vazio({ texto: g ? 'Nenhuma sala. Comece por Nova sala.' : 'A coordenação ainda não cadastrou os locais.' }));
+  if (g) patPreviaLocal();
+}
+async function patPreviaLocal(){
+  const cx = $('#pat-loc-previa'); if (!cx) return;
+  const cods = Object.keys(pat.locSel).sort(), mostra = (cods.length ? cods : [patLocaisTodos()[0]?.codigo || 'A21']).slice(0, 3), vez = (pat._previaLoc = (pat._previaLoc || 0) + 1);
+  const tmp = document.createElement('div');
+  try { for (const c of mostra) await PatEtiquetas.previaLocal(tmp, { tamanho:pat.locTam, codigo:c, pontos:pat.locPontos }); }
+  catch (e){ tmp.innerHTML = `<p class="small muted">Prévia indisponível: ${esc(e.message)}</p>`; }
+  if (vez === pat._previaLoc && $('#pat-loc-previa')){ cx.innerHTML = ''; cx.append(...tmp.childNodes); }
+}
+function patLocalMarcar(c, on){ if (on) pat.locSel[c] = 1; else delete pat.locSel[c]; patLocaisBotao(); patPreviaLocal(); }
+function patLocalMarcarTodos(on){ pat.locSel = {}; if (on) patLocaisTodos().forEach(l => { pat.locSel[l.codigo] = 1; }); patLocais(); }
+function patLocaisBotao(){
+  const n = Object.keys(pat.locSel).length, b = $('#pat-loc-imprimir'); if (!b) return;
+  b.disabled = !n; b.className = `btn ${n ? 'solid' : 'ghost'}`; b.innerHTML = `${ic('down')} Imprimir ${n ? `${n} ${n === 1 ? 'etiqueta' : 'etiquetas'}` : 'as marcadas'}`;
+  const nova = document.querySelector('.cab .btn[onclick="patModalSala()"]'); if (nova) nova.className = `btn ${n ? 'ghost' : 'solid'}`;
+}
+async function patImprimirLocais(){
+  const cods = Object.keys(pat.locSel).sort(); if (!cods.length) return toast('Marque os locais a imprimir.', true);
+  try {
+    const zpl = await PatEtiquetas.zplLocal({ tamanho:pat.locTam, codigos:cods, dpi:PatEtiquetas.dpi() });
+    const via = await PatEtiquetas.enviar(zpl, `locais-${cods.length === 1 ? cods[0] : `${cods[0]}-a-${cods.at(-1)}`}-${pat.locTam}.zpl`);
+    toast(via === 'zebra' ? `${cods.length} ${cods.length === 1 ? 'etiqueta enviada' : 'etiquetas enviadas'} para a Zebra.` : 'Arquivo baixado. Envie-o para a Zebra.',
+      false, via === 'zebra' ? null : { rotulo:'Como', fn:() => patComoImprimir() });
+  } catch (e){ falha(e, 'Não foi possível preparar a impressão'); }
+}
+function patModalSala(letra){
+  const s = pat.salas.find(x => x.letra === letra), usadas = pat.salas.map(x => x.letra);
+  const livre = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l => !usadas.includes(l));
+  if (!s && !livre) return toast('Todas as letras já têm sala.', true);
+  patModal(s ? `Renomear a sala ${esc(s.letra)}` : 'Nova sala', `${s ? '' : `<div class="fld"><label for="pat-s-letra">Letra</label><input id="pat-s-letra" maxlength="1" value="${livre}" autocapitalize="characters" style="text-transform:uppercase"></div>`}
+    <div class="fld"><label for="pat-s-nome">Nome da sala</label><input id="pat-s-nome" maxlength="80" value="${esc(s?.nome || '')}" placeholder="Ex.: Sala de eletrônica"></div>`,
+    `patAcao(()=>patRpc('patrimonio_sala_salvar',{p_letra:${s ? `'${s.letra}'` : `$('#pat-s-letra').value`},p_nome:$('#pat-s-nome').value},'Não foi possível salvar'),'Sala salva.','locais')`, 'Salvar');
+  $('#pat-s-nome').focus();
+}
+/* sem móvel: novo móvel (parte 0); com móvel e sem parte: nova parte; com os dois: editar */
+function patModalLocal(letra, movel, parte){
+  const s = pat.salas.find(x => x.letra === letra); if (!s) return;
+  const ls = s.locais || [], atual = movel != null && parte != null ? ls.find(l => l.movel === movel && l.parte === parte) : null;
+  const m = movel ?? (Math.max(0, ...ls.map(l => l.movel)) + 1), p = parte ?? (movel != null ? Math.max(-1, ...ls.filter(l => l.movel === movel).map(l => l.parte)) + 1 : 0);
+  const cod = `${letra}${m}${p}`;
+  patModal(atual ? `Editar ${esc(cod)}` : movel != null ? `Nova parte do móvel ${esc(letra + m)}` : `Novo móvel na sala ${esc(letra)}`,
+    `<p class="small">Código: <span class="pat-codigo">${esc(cod)}</span>, ${esc(s.nome)}.</p>
+    <div class="fld"><label for="pat-l-desc">O que é</label><input id="pat-l-desc" maxlength="120" value="${esc(atual?.descricao || '')}" placeholder="${movel != null && !atual ? 'Ex.: gaveta 2, prateleira de cima' : 'Ex.: gaveteiro, armário comprido, caixa de ferramentas'}"></div>`,
+    `patAcao(()=>patRpc('patrimonio_local_salvar',{p:{letra:'${letra}',movel:${m},parte:${p},descricao:$('#pat-l-desc').value}},'Não foi possível salvar'),d=>'Local '+d.codigo+' salvo.','locais')`, 'Salvar');
+  $('#pat-l-desc').focus();
+}
+async function patRemoverLocal(cod){
+  const l = patLocaisTodos().find(x => x.codigo === cod);
+  if (!await confirma(`Remover o local ${cod}?${l?.bens ? ` ${l.bens} ${l.bens === 1 ? 'bem continua' : 'bens continuam'} com "${cod}" no campo Localização.` : ''}`, 'Remover')) return;
+  try { await patRpc('patrimonio_local_remover', { p_codigo:cod }, 'Não foi possível remover'); delete pat.locSel[cod]; toast('Local removido.'); await patLocais(); }
+  catch (e){ falha(e, 'Não foi possível remover'); }
+}
+
 /* ============================================================
    BUSCA GLOBAL
    ============================================================ */
@@ -1195,3 +1318,236 @@ registrarBusca({ fonte:'patrimonio', rotulo:'Patrimônio', buscar: termo => {
   return pat.itens.filter(i => [i.registro, ...(i.ids || []).map(x => x.codigo), i.descricao, i.local].some(x => norm(x).includes(q))).slice(0, 8)
     .map(i => ({ titulo:`${i.registro ? i.registro + ' ' : ''}${i.descricao}`, sub:`${PAT_TIPO[i.tipo]}, ${i.codigo ? `ID ${i.codigo}, ` : ''}${i.local || 'sem local'}`, href:patHref(i), peso:10 }));
 } });
+
+/* ============================================================
+   CONFERÊNCIA PELA CÂMERA (2.36.0)
+   A câmera abre aqui mesmo, num vídeo da página (getUserMedia): não há
+   campo de arquivo, então não dá para mandar uma foto em vez de ler o
+   bem. O QR do ID é lido continuamente (BarcodeDetector, quando o
+   navegador tem; senão, o jsQR) e cada leitura vai ao banco com a
+   posição do GPS. O banco compara com o ponto do LabBio e decide a
+   situação; a coordenada só fica registrada quando o bem está fora.
+   ============================================================ */
+const patCam = { campanha:null, stream:null, watch:null, pos:null, gpsErro:null, ref:null, cons:'bom', lendo:false,
+  ultimo:{ cod:'', t:0 }, lidos:[], feitos:new Set(), det:null, cv:null, timer:null, aviso:0, registrou:false, esperaPos:[] };
+const PAT_CAM_JSQR = 'vendor/jsqr-1.4.0.min.js';
+const PAT_CAM_DE_NOVO = ['sem_localizacao', 'precisao_baixa', 'erro'];
+
+function patCamDist(lat1, lon1, lat2, lon2){
+  const r = x => x * Math.PI / 180, a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+const patCamKm = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+
+async function patCamAbrir(campanha){
+  if (patCam.campanha) return;
+  const c = pat.campanhas.find(x => x.id === campanha); if (!c) return;
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+    return toast('Este navegador não deixa o SOMA usar a câmera. Abra pelo endereço com https, no Chrome ou no Safari atualizados.', true);
+  Object.assign(patCam, { campanha, pos:null, gpsErro:null, cons:'bom', lendo:false, ultimo:{ cod:'', t:0 }, lidos:[], feitos:new Set(), registrou:false, aviso:0 });
+  const el = document.createElement('div');
+  el.id = 'pat-cam'; el.className = 'pat-cam'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pat-cam-tit');
+  el.innerHTML = `<div class="pat-cam-topo"><div><b id="pat-cam-tit">Conferir com a câmera</b><small>${esc(c.titulo)}</small></div>
+      <button class="btn ghost mini" onclick="patCamFechar()">Concluir</button></div>
+    <div class="pat-cam-visor"><video id="pat-cam-video" playsinline muted autoplay aria-label="Imagem da câmera"></video><div class="pat-cam-mira" aria-hidden="true"></div>
+      <p class="pat-cam-msg" id="pat-cam-msg" role="status">Abrindo a câmera…</p>
+      <button class="pat-cam-luz" id="pat-cam-luz" type="button" hidden aria-pressed="false" onclick="patCamLuz()">Lanterna</button></div>
+    <div class="pat-cam-barra">
+      <span class="pat-cam-gps" id="pat-cam-gps">Procurando a localização…</span>
+      <div class="pat-cam-cons" role="group" aria-label="Estado de conservação dos próximos bens">
+        <button type="button" aria-pressed="true" data-cons="bom" onclick="patCamCons('bom')">Bom estado</button>
+        <button type="button" aria-pressed="false" data-cons="desgaste" onclick="patCamCons('desgaste')">Desgaste de uso</button></div>
+    </div>
+    <p class="pat-cam-nota">Aponte para o QR do ID: cada leitura confere o bem na hora. Danificado ou inoperante: leia e use <b>Corrigir</b>. A coordenada só fica registrada quando o bem está fora do LabBio.</p>
+    <p class="pat-cam-contagem" id="pat-cam-contagem"></p>
+    <ol class="pat-cam-lidos" id="pat-cam-lidos" aria-live="polite"></ol>
+    <form class="pat-cam-digitar" onsubmit="event.preventDefault();patCamDigitado()"><label for="pat-cam-id">ID ilegível?</label>
+      <input id="pat-cam-id" class="pat-etq-input" placeholder="K394TW-9" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="this.value=patCodigoMascara(this.value)">
+      <button class="btn ghost mini">Conferir</button></form>`;
+  document.body.appendChild(el); document.body.classList.add('pat-cam-aberta');
+  document.addEventListener('keydown', patCamTecla); window.addEventListener('hashchange', patCamSaiu);
+  patCamContagem();
+  sb.rpc('patrimonio_conferencia_referencia').then(({ data }) => { if (data?.configurado) patCam.ref = data; patCamGps(); }).catch(() => {});
+  if (navigator.geolocation) patCam.watch = navigator.geolocation.watchPosition(p => {
+      patCam.pos = p; patCam.gpsErro = null; patCamGps(); patCam.esperaPos.splice(0).forEach(f => f(p)); },
+    e => { patCam.gpsErro = e.code; patCamGps(); if (e.code === 1) patCam.esperaPos.splice(0).forEach(f => f(null)); },
+    { enableHighAccuracy:true, maximumAge:5000, timeout:20000 });
+  else { patCam.gpsErro = 2; patCamGps(); }
+  try {
+    patCam.stream = await navigator.mediaDevices.getUserMedia({ audio:false,
+      video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } } });
+    if (!patCam.campanha) return patCamParar();
+    const v = $('#pat-cam-video'); v.srcObject = patCam.stream; await v.play().catch(() => {});
+    const trilha = patCam.stream.getVideoTracks()[0];
+    if (trilha?.getCapabilities?.().torch) $('#pat-cam-luz').hidden = false;
+  } catch (e){
+    const m = { NotAllowedError:'O acesso à câmera foi negado. Libere a câmera nas permissões do site e abra de novo.',
+      NotFoundError:'Nenhuma câmera encontrada neste aparelho.', NotReadableError:'A câmera está em uso por outro aplicativo.',
+      OverconstrainedError:'A câmera deste aparelho não atende ao pedido.' }[e?.name] || `Não foi possível abrir a câmera${e?.message ? `: ${e.message}` : ''}.`;
+    return patCamMsg(`${m} Você ainda pode digitar o ID abaixo.`, 'err');
+  }
+  try {
+    if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) patCam.det = new BarcodeDetector({ formats:['qr_code'] });
+  } catch {}
+  if (!patCam.det && typeof window.jsQR !== 'function'){
+    try { await new Promise((ok, falhou) => { const s = document.createElement('script'); s.src = PAT_CAM_JSQR; s.onload = ok; s.onerror = falhou; document.head.appendChild(s); }); }
+    catch { return patCamMsg('Não foi possível carregar o leitor de QR. Digite o ID abaixo.', 'err'); }
+  }
+  patCamMsg('Aponte para o QR do ID.');
+  patCamLaco();
+}
+function patCamMsg(txt, cls){ const m = $('#pat-cam-msg'); if (m){ m.textContent = txt; m.className = `pat-cam-msg${cls ? ' ' + cls : ''}`; } }
+function patCamTecla(e){ if (e.key === 'Escape' && !$('#modal')?.classList.contains('on')) patCamFechar(); }
+function patCamSaiu(){ patCamFechar(false); }
+function patCamCons(v){
+  patCam.cons = v;
+  document.querySelectorAll('.pat-cam-cons button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cons === v)));
+}
+async function patCamLuz(){
+  const t = patCam.stream?.getVideoTracks()[0], b = $('#pat-cam-luz'); if (!t || !b) return;
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  try { await t.applyConstraints({ advanced:[{ torch:on }] }); b.setAttribute('aria-pressed', String(on)); } catch {}
+}
+function patCamGps(){
+  const el = $('#pat-cam-gps'); if (!el) return;
+  const p = patCam.pos, ref = patCam.ref;
+  let txt = 'Procurando a localização…', cls = '';
+  if (patCam.gpsErro === 1) { txt = 'Localização bloqueada: libere-a no navegador para conferir pela câmera'; cls = 'err'; }
+  else if (!p && patCam.gpsErro) { txt = 'Sem sinal de localização'; cls = 'warn'; }
+  else if (p){
+    const prec = Math.round(p.coords.accuracy);
+    if (ref && prec > ref.precisao_max_m) { txt = `GPS impreciso (±${prec} m): vá para perto de uma janela`; cls = 'warn'; }
+    else if (ref){
+      const d = patCamDist(ref.latitude, ref.longitude, p.coords.latitude, p.coords.longitude);
+      [txt, cls] = d - Math.min(prec, 100) <= ref.raio_m ? [`No LabBio · ±${prec} m`, 'ok'] : [`Fora do LabBio, a ${patCamKm(d)} · ±${prec} m`, 'warn'];
+    } else txt = `Localização obtida · ±${prec} m`;
+  }
+  el.textContent = txt; el.className = `pat-cam-gps${cls ? ' ' + cls : ''}`;
+}
+function patCamContagem(){
+  const c = pat.campanhas.find(x => x.id === patCam.campanha), el = $('#pat-cam-contagem'); if (!c || !el) return;
+  const meus = (c.itens || []).filter(i => pat.gestor || i.designado === pat.eu), falta = meus.filter(i => !i.situacao).length;
+  const agora = patCam.feitos.size;
+  el.textContent = `${agora} ${agora === 1 ? 'conferido' : 'conferidos'} agora · ${falta ? `${falta} a conferir` : 'nenhum bem a conferir'}`;
+}
+function patCamParar(){
+  clearTimeout(patCam.timer); patCam.timer = null;
+  patCam.stream?.getTracks().forEach(t => t.stop()); patCam.stream = null;
+  if (patCam.watch != null) navigator.geolocation?.clearWatch(patCam.watch);
+  patCam.watch = null; patCam.esperaPos.splice(0).forEach(f => f(null));
+}
+function patCamFechar(recarregar = true){
+  if (!patCam.campanha) return;
+  const registrou = patCam.registrou;
+  patCamParar(); patCam.campanha = null;
+  document.removeEventListener('keydown', patCamTecla); window.removeEventListener('hashchange', patCamSaiu);
+  $('#pat-cam')?.remove(); document.body.classList.remove('pat-cam-aberta');
+  if (recarregar && registrou) patCampanhas();
+}
+async function patCamLaco(){
+  if (!patCam.campanha || !patCam.stream) return;
+  const v = $('#pat-cam-video');
+  if (!patCam.lendo && v && v.readyState >= 2 && v.videoWidth){
+    let texto = null;
+    try {
+      if (patCam.det){ const r = await patCam.det.detect(v); texto = r[0]?.rawValue || null; }
+      else {
+        const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k);
+        const cv = patCam.cv ||= document.createElement('canvas'); cv.width = w; cv.height = h;
+        const g = cv.getContext('2d', { willReadFrequently:true }); g.drawImage(v, 0, 0, w, h);
+        texto = window.jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts:'dontInvert' })?.data || null;
+      }
+    } catch {}
+    if (texto) await patCamLido(texto);
+  }
+  if (patCam.campanha) patCam.timer = setTimeout(patCamLaco, 140);
+}
+/* o QR do ID é o endereço da consulta pública: o código é o fim dele */
+async function patCamLido(texto){
+  const fim = String(texto).trim().replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop();
+  const cod = patCodigoNormalizar(fim);
+  const agora = Date.now();
+  if (!cod){
+    if (agora - patCam.aviso > 2500){ patCam.aviso = agora; patCamMsg('Este QR não é de um ID do patrimônio.', 'warn'); }
+    return;
+  }
+  if (cod === patCam.ultimo.cod && agora - patCam.ultimo.t < 4000) return;
+  patCam.ultimo = { cod, t:agora };
+  /* cada ID uma vez por abertura; só o que falhou por GPS ou rede pode ser lido de novo */
+  const ja = patCam.lidos.find(l => l.codigo === cod && !PAT_CAM_DE_NOVO.includes(l.status));
+  if (ja) return patCamMsg(`${cod} já foi lido agora.`);
+  await patCamRegistrar(cod);
+}
+function patCamDigitado(){
+  const inp = $('#pat-cam-id'), cod = patCodigoNormalizar(inp.value);
+  if (!cod) return toast('Código de ID inválido: confira cada caractere.', true);
+  inp.value = ''; patCam.ultimo = { cod, t:Date.now() };
+  if (patCam.lidos.some(l => l.codigo === cod && !PAT_CAM_DE_NOVO.includes(l.status))) return patCamMsg(`${cod} já foi lido agora.`);
+  patCamRegistrar(cod);
+}
+/* a posição recente; se não houver, espera a próxima por alguns segundos */
+function patCamPosicao(){
+  const p = patCam.pos;
+  if (p && Date.now() - p.timestamp < 30000) return Promise.resolve(p);
+  if (patCam.gpsErro === 1 || patCam.watch == null) return Promise.resolve(null);
+  return new Promise(ok => { const f = x => { clearTimeout(t); ok(x); }, t = setTimeout(() => { patCam.esperaPos = patCam.esperaPos.filter(y => y !== f); ok(null); }, 10000);
+    patCam.esperaPos.push(f); });
+}
+async function patCamRegistrar(cod){
+  patCam.lendo = true;
+  try {
+    navigator.vibrate?.(40);
+    patCamMsg(`Lendo ${cod}…`);
+    if (!patCam.pos && patCam.gpsErro !== 1) patCamMsg(`${cod}: esperando a localização…`);
+    const p = await patCamPosicao();
+    if (!patCam.campanha) return;
+    const { data, error } = await sb.rpc('patrimonio_conferencia_camera', { p_campanha:patCam.campanha, p_codigo:cod,
+      p_lat:p?.coords.latitude ?? null, p_lon:p?.coords.longitude ?? null, p_precisao:p?.coords.accuracy ?? null, p_conservacao:patCam.cons });
+    const r = error ? { status:'erro', codigo:cod, erro:error.message } : { codigo:cod, ...data };
+    patCam.lidos = [r, ...patCam.lidos.filter(l => l.codigo !== r.codigo)];
+    if (r.status === 'ok'){
+      patCam.registrou = true; patCam.feitos.add(r.codigo);
+      const c = pat.campanhas.find(x => x.id === patCam.campanha), i = c?.itens.find(x => x.id === r.id);
+      if (i) Object.assign(i, { situacao:r.situacao, conservacao:r.conservacao, conferido_em:new Date().toISOString(), modo:'camera', no_labbio:r.no_labbio });
+      navigator.vibrate?.(r.aviso ? [60, 80, 60] : 80);
+    }
+    patCamLista(); patCamContagem();
+    patCamMsg(r.status === 'ok' ? `${r.registro || cod} conferido. Aponte para o próximo.` : 'Aponte para o próximo QR.', r.status === 'ok' ? 'ok' : '');
+  } finally { patCam.lendo = false; }
+}
+function patCamResultado(r){
+  const k = patCamKm(Number(r.distancia_m) || 0), cons = PAT_CONSERVACAO[r.conservacao] || '';
+  switch (r.status){
+    case 'ok':
+      if (r.no_labbio && r.situacao === 'no_local') return ['ok', `No LabBio · ${cons}`];
+      if (r.no_labbio) return ['warn', `No LabBio, mas a saída está registrada e o retorno não · ${cons}`];
+      if (r.em_saida) return ['ok', `Fora do LabBio, a ${k}, em movimentação aprovada · ${cons}`];
+      return ['warn', `Fora do LabBio, a ${k}, sem movimentação: a coordenação foi avisada · ${cons}`];
+    case 'ja_conferido': return ['', `Já conferido${r.conferido_em ? ` em ${fmtDT(r.conferido_em)}` : ''}: ${PAT_SITUACAO[r.situacao]?.[0] || ''}`];
+    case 'fora_da_campanha': return ['', 'Este bem não está nesta campanha.'];
+    case 'de_outra_pessoa': return ['', `Quem confere este bem é ${r.designado_nome || 'outra pessoa'}.`];
+    case 'sem_localizacao': return ['err', 'Sem localização: libere o GPS ou registre à mão.'];
+    case 'precisao_baixa': return ['err', `GPS impreciso (±${r.precisao_m} m; o limite é ${r.precisao_max_m} m): tente perto de uma janela ou registre à mão.`];
+    case 'sem_referencia': return ['err', 'O ponto do LabBio não está configurado. Registre à mão e avise a coordenação.'];
+    case 'invalido': case 'id_desconhecido': return ['err', 'ID não reconhecido pelo SOMA.'];
+    case 'campanha_encerrada': return ['err', 'A campanha foi encerrada.'];
+    case 'erro': return ['err', `Não foi possível registrar: ${r.erro}`];
+    default: return ['err', PAT_MSG[r.status] || (String(r.status).startsWith('etiqueta_') ? 'Este ID não está mais em uso.' : 'Não foi possível registrar.')];
+  }
+}
+function patCamLista(){
+  const el = $('#pat-cam-lidos'); if (!el) return;
+  const mao = ['sem_localizacao', 'precisao_baixa', 'sem_referencia'];
+  el.innerHTML = patCam.lidos.map(r => {
+    const [cls, txt] = patCamResultado(r);
+    const botao = r.id && (r.status === 'ok' || r.status === 'ja_conferido') ? `<button class="btn ghost mini" onclick="patCamCorrigir('${r.id}')">Corrigir</button>`
+      : r.id && mao.includes(r.status) ? `<button class="btn ghost mini" onclick="patCamCorrigir('${r.id}')">Registrar à mão</button>` : '';
+    return `<li class="${cls}"><span class="pat-codigo">${esc(r.codigo)}</span><span class="pat-resumo"><b>${esc(r.descricao || 'ID ' + r.codigo)}</b><small>${esc(txt)}</small></span>${botao}</li>`;
+  }).join('');
+}
+async function patCamCorrigir(item){
+  const campanha = patCam.campanha, registrou = patCam.registrou;
+  patCamFechar(false);
+  if (registrou) await patCampanhas();
+  patModalConferir(campanha, item);
+}
