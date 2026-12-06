@@ -33,6 +33,13 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.36.0', data:'2026-12-06', titulo:'Patrimônio: conferência de inventário pela câmera, com localização', itens:[
+    ['novo', '**Conferir com a câmera**: na campanha, a câmera abre no próprio SOMA, sem enviar foto; cada QR de ID lido confere o bem na hora, e a lista mostra o resultado de cada leitura.'],
+    ['novo', 'O lugar vem do GPS do celular, comparado no banco com o ponto do LabBio (o mesmo da presença): no LabBio, o bem está no local informado; fora, com movimentação aprovada, também; fora sem movimentação, fica em outro local, a coordenada é registrada e a coordenação recebe um e-mail com a distância e o mapa.'],
+    ['melhoria', 'A coordenada só fica guardada quando o bem está fora do LabBio, e só a coordenação e quem conferiu a veem; ela não vai para o histórico nem para a consulta pública. Dentro do LabBio, ficam só a distância e a precisão do GPS.'],
+    ['melhoria', 'O estado de conservação dos próximos bens se escolhe na tela (bom ou desgaste); danificado e inoperante seguem pelo formulário, com **Corrigir**. GPS impreciso ou bloqueado não confere sozinho e oferece o registro à mão. Há lanterna, quando o celular tem, e campo para digitar o ID ilegível.'],
+    ['aviso', 'Precisa da migração `db/2.36.0_patrimonio_conferencia_camera.sql`, depois da 2.35.0, e da função `notificar-email` publicada de novo. O ponto e o raio do LabBio são os da presença (Presença › Local do check-in).']
+  ]},
   { v:'2.35.0', data:'2026-12-06', titulo:'Patrimônio: locais de guarda, etiquetas de armário e impressão mais nítida', itens:[
     ['novo', '**Locais de guarda** (Patrimônio › Locais): cada sala tem uma letra e cada móvel um número; o último dígito é a parte do móvel. `A10 A11 A12` são as gavetas de um móvel da sala A, `A20 A21` as prateleiras de outro. Dividir um móvel continua a sequência (até dez partes), e um móvel novo vai para a dezena seguinte.'],
     ['novo', 'A coordenação imprime **etiquetas discretas de armário**, só com a logo e o código, em 25 × 15 mm ou 100 × 60 mm, para a Zebra.'],

@@ -941,6 +941,7 @@ async function patCampanhas(){
   $('#main').innerHTML = topo() + estado.carregando('lista');
   try { const d = await patRpc('patrimonio_campanhas_listar', {}, 'Não foi possível carregar as campanhas'); pat.campanhas = d.campanhas || []; }
   catch (e){ $('#main').innerHTML = topo() + estado.erro({ texto:e.message }); return; }
+  let solido = pat.gestor; /* um só botão cheio: o da coordenação é Nova campanha */
   const card = c => {
     const itens = c.itens || [], aberta = c.estado === 'aberta', pct = c.total ? Math.round(c.conferidos / c.total * 100) : 0;
     const meus = itens.filter(i => i.designado === pat.eu);
@@ -948,14 +949,16 @@ async function patCampanhas(){
         <span class="pat-codigo">${esc(i.registro || '')}</span><span class="pat-resumo"><a href="#/patrimonio/${esc(i.registro || i.id)}"><b>${esc(i.descricao)}</b></a>
         <small>${esc([i.codigo ? `ID ${i.codigo}` : 'Sem ID', `Local informado: ${i.local || 'sem local'}`, pat.gestor && i.designado_nome ? `Confere: ${i.designado_nome}` : '',
           i.situacao ? `${i.quem || ''}, ${fmtDT(i.conferido_em)}` : ''].filter(Boolean).join(' · '))}</small>
-        ${i.situacao ? `<small>${esc([PAT_CONSERVACAO[i.conservacao], i.situacao === 'outro_local' ? `encontrado em ${i.local_conferido}` : '', i.comentario].filter(Boolean).join('. '))}</small>` : ''}</span>
+        ${i.situacao ? `<small>${esc([PAT_CONSERVACAO[i.conservacao], i.situacao === 'outro_local' ? `encontrado em ${i.local_conferido}` : '', i.comentario].filter(Boolean).join('. '))}</small>` : ''}
+        ${i.situacao && i.modo === 'camera' ? `<small class="pat-cam-onde">${ic('camera')} ${i.no_labbio ? 'Lido pela câmera no LabBio' : `Lido pela câmera fora do LabBio${i.distancia_m != null ? `, a ${patCamKm(i.distancia_m)}` : ''}`}${i.latitude != null
+          ? ` · <a href="https://www.openstreetmap.org/?mlat=${Number(i.latitude)}&amp;mlon=${Number(i.longitude)}#map=17/${Number(i.latitude)}/${Number(i.longitude)}" target="_blank" rel="noopener">ver no mapa</a>` : ''}</small>` : ''}</span>
         ${i.situacao ? patPill(PAT_SITUACAO, i.situacao) : '<span class="pill p-warn">A conferir</span>'}
         ${aberta && (i.designado === pat.eu || pat.gestor) ? `<button class="btn ghost mini" onclick="patModalConferir('${c.id}','${i.id}')">${i.situacao ? 'Corrigir' : 'Conferir'}</button>` : ''}</div>`;
     return `<section class="card pat-campanha"><div class="pat-mov-topo"><h3>${esc(c.titulo)}</h3>${aberta ? (c.termina_em < hojeISO() ? '<span class="pill p-bad">Atrasada</span>' : '<span class="pill p-ok">Aberta</span>') : '<span class="pill">Encerrada</span>'}</div>
-      <p class="small muted">${aberta ? `Prazo: ${patData(c.termina_em)}` : `Encerrada em ${patData(c.encerrada_em)}`}. ${c.conferidos} de ${c.total} conferidos${c.nao_encontrados ? `, ${c.nao_encontrados} não encontrados` : ''}.</p>
+      <p class="small muted">${aberta ? `Prazo: ${patData(c.termina_em)}` : `Encerrada em ${patData(c.encerrada_em)}`}. ${c.conferidos} de ${c.total} conferidos${c.nao_encontrados ? `, ${c.nao_encontrados} não encontrados` : ''}${c.fora_labbio ? `, ${c.fora_labbio} lidos fora do LabBio` : ''}.</p>
       <div class="pat-progresso" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="${c.total}" aria-valuenow="${c.conferidos}"><span style="width:${pct}%"></span></div>
       ${c.instrucoes ? `<p class="small">${esc(c.instrucoes)}</p>` : ''}
-      ${aberta && meus.some(i => !i.situacao) ? `<div class="pat-conferir"><label for="pat-conf-${c.id}">Conferir pelo ID</label><input id="pat-conf-${c.id}" class="pat-etq-input" placeholder="K394TW-9" autocomplete="off" autocapitalize="characters" spellcheck="false"
+      ${aberta && (meus.some(i => !i.situacao) || pat.gestor && itens.some(i => !i.situacao)) ? `<div class="pat-conferir"><button class="btn ${solido ? 'ghost' : (solido = true, 'solid')} mini" onclick="patCamAbrir('${c.id}')">${ic('camera')} Conferir com a câmera</button><label for="pat-conf-${c.id}">Conferir pelo ID</label><input id="pat-conf-${c.id}" class="pat-etq-input" placeholder="K394TW-9" autocomplete="off" autocapitalize="characters" spellcheck="false"
         onkeydown="if(event.key==='Enter')patConferirCodigo('${c.id}')" oninput="this.value=patCodigoMascara(this.value)"><button class="btn ghost mini" onclick="patConferirCodigo('${c.id}')">Abrir</button></div>` : ''}
       ${pat.gestor && (c.membros || []).length ? `<details><summary>Pessoas designadas (${c.membros.length})</summary><div class="pat-lista">${c.membros.map(m => `<div class="pat-linha">
           <span class="pat-resumo"><b>${esc(m.nome)}</b><small>${m.pendentes ? `${m.pendentes} de ${m.total} a conferir` : `${m.total} conferidos`}${m.lembretes ? ` · ${m.lembretes} ${m.lembretes === 1 ? 'lembrete' : 'lembretes'}, o último em ${fmtDT(m.ultimo_lembrete_em)}` : ''}</small></span>
@@ -1315,3 +1318,236 @@ registrarBusca({ fonte:'patrimonio', rotulo:'Patrimônio', buscar: termo => {
   return pat.itens.filter(i => [i.registro, ...(i.ids || []).map(x => x.codigo), i.descricao, i.local].some(x => norm(x).includes(q))).slice(0, 8)
     .map(i => ({ titulo:`${i.registro ? i.registro + ' ' : ''}${i.descricao}`, sub:`${PAT_TIPO[i.tipo]}, ${i.codigo ? `ID ${i.codigo}, ` : ''}${i.local || 'sem local'}`, href:patHref(i), peso:10 }));
 } });
+
+/* ============================================================
+   CONFERÊNCIA PELA CÂMERA (2.36.0)
+   A câmera abre aqui mesmo, num vídeo da página (getUserMedia): não há
+   campo de arquivo, então não dá para mandar uma foto em vez de ler o
+   bem. O QR do ID é lido continuamente (BarcodeDetector, quando o
+   navegador tem; senão, o jsQR) e cada leitura vai ao banco com a
+   posição do GPS. O banco compara com o ponto do LabBio e decide a
+   situação; a coordenada só fica registrada quando o bem está fora.
+   ============================================================ */
+const patCam = { campanha:null, stream:null, watch:null, pos:null, gpsErro:null, ref:null, cons:'bom', lendo:false,
+  ultimo:{ cod:'', t:0 }, lidos:[], feitos:new Set(), det:null, cv:null, timer:null, aviso:0, registrou:false, esperaPos:[] };
+const PAT_CAM_JSQR = 'vendor/jsqr-1.4.0.min.js';
+const PAT_CAM_DE_NOVO = ['sem_localizacao', 'precisao_baixa', 'erro'];
+
+function patCamDist(lat1, lon1, lat2, lon2){
+  const r = x => x * Math.PI / 180, a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+const patCamKm = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+
+async function patCamAbrir(campanha){
+  if (patCam.campanha) return;
+  const c = pat.campanhas.find(x => x.id === campanha); if (!c) return;
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+    return toast('Este navegador não deixa o SOMA usar a câmera. Abra pelo endereço com https, no Chrome ou no Safari atualizados.', true);
+  Object.assign(patCam, { campanha, pos:null, gpsErro:null, cons:'bom', lendo:false, ultimo:{ cod:'', t:0 }, lidos:[], feitos:new Set(), registrou:false, aviso:0 });
+  const el = document.createElement('div');
+  el.id = 'pat-cam'; el.className = 'pat-cam'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pat-cam-tit');
+  el.innerHTML = `<div class="pat-cam-topo"><div><b id="pat-cam-tit">Conferir com a câmera</b><small>${esc(c.titulo)}</small></div>
+      <button class="btn ghost mini" onclick="patCamFechar()">Concluir</button></div>
+    <div class="pat-cam-visor"><video id="pat-cam-video" playsinline muted autoplay aria-label="Imagem da câmera"></video><div class="pat-cam-mira" aria-hidden="true"></div>
+      <p class="pat-cam-msg" id="pat-cam-msg" role="status">Abrindo a câmera…</p>
+      <button class="pat-cam-luz" id="pat-cam-luz" type="button" hidden aria-pressed="false" onclick="patCamLuz()">Lanterna</button></div>
+    <div class="pat-cam-barra">
+      <span class="pat-cam-gps" id="pat-cam-gps">Procurando a localização…</span>
+      <div class="pat-cam-cons" role="group" aria-label="Estado de conservação dos próximos bens">
+        <button type="button" aria-pressed="true" data-cons="bom" onclick="patCamCons('bom')">Bom estado</button>
+        <button type="button" aria-pressed="false" data-cons="desgaste" onclick="patCamCons('desgaste')">Desgaste de uso</button></div>
+    </div>
+    <p class="pat-cam-nota">Aponte para o QR do ID: cada leitura confere o bem na hora. Danificado ou inoperante: leia e use <b>Corrigir</b>. A coordenada só fica registrada quando o bem está fora do LabBio.</p>
+    <p class="pat-cam-contagem" id="pat-cam-contagem"></p>
+    <ol class="pat-cam-lidos" id="pat-cam-lidos" aria-live="polite"></ol>
+    <form class="pat-cam-digitar" onsubmit="event.preventDefault();patCamDigitado()"><label for="pat-cam-id">ID ilegível?</label>
+      <input id="pat-cam-id" class="pat-etq-input" placeholder="K394TW-9" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="this.value=patCodigoMascara(this.value)">
+      <button class="btn ghost mini">Conferir</button></form>`;
+  document.body.appendChild(el); document.body.classList.add('pat-cam-aberta');
+  document.addEventListener('keydown', patCamTecla); window.addEventListener('hashchange', patCamSaiu);
+  patCamContagem();
+  sb.rpc('patrimonio_conferencia_referencia').then(({ data }) => { if (data?.configurado) patCam.ref = data; patCamGps(); }).catch(() => {});
+  if (navigator.geolocation) patCam.watch = navigator.geolocation.watchPosition(p => {
+      patCam.pos = p; patCam.gpsErro = null; patCamGps(); patCam.esperaPos.splice(0).forEach(f => f(p)); },
+    e => { patCam.gpsErro = e.code; patCamGps(); if (e.code === 1) patCam.esperaPos.splice(0).forEach(f => f(null)); },
+    { enableHighAccuracy:true, maximumAge:5000, timeout:20000 });
+  else { patCam.gpsErro = 2; patCamGps(); }
+  try {
+    patCam.stream = await navigator.mediaDevices.getUserMedia({ audio:false,
+      video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } } });
+    if (!patCam.campanha) return patCamParar();
+    const v = $('#pat-cam-video'); v.srcObject = patCam.stream; await v.play().catch(() => {});
+    const trilha = patCam.stream.getVideoTracks()[0];
+    if (trilha?.getCapabilities?.().torch) $('#pat-cam-luz').hidden = false;
+  } catch (e){
+    const m = { NotAllowedError:'O acesso à câmera foi negado. Libere a câmera nas permissões do site e abra de novo.',
+      NotFoundError:'Nenhuma câmera encontrada neste aparelho.', NotReadableError:'A câmera está em uso por outro aplicativo.',
+      OverconstrainedError:'A câmera deste aparelho não atende ao pedido.' }[e?.name] || `Não foi possível abrir a câmera${e?.message ? `: ${e.message}` : ''}.`;
+    return patCamMsg(`${m} Você ainda pode digitar o ID abaixo.`, 'err');
+  }
+  try {
+    if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) patCam.det = new BarcodeDetector({ formats:['qr_code'] });
+  } catch {}
+  if (!patCam.det && typeof window.jsQR !== 'function'){
+    try { await new Promise((ok, falhou) => { const s = document.createElement('script'); s.src = PAT_CAM_JSQR; s.onload = ok; s.onerror = falhou; document.head.appendChild(s); }); }
+    catch { return patCamMsg('Não foi possível carregar o leitor de QR. Digite o ID abaixo.', 'err'); }
+  }
+  patCamMsg('Aponte para o QR do ID.');
+  patCamLaco();
+}
+function patCamMsg(txt, cls){ const m = $('#pat-cam-msg'); if (m){ m.textContent = txt; m.className = `pat-cam-msg${cls ? ' ' + cls : ''}`; } }
+function patCamTecla(e){ if (e.key === 'Escape' && !$('#modal')?.classList.contains('on')) patCamFechar(); }
+function patCamSaiu(){ patCamFechar(false); }
+function patCamCons(v){
+  patCam.cons = v;
+  document.querySelectorAll('.pat-cam-cons button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cons === v)));
+}
+async function patCamLuz(){
+  const t = patCam.stream?.getVideoTracks()[0], b = $('#pat-cam-luz'); if (!t || !b) return;
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  try { await t.applyConstraints({ advanced:[{ torch:on }] }); b.setAttribute('aria-pressed', String(on)); } catch {}
+}
+function patCamGps(){
+  const el = $('#pat-cam-gps'); if (!el) return;
+  const p = patCam.pos, ref = patCam.ref;
+  let txt = 'Procurando a localização…', cls = '';
+  if (patCam.gpsErro === 1) { txt = 'Localização bloqueada: libere-a no navegador para conferir pela câmera'; cls = 'err'; }
+  else if (!p && patCam.gpsErro) { txt = 'Sem sinal de localização'; cls = 'warn'; }
+  else if (p){
+    const prec = Math.round(p.coords.accuracy);
+    if (ref && prec > ref.precisao_max_m) { txt = `GPS impreciso (±${prec} m): vá para perto de uma janela`; cls = 'warn'; }
+    else if (ref){
+      const d = patCamDist(ref.latitude, ref.longitude, p.coords.latitude, p.coords.longitude);
+      [txt, cls] = d - Math.min(prec, 100) <= ref.raio_m ? [`No LabBio · ±${prec} m`, 'ok'] : [`Fora do LabBio, a ${patCamKm(d)} · ±${prec} m`, 'warn'];
+    } else txt = `Localização obtida · ±${prec} m`;
+  }
+  el.textContent = txt; el.className = `pat-cam-gps${cls ? ' ' + cls : ''}`;
+}
+function patCamContagem(){
+  const c = pat.campanhas.find(x => x.id === patCam.campanha), el = $('#pat-cam-contagem'); if (!c || !el) return;
+  const meus = (c.itens || []).filter(i => pat.gestor || i.designado === pat.eu), falta = meus.filter(i => !i.situacao).length;
+  const agora = patCam.feitos.size;
+  el.textContent = `${agora} ${agora === 1 ? 'conferido' : 'conferidos'} agora · ${falta ? `${falta} a conferir` : 'nenhum bem a conferir'}`;
+}
+function patCamParar(){
+  clearTimeout(patCam.timer); patCam.timer = null;
+  patCam.stream?.getTracks().forEach(t => t.stop()); patCam.stream = null;
+  if (patCam.watch != null) navigator.geolocation?.clearWatch(patCam.watch);
+  patCam.watch = null; patCam.esperaPos.splice(0).forEach(f => f(null));
+}
+function patCamFechar(recarregar = true){
+  if (!patCam.campanha) return;
+  const registrou = patCam.registrou;
+  patCamParar(); patCam.campanha = null;
+  document.removeEventListener('keydown', patCamTecla); window.removeEventListener('hashchange', patCamSaiu);
+  $('#pat-cam')?.remove(); document.body.classList.remove('pat-cam-aberta');
+  if (recarregar && registrou) patCampanhas();
+}
+async function patCamLaco(){
+  if (!patCam.campanha || !patCam.stream) return;
+  const v = $('#pat-cam-video');
+  if (!patCam.lendo && v && v.readyState >= 2 && v.videoWidth){
+    let texto = null;
+    try {
+      if (patCam.det){ const r = await patCam.det.detect(v); texto = r[0]?.rawValue || null; }
+      else {
+        const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k);
+        const cv = patCam.cv ||= document.createElement('canvas'); cv.width = w; cv.height = h;
+        const g = cv.getContext('2d', { willReadFrequently:true }); g.drawImage(v, 0, 0, w, h);
+        texto = window.jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts:'dontInvert' })?.data || null;
+      }
+    } catch {}
+    if (texto) await patCamLido(texto);
+  }
+  if (patCam.campanha) patCam.timer = setTimeout(patCamLaco, 140);
+}
+/* o QR do ID é o endereço da consulta pública: o código é o fim dele */
+async function patCamLido(texto){
+  const fim = String(texto).trim().replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop();
+  const cod = patCodigoNormalizar(fim);
+  const agora = Date.now();
+  if (!cod){
+    if (agora - patCam.aviso > 2500){ patCam.aviso = agora; patCamMsg('Este QR não é de um ID do patrimônio.', 'warn'); }
+    return;
+  }
+  if (cod === patCam.ultimo.cod && agora - patCam.ultimo.t < 4000) return;
+  patCam.ultimo = { cod, t:agora };
+  /* cada ID uma vez por abertura; só o que falhou por GPS ou rede pode ser lido de novo */
+  const ja = patCam.lidos.find(l => l.codigo === cod && !PAT_CAM_DE_NOVO.includes(l.status));
+  if (ja) return patCamMsg(`${cod} já foi lido agora.`);
+  await patCamRegistrar(cod);
+}
+function patCamDigitado(){
+  const inp = $('#pat-cam-id'), cod = patCodigoNormalizar(inp.value);
+  if (!cod) return toast('Código de ID inválido: confira cada caractere.', true);
+  inp.value = ''; patCam.ultimo = { cod, t:Date.now() };
+  if (patCam.lidos.some(l => l.codigo === cod && !PAT_CAM_DE_NOVO.includes(l.status))) return patCamMsg(`${cod} já foi lido agora.`);
+  patCamRegistrar(cod);
+}
+/* a posição recente; se não houver, espera a próxima por alguns segundos */
+function patCamPosicao(){
+  const p = patCam.pos;
+  if (p && Date.now() - p.timestamp < 30000) return Promise.resolve(p);
+  if (patCam.gpsErro === 1 || patCam.watch == null) return Promise.resolve(null);
+  return new Promise(ok => { const f = x => { clearTimeout(t); ok(x); }, t = setTimeout(() => { patCam.esperaPos = patCam.esperaPos.filter(y => y !== f); ok(null); }, 10000);
+    patCam.esperaPos.push(f); });
+}
+async function patCamRegistrar(cod){
+  patCam.lendo = true;
+  try {
+    navigator.vibrate?.(40);
+    patCamMsg(`Lendo ${cod}…`);
+    if (!patCam.pos && patCam.gpsErro !== 1) patCamMsg(`${cod}: esperando a localização…`);
+    const p = await patCamPosicao();
+    if (!patCam.campanha) return;
+    const { data, error } = await sb.rpc('patrimonio_conferencia_camera', { p_campanha:patCam.campanha, p_codigo:cod,
+      p_lat:p?.coords.latitude ?? null, p_lon:p?.coords.longitude ?? null, p_precisao:p?.coords.accuracy ?? null, p_conservacao:patCam.cons });
+    const r = error ? { status:'erro', codigo:cod, erro:error.message } : { codigo:cod, ...data };
+    patCam.lidos = [r, ...patCam.lidos.filter(l => l.codigo !== r.codigo)];
+    if (r.status === 'ok'){
+      patCam.registrou = true; patCam.feitos.add(r.codigo);
+      const c = pat.campanhas.find(x => x.id === patCam.campanha), i = c?.itens.find(x => x.id === r.id);
+      if (i) Object.assign(i, { situacao:r.situacao, conservacao:r.conservacao, conferido_em:new Date().toISOString(), modo:'camera', no_labbio:r.no_labbio });
+      navigator.vibrate?.(r.aviso ? [60, 80, 60] : 80);
+    }
+    patCamLista(); patCamContagem();
+    patCamMsg(r.status === 'ok' ? `${r.registro || cod} conferido. Aponte para o próximo.` : 'Aponte para o próximo QR.', r.status === 'ok' ? 'ok' : '');
+  } finally { patCam.lendo = false; }
+}
+function patCamResultado(r){
+  const k = patCamKm(Number(r.distancia_m) || 0), cons = PAT_CONSERVACAO[r.conservacao] || '';
+  switch (r.status){
+    case 'ok':
+      if (r.no_labbio && r.situacao === 'no_local') return ['ok', `No LabBio · ${cons}`];
+      if (r.no_labbio) return ['warn', `No LabBio, mas a saída está registrada e o retorno não · ${cons}`];
+      if (r.em_saida) return ['ok', `Fora do LabBio, a ${k}, em movimentação aprovada · ${cons}`];
+      return ['warn', `Fora do LabBio, a ${k}, sem movimentação: a coordenação foi avisada · ${cons}`];
+    case 'ja_conferido': return ['', `Já conferido${r.conferido_em ? ` em ${fmtDT(r.conferido_em)}` : ''}: ${PAT_SITUACAO[r.situacao]?.[0] || ''}`];
+    case 'fora_da_campanha': return ['', 'Este bem não está nesta campanha.'];
+    case 'de_outra_pessoa': return ['', `Quem confere este bem é ${r.designado_nome || 'outra pessoa'}.`];
+    case 'sem_localizacao': return ['err', 'Sem localização: libere o GPS ou registre à mão.'];
+    case 'precisao_baixa': return ['err', `GPS impreciso (±${r.precisao_m} m; o limite é ${r.precisao_max_m} m): tente perto de uma janela ou registre à mão.`];
+    case 'sem_referencia': return ['err', 'O ponto do LabBio não está configurado. Registre à mão e avise a coordenação.'];
+    case 'invalido': case 'id_desconhecido': return ['err', 'ID não reconhecido pelo SOMA.'];
+    case 'campanha_encerrada': return ['err', 'A campanha foi encerrada.'];
+    case 'erro': return ['err', `Não foi possível registrar: ${r.erro}`];
+    default: return ['err', PAT_MSG[r.status] || (String(r.status).startsWith('etiqueta_') ? 'Este ID não está mais em uso.' : 'Não foi possível registrar.')];
+  }
+}
+function patCamLista(){
+  const el = $('#pat-cam-lidos'); if (!el) return;
+  const mao = ['sem_localizacao', 'precisao_baixa', 'sem_referencia'];
+  el.innerHTML = patCam.lidos.map(r => {
+    const [cls, txt] = patCamResultado(r);
+    const botao = r.id && (r.status === 'ok' || r.status === 'ja_conferido') ? `<button class="btn ghost mini" onclick="patCamCorrigir('${r.id}')">Corrigir</button>`
+      : r.id && mao.includes(r.status) ? `<button class="btn ghost mini" onclick="patCamCorrigir('${r.id}')">Registrar à mão</button>` : '';
+    return `<li class="${cls}"><span class="pat-codigo">${esc(r.codigo)}</span><span class="pat-resumo"><b>${esc(r.descricao || 'ID ' + r.codigo)}</b><small>${esc(txt)}</small></span>${botao}</li>`;
+  }).join('');
+}
+async function patCamCorrigir(item){
+  const campanha = patCam.campanha, registrou = patCam.registrou;
+  patCamFechar(false);
+  if (registrou) await patCampanhas();
+  patModalConferir(campanha, item);
+}

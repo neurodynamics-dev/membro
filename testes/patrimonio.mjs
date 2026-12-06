@@ -24,10 +24,12 @@ function confere(nome, ok, detalhe){
   console.log(`${ok ? '  ok ' : 'FALHA'}  ${nome}${ok || detalhe === undefined ? '' : ' → ' + JSON.stringify(detalhe)}`);
   if (!ok) falhas++;
 }
-async function abrir(hash, { largura = 1440, altura = 960, teste = null } = {}){
-  const ctx = await nav.newContext({ viewport:{ width:largura, height:altura }, acceptDownloads:true }); ctx.setDefaultTimeout(10000);
+async function abrir(hash, { largura = 1440, altura = 960, teste = null, geo = null, camera = false } = {}){
+  const ctx = await nav.newContext({ viewport:{ width:largura, height:altura }, acceptDownloads:true,
+    ...(geo ? { geolocation:geo, permissions:['geolocation'] } : {}) }); ctx.setDefaultTimeout(10000);
   const p = await ctx.newPage(), erros = []; p.on('pageerror', e => erros.push(e.message));
   await p.addInitScript(t => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} if (t) window.__teste = t; }, teste);
+  if (camera) await p.addInitScript(CAMERA_FALSA);
   await p.route(/^https?:\/\/(?!localhost:8765)/, r => /supabase.*\.js/.test(r.request().url())
     ? r.fulfill({ contentType:'application/javascript', body:STUB }) : r.abort());
   await p.route('http://localhost:8765/**', r => {
@@ -48,6 +50,22 @@ const toastTxt = p => p.evaluate(() => [...document.querySelectorAll('.toast')].
 const main = p => p.locator('#main').innerText();
 const livre = (p, tipo) => p.evaluate(t => __pat.etiquetas.find(e => e.estado === 'estoque' && e.tipo === t).codigo, tipo);
 const CAP = process.env.CAPTURAS;
+/* uma câmera de mentira: um canvas filmado, onde o teste desenha um QR
+   (window.__qr) ou nada; window.__camNegar faz o navegador recusar */
+const CAMERA_FALSA = () => {
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480; const g = cv.getContext('2d');
+  let texto = null; window.__camParadas = 0;
+  const pinta = () => { g.fillStyle = '#8a8f8c'; g.fillRect(0, 0, 640, 480);
+    if (!texto || typeof window.qrcode !== 'function') return;
+    const q = window.qrcode(0, 'M'); q.addData(texto); q.make(); const n = q.getModuleCount(), m = Math.floor(300 / n), L = n * m, x0 = (640 - L) / 2, y0 = (480 - L) / 2;
+    g.fillStyle = '#fff'; g.fillRect(x0 - 4 * m, y0 - 4 * m, L + 8 * m, L + 8 * m); g.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x0 + c * m, y0 + r * m, m, m); };
+  setInterval(pinta, 60);
+  window.__qr = t => { texto = t; pinta(); };
+  if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => {
+    if (window.__camNegar) throw new DOMException('negado', 'NotAllowedError');
+    const s = cv.captureStream(15); s.getTracks().forEach(t => { const st = t.stop.bind(t); t.stop = () => { window.__camParadas++; st(); }; }); return s; };
+};
 
 try {
   console.log('Inventário');
@@ -392,6 +410,89 @@ try {
     }, cods[0]));
     confere('203 dpi: 100 × 60 mm são 800 × 480 pontos', zpl.includes('^PW800') && zpl.includes('^LL480'));
     confere('o lote fica marcado como baixado', await p.evaluate(() => !!__pat.lotes.at(-1).baixado_em));
+    await fechar(t);
+  }
+
+  console.log('Conferência pela câmera');
+  {
+    const LAB = { latitude:-19.870585, longitude:-43.961699, accuracy:12 };
+    const t = await abrir('#/patrimonio/inventario', { teste:{ membro:true }, geo:LAB, camera:true }), { p, ctx } = t;
+    await p.addScriptTag({ url:'/vendor/qrcode-generator-1.4.4.js' });
+    await p.waitForSelector('.pat-campanha');
+    const bt = p.locator('.pat-campanha button:has-text("Conferir com a câmera")').first();
+    confere('o membro tem o botão da câmera, como ação principal', await bt.count() === 1 && (await bt.getAttribute('class')).includes('solid'));
+    await bt.click(); await p.waitForSelector('#pat-cam video');
+    confere('a câmera abre na própria página, sem campo de arquivo', await p.locator('#pat-cam input[type=file]').count() === 0
+      && await p.evaluate(() => !!document.querySelector('#pat-cam video').srcObject));
+    await p.waitForFunction(() => /No LabBio/.test(document.querySelector('#pat-cam-gps')?.textContent || ''));
+    confere('mostra que está no LabBio, com a precisão', (await p.locator('#pat-cam-gps').innerText()).includes('±12 m'));
+    const cod = nome => p.evaluate(n => { const i = __pat.itens.find(x => x.descricao === n); return __pat.etiquetas.find(e => e.item_id === i.id && e.estado === 'ativa').codigo; }, nome);
+    const URL0 = 'HTTPS://PATRIMONIO.NEURODYNAMICS.DEV/';
+    await p.evaluate(t => __qr(t), URL0 + await cod('Osciloscópio digital'));
+    await p.waitForSelector('#pat-cam-lidos li.ok', { timeout:15000 });
+    confere('lê o QR e confere: no LabBio', (await p.locator('#pat-cam-lidos li').first().innerText()).includes('No LabBio'));
+    const l1 = (await rpcs(p, 'patrimonio_conferencia_camera')).at(-1)?.p || {};
+    confere('manda a posição, a precisão e o estado escolhido', Math.abs(l1.p_lat - LAB.latitude) < 1e-6 && l1.p_precisao === 12 && l1.p_conservacao === 'bom');
+    confere('a contagem avança', (await p.locator('#pat-cam-contagem').innerText()).startsWith('1 conferido agora'));
+    await p.waitForTimeout(600);
+    confere('o mesmo QR parado na frente não registra de novo', (await rpcs(p, 'patrimonio_conferencia_camera')).length === 1);
+    // fora do LabBio, com desgaste
+    await ctx.setGeolocation({ latitude:-19.890585, longitude:-43.961699, accuracy:20 });
+    await p.waitForFunction(() => /Fora do LabBio/.test(document.querySelector('#pat-cam-gps')?.textContent || ''));
+    await p.click('.pat-cam-cons button[data-cons="desgaste"]');
+    await p.evaluate(t => __qr(t), URL0 + await cod('Eletromiógrafo'));
+    await p.waitForSelector('#pat-cam-lidos li.warn');
+    const l2 = await p.locator('#pat-cam-lidos li').first().innerText();
+    confere('fora do LabBio: avisa a coordenação, com a distância', l2.includes('Fora do LabBio, a 2,2 km') && l2.includes('coordenação foi avisada') && l2.includes('Desgaste'));
+    confere('a coordenada vai ao banco', await p.evaluate(() => { const x = __pat.leituras.at(-1); return Math.abs(x.p_lat + 19.890585) < 1e-6 && x.p_conservacao === 'desgaste'; }));
+    // outras leituras
+    await p.evaluate(() => __qr('https://exemplo.org/cardapio'));
+    await p.waitForFunction(() => /não é de um ID/.test(document.querySelector('#pat-cam-msg')?.textContent || ''));
+    confere('QR que não é de ID só avisa', (await rpcs(p, 'patrimonio_conferencia_camera')).length === 2);
+    await p.evaluate(t => __qr(t), URL0 + await cod('Estação de EEG'));
+    await p.waitForFunction(() => document.querySelectorAll('#pat-cam-lidos li').length === 3);
+    confere('bem de outra pessoa: diz quem confere', (await p.locator('#pat-cam-lidos li').first().innerText()).includes('Quem confere este bem é'));
+    await p.fill('#pat-cam-id', await cod('Osciloscópio digital')); await p.click('.pat-cam-digitar button'); await p.waitForTimeout(300);
+    confere('cada ID uma vez por abertura, lido ou digitado', await p.locator('#pat-cam-lidos li').count() === 3 && (await rpcs(p, 'patrimonio_conferencia_camera')).length === 3
+      && (await p.locator('#pat-cam-msg').innerText()).includes('já foi lido'));
+    confere('a contagem segue em dois', (await p.locator('#pat-cam-contagem').innerText()).startsWith('2 conferidos agora'));
+    await p.evaluate(() => { const ponta = __pat.itens.find(x => x.descricao === 'Ponteira 10x');
+      __pat.conferencias.push({ campanha_id:__pat.campanhas[0].id, item_id:ponta.id, designado:4, situacao:'no_local', conservacao:'bom', conferido_em:new Date().toISOString() }); });
+    await p.fill('#pat-cam-id', await cod('Ponteira 10x')); await p.click('.pat-cam-digitar button');
+    await p.waitForFunction(() => /Já conferido/.test(document.querySelector('#pat-cam-lidos li')?.textContent || ''));
+    confere('ID digitado (etiqueta ilegível) já conferido antes: oferece Corrigir', await p.locator('#pat-cam-lidos li').first().locator('button:has-text("Corrigir")').count() === 1);
+    if (CAP) await p.screenshot({ path:`${CAP}/camera.png` });
+    await p.click('#pat-cam-lidos li:first-child button:has-text("Corrigir")');
+    await p.waitForSelector('#modal input[name="pat-sit"]');
+    confere('Corrigir fecha a câmera e abre o formulário', await p.locator('#pat-cam').count() === 0 && await p.evaluate(() => __camParadas >= 1));
+    await p.click('#modal button:has-text("Cancelar")');
+    const camp = await main(p);
+    confere('a campanha mostra como cada bem foi lido', camp.includes('Lido pela câmera no LabBio') && camp.includes('Lido pela câmera fora do LabBio, a 2,2 km')
+      && camp.includes('1 lidos fora do LabBio'));
+    confere('com o link do mapa para a coordenada', await p.locator('.pat-cam-onde a[href*="openstreetmap.org/?mlat=-19.890585"]').count() === 1);
+    confere('com tudo conferido, o botão da câmera some', await p.locator('.pat-campanha button:has-text("Conferir com a câmera")').count() === 0);
+    await p.evaluate(() => { const i = __pat.itens.find(x => x.descricao === 'Notebook do Bruno');
+      __pat.conferencias.push({ campanha_id:__pat.campanhas[0].id, item_id:i.id, designado:4 }); return patCampanhas(); });
+    await p.click('.pat-campanha button:has-text("Conferir com a câmera")'); await p.waitForSelector('#pat-cam video');
+    await p.click('#pat-cam button:has-text("Concluir")'); await p.waitForTimeout(500);
+    confere('Concluir desliga a câmera', await p.locator('#pat-cam').count() === 0 && await p.evaluate(() => __camParadas >= 2));
+    await p.evaluate(() => { window.__camNegar = true; });
+    await p.click('.pat-campanha button:has-text("Conferir com a câmera")');
+    await p.waitForFunction(() => /negado/.test(document.querySelector('#pat-cam-msg')?.textContent || ''));
+    confere('câmera negada: explica e deixa digitar', await p.locator('#pat-cam-id').isVisible());
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    confere('Esc fecha', await p.locator('#pat-cam').count() === 0);
+    await fechar(t);
+  }
+  {
+    const t = await abrir('#/patrimonio/inventario', { largura:390, altura:844, teste:{ membro:true }, geo:{ latitude:-19.870585, longitude:-43.961699, accuracy:9 }, camera:true }), { p } = t;
+    await p.addScriptTag({ url:'/vendor/qrcode-generator-1.4.4.js' });
+    await p.waitForSelector('.pat-campanha'); await p.click('.pat-campanha button:has-text("Conferir com a câmera")'); await p.waitForSelector('#pat-cam video');
+    await p.evaluate(() => { const i = __pat.itens.find(x => x.descricao === 'Osciloscópio digital');
+      __qr('HTTPS://PATRIMONIO.NEURODYNAMICS.DEV/' + __pat.etiquetas.find(e => e.item_id === i.id && e.estado === 'ativa').codigo); });
+    await p.waitForSelector('#pat-cam-lidos li.ok', { timeout:15000 });
+    confere('no celular, a câmera cabe na largura', await p.evaluate(() => document.querySelector('#pat-cam').scrollWidth <= 390));
+    if (CAP) await p.screenshot({ path:`${CAP}/camera-celular.png` });
     await fechar(t);
   }
 

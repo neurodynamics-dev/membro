@@ -50,6 +50,7 @@
   item({ descricao:'Fonte de bancada', local:'Bancada 1', estado:'pendente', criado_por:11, origem:'Doação' });
   const note = item({ tipo:'pessoal', descricao:'Notebook do Bruno', local:'A11, mochila preta', responsavel_registro:11, criado_por:11 });
   const estacao = item({ descricao:'Estação de EEG', local:'Sala 2', responsavel_registro:4 }); prende(estacao, 'ativa', 'Computador'); prende(estacao, 'ativa', 'Amplificador');
+  const REF = { latitude:-19.870585008331524, longitude:-43.96169940068524, raio_m:150, precisao_max_m:200 };
   const camp = { id:uid('40000000'), titulo:'Inventário 2026', termina_em:'2099-12-31', instrucoes:'Confira o número de série.', estado:'aberta', criada_em:agora(), encerrada_em:null };
   P.campanhas.push(camp);
   P.conferencias.push({ campanha_id:camp.id, item_id:emg.id, designado:4 }, { campanha_id:camp.id, item_id:osc.id, designado:4 }, { campanha_id:camp.id, item_id:estacao.id, designado:11 });
@@ -197,18 +198,43 @@
           descricao:x.descricao, tipo_bem:x.tipo, organizacao:x.organizacao_proprietaria, numero_patrimonio:x.numero_patrimonio, acessorio:id !== m.item_id }; }) } }; },
     patrimonio_campanhas_listar: () => ({ status:'ok', gestor:true, eu:EU, campanhas:P.campanhas.map(c => { const cs = conf(c);
       return { ...c, total:cs.length, conferidos:cs.filter(x => x.situacao).length, nao_encontrados:cs.filter(x => x.situacao === 'nao_encontrado').length,
-        meus_pendentes:cs.filter(x => x.designado === EU && !x.situacao).length,
+        meus_pendentes:cs.filter(x => x.designado === EU && !x.situacao).length, fora_labbio:cs.filter(x => x.modo === 'camera' && !x.no_labbio).length,
         membros:[...new Set(cs.map(x => x.designado))].map(r => ({ registro:r, nome:nome(r), lembretes:r === 11 ? 2 : 0, ultimo_lembrete_em:r === 11 ? agora() : null,
           total:cs.filter(x => x.designado === r).length, pendentes:cs.filter(x => x.designado === r && !x.situacao).length })),
         itens:cs.map(x => { const i = P.itens.find(y => y.id === x.item_id); return { id:i.id, descricao:i.descricao, registro:reg(i), codigo:etq(i)?.codigo, local:i.local, tipo:i.tipo,
           estado:i.estado, principal_id:i.principal_id, designado:x.designado, designado_nome:nome(x.designado), situacao:x.situacao || null, conservacao:x.conservacao || null,
-          local_conferido:x.local_conferido || null, comentario:x.comentario || null, conferido_em:x.conferido_em || null, quem:x.situacao ? nome(EU) : null }; }) }; }) }),
+          local_conferido:x.local_conferido || null, comentario:x.comentario || null, conferido_em:x.conferido_em || null, quem:x.situacao ? nome(EU) : null,
+          modo:x.modo || 'manual', no_labbio:x.no_labbio ?? null, distancia_m:x.distancia_m ?? null, latitude:x.latitude ?? null, longitude:x.longitude ?? null }; }) }; }) }),
     patrimonio_conferencia_registrar: ({ p_campanha, p_item, p }) => { const c = P.campanhas.find(x => x.id === p_campanha); if (c.estado !== 'aberta') return { status:'campanha_encerrada' };
       const x = P.conferencias.find(y => y.campanha_id === p_campanha && y.item_id === p_item); if (!x) return { status:'fora_da_campanha' };
       if (!p.situacao) return { status:'sem_situacao' }; if (p.situacao !== 'nao_encontrado' && !p.conservacao) return { status:'sem_conservacao' };
-      Object.assign(x, { situacao:p.situacao, conservacao:p.conservacao || null, local_conferido:p.local || null, comentario:p.comentario || null, conferido_em:agora() });
+      Object.assign(x, { situacao:p.situacao, conservacao:p.conservacao || null, local_conferido:p.local || null, comentario:p.comentario || null, conferido_em:agora(),
+        modo:'manual', no_labbio:null, distancia_m:null, latitude:null, longitude:null });
       const i = P.itens.find(y => y.id === p_item); if (p.situacao === 'outro_local') i.local = p.local;
       evento(p_item, `Conferência de inventário (${c.titulo}): ${p.situacao}`, 'inventario'); return { status:'ok', descricao:i.descricao }; },
+    patrimonio_conferencia_referencia: () => ({ status:'ok', configurado:true, ...REF }),
+    /* a mesma decisão do banco: o ponto do LabBio, o raio e a saída registrada */
+    patrimonio_conferencia_camera: (a) => { (P.leituras ||= []).push(a);
+      const { p_campanha, p_codigo, p_lat, p_lon, p_precisao, p_conservacao } = a;
+      const c = P.campanhas.find(x => x.id === p_campanha); if (c.estado !== 'aberta') return { status:'campanha_encerrada' };
+      const e = P.etiquetas.find(x => x.codigo === normalizar(p_codigo)); if (!e) return { status: normalizar(p_codigo) ? 'id_desconhecido' : 'invalido' };
+      if (e.estado !== 'ativa') return { status:'etiqueta_' + e.estado, codigo:e.codigo };
+      const i = P.itens.find(y => y.id === e.item_id), base = { codigo:e.codigo, id:i.id, descricao:i.descricao, registro:reg(i) };
+      const x = P.conferencias.find(y => y.campanha_id === p_campanha && y.item_id === i.id); if (!x) return { ...base, status:'fora_da_campanha' };
+      if (x.designado !== EU && !GESTOR) return { ...base, status:'de_outra_pessoa', designado_nome:nome(x.designado) };
+      if (x.situacao) return { ...base, status:'ja_conferido', situacao:x.situacao, conferido_em:x.conferido_em };
+      if (!['bom', 'desgaste'].includes(p_conservacao)) return { ...base, status:'sem_conservacao' };
+      if (p_lat == null) return { ...base, status:'sem_localizacao' };
+      if (p_precisao > REF.precisao_max_m) return { ...base, status:'precisao_baixa', precisao_m:Math.round(p_precisao), precisao_max_m:REF.precisao_max_m };
+      const rad = v => v * Math.PI / 180, h = Math.sin(rad(p_lat - REF.latitude) / 2) ** 2 + Math.cos(rad(REF.latitude)) * Math.cos(rad(p_lat)) * Math.sin(rad(p_lon - REF.longitude) / 2) ** 2;
+      const dist = Math.round(2 * 6371000 * Math.asin(Math.sqrt(h))), dentro = dist - Math.min(p_precisao, 100) <= REF.raio_m;
+      const saida = P.movs.some(m => m.estado === 'aprovada' && m.saida_em && m.itens.includes(i.id));
+      const sit = dentro && !saida || !dentro && saida ? 'no_local' : 'outro_local';
+      const local = sit === 'no_local' ? null : dentro ? 'LabBio' : `Fora do LabBio, a ${dist < 1000 ? dist + ' m' : (dist / 1000).toFixed(1).replace('.', ',') + ' km'}`;
+      Object.assign(x, { situacao:sit, conservacao:p_conservacao, local_conferido:local || i.local, conferido_em:agora(), modo:'camera', no_labbio:dentro, distancia_m:dist,
+        latitude:dentro ? null : p_lat, longitude:dentro ? null : p_lon });
+      evento(i.id, `Conferência de inventário (${c.titulo}): lido pela câmera`, 'inventario');
+      return { ...base, status:'ok', situacao:sit, local, no_labbio:dentro, em_saida:saida, distancia_m:dist, conservacao:p_conservacao, aviso:!dentro && !saida }; },
     patrimonio_inventario_conferir: ({ p_campanha, p_codigo }) => { const e = P.etiquetas.find(x => x.codigo === (normalizar(p_codigo) || p_codigo));
       if (!e) return { status: normalizar(p_codigo) ? 'nao_encontrado' : 'invalido' }; if (e.estado !== 'ativa') return { status:'etiqueta_' + e.estado };
       if (!P.conferencias.some(x => x.campanha_id === p_campanha && x.item_id === e.item_id)) return { status:'fora_da_campanha' };

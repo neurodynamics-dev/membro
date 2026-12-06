@@ -245,6 +245,25 @@ export function patrimonioEmail(e: EnvioPatrimonio, portal: string, consulta = "
           txt: `${txtItem}${s(d.comentario) ? `\nComentário: ${s(d.comentario)}` : ""}`, acao: [itemLink, "Abrir o bem"],
         };
       }
+      case "inventario_fora": {
+        /* lido pela câmera fora do LabBio, sem movimentação registrada */
+        const dist = Number(d.distancia_m) || 0;
+        const distTxt = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1).replace(".", ",")} km`;
+        const lat = Number(d.latitude), lon = Number(d.longitude), temCoord = Number.isFinite(lat) && Number.isFinite(lon) && s(d.latitude) !== "";
+        const mapa = temCoord ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}` : "";
+        const coord = temCoord ? `${lat.toFixed(6)}, ${lon.toFixed(6)}` : "";
+        return {
+          assunto: `Bem fora do LabBio no inventário: ${s(d.descricao)}`,
+          titulo: "Bem encontrado fora do LabBio",
+          frase: `${s(d.quem) || "Quem conferia"} leu o ID de ${item} pela câmera, na campanha ${s(d.campanha)}, a ${distTxt} do LabBio. Não há movimentação aprovada com saída registrada para este bem.`,
+          miolo: blocoItem + esp(12) + caixa(par("Distância do LabBio", esc(distTxt))
+            + par("Coordenada", temCoord ? `<a href="${esc(mapa)}" style="color:${P.primary};text-decoration:underline">${esc(coord)}</a>` : "")
+            + par("Precisão do GPS", s(d.precisao_m) ? esc(`${s(d.precisao_m)} m`) : "")),
+          txt: `${txtItem}\nDistância do LabBio: ${distTxt}${temCoord ? `\nCoordenada: ${coord}\nMapa: ${mapa}` : ""}`,
+          acao: [campLink, "Ver a campanha"],
+          nota: "O local do bem não foi alterado. Se o bem saiu sem pedido, peça a movimentação ou o retorno.",
+        };
+      }
       default: return {
         assunto: e.assunto || "Patrimônio da NeuroDynamics", titulo: e.assunto || "Patrimônio",
         frase: "Há uma atualização no inventário da NeuroDynamics. Consulte os detalhes no SOMA.", miolo: "", txt: "", acao: [itemLink, "Abrir no SOMA"],
