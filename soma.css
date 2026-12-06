@@ -4126,6 +4126,7 @@ a.pj-membro{color:var(--ink)}
 .pat-movs{display:flex;flex-direction:column;border-top:1px solid var(--line)}
 .pat-mov{padding:14px 6px;border-bottom:1px solid var(--line)}
 .pat-mov p{margin:6px 0 0}
+.pat-mov.destaque{background:rgba(var(--teal-rgb),.08);box-shadow:inset 3px 0 0 var(--teal)}
 .pat-mov-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .pat-mov-topo a{color:var(--ink)}
 .pat-progresso{height:6px;margin:10px 0 14px;border-radius:3px;background:var(--line);overflow:hidden}

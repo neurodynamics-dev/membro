@@ -52,6 +52,7 @@ const CHAVE_SERVICO = env("SUPABASE_SERVICE_ROLE_KEY");
    renomeação para soma.neurodynamics.dev — e é só isto, porque o
    e-mail não tem nada de congelado como o UID do iCal. */
 import { esc, moldura, esp, titulo, texto, botao, MONO } from "./marca.ts";
+import { patrimonioEmail, type EnvioPatrimonio } from "./patrimonio.ts";
 const PORTAL = env("PORTAL_URL") || "https://membro.neurodynamics.dev";
 /* As imagens continuam sendo servidas por endereço absoluto: e-mail
    já enviado não se reescreve, então o caminho tem de seguir no ar. */
@@ -1187,12 +1188,8 @@ async function enviarConfirmacoes(): Promise<Record<string, unknown>> {
   return { confirmacoes: enviados.length, confirmacoes_falhas: falhas.length, ...(erro ? { confirmacoes_detalhe: erro } : {}) };
 }
 
-type EnvioPatrimonio = {
-  id: number; para_email: string; para_nome: string; assunto: string;
-  dados: Record<string, unknown>;
-};
-
-/** E-mails de aprovação, prazos e repasse agrupado de bens. */
+/** E-mails do patrimônio: aprovações, movimentações, prazos, relatos e
+    repasse agrupado de bens. O texto mora em patrimonio.ts. */
 async function enviarPatrimonio(): Promise<Record<string, unknown>> {
   let lote: EnvioPatrimonio[];
   try { lote = (await rpc("patrimonio_emails_lote", { p_limite: LOTE })) as EnvioPatrimonio[]; }
@@ -1205,37 +1202,11 @@ async function enviarPatrimonio(): Promise<Record<string, unknown>> {
   const enviados: number[] = [], falhas: number[] = [];
   let erro = "";
   for (const e of lote) {
-    const d = e.dados || {};
-    /* o tipo de relato sem item (etiqueta que não está em nenhum) leva à lista de relatos */
-    const link = `${PORTAL}/#/patrimonio${d.id ? `/${encodeURIComponent(String(d.id))}` : d.tipo === "relato" ? "/alertas" : ""}`;
-    const itens = Array.isArray(d.itens) ? d.itens as Array<Record<string, unknown>> : [];
-    const lista = itens.map((i) => texto(`<b>${esc(String(i.codigo || ""))}</b> ${esc(String(i.descricao || "Item"))}${i.local ? `, ${esc(String(i.local))}` : ""}`)).join("");
-    const textoItens = itens.map((i) => `- ${String(i.codigo || "")} ${String(i.descricao || "Item")}${i.local ? `, ${String(i.local)}` : ""}`).join("\n");
-    const data = (v: unknown) => { const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v || ""); };
-    const item = d.descricao ? `${String(d.codigo ? d.codigo + " " : "")}${String(d.descricao)}` : "o item";
-    const prazo = d.prazo ? ` Prazo: ${data(d.prazo)}.` : "";
-    const motivo = d.motivo ? ` Motivo: ${String(d.motivo)}.` : "";
-    const resumo = ({
-      transferencia: "Itens do patrimônio foram atribuídos a você. Confira a lista e os locais no SOMA.",
-      cadastro: `O cadastro de ${item} aguarda aprovação do NRO_COORD_OFFICE.`,
-      aprovado: `O cadastro de ${item} foi aprovado e entrou no inventário.`,
-      recusado: `O cadastro de ${item} foi recusado.${motivo}`,
-      movimentacao: `Um pedido de movimentação de ${item}${d.destino ? ` para ${String(d.destino)}` : ""} aguarda a sua aprovação.${prazo}`,
-      mov_aprovada: `A movimentação de ${item}${d.destino ? ` para ${String(d.destino)}` : ""} foi aprovada.${prazo} No retorno, registre-o no SOMA.`,
-      mov_recusada: `A movimentação de ${item} foi recusada.${motivo}`,
-      prorrogacao: `Um pedido de prorrogação da movimentação de ${item} aguarda a sua aprovação.${prazo}`,
-      prazo: `O prazo da movimentação de ${item} terminou.${prazo} Registre o retorno ou peça uma prorrogação de até seis meses no SOMA.`,
-      relato: `${d.relato_tipo === "encontrado" ? "Alguém relatou ter encontrado" : d.relato_tipo === "comprometida" ? "Alguém relatou que a etiqueta está comprometida em" : "Há um relato sobre"} ${item}${d.codigo && !d.descricao ? ` (etiqueta ${String(d.codigo)})` : ""}, pela consulta pública.${d.relato ? ` Relato: ${String(d.relato)}` : ""}${d.contato ? ` Contato: ${String(d.contato)}.` : ""}`,
-    } as Record<string, string>)[String(d.tipo)] || "Há uma atualização no inventário da NeuroDynamics. Consulte os detalhes no SOMA.";
-    const corpoHTML = moldura({ assunto: e.assunto, categoria: "Patrimônio", preheader: "Patrimônio da NeuroDynamics",
-      miolo: titulo(e.assunto) + esp(14) + texto(esc(resumo)) + (lista ? esp(10) + lista : "")
-        + esp(22) + botao(link, "Abrir no SOMA") + esp(10)
-        + texto("Se você não esperava este aviso, consulte a equipe responsável pelo patrimônio.") });
-    const corpoTexto = `${e.assunto}\n\n${resumo}\n${textoItens ? `\n${textoItens}\n` : ""}\n${link}\n`;
+    const m = patrimonioEmail(e, PORTAL);
     try {
-      const motivo = await enviarUm(e.para_email, e.para_nome || "", e.assunto, corpoHTML, corpoTexto);
-      if (motivo) { falhas.push(e.id); erro = motivo; } else enviados.push(e.id);
-    } catch (x) { falhas.push(e.id); erro = String(x); }
+      const motivo = await enviarUm(e.para_email || "", e.para_nome || "", m.assunto, m.html, m.texto);
+      if (motivo) { falhas.push(e.id!); erro = motivo; } else enviados.push(e.id!);
+    } catch (x) { falhas.push(e.id!); erro = String(x); }
   }
   try { await rpc("patrimonio_emails_baixa", { p: { enviados, falhas, erro } }); }
   catch (x) { return { patrimonio: enviados.length, patrimonio_falhas: falhas.length, patrimonio_detalhe: `enviou, mas não deu baixa: ${String(x)}` }; }

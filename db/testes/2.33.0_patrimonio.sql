@@ -172,6 +172,19 @@ do $$ declare r jsonb; v uuid := (select id from ids where nome = 'osc'); m uuid
     and (select count(*) from patrimonio_itens where local = 'Congresso SBEB') = 2, 'aprovada, o conjunto vai para o destino');
   perform ok((patrimonio_consultar((select codigo from ids where nome = 'osc'))->'item'->'movimentacao'->>'local') = 'Congresso SBEB',
     'a consulta pública mostra a movimentação');
+  r := (select dados from patrimonio_envios where dados->>'tipo' = 'mov_aprovada' order by id desc limit 1);
+  perform ok(r->>'origem' = 'Bancada 5' and r->>'destino' = 'Congresso SBEB' and r->>'solicitante' = 'Ana Figueiredo'
+    and r->>'aprovada_coordenacao_por' = 'Diego Prado' and jsonb_array_length(r->'itens') = 2 and (r->>'numero') is not null,
+    'o e-mail da aprovação leva o conjunto, o trajeto, as pessoas e o número');
+  perform ok((select count(*) from patrimonio_envios where dados->>'tipo' = 'movimentacao' and dados->>'mov_id' = m::text) >= 2,
+    'o pedido chega ao responsável e à coordenação com os dados da movimentação');
+  perform ok(st(patrimonio_movimentacao_manifesto(m)) = 'ok', 'o responsável pelo item baixa o manifesto');
+  perform eu(17);
+  perform ok(st(patrimonio_movimentacao_manifesto(m)) = 'sem_permissao', 'quem não tem a ver com a movimentação não baixa');
+  perform eu(4);
+  r := patrimonio_movimentacao_manifesto(m);
+  perform ok(r->'mov'->>'responsavel_mov' = 'Ana Figueiredo' and (r->'mov'->'itens'->1->>'acessorio')::boolean
+    and r->'mov'->>'aprovada_responsavel_por' = 'Bruno Tavares', 'o manifesto: principal antes, acessório depois, aprovações pelo nome');
   perform eu(4);
   perform ok(st(patrimonio_movimentacao_prorrogar(m, current_date + 10 + 200)) = 'prazo_invalido', 'prorrogação de até seis meses');
   perform ok(st(patrimonio_movimentacao_prorrogar(m, current_date + 40)) = 'ok', 'pede prorrogação');
@@ -181,6 +194,8 @@ do $$ declare r jsonb; v uuid := (select id from ids where nome = 'osc'); m uuid
   perform eu(11);
   perform ok(patrimonio_movimentacao_decidir(m, true)->>'etapa' = 'prorrogacao_responsavel', 'o responsável aprova a prorrogação');
   perform ok((select prazo_ate from patrimonio_movimentacoes where id = m) = current_date + 40, 'com o grupo todo, o prazo é estendido');
+  perform ok((select count(*) from patrimonio_envios where dados->>'tipo' = 'prorr_aprovada' and para_nome = 'Ana Figueiredo') = 1,
+    'quem pediu a prorrogação recebe a aprovação');
   perform eu(4);
   r := patrimonio_movimentacao_concluir(m);
   perform ok(st(r) = 'ok' and (select count(*) from patrimonio_itens where local = 'Bancada 5') = 2,

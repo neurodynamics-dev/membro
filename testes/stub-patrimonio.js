@@ -130,6 +130,13 @@
     patrimonio_movimentacoes_listar: () => ({ status:'ok', itens:P.movs.map(m => { const i = P.itens.find(x => x.id === m.item_id);
       return { ...m, item:{ id:i.id, descricao:i.descricao, codigo:etq(i)?.codigo, responsavel_registro:i.responsavel_registro }, n_itens:m.itens.length,
         solicitante_nome:nome(m.solicitante), posso_decidir: m.estado === 'pendente' || !!m.extensao_solicitada, posso_concluir: m.estado === 'aprovada' }; }) }),
+    patrimonio_movimentacao_manifesto: ({ p_id }) => { const m = P.movs.find(x => x.id === p_id); if (!m) return { status:'nao_encontrado' };
+      const i = P.itens.find(x => x.id === m.item_id);
+      return { status:'ok', mov:{ mov_id:m.id, numero:P.movs.indexOf(m) + 1, estado:m.estado, criada_em:m.criada_em, codigo:etq(i)?.codigo, descricao:i.descricao, tipo_bem:i.tipo,
+        origem:m.local_origem, destino:m.local_destino, prazo:m.prazo_ate, motivo:m.motivo, solicitante:nome(m.solicitante), responsavel_item:nome(i.responsavel_registro),
+        responsavel_mov:m.movimentador, aprovada_responsavel_em:m.aprovada_responsavel_em, aprovada_responsavel_por:nome(i.responsavel_registro),
+        aprovada_coordenacao_em:m.aprovada_coordenacao_em, aprovada_coordenacao_por:m.aprovada_coordenacao_em ? nome(EU) : null,
+        itens:m.itens.map(id => { const x = P.itens.find(y => y.id === id); return { codigo:etq(x)?.codigo, descricao:x.descricao, tipo_bem:x.tipo, acessorio:id !== m.item_id }; }) } }; },
     patrimonio_campanhas_listar: () => ({ status:'ok', gestor:true, campanhas:P.campanhas.map(c => ({ ...c, itens:P.itens.filter(i => ['equipe', 'comodato'].includes(i.tipo) && ['ativo', 'perdido'].includes(i.estado))
       .map(i => { const r = P.respostas.find(x => x.campanha_id === c.id && x.item_id === i.id); return { id:i.id, descricao:i.descricao, codigo:etq(i)?.codigo, local:i.local, tipo:i.tipo,
         estado:i.estado, principal_id:i.principal_id, resposta:r?.resposta || null, respondida_em:r?.em || null, quem:r ? nome(EU) : null }; }) })) }),

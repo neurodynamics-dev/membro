@@ -516,7 +516,8 @@ function patItem(i){
          ${podeEditar ? `<button class="btn ghost mini" onclick="patModalRelacionar('${i.id}')">${ic('link')} Relacionar item existente</button>` : ''}</div>` : ''}`;
   const movCard = mov ? `<section class="card"><h3>Movimentação ${patPill(PAT_MOV, mov.estado)}</h3>${spec([
       ['Destino', esc(mov.local_destino)], ['Responsável pela movimentação', esc(mov.responsavel || '')], ['Prazo', patData(mov.prazo_ate)]])}
-      <a class="btn ghost mini" href="#/patrimonio/movimentacoes">Abrir em Movimentações</a></section>` : '';
+      <div class="pat-botoes"><button class="btn ghost mini" onclick="patManifesto('${mov.id}')">${ic('doc')} Manifesto</button>
+      <a class="btn ghost mini" href="#/patrimonio/movimentacoes?mov=${mov.id}">Abrir em Movimentações</a></div></section>` : '';
   const podeMover = vivo && i.estado === 'ativo' && i.tipo !== 'pessoal' && !i.principal_id && !mov;
   const principal = !i.codigo && vivo && podeEditar ? `<button class="btn solid" onclick="patModalVincular('${i.id}')">${ic('etiqueta')} Vincular etiqueta</button>`
     : gestor && i.estado === 'pendente' && i.criado_por !== eu ? `<button class="btn solid" onclick="patModalDecidir('${i.id}',true)">Aprovar cadastro</button>`
@@ -737,7 +738,7 @@ async function patMovimentacoes(){
   const etapa = m => m.estado === 'pendente' ? [m.aprovada_responsavel_em ? 'responsável aprovou' : 'aguarda o responsável pelo item',
       m.aprovada_coordenacao_em ? 'coordenação aprovou' : 'aguarda a coordenação'].join(', ')
     : m.estado === 'aprovada' && m.extensao_solicitada ? `prorrogação até ${patData(m.extensao_solicitada)} aguarda aprovação` : '';
-  const linha = m => `<article class="pat-mov">
+  const linha = m => `<article class="pat-mov" id="pat-mov-${m.id}">
     <div class="pat-mov-topo"><a href="#/patrimonio/${esc(m.item?.codigo || m.item_id)}"><b>${esc((m.item?.codigo ? m.item.codigo + ' ' : '') + (m.item?.descricao || 'Item'))}</b></a>${patPill(PAT_MOV, m.estado)}</div>
     <p class="small muted">${esc([`De ${m.local_origem || 'sem local'} para ${m.local_destino}`, `até ${patData(m.prazo_ate)}`, `com ${m.movimentador || '—'}`,
       m.n_itens > 1 ? `${m.n_itens} itens no conjunto` : '', `pedido por ${m.solicitante_nome || '—'}`, etapa(m)].filter(Boolean).join(', '))}.</p>
@@ -748,11 +749,26 @@ async function patMovimentacoes(){
       ${m.posso_concluir ? `<button class="btn ghost mini" onclick="patModalRetorno('${m.id}')">${ic('refazer')} Registrar retorno</button>
         ${!m.extensao_solicitada ? `<button class="btn ghost mini" onclick="patModalProrrogar('${m.id}')">Pedir prorrogação</button>` : ''}` : ''}
       ${m.estado === 'pendente' && (m.solicitante === pat.eu || pat.gestor) ? `<button class="btn ghost mini" onclick="patCancelarMov('${m.id}')">Cancelar pedido</button>` : ''}
+      <button class="btn ghost mini" onclick="patManifesto('${m.id}')">${ic('doc')} Manifesto</button>
     </div></article>`;
   const abertas = pat.movs.filter(m => ['pendente', 'aprovada'].includes(m.estado)), antigas = pat.movs.filter(m => !['pendente', 'aprovada'].includes(m.estado));
   $('#main').innerHTML = patTopo('Movimentações', 'movimentacoes', { meta:[dica('Para pedir uma movimentação, abra o item. Aprovam o responsável pelo item (se não foi ele quem pediu) e alguém do NRO_COORD_OFFICE que não seja quem pediu.', 'Como funciona')] }) +
     (abertas.length ? `<div class="pat-movs">${abertas.map(linha).join('')}</div>` : estado.vazio({ texto:'Nenhuma movimentação em curso.' })) +
     (antigas.length ? `<h2 class="pat-subtitulo">Últimos 90 dias (${antigas.length})</h2><div class="pat-movs">${antigas.map(linha).join('')}</div>` : '');
+  /* o link dos e-mails: ?mov=<id> destaca a movimentação; &manifesto=1 já baixa o manifesto */
+  const q = new URLSearchParams(location.hash.split('?')[1] || ''), alvo = q.get('mov') && document.getElementById(`pat-mov-${q.get('mov')}`);
+  if (alvo){ alvo.classList.add('destaque'); alvo.scrollIntoView({ block:'center' }); }
+  if (q.get('mov') && !alvo) toast('Esta movimentação não está entre as que você acompanha.', true);
+  if (alvo && q.get('manifesto') === '1') patManifesto(q.get('mov'));
+}
+/* o manifesto da movimentação, em PDF: acompanha os itens na saída e no retorno */
+async function patManifesto(id){
+  try {
+    const d = await patRpc('patrimonio_movimentacao_manifesto', { p_id:id }, 'Não foi possível gerar o manifesto');
+    await precisaDocNRO();
+    const doc = DocNRO.manifestoMovimentacao(d.mov, { url:`${location.origin}${location.pathname}#/patrimonio/movimentacoes?mov=${id}` });
+    DocNRO.baixar(doc, doc.__nome);
+  } catch (e){ falha(e, 'Não foi possível gerar o manifesto'); }
 }
 async function patDecidirMov(id, aprovar, motivo){
   try {

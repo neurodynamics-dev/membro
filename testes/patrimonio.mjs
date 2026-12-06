@@ -175,6 +175,14 @@ try {
     confere('o conjunto inteiro vai na movimentação', (await main(p)).includes('2 itens no conjunto'));
     await p.click('.pat-mov button:has-text("Aprovar")'); await p.waitForTimeout(800);
     confere('aprovada, aparece em andamento com retorno e prorrogação', /em andamento/i.test(await main(p)) && (await p.locator('button:has-text("Registrar retorno")').count()) === 1);
+    await p.click('.pat-mov button:has-text("Manifesto")'); await p.waitForTimeout(900);
+    const man = await p.evaluate(() => window.__docnro);
+    confere('o manifesto sai com o número, o conjunto e as assinaturas', /^Manifesto de movimentação \d+ /.test(man?.nome || '')
+      && man.textos.join(' ').includes('Ponteira 10x') && man.textos.join(' ').includes('Recebido por'.toUpperCase()), man?.nome);
+    const idMov = await p.evaluate(() => __pat.movs.at(-1).id);
+    await ir(p, `#/patrimonio/movimentacoes?mov=${idMov}&manifesto=1`, 1200);
+    confere('o link do e-mail destaca a movimentação e baixa o manifesto', (await p.locator(`#pat-mov-${idMov}.destaque`).count()) === 1
+      && (await rpcs(p, 'patrimonio_movimentacao_manifesto')).length === 2);
     await p.click('button:has-text("Registrar retorno")');
     confere('o retorno sugere o local de origem', (await p.inputValue('#pat-m-local')) === 'Bancada 2');
     await p.click('#pat-modal-ok'); await p.waitForTimeout(800);
