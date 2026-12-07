@@ -259,5 +259,40 @@ const chamou = (nome: string) => rpcs.filter((r) => r.nome === nome);
   ok("o aparelho diz que falta a migração, e o e-mail sai", b.push === "sem_migracao_32" && b.enviadas === 1);
 }
 
+/* ---------- 6. a fila do NRO Docs (2.38.0), na mesma passada ---------- */
+{
+  bancoNormal();
+  const docs = { ordem: "CO-0042", titulo: "Confirmação da intenção em duas janelas antes do disparo", workflow: "critico",
+    funcao: "comite", tipo: "aprovacao", dona: "Carla Mendes", itens: [{ codigo: "NRO-PRO-004-2", de: "C", para: "D" }] };
+  banco.nrodocs_emails_lote = (c) => {
+    ok("o lote do Docs respeita o tamanho do lote", c.p_limite === 200);
+    return [
+      { id: 7, tipo: "co_aprovacao", para_email: "elisa@nro.dev", para_nome: "Elisa Rocha", dados: docs },
+      { id: 8, tipo: "ciencia_pedida", para_email: "sem-arroba", para_nome: "Ficha Errada", dados: {} },
+    ];
+  };
+  banco.nrodocs_emails_baixa = () => ({ status: "ok" });
+  const b = await (await pedir({ "x-soma-fila": "a".repeat(64) })).json();
+  ok("um e-mail do Docs saiu e o outro falhou", b.nrodocs === 1 && b.nrodocs_falhas === 1 && /sem-arroba/.test(String(b.nrodocs_detalhe)), JSON.stringify(b));
+  const doDocs = emails.map((e) => e.corpo as { from?: { name?: string }; subject?: string; html?: string; to?: { address: string }[] })
+    .find((e) => e.to?.[0]?.address === "elisa@nro.dev");
+  ok("com o remetente do Docs, na paleta Lúmen", doDocs?.from?.name === "Docs | NeuroDynamics"
+     && /logo-imagotipo-lumen-dark\.png/.test(String(doDocs?.html)), JSON.stringify(doDocs?.from));
+  ok("o assunto do modelo", doDocs?.subject === "Aprovação pendente na CO-0042: Confirmação da intenção em duas janelas antes do disparo");
+  ok("o link aponta para o Docs", String(doDocs?.html).includes("https://docs.neurodynamics.dev/mudancas/ordens/CO-0042"));
+  const baixa = chamou("nrodocs_emails_baixa")[0]?.corpo.p as { enviados: number[]; falhas: { id: number; erro: string }[] };
+  ok("a baixa: o enviado pelo id, a falha com o motivo dela", JSON.stringify(baixa?.enviados) === "[7]"
+     && baixa?.falhas?.[0]?.id === 8 && /sem-arroba/.test(baixa.falhas[0].erro), JSON.stringify(baixa));
+  ok("e o sino segue na mesma passada", b.enviadas === 1 && b.status === "ok");
+}
+{
+  bancoNormal();
+  const b = await (await pedir({ "x-soma-fila": "a".repeat(64) })).json();
+  ok("sem a 2.38.0, o Docs diz que falta a migração e o resto sai", b.nrodocs === "sem_migracao_2_38" && b.enviadas === 1, JSON.stringify(b));
+  banco.nrodocs_emails_lote = () => json({ message: "nrodocs_emails_lote: tempo esgotado" }, 500);
+  const c = await (await pedir({ "x-soma-fila": "a".repeat(64) })).json();
+  ok("um erro do lote do Docs não se passa por migração faltando", c.nrodocs === "erro" && /500/.test(String(c.nrodocs_detalhe)) && c.enviadas === 1, JSON.stringify(c));
+}
+
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo verde.");
 if (falhas) (globalThis as { process?: { exitCode: number } }).process!.exitCode = 1;

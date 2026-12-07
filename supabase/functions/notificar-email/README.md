@@ -548,6 +548,65 @@ nota da dinâmica, os links e a ficha no portal. O endereço do site sai do
 segredo `PS_SITE_URL` (padrão `https://selecao.neurodynamics.dev`). A resposta
 da função traz `ps` e `ps_falhas`; sem a 31.0, `ps: "sem_migracao_31"`.
 
+### O NRO Docs (2.38.0)
+
+O [NRO Docs](https://docs.neurodynamics.dev), o repositório da informação
+da NeuroDynamics, não envia e-mail nem guarda endereço. O servidor dele, com
+a service role, põe cada aviso na fila `nrodocs_envios` pelo **registro** da
+pessoa no SOMA (ou pelo e-mail NRO, o login do Docs). O SOMA confere a
+pessoa (só membros ativos ou em pausa) e resolve o endereço no cadastro; a
+fila não é um relé aberto. A função lê a fila por `nrodocs_emails_lote()`,
+escreve com o `nrodocs.ts` e envia com o remetente `Docs | NeuroDynamics`,
+na paleta **Lúmen** da marca (o amarelo: fundo `#FFF9D6`, botão e links no
+escuro `#594A00`, que leem no branco). A baixa é `nrodocs_emails_baixa()`,
+com o motivo de cada falha e até cinco tentativas.
+
+```bash
+curl -X POST "$SUPABASE_URL/rest/v1/rpc/nrodocs_email_enfileirar" \
+  -H "apikey: $SERVICE_ROLE" -H "Authorization: Bearer $SERVICE_ROLE" \
+  -H "Content-Type: application/json" \
+  -d '{"p": {"tipo": "co_aprovacao", "registro": 17, "chave": "co_aprovacao:CO-0042:17:1",
+             "dados": {"ordem": "CO-0042", "titulo": "...", "workflow": "critico", "funcao": "comite",
+                       "tipo": "aprovacao", "dona": "Carla Mendes", "itens": [{"codigo": "NRO-PRO-004-2", "de": "C", "para": "D"}]}}}'
+```
+
+A resposta é `{"status": "ok", "id": ...}`, ou `repetido` (a mesma chave já
+entrou: o reenvio do servidor e o lembrete do mesmo dia saem uma vez só),
+`sem_endereco`, `membro_inativo`, `membro_inexistente`, `tipo_invalido` ou
+`invalido`. Com uma lista em `p` (até 500 avisos, como no release, que avisa
+a lista de ciência inteira), a resposta é uma lista, um resultado por aviso.
+`nrodocs_emails_listar()` devolve a caixa de saída, sem o endereço, para a
+tela de e-mails do Docs.
+
+| Processo | Tipo | Quando | Para quem |
+|---|---|---|---|
+| Change Order | `co_aprovacao` | submissão da CO (parecer) e fim dos pareceres (aprovação) | quem assina na etapa |
+| | `co_devolvida` | devolução para Draft | Owner da CO |
+| | `co_aprovada` | última assinatura do workflow | Qualidade |
+| | `co_released` | release | Owner e autores dos Change Requests |
+| Check-out e lock | `checkout_desfeito` | undo check-out forçado pela Qualidade | quem tinha o check-out |
+| | `branch_lock`, `branch_unlock` | lock e unlock manuais | Owner e quem fez check-in no branch |
+| Aviso de revisão | `ciencia_pedida` | release de revisão nova (Standard e Critical) | lista de ciência do documento |
+| | `ciencia_lembrete` | 3, 7 e 14 dias sem ciência | quem não registrou a ciência |
+| Acervo | `revisao_periodica` | 45 e 7 dias antes do vencimento; no vencimento | Owner do documento |
+| | `copia_recolher` | release com cópias impressas da revisão anterior | Qualidade |
+| Qualidade | `cr_triagem` | abertura de Change Request | Qualidade |
+| | `capa_prazo` | 7 dias antes do prazo; no prazo; prazo vencido | responsável pela CAPA |
+| Mídia | `termo_a_vencer` | resumo semanal, termos a 90 dias ou menos do vencimento | gestão de mídia |
+| | `termo_revogado` | registro do pedido de revogação | responsáveis pelas pastas com a pessoa |
+
+Os dados de cada tipo estão em `DadosNroDocs`, no `nrodocs.ts`, com um
+exemplo de cada um em `EXEMPLOS_NRODOCS` (a história da demonstração do
+Docs). O Docs copia o `nrodocs.ts` e o `marca.ts` para a prévia dos modelos e
+para a caixa de saída da demonstração: um modelo novo entra aqui, em
+`nrodocs_tipos()` (uma migração nova) e na cópia do Docs.
+
+Segredos opcionais: `DOCS_URL` (o endereço do Docs nos links; padrão
+`https://docs.neurodynamics.dev`) e `NRODOCS_DE_NOME` (o nome do remetente;
+padrão `Docs | NeuroDynamics`). A resposta da função traz `nrodocs` e
+`nrodocs_falhas`; sem a 2.38.0, `nrodocs: "sem_migracao_2_38"`. Depois de
+aplicar a 2.38.0, **publique a função de novo**.
+
 ---
 
 ## Na renomeação para `soma.neurodynamics.dev`
@@ -568,6 +627,7 @@ Só as funções puras — enviar de verdade exige a conta do provedor.
 ```bash
 node --experimental-strip-types email.test.ts
 node --experimental-strip-types fila.test.ts
+node --experimental-strip-types nrodocs.test.ts
 ```
 
 O `fila.test.ts` roda a função inteira (`servir`) com o banco e os serviços

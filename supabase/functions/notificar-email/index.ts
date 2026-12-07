@@ -53,7 +53,10 @@ const CHAVE_SERVICO = env("SUPABASE_SERVICE_ROLE_KEY");
    e-mail não tem nada de congelado como o UID do iCal. */
 import { esc, moldura, esp, titulo, texto, botao, MONO } from "./marca.ts";
 import { patrimonioEmail, type EnvioPatrimonio } from "./patrimonio.ts";
+import { nroDocsEmail, DOCS_PADRAO, REMETENTE_NRODOCS, type EnvioNroDocs } from "./nrodocs.ts";
 const PORTAL = env("PORTAL_URL") || "https://membro.neurodynamics.dev";
+/* O endereço do NRO Docs nos links dos e-mails dele (2.38.0). */
+const DOCS_URL = env("DOCS_URL") || DOCS_PADRAO;
 /* As imagens continuam sendo servidas por endereço absoluto: e-mail
    já enviado não se reescreve, então o caminho tem de seguir no ar. */
 const IMG = env("MAILER_URL") || "https://membro.neurodynamics.dev/mailer";
@@ -1213,6 +1216,36 @@ async function enviarPatrimonio(): Promise<Record<string, unknown>> {
   return { patrimonio: enviados.length, patrimonio_falhas: falhas.length, ...(erro ? { patrimonio_detalhe: erro } : {}) };
 }
 
+/** E-mails do NRO Docs (2.38.0): assinaturas de Change Order, check-out e
+    lock, ciência de revisão, revisão periódica, cópias controladas,
+    triagem, CAPA e termos de imagem. O servidor do Docs enfileira pelo
+    registro da pessoa (nrodocs_email_enfileirar); o endereço sai do
+    cadastro; o texto mora em nrodocs.ts, na paleta Lúmen. */
+async function enviarNroDocs(): Promise<Record<string, unknown>> {
+  let lote: EnvioNroDocs[];
+  try { lote = (await rpc("nrodocs_emails_lote", { p_limite: LOTE })) as EnvioNroDocs[]; }
+  catch (e) {
+    /* só a função inexistente é "sem migração": um 500 dela é erro de verdade */
+    return /PGRST202|: 404\b/.test(String(e))
+      ? { nrodocs: "sem_migracao_2_38" }
+      : { nrodocs: "erro", nrodocs_detalhe: String(e) };
+  }
+  if (!lote?.length) return { nrodocs: 0 };
+  const enviados: number[] = [], falhas: { id: number; erro: string }[] = [];
+  let erro = "";
+  for (const e of lote) {
+    try {
+      const m = nroDocsEmail(e, DOCS_URL);
+      const motivo = await enviarUm(e.para_email || "", e.para_nome || "", m.assunto, m.html, m.texto,
+        env("NRODOCS_DE_NOME") || REMETENTE_NRODOCS);
+      if (motivo) { falhas.push({ id: e.id!, erro: motivo }); erro = motivo; } else enviados.push(e.id!);
+    } catch (x) { falhas.push({ id: e.id!, erro: String(x) }); erro = String(x); }
+  }
+  try { await rpc("nrodocs_emails_baixa", { p: { enviados, falhas, erro } }); }
+  catch (x) { return { nrodocs: enviados.length, nrodocs_falhas: falhas.length, nrodocs_detalhe: `enviou, mas não deu baixa: ${String(x)}` }; }
+  return { nrodocs: enviados.length, nrodocs_falhas: falhas.length, ...(erro ? { nrodocs_detalhe: erro } : {}) };
+}
+
 async function rpc(nome: string, corpo: unknown): Promise<unknown> {
   const r = await fetch(`${URL_BASE}/rest/v1/rpc/${nome}`, {
     method: "POST",
@@ -1562,7 +1595,7 @@ async function passada(): Promise<[Record<string, unknown>, number]> {
      tenha aviso nenhum para ninguém, e o lembrete tem hora */
   const docs = { ...push, ...(await enviarDocumentos()), ...(await enviarAgenda()), ...(await enviarProgramados()),
                  ...(await enviarPS()), ...(await enviarNewsletters()), ...(await enviarLabbio()),
-                 ...(await enviarConfirmacoes()), ...(await enviarPatrimonio()) };
+                 ...(await enviarConfirmacoes()), ...(await enviarPatrimonio()), ...(await enviarNroDocs()) };
 
   let destinos: Destinatario[];
   try {

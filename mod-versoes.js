@@ -33,6 +33,11 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.38.0', data:'2026-12-07', titulo:'E-mails do NRO Docs', itens:[
+    ['novo', 'O **NRO Docs** (`docs.neurodynamics.dev`) envia e-mails pelo SOMA: assinatura pendente de Change Order (parecer e aprovação), devolução para Draft, Change Order pronta para o release e release, check-out desfeito pela Qualidade, lock e unlock do branch, ciência de revisão nova e lembretes, revisão periódica, cópias controladas a recolher, Change Request em triagem, prazo de CAPA e autorizações de uso de imagem a vencer ou revogadas.'],
+    ['melhoria', 'Remetente **Docs | NeuroDynamics**, na paleta Lúmen da marca (o amarelo), no endereço do cadastro do SOMA. Somente membros ativos (ou em pausa) recebem; o Docs não guarda endereço de e-mail.'],
+    ['aviso', 'Requer a migração `db/2.38.0_nrodocs_emails.sql` e a função `notificar-email` publicada de novo. O endereço do Docs nos links vem do segredo `DOCS_URL` (padrão `https://docs.neurodynamics.dev`).']
+  ]},
   { v:'2.34.0', data:'2026-12-06', titulo:'Patrimônio: IDs, histórico do bem, manifesto autenticado e campanhas de inventário', itens:[
     ['melhoria', 'A etiqueta passa a se chamar **ID**, e o bem ganha um **registro** próprio (`PAT-0042`), que não muda quando o ID é trocado. O endereço do bem no SOMA é o registro (`#/patrimonio/PAT-0042`); o ID continua abrindo o bem.'],
     ['novo', 'Um bem pode ter **vários IDs**, um em cada peça de um bem de várias peças (gabinete, monitor, fonte), com o nome da parte. Cada ID se troca ou se retira sozinho, com motivo, e o ID retirado ou trocado continua informando, na consulta pública, o que aconteceu.'],
