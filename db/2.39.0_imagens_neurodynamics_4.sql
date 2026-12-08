@@ -67,7 +67,7 @@ update public.fotos
  where banco = 'link' and banco_id like 'neurodynamics/%' and decidida_por = 'NeuroDynamics';
 
 insert into public.migracoes (id, descricao) values
-  ('2.39.0_imagens_neurodynamics_4', '{N} itens novos (8 detalhes de equipamento e 3 vídeos curtos) ficam na fila de curadoria do banco de imagens, nenhum aprovado sem a gestão')
+  ('2.39.0_imagens_neurodynamics_4', '11 itens novos (8 detalhes de equipamento e 3 vídeos curtos) ficam na fila de curadoria do banco de imagens, nenhum aprovado sem a gestão')
 on conflict (id) do nothing;
 
 -- ------------------------------------------------------------
