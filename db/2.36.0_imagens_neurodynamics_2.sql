@@ -4,10 +4,10 @@
 --
 -- Nenhuma imagem gerada entra aprovada: a gestão decide uma a uma no
 -- Studio, Banco de imagens (aprovar ou rejeitar). Esta migração:
---   1. põe na FILA as 31 imagens que ainda não estavam no banco:
+--   1. põe na FILA as 30 imagens que ainda não estavam no banco:
 --      3 conceitos (tomógrafo, circuito flexível, touca de EEG),
---      7 cenas do hero do site (EEG de perfil, corredor com prótese,
---      encaixe da prótese, tomografia, microscópio, cirurgia, envase)
+--      6 cenas do hero do site (EEG de perfil, corredor com prótese,
+--      encaixe da prótese, tomografia, cirurgia, envase)
 --      e 21 imagens de dispositivos (as 9 camadas do ND-01 e o detalhe
 --      da lateral, o ND-01 fechado, a órtese em fundo claro, o fundo do
 --      NS-4 com e sem gravação, o celular e o tablet com o painel da
@@ -22,8 +22,9 @@
 --
 -- O que a gestão já decidiu (aprovada ou rejeitada) mantém a decisão.
 --
--- A imagem 'hero-microscopio' usa o rosto de um membro da equipe a
--- partir de uma foto de referência: confirme a autorização da pessoa.
+-- A cena do microscópio (rosto de um membro da equipe) fica de fora
+-- até a pessoa autorizar o uso; se uma versão anterior desta migração
+-- a pôs na fila, ela sai.
 --
 -- Pré-requisito: a 2.26.0 (e a 2.35.0, que traz as outras 36). Idempotente.
 -- COMO USAR: cole o arquivo INTEIRO no SQL Editor e Run.
@@ -46,7 +47,6 @@ from (values
   ('neurodynamics/hero-corredor-protese', 'https://brand.neurodynamics.dev/downloads/banco/hero-corredor-protese.jpg', 'https://brand.neurodynamics.dev/downloads/banco/hero-corredor-protese.jpg', 'corredor com prótese de lâmina na esteira, luz verde e a marca Synapse no piso', 'reabilitacao', array['prótese','corrida','esteira','cena do hero','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
   ('neurodynamics/hero-protese-encaixe', 'https://brand.neurodynamics.dev/downloads/banco/hero-protese-encaixe.jpg', 'https://brand.neurodynamics.dev/downloads/banco/hero-protese-encaixe.jpg', 'mãos encaixando uma prótese de mão cinza com fios de luz Synapse, bancada escura', 'reabilitacao', array['prótese','mãos','encaixe','cena do hero','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
   ('neurodynamics/hero-tomografia', 'https://brand.neurodynamics.dev/downloads/banco/hero-tomografia.jpg', 'https://brand.neurodynamics.dev/downloads/banco/hero-tomografia.jpg', 'paciente deitado entrando no tomógrafo, anel de luz branca e laser vermelho', 'neuro', array['tomografia','exame','cena do hero','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
-  ('neurodynamics/hero-microscopio', 'https://brand.neurodynamics.dev/downloads/banco/hero-microscopio.jpg', 'https://brand.neurodynamics.dev/downloads/banco/hero-microscopio.jpg', 'pesquisador jovem ao microscópio em laboratório escuro, luz ciano e violeta', 'neuro', array['laboratório','microscópio','pesquisa','cena do hero','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA a partir da foto de referência de um membro da equipe. Confirmar a autorização da pessoa antes de usar fora do site.'),
   ('neurodynamics/hero-cirurgia', 'https://brand.neurodynamics.dev/downloads/banco/hero-cirurgia.jpg', 'https://brand.neurodynamics.dev/downloads/banco/hero-cirurgia.jpg', 'equipe cirúrgica de máscara e avental verde sob a luz do centro cirúrgico', 'dispositivos', array['cirurgia','centro cirúrgico','cena do hero','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
   ('neurodynamics/hero-envase-frascos', 'https://brand.neurodynamics.dev/downloads/banco/hero-envase-frascos.jpg', 'https://brand.neurodynamics.dev/downloads/banco/hero-envase-frascos.jpg', 'braço robótico com pipetas sobre frascos em bancada azul, laser vermelho', 'eletronica', array['automação','laboratório','frascos','cena do hero','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
   ('neurodynamics/tomografo-sala-escura', 'https://brand.neurodynamics.dev/downloads/banco/tomografo-sala-escura.jpg', 'https://brand.neurodynamics.dev/downloads/banco/tomografo-sala-escura.jpg', 'sala escura com um tomógrafo grande, anel com a luz Synapse acesa e a maca vazia', 'dispositivos', array['tomografia','sala de exames','equipamento','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Conceito de design, sem pacientes reais; uso livre nas peças da marca.'),
@@ -85,6 +85,8 @@ on conflict (banco, banco_id) do update
       decidida_por  = case when f.decidida_por = 'NeuroDynamics' then null else f.decidida_por end,
       atualizado_em = now();
 
+delete from public.fotos where banco = 'link' and banco_id = 'neurodynamics/hero-microscopio' and status = 'fila';
+
 -- As 36 da 2.35.0 que ninguém decidiu ainda voltam para a fila.
 update public.fotos
    set status = 'fila', manual = false, enquadramento = null, paleta = null,
@@ -92,7 +94,7 @@ update public.fotos
  where banco = 'link' and banco_id like 'neurodynamics/%' and decidida_por = 'NeuroDynamics';
 
 insert into public.migracoes (id, descricao) values
-  ('2.36.0_imagens_neurodynamics_2', 'Todas as imagens geradas pela NeuroDynamics (67) ficam na fila de curadoria do banco de imagens, nenhuma aprovada sem a gestão')
+  ('2.36.0_imagens_neurodynamics_2', 'Todas as imagens geradas pela NeuroDynamics (66) ficam na fila de curadoria do banco de imagens, nenhuma aprovada sem a gestão')
 on conflict (id) do nothing;
 
 -- ------------------------------------------------------------
