@@ -4,7 +4,7 @@
 --
 -- Nenhuma imagem entra aprovada: a gestão decide uma a uma no Studio,
 -- Banco de imagens (aprovar ou rejeitar). Esta migração põe na FILA as
--- 22 imagens que a 2.36.0 ainda não trazia:
+-- 30 imagens que a 2.36.0 ainda não trazia:
 --   * 2 do ND-01 em fundo branco (vista explodida e módulo fechado);
 --   * 3 conceitos de dispositivo que tinham ficado de lado: a estação
 --     LB-4, o módulo DE-12 em titânio e a maleta de campo FK-2;
@@ -15,7 +15,12 @@
 --     GVS). Estes foram desenhados em código, não gerados por IA: a
 --     licença e as tags dizem isso;
 --   * 4 versões anteriores de peças e painéis do ND-01 (placa, tampa,
---     tablet e celular).
+--     tablet e celular);
+--   * 8 imagens da primeira galeria do ND-01 (a versão anterior, ainda
+--     com o código ND-01 nas imagens): o módulo no fundo verde, o rótulo,
+--     o conector, a bandeja de espuma com as dez peças (inclui os eletrodos
+--     de gel e as películas), a placa, a bobina, o eletrodo de gel com a
+--     película e o logo na tampa.
 -- Os arquivos estão em brand.neurodynamics.dev/downloads/banco.
 --
 --   banco 'link', banco_id 'neurodynamics/<nome>', imagem e página no
@@ -63,7 +68,15 @@ from (values
   ('neurodynamics/nd01-camada-placa-v1', 'https://brand.neurodynamics.dev/downloads/banco/nd01-camada-placa-v1.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-camada-placa-v1.jpg', 'versão anterior da placa de circuito preta do ND-01, com chips e contatos dourados', 'eletronica', array['ND-01','placa','PCB','fundo preto','versão anterior','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
   ('neurodynamics/nd01-camada-tampa-v1', 'https://brand.neurodynamics.dev/downloads/banco/nd01-camada-tampa-v1.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-camada-tampa-v1.jpg', 'versão anterior da tampa do ND-01, com o nome gravado em fonte com serifa', 'dispositivos', array['ND-01','tampa','peça','fundo preto','versão anterior','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
   ('neurodynamics/tablet-painel-sessao-v1', 'https://brand.neurodynamics.dev/downloads/banco/tablet-painel-sessao-v1.jpg', 'https://brand.neurodynamics.dev/downloads/banco/tablet-painel-sessao-v1.jpg', 'versão anterior do tablet com o gráfico da sessão em verde, no suporte e ao lado do módulo', 'digital', array['tablet','interface','reabilitação','versão anterior','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
-  ('neurodynamics/celular-painel-sessao-v1', 'https://brand.neurodynamics.dev/downloads/banco/celular-painel-sessao-v1.jpg', 'https://brand.neurodynamics.dev/downloads/banco/celular-painel-sessao-v1.jpg', 'versão anterior do celular com o painel da sessão em verde, ao lado do módulo', 'digital', array['celular','app','interface','reabilitação','versão anterior','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.')
+  ('neurodynamics/celular-painel-sessao-v1', 'https://brand.neurodynamics.dev/downloads/banco/celular-painel-sessao-v1.jpg', 'https://brand.neurodynamics.dev/downloads/banco/celular-painel-sessao-v1.jpg', 'versão anterior do celular com o painel da sessão em verde, ao lado do módulo', 'digital', array['celular','app','interface','reabilitação','versão anterior','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-hero', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-hero.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-hero.jpg', 'versão anterior do ND-01 sobre fundo verde-escuro, com a faixa de luz Synapse e a etiqueta Investigational Device ao lado', 'dispositivos', array['ND-01','versão anterior','módulo','luz Synapse','fundo verde','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-rotulo', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-rotulo.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-rotulo.jpg', 'versão anterior do rótulo Investigational Device do ND-01, no fundo do módulo, com a tabela de especificações e o código QR', 'dispositivos', array['ND-01','versão anterior','rótulo','Investigational Device','vertical','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-conector', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-conector.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-conector.jpg', 'macro do conector circular multipino, com anel de luz, na lateral do ND-01 (versão anterior)', 'dispositivos', array['ND-01','versão anterior','conector','macro','vertical','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-bandeja', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-bandeja.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-bandeja.jpg', 'as dez peças do ND-01 (versão anterior) numeradas de 01 a 10 em uma bandeja de espuma preta: tampa, anel de luz, placa, bateria, chassi, bobina, base, filme condutor, eletrodos de gel e películas; nos encaixes 09 e 10 os eletrodos e as películas saíram misturados', 'dispositivos', array['ND-01','versão anterior','bandeja','espuma','eletrodos','gel','películas','peças','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-placa-macro', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-placa-macro.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-placa-macro.jpg', 'macro da placa de circuito verde do ND-01 (versão anterior): capacitores eletrolíticos, indutor, microcontrolador e um LED aceso', 'eletronica', array['ND-01','versão anterior','placa','PCB','macro','vertical','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-bobina-macro', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-bobina-macro.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-bobina-macro.jpg', 'macro da bobina de carga sem fio, em cobre, sobre o disco de ferrite preto do ND-01 (versão anterior)', 'eletronica', array['ND-01','versão anterior','bobina','cobre','macro','vertical','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-eletrodo-gel', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-eletrodo-gel.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-eletrodo-gel.jpg', 'macro de um eletrodo de gel do ND-01 (versão anterior), com a película protetora sendo retirada pela aba', 'dispositivos', array['ND-01','versão anterior','eletrodos','gel','hidrogel','película','macro','vertical','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.'),
+  ('neurodynamics/nd01-anterior-logo-tampa', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-logo-tampa.jpg', 'https://brand.neurodynamics.dev/downloads/banco/nd01-anterior-logo-tampa.jpg', 'macro da tampa do ND-01 (versão anterior), com o logo NeuroDynamics gravado ao lado do botão', 'dispositivos', array['ND-01','versão anterior','tampa','logo','macro','gerada com IA','conceito']::text[], 'NeuroDynamics', 'Imagem da NeuroDynamics, gerada com IA. Pessoas fictícias, sem pacientes reais; uso livre nas peças da marca.')
 ) as v(banco_id, pagina, imagem, descricao, tema, tags, autor, licenca)
 on conflict (banco, banco_id) do update
   set pagina = excluded.pagina, imagem = excluded.imagem, descricao = excluded.descricao,
@@ -83,7 +96,7 @@ update public.fotos
  where banco = 'link' and banco_id like 'neurodynamics/%' and decidida_por = 'NeuroDynamics';
 
 insert into public.migracoes (id, descricao) values
-  ('2.37.0_imagens_neurodynamics_3', 'As 22 imagens geradas que faltavam (88 no total) ficam na fila de curadoria do banco de imagens, nenhuma aprovada sem a gestão')
+  ('2.37.0_imagens_neurodynamics_3', 'As 30 imagens geradas que faltavam (96 no total) ficam na fila de curadoria do banco de imagens, nenhuma aprovada sem a gestão')
 on conflict (id) do nothing;
 
 -- ------------------------------------------------------------
