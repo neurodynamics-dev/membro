@@ -262,7 +262,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 (function(){
   var w = document.getElementById('v-login'), v = document.getElementById('lg-video');
   if (!w || !v) return;
-  var base = window.ND_HERO_MEDIA_V2 || 'https://media.neurodynamics.dev/hero/v2/';
+  var base = window.ND_HERO_MEDIA_V2 || 'https://neurodynamics.dev/media/hero/v2/';
   var rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function vez(){
     if (w.hidden || rm || document.hidden){ v.pause(); return; }
