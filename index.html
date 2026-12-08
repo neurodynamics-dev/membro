@@ -35,6 +35,11 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 
 <!-- LOGIN -->
 <div class="login-wrap" id="v-login" hidden>
+  <!-- o mesmo fundo do site: o clipe em laço atrás de um vidro jateado fino; sem o arquivo, fica o quadro parado -->
+  <div class="lg-fundo" aria-hidden="true">
+    <video id="lg-video" muted playsinline loop preload="none" disablepictureinpicture poster="marca/login-fundo.webp"></video>
+  </div>
+  <div class="lg-frase" aria-hidden="true"><p>Sistemas inteligentes<br>para a saúde humana.</p></div>
   <div class="login">
     <div class="lg"><img id="logo-login" src="" alt="NeuroDynamics"></div>
 
@@ -252,6 +257,23 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+/* o vídeo do login só carrega e toca enquanto a tela de entrada está à mostra (e nunca com movimento reduzido) */
+(function(){
+  var w = document.getElementById('v-login'), v = document.getElementById('lg-video');
+  if (!w || !v) return;
+  var base = window.ND_HERO_MEDIA_V2 || 'https://media.neurodynamics.dev/hero/v2/';
+  var rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function vez(){
+    if (w.hidden || rm || document.hidden){ v.pause(); return; }
+    if (!v.src){ v.src = base + '05' + (v.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4'); v.preload = 'auto'; }
+    var p = v.play(); if (p && p.catch) p.catch(function(){});
+  }
+  v.addEventListener('error', function(){ v.removeAttribute('src'); }, { once: true });
+  new MutationObserver(vez).observe(w, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', vez); vez();
+})();
+</script>
 <script>
 /* ============================================================
    CONFIG — os MESMOS dados do SOMA (Settings -> API no Supabase)
