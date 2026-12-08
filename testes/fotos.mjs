@@ -54,6 +54,8 @@ try {
     confere('sem votação: nada de talvez nem de votos', (await p.locator('#main').innerText()).match(/Talvez|votos|Meus votos/) === null);
     confere('a posta por link vem primeiro', (await metaT(p)) === 'Silhueta de pessoa ao microscópio');
     confere('com as tags e a origem', (await p.locator('#ft-meta').innerText()).includes('microscópio') && (await p.locator('#ft-meta').innerText()).includes('Posta por link'));
+    const extIc = await p.evaluate(() => { const i = document.querySelector('#ft-meta .ft-ext .ic'); if (!i) return null; const r = i.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+    confere('o ícone do link do banco é pequeno (não vira uma seta gigante)', !!extIc && extIc[0] <= 16 && extIc[1] <= 16, extIc);
     confere('a peça começa no Feed, em Cortex', await p.evaluate(() => !!document.querySelector('.ft-cartao:not(.atras) .ft-arte.ft-feed.f-cortex')));
     const semDegrade = await p.evaluate(() => [...document.querySelectorAll('.ft-arte, .ft-arte *')].every(el =>
       !/radial-gradient/.test(getComputedStyle(el).backgroundImage) && !/blur/.test(getComputedStyle(el).filter + getComputedStyle(el).backdropFilter)));
