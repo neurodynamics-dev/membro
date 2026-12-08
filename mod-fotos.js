@@ -266,7 +266,7 @@ function ftCurMeta(f){
   m.innerHTML = `<div class="ft-meta-l1">${ftPill(T.nome)}${f.origem === 'equipe' ? ftPill(origem, 'p-ok') : ''}</div>
     <h3 class="ft-meta-t">${esc(f.descricao)}</h3>
     ${spec([['Tags', (f.tags || []).map(t => `<span class="chip mini">${esc(t)}</span>`).join(' ') || '—'],
-      ['Autor', esc(f.autor || '—')], ['Banco', `<a href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${esc(FT_BANCO[f.banco] || f.banco)} ${ic('externo')}</a>`],
+      ['Autor', esc(f.autor || '—')], ['Banco', `<a class="ft-ext" href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${esc(FT_BANCO[f.banco] || f.banco)} ${ic('externo')}</a>`],
       f.busca ? ['Busca', esc(f.busca)] : null, f.origem !== 'equipe' ? ['Origem', esc(origem)] : null])}
     ${resto}`;
 }
