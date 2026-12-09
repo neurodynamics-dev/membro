@@ -3966,6 +3966,9 @@ a.pj-membro{color:var(--ink)}
 .ft-bloco .rotulo{display:flex;align-items:center;gap:6px}
 .ft-meta-l1{display:flex;gap:6px;flex-wrap:wrap}
 .ft-meta-t{margin:2px 0 4px;font-size:17px;font-weight:600;line-height:1.3}
+.ft-ext{display:inline-flex;align-items:center;gap:5px}
+.ft-ext .ic{width:13px;height:13px;max-width:13px;max-height:13px;flex:none;color:var(--dim);transition:color .15s}
+.ft-ext:hover .ic{color:var(--syn-tx)}
 .ft-seg{display:flex}
 .ft-seg button{flex:1;min-height:36px}
 .ft-pals{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
