@@ -34,6 +34,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#050807">
 <link rel="stylesheet" href="/identidade/v1/identity.css">
+<link rel="stylesheet" href="/identidade/v1/assinaturas.css">
 </head>
 <body>
 
@@ -47,7 +48,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
   </div>
   <div class="lg-frase" aria-hidden="true"><p>Sistemas inteligentes<br>para a saúde humana.</p></div>
   <div class="login">
-    <div class="lg"><span class="nd-signature"><span class="nd-brand-name">NeuroDynamics </span>Portal do Membro</span></div>
+    <div class="lg"><span class="nd-lockup nd-lockup-soma"><span>NeuroDynamics SOMA</span></span></div>
 
     <!-- entrar -->
     <div class="lg-modo" id="lg-login">
@@ -118,7 +119,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
      montada por desenharMenu(), porque depende do papel e dos grupos. -->
 <header id="hd" hidden>
   <div class="lt-topo">
-    <a class="lt-marca" id="lt-marca" href="#/" aria-label="Início do SOMA"><span class="nd-signature"><span class="nd-brand-name">NeuroDynamics </span>Portal do Membro</span>
+    <a class="lt-marca" id="lt-marca" href="#/" aria-label="Início do SOMA"><span class="nd-lockup nd-lockup-soma"><span>NeuroDynamics SOMA</span></span>
       <img class="lt-simbolo" src="https://brand.neurodynamics.dev/assets/icon-square-solid-white.png" alt=""></a>
     <!-- recolher e expandir: um botão à parte; no trilho, a logo continua levando ao Início (2.19.2) -->
     <button class="lt-recolher" id="lt-recolher" onclick="alternarLateral()" aria-controls="hd" aria-expanded="true"
@@ -171,7 +172,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
     aria-controls="hd" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
       stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-  <a class="tm-marca" href="#/" aria-label="Início do SOMA"><span class="nd-signature"><span class="nd-brand-name">NeuroDynamics </span>Portal do Membro</span></a>
+  <a class="tm-marca" href="#/" aria-label="Início do SOMA"><span class="nd-lockup nd-lockup-soma"><span>NeuroDynamics SOMA</span></span></a>
   <button class="tm-bt" id="busca-abre-m" onclick="abrirPaleta()" aria-label="Buscar">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
       stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
@@ -3306,6 +3307,13 @@ async function pageHome(){
   if (state.restrito) return pageHomeRestrito();
   const spin = '<div class="carregando" style="padding:26px 0"><span class="spin"></span></div>';
   $('#main').innerHTML = `
+    <h1 class="ini-titulo">Início</h1>
+    <nav class="ini-acessos" aria-label="Acesso rápido">
+      <a href="#/agenda"><span aria-hidden="true">${ic('agenda')}</span>Agenda</a>
+      <a href="#/equipe/presenca"><span aria-hidden="true">${ic('users')}</span>Presença</a>
+      <a href="#/servicos/pedidos"><span aria-hidden="true">${ic('servicos')}</span>Meus pedidos</a>
+      <a href="#/treinamentos/certificados"><span aria-hidden="true">${ic('capelo')}</span>Meus certificados</a>
+    </nav>
     <section id="sec-board"><div class="carregando"><span class="spin"></span></div></section>
     <section id="sec-pend"></section>
     <section id="sec-treinos"></section>
