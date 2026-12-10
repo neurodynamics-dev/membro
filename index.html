@@ -4,15 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#050807"> <!-- auditar: ok, theme-color exige valor literal -->
+ <!-- auditar: ok, theme-color exige valor literal -->
 <script>/* o tema escolhido vale antes de a página pintar — sem piscar */
 try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.dataset.tema = 'claro'; }catch(e){}</script>
 <title>Portal do Membro | NeuroDynamics</title>
-<link rel="icon" type="image/png" href="favicon.png">
-<link rel="apple-touch-icon" href="icone-180.png">
+
+
 <!-- o SOMA como app na tela inicial (e as notificações no iPhone, que só
      chegam ao app instalado): o nome, o ícone e a janela sem barra -->
-<link rel="manifest" href="manifest.webmanifest">
+
 <meta name="apple-mobile-web-app-title" content="SOMA">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -28,6 +28,13 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="stylesheet" href="soma.css?v=adfa8c6853">
 <script defer src="ds/select.js?v=adfa8c6853"></script>
 <script src="ds/casca.js?v=adfa8c6853"></script>
+<link rel="icon" href="/identidade/v1/favicon.ico" sizes="any">
+<link rel="icon" href="/identidade/v1/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/identidade/v1/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#050807">
+<link rel="stylesheet" href="/identidade/v1/identity.css">
+<link rel="stylesheet" href="/identidade/v1/assinaturas.css">
 </head>
 <body>
 
@@ -41,7 +48,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
   </div>
   <div class="lg-frase" aria-hidden="true"><p>Sistemas inteligentes<br>para a saúde humana.</p></div>
   <div class="login">
-    <div class="lg"><img id="logo-login" src="" alt="NeuroDynamics"></div>
+    <div class="lg"><span class="nd-lockup nd-lockup-soma"><span>NeuroDynamics SOMA</span></span></div>
 
     <!-- entrar -->
     <div class="lg-modo" id="lg-login">
@@ -112,8 +119,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
      montada por desenharMenu(), porque depende do papel e dos grupos. -->
 <header id="hd" hidden>
   <div class="lt-topo">
-    <a class="lt-marca" id="lt-marca" href="#/" aria-label="Início do SOMA">
-      <img class="lt-imagotipo" src="https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png" alt="NeuroDynamics">
+    <a class="lt-marca" id="lt-marca" href="#/" aria-label="Início do SOMA"><span class="nd-lockup nd-lockup-soma"><span>NeuroDynamics SOMA</span></span>
       <img class="lt-simbolo" src="https://brand.neurodynamics.dev/assets/icon-square-solid-white.png" alt=""></a>
     <!-- recolher e expandir: um botão à parte; no trilho, a logo continua levando ao Início (2.19.2) -->
     <button class="lt-recolher" id="lt-recolher" onclick="alternarLateral()" aria-controls="hd" aria-expanded="true"
@@ -166,8 +172,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
     aria-controls="hd" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
       stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-  <a class="tm-marca" href="#/" aria-label="Início do SOMA">
-    <img class="lt-imagotipo" src="https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png" alt="NeuroDynamics"></a>
+  <a class="tm-marca" href="#/" aria-label="Início do SOMA"><span class="nd-lockup nd-lockup-soma"><span>NeuroDynamics SOMA</span></span></a>
   <button class="tm-bt" id="busca-abre-m" onclick="abrirPaleta()" aria-label="Buscar">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
       stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
@@ -247,6 +252,7 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
     <div class="nd-rod-base">
       <span>© <span id="ft-ano">2026</span> NeuroDynamics</span>
       <span>LABBIO, Escola de Engenharia, UFMG</span>
+      <a href="mailto:hello@neurodynamics.dev">hello@neurodynamics.dev</a>
       <div class="dir"><button class="nd-topo-bt" type="button" data-nd-topo>Topo <span aria-hidden="true">↑</span></button></div>
     </div>
   </div>
@@ -3301,6 +3307,13 @@ async function pageHome(){
   if (state.restrito) return pageHomeRestrito();
   const spin = '<div class="carregando" style="padding:26px 0"><span class="spin"></span></div>';
   $('#main').innerHTML = `
+    <h1 class="ini-titulo">Início</h1>
+    <nav class="ini-acessos" aria-label="Acesso rápido">
+      <a href="#/agenda"><span aria-hidden="true">${ic('agenda')}</span>Agenda</a>
+      <a href="#/equipe/presenca"><span aria-hidden="true">${ic('users')}</span>Presença</a>
+      <a href="#/servicos/pedidos"><span aria-hidden="true">${ic('servicos')}</span>Meus pedidos</a>
+      <a href="#/treinamentos/certificados"><span aria-hidden="true">${ic('capelo')}</span>Meus certificados</a>
+    </nav>
     <section id="sec-board"><div class="carregando"><span class="spin"></span></div></section>
     <section id="sec-pend"></section>
     <section id="sec-treinos"></section>

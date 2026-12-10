@@ -2130,7 +2130,7 @@ async function treBaixarReadme(comRefs){
    Cortex à esquerda leva uma rede neural sorteada do código do
    certificado — cada certificado tem a sua, e a mesma sempre.
    ============================================================ */
-const TRE_MARCAS = { nro:'studio/nro-imagotipo.png', labbio:'studio/labbio.png', simbolo:'studio/nro-simbolo.png' };
+const TRE_MARCAS = { nro:'studio/nro-imagotipo.png', labbio:'studio/labbio.png', simbolo:'studio/nro-marca-quadrada.png' };
 const treMarca = {};
 let _treMarcas = null, _treFontes = null;
 function treCarregarMarcas(){

@@ -767,11 +767,17 @@ h1.evp-tit{border:0;word-break:break-word}
 /* ============ INÍCIO ============
    Duas colunas: o trabalho (a semana, o placar, as tarefas) e, à
    direita, os links úteis e o que a pessoa abriu por último. */
+.ini-titulo{margin:0 0 .75rem}
+.ini-acessos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem 1rem;margin-bottom:1.25rem}
+.ini-acessos a{display:flex;align-items:center;gap:.55rem;min-height:44px;border-block-end:1px solid var(--line2);color:var(--ink);font-weight:600}
+.ini-acessos .ic{width:18px;height:18px;color:var(--muted)}
+.ini-acessos a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media (max-width:700px){.ini-acessos{grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .75rem}}
 .ini-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;margin-top:26px;align-items:start}
 @media (max-width:1100px){.ini-grid{grid-template-columns:1fr}}
 .ini-main,.ini-lado{display:flex;flex-direction:column;gap:16px;min-width:0}
 .ini-duo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
-@media (max-width:900px){.ini-duo{grid-template-columns:1fr}}
+@media (max-width:900px){.ini-duo{grid-template-columns:minmax(0,1fr)}.ini-duo .head,.ini-duo .plc-eu{flex-wrap:wrap}}
 @media (max-width:1100px) and (min-width:701px){.ini-lado{display:grid;grid-template-columns:1fr 1fr;align-items:start}}
 /* o modo restrito (2.22.0): o vidro sobre o que é de quem está na equipe. O
    título do card fica nítido; o corpo é a forma do widget, sem dado nenhum,
