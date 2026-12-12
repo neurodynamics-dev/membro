@@ -15,7 +15,7 @@
   --syn-tx:var(--cortex-accent); --lima-tx:var(--cortex-medium); --teal-tx:#D6FBF6; /* auditar: ok, paleta local do SOMA sem token no DS */
   --roxo-tx:var(--dendrito-medium); --cinza-tx:#E4E4E6; --ocup-tx:#FFE8E3; --fora-tx:#E8A79B; /* auditar: ok, paleta local do SOMA sem token no DS */
   --bg-topo:var(--painel); /* auditar: ok, paleta local do SOMA sem token no DS */
-  --f:'Instrument Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,Helvetica,sans-serif;
+  --f:'NRO Serif',Georgia,serif;
 }
 /* o claro: papel levemente esverdeado, cartões brancos, texto quase preto
    com um fundo verde, e as cores de estado escurecidas até lerem (≥ 4,5:1

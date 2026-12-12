@@ -198,7 +198,7 @@ function _socialImg(k){
     style="display:block;border:0;outline:none;width:21px;height:21px">`;
 }
 const _escBr = (s) => esc(s).replace(/\n/g, '<br>');
-const _ML_SANS = "'Instrument Sans',Helvetica,Arial,sans-serif", _ML_SERIF = "Archivo,Arial,Helvetica,sans-serif";
+const _ML_SANS = "'NRO Serif',Georgia,serif", _ML_SERIF = "Archivo,Arial,Helvetica,sans-serif";
 const _mlEsp = (h) => `<tr><td height="${h}" style="height:${h}px;font-size:0;line-height:0;mso-line-height-rule:exactly">&nbsp;</td></tr>`;
 const _mlFio = (cor) => `<tr><td height="1" style="height:1px;font-size:0;line-height:0;background:${cor};mso-line-height-rule:exactly">&nbsp;</td></tr>`;
 function _mailerParas(txt){
@@ -233,7 +233,8 @@ function construirMailerHTML(cfg){
   const fine = String(cfg.fine || '').split(/\n/).map(s => s.trim()).filter(Boolean).map(esc).join('<br>');
   const f = (tam, cor, t) => `<tr><td style="font-family:${_ML_SANS};font-weight:400;font-size:${tam}px;line-height:${tam + 7}px;mso-line-height-rule:exactly;color:${cor}">${t}</td></tr>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="x-apple-disable-message-reformatting">
-<title>${esc(cfg.assunto || cfg.titulo || 'NeuroDynamics')}</title><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400&family=Instrument+Sans:wght@400;500&family=IBM+Plex+Mono&display=swap" rel="stylesheet"><!--[if mso]><style>td,a,span{font-family:Arial,sans-serif!important}</style><![endif]--><style>a{color:${th.bodyAccent}}@media (max-width:620px){.wrap{width:100%!important}}</style></head>
+<style>@font-face{font-family:"NRO Serif";src:url(https://brand.neurodynamics.dev/assets/v1/nro-serif.woff2) format("woff2");font-weight:400 700}</style>
+<title>${esc(cfg.assunto || cfg.titulo || 'NeuroDynamics')}</title><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400&family=IBM+Plex+Mono&display=swap" rel="stylesheet"><!--[if mso]><style>td,a,span{font-family:Arial,sans-serif!important}</style><![endif]--><style>a{color:${th.bodyAccent}}@media (max-width:620px){.wrap{width:100%!important}}</style></head>
 <body style="margin:0;padding:0;background:#E8EDEB;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%">
 <span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all">${esc(cfg.preheader || '')}</span>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#E8EDEB" style="background:#E8EDEB"><tr><td align="center" style="padding:24px 0">

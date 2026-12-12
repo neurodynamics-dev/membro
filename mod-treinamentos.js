@@ -2161,7 +2161,7 @@ function treTinta(src, cor){
 }
 function treFontes(){
   return _treFontes || (_treFontes = Promise.race([
-    Promise.all(['400 30px "Instrument Sans"', '700 100px Archivo', '600 100px Archivo', '500 100px Archivo', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"']
+    Promise.all(['400 30px "NRO Serif"', '700 100px Archivo', '600 100px Archivo', '500 100px Archivo', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"']
       .map(f => document.fonts.load(f))).catch(() => {}),
     new Promise(ok => setTimeout(ok, 2500))]));
 }
@@ -2187,7 +2187,7 @@ async function treCertificadoCanvas(c, cfg, k){
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d');
   const F = (p, mm) => `${p} ${Math.max(1, Math.round(mm * u))}px Archivo, "Segoe UI", Arial, sans-serif`;
-  const S = (p, mm) => `${p} ${Math.max(1, Math.round(mm * u))}px "Instrument Sans", Arial, sans-serif`;
+  const S = (p, mm) => `${p} ${Math.max(1, Math.round(mm * u))}px "NRO Serif", Georgia, serif`;
   const M = (p, mm) => `${p} ${Math.max(1, Math.round(mm * u))}px "IBM Plex Mono", ui-monospace, Menlo, monospace`;
   const esp = mm => { if ('letterSpacing' in x) x.letterSpacing = (mm * u).toFixed(1) + 'px'; };
   const linha = (x0, y0, x1, y1) => { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };

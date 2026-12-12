@@ -919,7 +919,7 @@ function crAncora(g, altura, pref, y0, y1){
   const f = crVertical(g) && pref > .5 ? .55 : pref;
   return Math.max(y0, y0 + (y1 - y0 - altura) * f);
 }
-const crApoioOp = (g, extra = {}) => ({ fonte: crFonte(400, g.u * (extra.tam || 33), '"Instrument Sans"'), lh: g.u * (extra.tam || 33) * 1.42,
+const crApoioOp = (g, extra = {}) => ({ fonte: crFonte(400, g.u * (extra.tam || 33), '"NRO Serif"'), lh: g.u * (extra.tam || 33) * 1.42,
   cor: extra.cor || g.fg2, maxL: extra.maxL || g.larg, x: extra.x ?? g.x0, alinhar: extra.alinhar || g.alinhar,
   corD: g.acT, fundoD: g.ac, sobreD: g.sobreAc, destaque: g.estilo.destaque });
 const crItens = v => (Array.isArray(v) ? v : String(v || '').split('\n')).map(s => String(s).trim()).filter(Boolean);
@@ -2198,7 +2198,7 @@ let _crFontes = null;
 function crFontes(){
   if (_crFontes) return _crFontes;
   _crFontes = Promise.all(['800 100px Archivo', '700 100px Archivo', '600 100px Archivo', '500 100px Archivo',
-    '400 30px "Instrument Sans"', '500 30px "Instrument Sans"', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"', '400 30px "IBM Plex Mono"'].map(f => document.fonts.load(f))).catch(() => {});
+    '400 30px "NRO Serif"', '500 30px "NRO Serif"', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"', '400 30px "IBM Plex Mono"'].map(f => document.fonts.load(f))).catch(() => {});
   return _crFontes;
 }
 
@@ -2761,7 +2761,7 @@ function crREADME(){
  'Modelos: '+Object.keys(CR_MODELOS).join(', ')+'.\nTamanhos: '+Object.entries(CR_TAMANHOS).map(([k,t])=>`${k} (${t.w} × ${t.h})`).join(', ')+'.\nTemas: '+Object.keys(CR_TEMAS).join(', ')+'.\n\n'+
  'Leiautes e campos:\n'+Object.entries(CR_LAYOUTS).map(([k,l])=>'- '+k+': '+l.campos.map(c=>c[0]).join(', ')).join('\n')+
  '\n\nLimites: 2 MB, de 1 a 20 lâminas, título de até 200 caracteres e campos de até 10.000 caracteres. Campos não listados são recusados.\n\n'+
- 'Marca: uma família por peça; Synapse só como acento curto, nunca logo ou fundo. Gradientes e brilho apenas em Cortex. Archivo em títulos e rótulos, Instrument Sans no corpo; Plex Mono apenas para códigos e dados. Sem pílulas, emojis ou texto justificado. Use os arquivos branco e preto próprios do imagotipo.\n\n'+
+ 'Marca: uma família por peça; Synapse só como acento curto, nunca logo ou fundo. Gradientes e brilho apenas em Cortex. Archivo em títulos e rótulos, NRO Serif no corpo; Plex Mono apenas para códigos e dados. Sem pílulas, emojis ou texto justificado. Use os arquivos branco e preto próprios do imagotipo.\n\n'+
  'Linguagem: português brasileiro, frases diretas e formais, caixa de frase, sem travessão nem ponto médio como separador. Não explique o óbvio. Nomes fictícios: Lucas Andrade, Beatriz Lacerda e Renata Brandão.\n';
 }
 function crBaixarREADME(){const blob=new Blob([crREADME()],{type:'text/markdown;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='studio-ia.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
