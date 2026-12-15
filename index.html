@@ -21,13 +21,13 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- design system (cópia gerada pelo brand: scripts/distribuir.mjs) e o CSS próprio do SOMA -->
-<link rel="stylesheet" href="ds/tokens.css?v=81959687fc">
-<link rel="stylesheet" href="ds/neuro.css?v=81959687fc">
-<link rel="stylesheet" href="ds/casca.css?v=81959687fc">
-<link rel="stylesheet" href="ds/select.css?v=81959687fc">
-<link rel="stylesheet" href="soma.css?v=81959687fc">
-<script defer src="ds/select.js?v=81959687fc"></script>
-<script src="ds/casca.js?v=81959687fc"></script>
+<link rel="stylesheet" href="ds/tokens.css?v=bf412f9769">
+<link rel="stylesheet" href="ds/neuro.css?v=bf412f9769">
+<link rel="stylesheet" href="ds/casca.css?v=bf412f9769">
+<link rel="stylesheet" href="ds/select.css?v=bf412f9769">
+<link rel="stylesheet" href="soma.css?v=bf412f9769">
+<script defer src="ds/select.js?v=bf412f9769"></script>
+<script src="ds/casca.js?v=bf412f9769"></script>
 </head>
 <body>
 
@@ -35,6 +35,11 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 
 <!-- LOGIN -->
 <div class="login-wrap" id="v-login" hidden>
+  <!-- o mesmo fundo do site: o clipe em laço atrás de um vidro jateado fino; sem o arquivo, fica o quadro parado -->
+  <div class="lg-fundo" aria-hidden="true">
+    <video id="lg-video" muted playsinline loop preload="none" disablepictureinpicture poster="marca/login-fundo.webp"></video>
+  </div>
+  <div class="lg-frase" aria-hidden="true"><p>Sistemas inteligentes<br>para a saúde humana.</p></div>
   <div class="login">
     <div class="lg"><img id="logo-login" src="" alt="NeuroDynamics"></div>
 
@@ -253,6 +258,23 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
+/* o vídeo do login só carrega e toca enquanto a tela de entrada está à mostra (e nunca com movimento reduzido) */
+(function(){
+  var w = document.getElementById('v-login'), v = document.getElementById('lg-video');
+  if (!w || !v) return;
+  var base = window.ND_HERO_MEDIA_V2 || 'https://neurodynamics.dev/media/hero/v2/';
+  var rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function vez(){
+    if (w.hidden || rm || document.hidden){ v.pause(); return; }
+    if (!v.src){ v.src = base + '05' + (v.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4'); v.preload = 'auto'; }
+    var p = v.play(); if (p && p.catch) p.catch(function(){});
+  }
+  v.addEventListener('error', function(){ v.removeAttribute('src'); }, { once: true });
+  new MutationObserver(vez).observe(w, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', vez); vez();
+})();
+</script>
+<script>
 /* ============================================================
    CONFIG — os MESMOS dados do SOMA (Settings -> API no Supabase)
    ============================================================ */
@@ -266,11 +288,11 @@ const CONFIG = {
    é a 2.16.0. Acompanha a query dos módulos carregados sob demanda, para
    um deploy não deixar módulo velho em cache, e as notas de cada versão
    moram em mod-versoes.js (#/versoes). */
-const VERSAO = '2.36.0';
+const VERSAO = '2.41.0';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = '81959687fc';
+const CARIMBO = 'bf412f9769';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';

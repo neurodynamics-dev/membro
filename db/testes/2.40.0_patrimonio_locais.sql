@@ -1,10 +1,10 @@
 \set ON_ERROR_STOP on
 \pset pager off
 -- ============================================================
--- Teste da 2.35.0: os locais de guarda (sala, móvel e parte). Rode no
--- banco do teste da 2.34.0, depois de aplicar a 2.35.0:
---   psql -d tp -f 2.35.0_patrimonio_locais.sql
---   psql -d tp -f testes/2.35.0_patrimonio_locais.sql
+-- Teste da 2.40.0: os locais de guarda (sala, móvel e parte). Rode no
+-- banco do teste da 2.34.0, depois de aplicar a 2.40.0:
+--   psql -d tp -f 2.40.0_patrimonio_locais.sql
+--   psql -d tp -f testes/2.40.0_patrimonio_locais.sql
 -- ============================================================
 create or replace function ok(cond boolean, txt text) returns void language plpgsql as $$
 begin
@@ -66,4 +66,4 @@ do $$ declare r jsonb; v uuid; c text; begin
     'quem não é da coordenação continua passando pela aprovação');
 end $$;
 
-\echo '2.35.0: todas as asserções passaram'
+\echo '2.40.0: todas as asserções passaram'

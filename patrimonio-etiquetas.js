@@ -13,7 +13,7 @@
    (^GB e ^FR), que mostra a cor do rolo. A prévia sai do mesmo desenho
    (desenhar()), com a cor do rolo por baixo.
 
-   2.35.0: a arte vai para a Zebra rasterizada com supersampling (cada
+   2.40.0: a arte vai para a Zebra rasterizada com supersampling (cada
    ponto da impressora é a média de 4 × 4 amostras), o que mantém os
    traços finos e as letras pequenas, em vez de cortar o antialiasing
    ao meio; o arquivo leva também a velocidade e o escurecimento

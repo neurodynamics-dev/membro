@@ -1,11 +1,11 @@
 \set ON_ERROR_STOP on
 \pset pager off
 -- ============================================================
--- Teste da 2.36.0: a conferência pela câmera, com a localização. Rode
--- no banco do teste da 2.35.0 (que precisa da checkin_local, da 2.19.2),
--- depois de aplicar a 2.36.0:
---   psql -d tp -f 2.36.0_patrimonio_conferencia_camera.sql
---   psql -d tp -f testes/2.36.0_patrimonio_conferencia_camera.sql
+-- Teste da 2.41.0: a conferência pela câmera, com a localização. Rode
+-- no banco do teste da 2.40.0 (que precisa da checkin_local, da 2.19.2),
+-- depois de aplicar a 2.41.0:
+--   psql -d tp -f 2.41.0_patrimonio_conferencia_camera.sql
+--   psql -d tp -f testes/2.41.0_patrimonio_conferencia_camera.sql
 -- ============================================================
 create or replace function ok(cond boolean, txt text) returns void language plpgsql as $$
 begin
@@ -123,4 +123,4 @@ begin
   perform ok(has_function_privilege('anon', 'public.patrimonio_conferencia_referencia()', 'execute') = false, 'nem vê a referência');
 end $$;
 
-\echo '2.36.0: todas as asserções passaram'
+\echo '2.41.0: todas as asserções passaram'

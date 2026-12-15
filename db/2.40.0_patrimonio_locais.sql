@@ -1,7 +1,7 @@
 begin;
 
 -- ============================================================
--- 2.35.0 · Patrimônio: os locais de guarda (armários, gavetas,
+-- 2.40.0 · Patrimônio: os locais de guarda (armários, gavetas,
 -- prateleiras, escaninhos) e as etiquetas deles.
 --
 -- O código de um local é a letra da sala, o número do móvel e o número
@@ -188,7 +188,7 @@ begin
     'codigo',(select codigo from public.patrimonio_etiquetas where item_id = v_id and estado in ('ativa','reservada') limit 1));
 end $$;
 
-insert into public.migracoes(id, descricao) values ('2.35.0_patrimonio_locais',
+insert into public.migracoes(id, descricao) values ('2.40.0_patrimonio_locais',
   'Patrimônio: locais de guarda por sala, móvel e parte (A10, A21...), com etiquetas próprias; o campo local do bem continua livre; a coordenação cadastra bem da equipe direto')
 on conflict (id) do nothing;
 commit;

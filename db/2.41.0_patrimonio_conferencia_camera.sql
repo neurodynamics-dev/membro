@@ -1,7 +1,7 @@
 begin;
 
 -- ============================================================
--- 2.36.0 · Patrimônio: a conferência pela câmera, com localização.
+-- 2.41.0 · Patrimônio: a conferência pela câmera, com localização.
 --
 -- Na campanha de inventário, quem confere abre a câmera no próprio
 -- SOMA, aponta para o QR do ID e o bem é conferido na hora. O lugar
@@ -234,7 +234,7 @@ revoke execute on function public.patrimonio_conferencia_referencia(),
 grant execute on function public.patrimonio_conferencia_referencia(),
   public.patrimonio_conferencia_camera(uuid,text,double precision,double precision,double precision,text) to authenticated;
 
-insert into public.migracoes(id, descricao) values ('2.36.0_patrimonio_conferencia_camera',
+insert into public.migracoes(id, descricao) values ('2.41.0_patrimonio_conferencia_camera',
   'Patrimônio: conferência de inventário pela câmera, lendo o QR do ID, com a localização comparada ao LabBio; a coordenada só é guardada fora dele')
 on conflict (id) do nothing;
 commit;

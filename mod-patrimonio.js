@@ -113,7 +113,7 @@ async function patCarregar(){
   pat.itens = d.itens || []; pat.membros = d.membros || []; pat.gestor = !!d.gestor; pat.eu = d.eu; pat.alertas = d.alertas || 0; pat.conferencias = d.conferencias || 0;
   await patCarregarLocais();
 }
-/* os locais de guarda (2.35.0); sem a migração, fica sem sugestões */
+/* os locais de guarda (2.40.0); sem a migração, fica sem sugestões */
 async function patCarregarLocais(){
   try { const { data } = await sb.rpc('patrimonio_locais_listar'); pat.salas = data?.status === 'ok' ? data.salas || [] : []; }
   catch { pat.salas = []; }
@@ -1239,7 +1239,7 @@ function patQualidadeCampos(){
 }
 
 /* ============================================================
-   LOCAIS DE GUARDA (2.35.0)
+   LOCAIS DE GUARDA (2.40.0)
    O código é a letra da sala, o número do móvel e o da parte: A10,
    A11, A12 são as partes do móvel 1 da sala A. A etiqueta é discreta
    (o mobiliário é do LabBio): o logo e o código. O campo local do
@@ -1341,7 +1341,7 @@ registrarBusca({ fonte:'patrimonio', rotulo:'Patrimônio', buscar: termo => {
 } });
 
 /* ============================================================
-   CONFERÊNCIA PELA CÂMERA (2.36.0)
+   CONFERÊNCIA PELA CÂMERA (2.41.0)
    A câmera abre aqui mesmo, num vídeo da página (getUserMedia): não há
    campo de arquivo, então não dá para mandar uma foto em vez de ler o
    bem. O QR do ID é lido continuamente (BarcodeDetector, quando o
