@@ -29,7 +29,9 @@ const PAT_ESTADO = { ativo:['Ativo','p-ok'], pendente:['Aguardando aprovação',
   baixado:['Desfeito',''], recusado:['Recusado',''] };
 const PAT_MOV = { pendente:['Aguardando aprovação','p-warn'], aprovada:['Em andamento','p-ok'], recusada:['Recusada','p-bad'],
   concluida:['Concluída',''], expirada:['Expirada','p-bad'], cancelada:['Cancelada',''] };
-const PAT_TAMANHO = { grande:'10 × 6 cm', pequena:'2,5 × 1,5 cm' };
+/* o pequeno depende do rolo escolhido neste navegador (PatEtiquetas.formatoPequena) */
+const PAT_TAMANHO = { grande:'10 × 6 cm',
+  get pequena(){ let f = null; try { f = localStorage.getItem('nd.patrimonio.pequena'); } catch {} return f === '25x15' ? '2,5 × 1,5 cm' : '4 × 2,65 cm'; } };
 const PAT_CONSULTA = 'https://patrimonio.neurodynamics.dev';
 
 /* As respostas das RPCs, em texto para quem usa. */
@@ -1147,6 +1149,8 @@ async function patEtiquetas(){
         ['Vermelho, grande', String(n('custodia', 'grande')), true], ['Vermelho, pequeno', String(n('custodia', 'pequena')), true]])}
         <div class="fld"><label for="pat-dpi">Resolução da impressora ${dica('A Zebra Z4M e a ZM400 saem de fábrica com 203 dpi; há versões de 300 e de 600 dpi (as mais nítidas para o ID pequeno). A resolução está na etiqueta de configuração da impressora.')}</label>
           <select id="pat-dpi" onchange="PatEtiquetas.dpi(this.value)"><option value="203" ${dpi === 203 ? 'selected' : ''}>203 dpi (8 pontos por mm)</option><option value="300" ${dpi === 300 ? 'selected' : ''}>300 dpi (12 pontos por mm)</option><option value="600" ${dpi === 600 ? 'selected' : ''}>600 dpi (24 pontos por mm)</option></select></div>
+        <div class="fld"><label for="pat-rolo">Rolo pequeno ${dica('O tamanho do rolo pequeno que está na impressora. O de 4 × 2,65 cm tem duas colunas, com 3 mm entre as etiquetas: o arquivo sai com duas etiquetas por fileira.')}</label>
+          <select id="pat-rolo" onchange="PatEtiquetas.formatoPequena(this.value);patEtiquetas()"><option value="40x26" ${PatEtiquetas.formatoPequena() === '40x26' ? 'selected' : ''}>4 × 2,65 cm, duas colunas</option><option value="25x15" ${PatEtiquetas.formatoPequena() === '25x15' ? 'selected' : ''}>2,5 × 1,5 cm, uma coluna</option></select></div>
         ${patQualidadeCampos()}</section>
       <section class="card"><h3>Gerar lote ${dica('Azul e amarelo saem do mesmo arquivo: imprima-o no rolo azul ou no amarelo, conforme a necessidade. O vermelho tem arquivo próprio. Cada lote gera um arquivo para a Zebra (ZPL), na resolução escolhida; se o Zebra Browser Print estiver instalado neste computador, o SOMA envia direto para a impressora.', 'Como imprimir')}</h3><div class="form-grid">
         <div class="fld"><label for="pat-lote-tipo">Cor</label><select id="pat-lote-tipo" onchange="patPreviaLote()"><option value="comum">Azul e amarelo</option><option value="custodia">Vermelho (comodato)</option></select></div>
@@ -1161,6 +1165,7 @@ async function patEtiquetas(){
       <span class="pat-codigo">Lote ${l.numero}</span><span class="pat-resumo"><b>${esc(PAT_FAMILIA[l.tipo])}, ${PAT_TAMANHO[l.tamanho]}: ${l.quantidade} IDs</b>
       <small>${esc(`${l.criado_por || ''}, ${fmtDT(l.criado_em)}. ${l.estoque} em estoque. ${l.baixado_em ? `Arquivo baixado em ${fmtDT(l.baixado_em)}.` : 'Arquivo ainda não baixado.'}`)}</small></span>
       <button class="btn ghost mini" onclick="patImprimirLote('${l.id}')">${ic('down')} Imprimir</button>
+      <button class="btn ghost mini" onclick="patPdfLote('${l.id}')" title="Para imprimir pelo driver da Zebra, o mesmo do ZebraDesigner">${ic('down')} PDF</button>
       ${l.estoque && l.estoque < l.quantidade ? `<button class="btn ghost mini" onclick="patImprimirLote('${l.id}',true)">Só as do estoque</button>` : ''}</div>`).join('')}</div>`
       : estado.vazio({ texto:'Nenhum lote gerado.' })}`;
   patPreviaLote();
@@ -1197,13 +1202,29 @@ async function patImprimirLote(id, soEstoque){
     sb.rpc('patrimonio_lote_baixado', { p_lote:id });
   } catch (e){ falha(e, 'Não foi possível preparar a impressão'); }
 }
+/* O lote em PDF, para o driver da Zebra (o do ZebraDesigner), em
+   qualquer leitor de PDF: uma página por fileira do rolo. */
+async function patPdfLote(id){
+  const l = pat.lotes.find(x => x.id === id); if (!l) return;
+  const codigos = l.codigos_estoque?.length ? l.codigos_estoque : l.codigos || [];
+  if (!codigos.length) return toast('Nenhum ID para imprimir neste lote.', true);
+  const M = PatEtiquetas.med(l.tamanho), d = PatEtiquetas.dpi();
+  try {
+    const blob = await PatEtiquetas.pdf({ tipo:l.tipo, tamanho:l.tamanho, codigos, dpi:d });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `ids-lote-${l.numero}-${l.tipo === 'comum' ? 'azul-amarelo' : 'vermelho'}-${l.tamanho}-${d}dpi.pdf`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast(`PDF do lote ${l.numero} baixado: ${PatEtiquetas.fileiras(M, codigos).length} páginas.`, false, { rotulo:'Como', fn:() => patComoImprimir() });
+  } catch (e){ falha(e, 'Não foi possível gerar o PDF'); }
+}
 function patComoImprimir(){
   abreModal(`<h3>Enviar o arquivo para a Zebra</h3><ol class="pat-passos">
     <li>Coloque o rolo da cor certa: azul ou amarelo para o arquivo comum, vermelho para o de comodato. O tamanho do rolo deve ser o do lote.</li>
     <li><b>Windows:</b> no Zebra Setup Utilities, escolha a impressora, Abrir comunicação com a impressora e Enviar arquivo. Ou, com a impressora compartilhada: <code>copy /b arquivo.zpl \\\\computador\\zebra</code>.</li>
     <li><b>macOS ou Linux:</b> <code>lp -d zebra -o raw arquivo.zpl</code>.</li>
     <li><b>Pela rede:</b> a Zebra com placa de rede recebe o arquivo na porta 9100 (por exemplo, <code>nc IP-da-zebra 9100 &lt; arquivo.zpl</code>).</li>
-    <li>Para enviar direto do SOMA, instale o Zebra Browser Print no computador ligado à impressora.</li></ol>
+    <li>Para enviar direto do SOMA, instale o Zebra Browser Print no computador ligado à impressora.</li>
+    <li><b>Pelo driver (o do ZebraDesigner):</b> baixe o lote em <b>PDF</b>. Nas preferências da impressora ZDesigner, ajuste o papel para o tamanho de uma página do PDF (no rolo de duas colunas, 8,3 × 2,65 cm: as duas etiquetas e o espaço entre elas) e a resolução para a do arquivo. Abra o PDF e imprima em <b>tamanho real</b>, sem ajustar à página.</li></ol>
     <div class="acts"><button class="btn solid" onclick="fechaModal()">Fechar</button></div>`);
 }
 
