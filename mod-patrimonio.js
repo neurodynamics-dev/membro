@@ -1224,7 +1224,7 @@ function patComoImprimir(){
     <li><b>macOS ou Linux:</b> <code>lp -d zebra -o raw arquivo.zpl</code>.</li>
     <li><b>Pela rede:</b> a Zebra com placa de rede recebe o arquivo na porta 9100 (por exemplo, <code>nc IP-da-zebra 9100 &lt; arquivo.zpl</code>).</li>
     <li>Para enviar direto do SOMA, instale o Zebra Browser Print no computador ligado à impressora.</li>
-    <li><b>Pelo driver (o do ZebraDesigner):</b> baixe o lote em <b>PDF</b>. Nas preferências da impressora ZDesigner, ajuste o papel para o tamanho de uma página do PDF (no rolo de duas colunas, 8,3 × 2,65 cm: as duas etiquetas e o espaço entre elas) e a resolução para a do arquivo. Abra o PDF e imprima em <b>tamanho real</b>, sem ajustar à página.</li></ol>
+    <li><b>Pelo driver (o do ZebraDesigner):</b> baixe o lote em <b>PDF</b>. Nas preferências da impressora ZDesigner, ajuste o papel para o tamanho de uma página do PDF (no rolo de duas colunas, 8,9 × 2,65 cm: a largura do papel de fundo, com as duas etiquetas, o espaço entre elas e 3 mm de margem de cada lado) e a resolução para a do arquivo. Abra o PDF e imprima em <b>tamanho real</b>, sem ajustar à página.</li></ol>
     <div class="acts"><button class="btn solid" onclick="fechaModal()">Fechar</button></div>`);
 }
 

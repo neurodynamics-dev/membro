@@ -63,7 +63,7 @@
       titulo:{ x:0.8, y:5.95, tam:0.78, max:13.4 }, linhas:{ x:0.8, y:[6.95, 7.75], tam:0.66, max:13.4 },
       qr:{ x:2.7, y:8.8, lado:9.6, ec:'L' },
       caixa:{ x:0.6, y:19.3, w:13.8, h:5.1, raio:0.8, tam:3.7 } },
-    pequena40: { w:40, h:26.5, colunas:2, gap:3, rotulo:'4 × 2,65 cm',
+    pequena40: { w:40, h:26.5, colunas:2, gap:3, margem:3, rotulo:'4 × 2,65 cm',
       listras:{ x0:1.5, x1:38.5, y0:1.3, y1:3.5, passo:2.6, largura:1.3 },
       logo:{ x:1.5, y:4.6, h:3.2 },
       titulo:{ x:1.5, y:[10.4, 12.2], tam:1.55, max:22 }, linhas:{ x:1.5, y:[14.2, 15.7], tam:1.05, max:22 },
@@ -323,7 +323,9 @@
     for (let i = 0; i < codigos.length; i += n) f.push(codigos.slice(i, i + n));
     return f;
   }
-  const larguraFileira = M => (M.colunas || 1) * M.w + ((M.colunas || 1) - 1) * (M.gap || 0);
+  /* a largura do papel de fundo: as etiquetas mais a margem dos dois lados
+     (no rolo de 4 × 2,65 cm, 3 mm de cada lado: 89 mm) */
+  const larguraFileira = M => (M.colunas || 1) * M.w + ((M.colunas || 1) - 1) * (M.gap || 0) + 2 * (M.margem || 0);
   async function zpl({ tipo, tamanho, codigos, dpi:d }){
     const dpmm = dpmmDe(d), M = med(tamanho), P = mm => pontos(mm, dpmm);
     const arte = await arteFixa(tipo, tamanho, dpmm);
@@ -334,7 +336,7 @@
     for (const fila of fileiras(M, codigos)){
       const l = [`^XA`, `^CI28`, cabecalhoZpl(), `^PW${PW}`, `^LL${arte.H}`, `^LH0,0`];
       fila.forEach((cod, j) => {
-        const dx = j * passo;
+        const dx = P(M.margem || 0) + j * passo;
         l.push(`^FO${dx},0^XG${nome},1,1^FS`);
         /* o QR e o ID em imagem: o QR com módulos de um número inteiro de
            pontos (o ^BQ para na ampliação 10, pequeno a 600 dpi); o ID com a
@@ -376,7 +378,7 @@
         const r = pontosEtiqueta(M, arte, cod, dpmm), img = g.createImageData(r.W, r.H);
         for (let i = 0; i < r.bits.length; i++){ const v = r.bits[i] ? 0 : 255; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
         g.putImageData(img, 0, 0);
-        doc.addImage(cv.toDataURL('image/png'), 'PNG', j * (M.w + (M.gap || 0)), 0, M.w, M.h, undefined, 'FAST');
+        doc.addImage(cv.toDataURL('image/png'), 'PNG', (M.margem || 0) + j * (M.w + (M.gap || 0)), 0, M.w, M.h, undefined, 'FAST');
       });
     });
     doc.setProperties({ title:`IDs do patrimônio, ${codigos.length} etiquetas`, creator:'SOMA · NeuroDynamics' });

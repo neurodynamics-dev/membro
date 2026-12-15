@@ -415,11 +415,11 @@ try {
       const b = await E.pdf({ tipo:'comum', tamanho:'pequena', codigos:cods, dpi:300 }), txt = await b.text();
       const filas = z.split('^XA').filter(x => x.includes('^XG'));
       return { pw:z.match(/\^PW(\d+)/)[1], ll:z.match(/\^LL(\d+)/)[1], filas:filas.length, xg1:(filas[0].match(/\^XG/g) || []).length, xg2:(filas[1].match(/\^XG/g) || []).length,
-        segunda:filas[0].includes('^FO344,0^XG'), paginas:(txt.match(/\/Type \/Page\b/g) || []).length, tam:/\/MediaBox \[0 0 235\.27/.test(txt) };
+        segunda:filas[0].includes('^FO368,0^XG'), paginas:(txt.match(/\/Type \/Page\b/g) || []).length, tam:/\/MediaBox \[0 0 252\.28/.test(txt) };
     });
-    confere('rolo 4 × 2,65 cm em duas colunas: 8,3 cm por fileira (664 × 212 pontos a 203 dpi)', duas.pw === '664' && duas.ll === '212');
-    confere('duas etiquetas por fileira, a segunda 43 mm adiante, e a última fileira com uma', duas.filas === 2 && duas.xg1 === 2 && duas.xg2 === 1 && duas.segunda);
-    confere('o PDF para o driver: uma página de 83 × 26,5 mm por fileira', duas.paginas === 2 && duas.tam);
+    confere('rolo 4 × 2,65 cm em duas colunas: 8,9 cm de papel por fileira, com 3 mm de margem (712 × 212 pontos a 203 dpi)', duas.pw === '712' && duas.ll === '212');
+    confere('duas etiquetas por fileira, a primeira a 3 mm da borda e a segunda 43 mm adiante, e a última fileira com uma', duas.filas === 2 && duas.xg1 === 2 && duas.xg2 === 1 && duas.segunda);
+    confere('o PDF para o driver: uma página de 89 × 26,5 mm por fileira', duas.paginas === 2 && duas.tam);
     confere('o lote fica marcado como baixado', await p.evaluate(() => !!__pat.lotes.at(-1).baixado_em));
     await fechar(t);
   }
