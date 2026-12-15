@@ -48,6 +48,7 @@ const NOTAS_VERSAO = [
     ['correcao', 'O **ID** na caixa preta saía ilegível na impressora (a fonte interna da Zebra, estreita e invertida); agora vai como imagem, com a mesma fonte da prévia, e o QR também, com módulos de um número inteiro de pontos.'],
     ['melhoria', 'Etiquetas em **203, 300 e 600 dpi**, escolhidos ao imprimir. O arquivo sai comprimido (a 600 dpi, a etiqueta grande ocupa cerca de 80 KB).'],
     ['novo', 'O ID pequeno sai também no **rolo de 4 × 2,65 cm em duas colunas** (3 mm entre as etiquetas), com o QR à direita e o código numa faixa embaixo; o rolo pequeno em uso se escolhe na tela de IDs. Além do arquivo da Zebra, cada lote baixa em **PDF** para imprimir pelo driver da Zebra (o mesmo do ZebraDesigner), uma página por fileira.'],
+    ['novo', 'O ID **vermelho grande** (custódia) sai também no **rolo de 5,5 × 3,8 cm**: listras, logo e título à esquerda, a tabela para preencher (proprietário, data de entrada e responsável) embaixo, e o QR com o ID à direita. O rolo se escolhe na tela de IDs; o de 10 × 6 cm continua disponível.'],
     ['melhoria', 'Quem é da coordenação registra bens da equipe **direto no inventário**, sem a aprovação separada; o histórico registra isso.'],
     ['aviso', 'Precisa da migração `db/2.40.0_patrimonio_locais.sql`, depois da 2.34.0.']
   ]},

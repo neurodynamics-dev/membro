@@ -68,7 +68,17 @@
       logo:{ x:1.5, y:4.6, h:3.2 },
       titulo:{ x:1.5, y:[10.4, 12.2], tam:1.55, max:22 }, linhas:{ x:1.5, y:[14.2, 15.7], tam:1.05, max:22 },
       qr:{ x:25, y:4.6, lado:13.5, ec:'L' },
-      caixa:{ x:1.5, y:19.2, w:37, h:6, raio:1, tam:4.6 } }
+      caixa:{ x:1.5, y:19.2, w:37, h:6, raio:1, tam:4.6 } },
+    /* a vermelha (custódia) no rolo de 5,5 × 3,8 cm: listras em cima,
+       logo e título à esquerda, a tabela para preencher embaixo e, à
+       direita, o QR com o ID logo abaixo */
+    custodia55: { w:55, h:38, rotulo:'5,5 × 3,8 cm', letra:'M',
+      listras:{ x0:2, x1:53, y0:1.6, y1:4.4, passo:3.2, largura:1.6 },
+      logo:{ x:2, y:6.2, h:4.2 },
+      titulo:{ x:2, y:[14.4, 17.2], tam:2.15, max:33 }, linhas:{ x:2, y:[], tam:1.4, max:33 },
+      tabela:{ x0:2, x1:36, y1:36.4, linha:5.4, col:13.2, tam:1.55 },
+      qr:{ x:37.8, y:6.2, lado:15.2, ec:'M' },
+      caixa:{ x:37.3, y:28.4, w:16.2, h:8, raio:1, tam:3.5 } }
   };
   MEDIDA.grande.rotulo = '10 × 6 cm'; MEDIDA.pequena.rotulo = '2,5 × 1,5 cm';
   /* o rolo pequeno deste navegador: 25 × 15 (uma coluna) ou 40 × 26,5 (duas) */
@@ -78,7 +88,15 @@
     let x = v; if (!x) try { x = localStorage.getItem(FMT_CHAVE); } catch {}
     return x === '25x15' ? '25x15' : '40x26';
   }
-  const med = t => t === 'pequena' && formatoPequena() === '40x26' ? MEDIDA.pequena40 : MEDIDA[t];
+  /* o rolo grande da vermelha: 10 × 6 cm ou 5,5 × 3,8 cm (o padrão) */
+  const CUST_CHAVE = 'nd.patrimonio.custodia';
+  function formatoCustodia(v){
+    if (v){ try { localStorage.setItem(CUST_CHAVE, v); } catch {} }
+    let x = v; if (!x) try { x = localStorage.getItem(CUST_CHAVE); } catch {}
+    return x === '100x60' ? '100x60' : '55x38';
+  }
+  const med = (t, tipo) => t === 'pequena' && formatoPequena() === '40x26' ? MEDIDA.pequena40
+    : t === 'grande' && tipo === 'custodia' && formatoCustodia() === '55x38' ? MEDIDA.custodia55 : MEDIDA[t];
   /* o título em duas linhas, quebrado no espaço que mais equilibra */
   function duasLinhas(txt){
     const p = txt.split(' '); let melhor = [txt, ''], pior = Infinity;
@@ -130,7 +148,7 @@
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   }
   function desenhar(g, { tipo, tamanho, codigo, cor, fixo }){
-    const M = med(tamanho), T = TEXTO[tipo];
+    const M = med(tamanho, tipo), T = TEXTO[tipo];
     if (M.girada){ g.translate(0, M.h); g.rotate(-Math.PI / 2); }
     g.fillStyle = '#000'; g.strokeStyle = '#000'; g.textBaseline = 'alphabetic';
     listras(g, M.listras);
@@ -168,7 +186,7 @@
   /* ---------------- a prévia ---------------- */
   async function previa(el, op){
     await preparar();
-    const M = med(op.tamanho), k = M.w > 50 ? 4 : M.w > 30 ? 8 : 12, px = window.devicePixelRatio || 1;
+    const M = med(op.tamanho, op.tipo), k = M.w > 50 ? 4 : M.w > 30 ? 8 : 12, px = window.devicePixelRatio || 1;
     const c = document.createElement('canvas'); c.width = Math.round(M.w * k * px); c.height = Math.round(M.h * k * px);
     c.style.width = `${M.w * k}px`; c.style.height = `${M.h * k}px`; c.className = 'pat-etq-previa';
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Prévia da etiqueta ${op.cor}, ${M.rotulo}`);
@@ -268,7 +286,7 @@
   /* a arte fixa em 1 bit, linha a linha, como o ~DG pede (1 = preto) */
   async function arteFixa(tipo, tamanho, dpmm){
     await preparar();
-    const M = med(tamanho);
+    const M = med(tamanho, tipo);
     return rasterizar(M.w, M.h, dpmm, g => desenhar(g, { tipo, tamanho, fixo:true }));
   }
   const DPMM = { 203:8, 300:11.811, 600:23.622 };
@@ -277,7 +295,7 @@
      caixa desenhados por cima na mesma grade */
   async function previaPontos(el, op){
     await preparar();
-    const M = med(op.tamanho), dpmm = dpmmDe(op.dpi);
+    const M = med(op.tamanho, op.tipo), dpmm = dpmmDe(op.dpi);
     const r = rasterizar(M.w, M.h, dpmm, g => desenhar(g, { ...op, cor:null }));
     return pontosNaTela(el, r, dpmm, CORES[op.cor], `Etiqueta ${op.cor} como sai na impressora`);
   }
@@ -327,9 +345,9 @@
      (no rolo de 4 × 2,65 cm, 3 mm de cada lado: 89 mm) */
   const larguraFileira = M => (M.colunas || 1) * M.w + ((M.colunas || 1) - 1) * (M.gap || 0) + 2 * (M.margem || 0);
   async function zpl({ tipo, tamanho, codigos, dpi:d }){
-    const dpmm = dpmmDe(d), M = med(tamanho), P = mm => pontos(mm, dpmm);
+    const dpmm = dpmmDe(d), M = med(tamanho, tipo), P = mm => pontos(mm, dpmm);
     const arte = await arteFixa(tipo, tamanho, dpmm);
-    const nome = `R:NDP${tipo === 'comum' ? 'C' : 'V'}${tamanho === 'grande' ? 'G' : M.colunas > 1 ? 'D' : 'P'}.GRF`;
+    const nome = `R:NDP${tipo === 'comum' ? 'C' : 'V'}${M.letra || (tamanho === 'grande' ? 'G' : M.colunas > 1 ? 'D' : 'P')}.GRF`;
     const passo = P(M.w + (M.gap || 0)), PW = M.colunas > 1 ? P(larguraFileira(M)) : arte.W;
     const out = [];
     out.push(`~DG${nome},${arte.total},${arte.bpr},${arte.acs}`);
@@ -369,7 +387,7 @@
   async function pdf({ tipo, tamanho, codigos, dpi:d }){
     await preparar();
     if (!window.jspdf) await script(new URL('vendor/jspdf-2.5.1.umd.min.js', AQUI).href);
-    const dpmm = dpmmDe(d), M = med(tamanho), arte = await arteFixa(tipo, tamanho, dpmm), LW = larguraFileira(M);
+    const dpmm = dpmmDe(d), M = med(tamanho, tipo), arte = await arteFixa(tipo, tamanho, dpmm), LW = larguraFileira(M);
     const doc = new window.jspdf.jsPDF({ unit:'mm', format:[LW, M.h], orientation:LW >= M.h ? 'l' : 'p', compress:true });
     const cv = document.createElement('canvas'); cv.width = arte.W; cv.height = arte.H; const g = cv.getContext('2d');
     fileiras(M, codigos).forEach((fila, k) => {
@@ -448,6 +466,6 @@
     return out.join('\n') + '\n';
   }
 
-  window.PatEtiquetas = { DPMM, comprimir, MEDIDA, med, formatoPequena, pdf, pontosEtiqueta, fileiras, CORES, TEXTO, URL_CONSULTA, LOCAL, preparar, desenhar, previa, previaPontos, dpi, config, arteFixa, rasterizar, zpl,
+  window.PatEtiquetas = { DPMM, comprimir, MEDIDA, med, formatoPequena, formatoCustodia, pdf, pontosEtiqueta, fileiras, CORES, TEXTO, URL_CONSULTA, LOCAL, preparar, desenhar, previa, previaPontos, dpi, config, arteFixa, rasterizar, zpl,
     desenharLocal, previaLocal, zplLocal, enviar, baixar };
 })();

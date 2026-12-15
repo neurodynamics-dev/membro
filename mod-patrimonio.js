@@ -32,6 +32,12 @@ const PAT_MOV = { pendente:['Aguardando aprovação','p-warn'], aprovada:['Em an
 /* o pequeno depende do rolo escolhido neste navegador (PatEtiquetas.formatoPequena) */
 const PAT_TAMANHO = { grande:'10 × 6 cm',
   get pequena(){ let f = null; try { f = localStorage.getItem('nd.patrimonio.pequena'); } catch {} return f === '25x15' ? '2,5 × 1,5 cm' : '4 × 2,65 cm'; } };
+/* o grande da vermelha (custódia) também depende do rolo deste navegador (PatEtiquetas.formatoCustodia) */
+function patTam(tipo, t){
+  if (t !== 'grande' || tipo !== 'custodia') return PAT_TAMANHO[t];
+  let f = null; try { f = localStorage.getItem('nd.patrimonio.custodia'); } catch {}
+  return f === '100x60' ? '10 × 6 cm' : '5,5 × 3,8 cm';
+}
 const PAT_CONSULTA = 'https://patrimonio.neurodynamics.dev';
 
 /* As respostas das RPCs, em texto para quem usa. */
@@ -347,7 +353,7 @@ function patEtiquetaInstrucao(tipo){
   return `<div class="pat-rolo" style="--c:${c.hex}"><span class="pat-rolo-amostra" aria-hidden="true"></span><div>
     <b>Pegue um ID ${c.nome}.</b>
     <small>${tipo === 'comodato' ? 'O vermelho traz "Objeto sob guarda da NeuroDynamics".' : `Azul para bem da equipe, amarelo para bem pessoal: o código dos dois segue o mesmo padrão, e o SOMA confere só se é do rolo comum.`}
-      Use o grande (${PAT_TAMANHO.grande}) ou, em objeto pequeno, o pequeno (${PAT_TAMANHO.pequena}).</small></div></div>`;
+      Use o grande (${patTam(tipo === 'comodato' ? 'custodia' : 'comum', 'grande')}) ou, em objeto pequeno, o pequeno (${PAT_TAMANHO.pequena}).</small></div></div>`;
 }
 function patFormEtiqueta(f){
   return `<section class="card"><h3>ID</h3>${patEtiquetaInstrucao(f.tipo)}
@@ -377,7 +383,7 @@ function patEtiquetaCampo(inp, tipo, stSel){
     if (n !== seq) return;
     if (error) return mostra('err', `Não foi possível conferir: ${error.message}`);
     const s = data?.status;
-    if (s === 'ok') return mostra('ok', `ID ${cod} livre${data.tamanho ? `, ${PAT_TAMANHO[data.tamanho]}` : ''}.`);
+    if (s === 'ok') return mostra('ok', `ID ${cod} livre${data.tamanho ? `, ${patTam(tipo === 'comodato' ? 'custodia' : 'comum', data.tamanho)}` : ''}.`);
     if (s === 'cor_errada') return mostra('err', tipo === 'comodato' ? 'Este código é de ID azul ou amarelo. Pegue um vermelho.' : 'Este código é de ID vermelho. Pegue um do rolo comum.');
     if (s === 'em_uso') return mostra('err', 'Este ID já está em outro bem.');
     if (s === 'nao_encontrado') return mostra('err', 'O dígito confere, mas este código não foi gerado pelo SOMA. Confira o ID.');
@@ -1151,10 +1157,12 @@ async function patEtiquetas(){
           <select id="pat-dpi" onchange="PatEtiquetas.dpi(this.value)"><option value="203" ${dpi === 203 ? 'selected' : ''}>203 dpi (8 pontos por mm)</option><option value="300" ${dpi === 300 ? 'selected' : ''}>300 dpi (12 pontos por mm)</option><option value="600" ${dpi === 600 ? 'selected' : ''}>600 dpi (24 pontos por mm)</option></select></div>
         <div class="fld"><label for="pat-rolo">Rolo pequeno ${dica('O tamanho do rolo pequeno que está na impressora. O de 4 × 2,65 cm tem duas colunas, com 3 mm entre as etiquetas: o arquivo sai com duas etiquetas por fileira.')}</label>
           <select id="pat-rolo" onchange="PatEtiquetas.formatoPequena(this.value);patEtiquetas()"><option value="40x26" ${PatEtiquetas.formatoPequena() === '40x26' ? 'selected' : ''}>4 × 2,65 cm, duas colunas</option><option value="25x15" ${PatEtiquetas.formatoPequena() === '25x15' ? 'selected' : ''}>2,5 × 1,5 cm, uma coluna</option></select></div>
+        <div class="fld"><label for="pat-rolo-cust">Rolo grande vermelho ${dica('O tamanho do rolo grande vermelho (custódia) que está na impressora. O de 5,5 × 3,8 cm tem a mesma tabela para preencher (proprietário, data de entrada e responsável), com o QR e o ID à direita.')}</label>
+          <select id="pat-rolo-cust" onchange="PatEtiquetas.formatoCustodia(this.value);patEtiquetas()"><option value="55x38" ${PatEtiquetas.formatoCustodia() === '55x38' ? 'selected' : ''}>5,5 × 3,8 cm</option><option value="100x60" ${PatEtiquetas.formatoCustodia() === '100x60' ? 'selected' : ''}>10 × 6 cm</option></select></div>
         ${patQualidadeCampos()}</section>
       <section class="card"><h3>Gerar lote ${dica('Azul e amarelo saem do mesmo arquivo: imprima-o no rolo azul ou no amarelo, conforme a necessidade. O vermelho tem arquivo próprio. Cada lote gera um arquivo para a Zebra (ZPL), na resolução escolhida; se o Zebra Browser Print estiver instalado neste computador, o SOMA envia direto para a impressora.', 'Como imprimir')}</h3><div class="form-grid">
         <div class="fld"><label for="pat-lote-tipo">Cor</label><select id="pat-lote-tipo" onchange="patPreviaLote()"><option value="comum">Azul e amarelo</option><option value="custodia">Vermelho (comodato)</option></select></div>
-        <div class="fld"><label for="pat-lote-tam">Tamanho</label><select id="pat-lote-tam" onchange="patPreviaLote()"><option value="grande">${PAT_TAMANHO.grande}</option><option value="pequena">${PAT_TAMANHO.pequena}</option></select></div>
+        <div class="fld"><label for="pat-lote-tam">Tamanho</label><select id="pat-lote-tam" onchange="patPreviaLote()"><option value="grande">Grande (${PAT_TAMANHO.grande})</option><option value="pequena">Pequeno (${PAT_TAMANHO.pequena})</option></select></div>
         <div class="fld"><label for="pat-lote-qtd">Quantidade</label><input id="pat-lote-qtd" type="number" min="1" max="500" value="50"></div></div>
         <label class="pat-check"><input type="checkbox" id="pat-pontos" onchange="patPreviaLote()"> Ver em pontos da impressora</label>
         <div class="pat-previa" id="pat-previa"></div>
@@ -1162,7 +1170,7 @@ async function patEtiquetas(){
     </div>
     <h2 class="pat-subtitulo">Lotes (${pat.lotes.length})</h2>
     ${pat.lotes.length ? `<div class="pat-lista">${pat.lotes.map(l => `<div class="pat-linha"><span class="pat-cor${l.tipo === 'comum' ? ' dupla' : ''}" style="--c:${l.tipo === 'comum' ? PAT_COR.equipe.hex : PAT_COR.comodato.hex}" aria-hidden="true"></span>
-      <span class="pat-codigo">Lote ${l.numero}</span><span class="pat-resumo"><b>${esc(PAT_FAMILIA[l.tipo])}, ${PAT_TAMANHO[l.tamanho]}: ${l.quantidade} IDs</b>
+      <span class="pat-codigo">Lote ${l.numero}</span><span class="pat-resumo"><b>${esc(PAT_FAMILIA[l.tipo])}, ${patTam(l.tipo, l.tamanho)}: ${l.quantidade} IDs</b>
       <small>${esc(`${l.criado_por || ''}, ${fmtDT(l.criado_em)}. ${l.estoque} em estoque. ${l.baixado_em ? `Arquivo baixado em ${fmtDT(l.baixado_em)}.` : 'Arquivo ainda não baixado.'}`)}</small></span>
       <button class="btn ghost mini" onclick="patImprimirLote('${l.id}')">${ic('down')} Imprimir</button>
       <button class="btn ghost mini" onclick="patPdfLote('${l.id}')" title="Para imprimir pelo driver da Zebra, o mesmo do ZebraDesigner">${ic('down')} PDF</button>
@@ -1173,6 +1181,7 @@ async function patEtiquetas(){
 async function patPreviaLote(){
   const cx = $('#pat-previa'); if (!cx) return;
   const tipo = $('#pat-lote-tipo').value, tamanho = $('#pat-lote-tam').value, vez = (pat._previa = (pat._previa || 0) + 1);
+  const og = $('#pat-lote-tam option[value="grande"]'); if (og) og.textContent = `Grande (${patTam(tipo, 'grande')})`;
   const cores = tipo === 'comum' ? ['azul', 'amarela'] : ['vermelha'];
   const tmp = document.createElement('div');
   const emPontos = $('#pat-pontos')?.checked;
@@ -1208,7 +1217,7 @@ async function patPdfLote(id){
   const l = pat.lotes.find(x => x.id === id); if (!l) return;
   const codigos = l.codigos_estoque?.length ? l.codigos_estoque : l.codigos || [];
   if (!codigos.length) return toast('Nenhum ID para imprimir neste lote.', true);
-  const M = PatEtiquetas.med(l.tamanho), d = PatEtiquetas.dpi();
+  const M = PatEtiquetas.med(l.tamanho, l.tipo), d = PatEtiquetas.dpi();
   try {
     const blob = await PatEtiquetas.pdf({ tipo:l.tipo, tamanho:l.tamanho, codigos, dpi:d });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
