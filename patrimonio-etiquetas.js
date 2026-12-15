@@ -79,9 +79,10 @@
       tabela:{ x0:2, x1:36, y1:36.4, linha:5.4, col:13.2, tam:1.55 },
       qr:{ x:37.8, y:6.2, lado:15.2, ec:'M' },
       caixa:{ x:37.3, y:28.4, w:16.2, h:8, raio:1, tam:3.5 } },
-    /* a mesma, no rolo de 6 × 4 cm (papel de fundo de 64 mm, 2 mm de
-       margem de cada lado); o conteúdo fica nos 37 mm de cima */
-    custodia60: { w:60, h:40, margem:2, rotulo:'6 × 4 cm', letra:'N',
+    /* a mesma, no rolo de 6 × 4 cm (papel de fundo de 64 mm). Na ZT411
+       a etiqueta começa 6,8 mm à direita do primeiro ponto da cabeça
+       (medido na primeira impressão); o conteúdo fica nos 37 mm de cima */
+    custodia60: { w:60, h:40, margem:6.8, rotulo:'6 × 4 cm', letra:'N',
       listras:{ x0:2.2, x1:57.8, y0:1.8, y1:4.8, passo:3.4, largura:1.7 },
       logo:{ x:2.2, y:6.6, h:4.4 },
       titulo:{ x:2.2, y:[15.1, 18.1], tam:2.3, max:36 }, linhas:{ x:2.2, y:[], tam:1.5, max:36 },
