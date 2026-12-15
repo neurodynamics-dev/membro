@@ -78,7 +78,16 @@
       titulo:{ x:2, y:[14.4, 17.2], tam:2.15, max:33 }, linhas:{ x:2, y:[], tam:1.4, max:33 },
       tabela:{ x0:2, x1:36, y1:36.4, linha:5.4, col:13.2, tam:1.55 },
       qr:{ x:37.8, y:6.2, lado:15.2, ec:'M' },
-      caixa:{ x:37.3, y:28.4, w:16.2, h:8, raio:1, tam:3.5 } }
+      caixa:{ x:37.3, y:28.4, w:16.2, h:8, raio:1, tam:3.5 } },
+    /* a mesma, no rolo de 6 × 4 cm (papel de fundo de 64 mm, 2 mm de
+       margem de cada lado); o conteúdo fica nos 37 mm de cima */
+    custodia60: { w:60, h:40, margem:2, rotulo:'6 × 4 cm', letra:'N',
+      listras:{ x0:2.2, x1:57.8, y0:1.8, y1:4.8, passo:3.4, largura:1.7 },
+      logo:{ x:2.2, y:6.6, h:4.4 },
+      titulo:{ x:2.2, y:[15.1, 18.1], tam:2.3, max:36 }, linhas:{ x:2.2, y:[], tam:1.5, max:36 },
+      tabela:{ x0:2.2, x1:39.6, y1:37, linha:5.6, col:14, tam:1.65 },
+      qr:{ x:41.6, y:6.6, lado:16.2, ec:'M' },
+      caixa:{ x:41.1, y:28.6, w:17.2, h:8.4, raio:1.1, tam:3.7 } }
   };
   MEDIDA.grande.rotulo = '10 × 6 cm'; MEDIDA.pequena.rotulo = '2,5 × 1,5 cm';
   /* o rolo pequeno deste navegador: 25 × 15 (uma coluna) ou 40 × 26,5 (duas) */
@@ -93,10 +102,10 @@
   function formatoCustodia(v){
     if (v){ try { localStorage.setItem(CUST_CHAVE, v); } catch {} }
     let x = v; if (!x) try { x = localStorage.getItem(CUST_CHAVE); } catch {}
-    return x === '100x60' ? '100x60' : '55x38';
+    return x === '100x60' || x === '60x40' ? x : '55x38';
   }
   const med = (t, tipo) => t === 'pequena' && formatoPequena() === '40x26' ? MEDIDA.pequena40
-    : t === 'grande' && tipo === 'custodia' && formatoCustodia() === '55x38' ? MEDIDA.custodia55 : MEDIDA[t];
+    : t === 'grande' && tipo === 'custodia' && formatoCustodia() !== '100x60' ? (formatoCustodia() === '60x40' ? MEDIDA.custodia60 : MEDIDA.custodia55) : MEDIDA[t];
   /* o título em duas linhas, quebrado no espaço que mais equilibra */
   function duasLinhas(txt){
     const p = txt.split(' '); let melhor = [txt, ''], pior = Infinity;
@@ -348,7 +357,7 @@
     const dpmm = dpmmDe(d), M = med(tamanho, tipo), P = mm => pontos(mm, dpmm);
     const arte = await arteFixa(tipo, tamanho, dpmm);
     const nome = `R:NDP${tipo === 'comum' ? 'C' : 'V'}${M.letra || (tamanho === 'grande' ? 'G' : M.colunas > 1 ? 'D' : 'P')}.GRF`;
-    const passo = P(M.w + (M.gap || 0)), PW = M.colunas > 1 ? P(larguraFileira(M)) : arte.W;
+    const passo = P(M.w + (M.gap || 0)), PW = M.colunas > 1 || M.margem ? P(larguraFileira(M)) : arte.W;
     const out = [];
     out.push(`~DG${nome},${arte.total},${arte.bpr},${arte.acs}`);
     for (const fila of fileiras(M, codigos)){

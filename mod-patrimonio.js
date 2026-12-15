@@ -36,7 +36,7 @@ const PAT_TAMANHO = { grande:'10 × 6 cm',
 function patTam(tipo, t){
   if (t !== 'grande' || tipo !== 'custodia') return PAT_TAMANHO[t];
   let f = null; try { f = localStorage.getItem('nd.patrimonio.custodia'); } catch {}
-  return f === '100x60' ? '10 × 6 cm' : '5,5 × 3,8 cm';
+  return f === '100x60' ? '10 × 6 cm' : f === '60x40' ? '6 × 4 cm' : '5,5 × 3,8 cm';
 }
 const PAT_CONSULTA = 'https://patrimonio.neurodynamics.dev';
 
@@ -1158,7 +1158,7 @@ async function patEtiquetas(){
         <div class="fld"><label for="pat-rolo">Rolo pequeno ${dica('O tamanho do rolo pequeno que está na impressora. O de 4 × 2,65 cm tem duas colunas, com 3 mm entre as etiquetas: o arquivo sai com duas etiquetas por fileira.')}</label>
           <select id="pat-rolo" onchange="PatEtiquetas.formatoPequena(this.value);patEtiquetas()"><option value="40x26" ${PatEtiquetas.formatoPequena() === '40x26' ? 'selected' : ''}>4 × 2,65 cm, duas colunas</option><option value="25x15" ${PatEtiquetas.formatoPequena() === '25x15' ? 'selected' : ''}>2,5 × 1,5 cm, uma coluna</option></select></div>
         <div class="fld"><label for="pat-rolo-cust">Rolo grande vermelho ${dica('O tamanho do rolo grande vermelho (custódia) que está na impressora. O de 5,5 × 3,8 cm tem a mesma tabela para preencher (proprietário, data de entrada e responsável), com o QR e o ID à direita.')}</label>
-          <select id="pat-rolo-cust" onchange="PatEtiquetas.formatoCustodia(this.value);patEtiquetas()"><option value="55x38" ${PatEtiquetas.formatoCustodia() === '55x38' ? 'selected' : ''}>5,5 × 3,8 cm</option><option value="100x60" ${PatEtiquetas.formatoCustodia() === '100x60' ? 'selected' : ''}>10 × 6 cm</option></select></div>
+          <select id="pat-rolo-cust" onchange="PatEtiquetas.formatoCustodia(this.value);patEtiquetas()"><option value="55x38" ${PatEtiquetas.formatoCustodia() === '55x38' ? 'selected' : ''}>5,5 × 3,8 cm</option><option value="60x40" ${PatEtiquetas.formatoCustodia() === '60x40' ? 'selected' : ''}>6 × 4 cm (papel de 64 mm)</option><option value="100x60" ${PatEtiquetas.formatoCustodia() === '100x60' ? 'selected' : ''}>10 × 6 cm</option></select></div>
         ${patQualidadeCampos()}</section>
       <section class="card"><h3>Gerar lote ${dica('Azul e amarelo saem do mesmo arquivo: imprima-o no rolo azul ou no amarelo, conforme a necessidade. O vermelho tem arquivo próprio. Cada lote gera um arquivo para a Zebra (ZPL), na resolução escolhida; se o Zebra Browser Print estiver instalado neste computador, o SOMA envia direto para a impressora.', 'Como imprimir')}</h3><div class="form-grid">
         <div class="fld"><label for="pat-lote-tipo">Cor</label><select id="pat-lote-tipo" onchange="patPreviaLote()"><option value="comum">Azul e amarelo</option><option value="custodia">Vermelho (comodato)</option></select></div>
