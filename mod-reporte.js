@@ -63,7 +63,11 @@ async function pageReporte(){
    $('#main .cab').insertAdjacentHTML('afterend','<div class="aviso-box info">Esta semana ainda segue o reporte por frente. O reporte por liderança começa na próxima sprint.</div>');return;
   }
   reporte.lider=d;reporte.aberto=d.reporte?d:null;reporte.sujo=false;
+  d.suspensa=await repRPC('reporte_suspenso',{p_semana:String(d.ciclo?.semana||'').slice(0,10)||null}).then(v=>v===true,()=>false);
   reporte.consolidado=await repRPC('reporte_consolidado_pode').then(v=>v===true,()=>false);
+  if(!d.reporte&&d.suspensa){
+   $('#main').innerHTML=repTopo('Reporte semanal')+estado.vazio({texto:'O reporte semanal está suspenso (férias da equipe). Não há nada para enviar nesta semana.'});return;
+  }
   if(!d.reporte){
    $('#main').innerHTML=repTopo('Reporte semanal')+estado.vazio({texto:'A sprint desta semana já fechou e você não abriu o reporte.'});return;
   }
@@ -254,6 +258,7 @@ async function repAusente(){
 }
 function repAvisoLider(d){
  const r=d.reporte,c=d.ciclo;
+ if(d.suspensa&&!r.enviado_em)return `<div class="aviso-box info" role="status">O reporte semanal está suspenso (férias da equipe). Não há cobrança nesta semana.${repTravado(d)?'':' Se quiser, ainda dá para enviar.'}</div>`;
  if(r.enviado_em)return `<div class="aviso-box info" role="status">Reporte enviado em ${fmtDT(r.enviado_em)}.${r.atrasado?' Fora do prazo.':''}</div>`;
  if(repTravado(d))return '<div class="aviso-box warn" role="status">A sprint seguinte já abriu. O reporte está somente para leitura.</div>';
  if(new Date(c.prazo)<=new Date())return '<div class="aviso-box warn" role="status">O prazo era sexta, 16h. Ainda dá para enviar até a sprint seguinte abrir; o envio fica marcado como atrasado.</div>';
@@ -416,12 +421,16 @@ function repTelaConfig(){
   <div class="fld"><label for="rep-hora-${k}">Horário</label><input type="time" id="rep-hora-${k}" value="${esc(String(c['hora_'+k]||'').slice(0,5))}"></div></div>`});
  $('#main').innerHTML=cabecalho({espaco:'Serviços',titulo:'Configurar ciclo',voltar:['Reporte semanal','#/servicos/reporte']})
   +`<div class="card"><div class="ajustes">${linha('prazo','Prazo (cobrança)','Vale para os próximos ciclos.')}${linha('reuniao','Reunião da gerência','Vale para os próximos ciclos.')}
-   ${ajuste({titulo:'Reporte por liderança desde',dica:'Vale a partir da sprint desta data.',controle:`<div class="fld"><label for="rep-modelo-desde">Data</label><input type="date" id="rep-modelo-desde" value="${esc(c.modelo_lider_desde||'')}"></div>`})}</div>
+   ${ajuste({titulo:'Reporte por liderança desde',dica:'Vale a partir da sprint desta data.',controle:`<div class="fld"><label for="rep-modelo-desde">Data</label><input type="date" id="rep-modelo-desde" value="${esc(c.modelo_lider_desde||'')}"></div>`})}
+   ${ajuste({titulo:'Suspender o reporte (férias)',dica:'Sem aviso, sem cobrança e sem ciclo aberto nas semanas do período. Deixe "Até" vazio para suspender até retomar. Apague "De" para retomar.',controle:`<div style="display:flex;gap:10px;flex-wrap:wrap"><div class="fld"><label for="rep-susp-de">De</label><input type="date" id="rep-susp-de" value="${esc(c.suspenso_desde||'')}"></div>
+    <div class="fld"><label for="rep-susp-ate">Até</label><input type="date" id="rep-susp-ate" value="${esc(c.suspenso_ate||'')}"></div></div>`})}</div>
    <div class="ajustes-pe"><a class="btn ghost" href="#/servicos/reporte">Cancelar</a><button class="btn solid" onclick="repConfigSalvar()">Salvar</button></div></div>`;
 }
 async function repConfigSalvar(){
  try{const p={};for(const k of ['prazo','reuniao']){p['dia_'+k]=Number($('#rep-dia-'+k).value);p['hora_'+k]=$('#rep-hora-'+k).value;}
  p.modelo_lider_desde=$('#rep-modelo-desde').value||null;
+ p.suspenso_desde=$('#rep-susp-de').value||null;p.suspenso_ate=p.suspenso_desde?($('#rep-susp-ate').value||null):null;
+ if(p.suspenso_ate&&p.suspenso_ate<p.suspenso_desde){toast('A data final da suspensão vem antes da inicial.');return;}
  await repRPC('reporte_configurar',{p});toast('Ciclo configurado.');location.hash='#/servicos/reporte';}catch(e){falha(e,'Não foi possível configurar o ciclo');}
 }
 /* ---------------- o painel da semana (modelo por liderança, 2.19.1) ---------------- */
