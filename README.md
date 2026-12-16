@@ -1172,10 +1172,18 @@ O Full mailer e os envios programados, em `#/admin/emails` (`mod-mailer.js`).
   de envio* diz se ela está andando sozinha e tem o **Rodar a fila agora**.
 - **Pílulas de conhecimento**: e-mails curtos que apresentam e relembram o
   que o SOMA faz, cada um assinado pela área a que interessa e endereçado aos
-  grupos certos. Dezesseis vêm prontas (do placar do LABBIO à revisão de
-  arquivos). **Programar série** põe as marcadas na fila, uma a cada quatro
+  grupos certos. Vinte e sete vêm prontas (do placar do LABBIO aos avisos do
+  NRO Docs; as onze últimas, da 2.40.0, sobre o que chegou depois de
+  setembro). **Programar série** põe as marcadas na fila, uma a cada quatro
   dias, sem cair em fim de semana e sem repetir o que já está na fila; pílula
   de grupo que não existe mais fica de fora, com aviso.
+- **Datas comemorativas** (2.40.0), na mesma tela, abaixo das pílulas: o
+  roteiro com `data_anual` (`12-24`) sai uma vez por ano, na data e na hora
+  dele, e fica fora da série. Vêm o Natal (24/12, 9h) e o Ano Novo (31/12,
+  10h), da Leadership para a equipe toda. **Programar as datas do ano** põe
+  na fila as que ainda não têm envio; a tela avisa quando uma data ativa está
+  a menos de 30 dias sem envio. `{{ano}}` e `{{ano_seguinte}}` viram o ano da
+  data do envio, e a data no cabeçalho do e-mail programado é a do envio.
 
 Escrever e copiar: gestão e Comitê de Seleção. Programar e mexer nas
 pílulas: `admin` e `pessoal`, a mesma regra das funções do banco.
@@ -1407,7 +1415,7 @@ Uma terceira, à parte do Google, abre o SOMA para assistentes de IA:
   que ela faz no portal (cria e atribui tarefas, marca eventos, responde
   convites), sempre com o token dela, então o RLS e as funções do banco
   decidem. O que ele escreve aparece como "via Muse", com limite por hora
-  (2.39.0). A Liderança também manda avisos por e-mail pela fila do mailer, e
+  (2.43.0). A Liderança também manda avisos por e-mail pela fila do mailer, e
   quem entra no Studio gera artes quadradas para o WhatsApp. Pede o servidor OAuth
   do Supabase Auth ligado e a página `oauth/consent/` como *Authorization
   Path*. **Também é publicada com a verificação de JWT desligada**

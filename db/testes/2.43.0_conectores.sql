@@ -1,10 +1,10 @@
 \set ON_ERROR_STOP on
 \pset pager off
 -- ============================================================
--- Teste da 2.39.0 — os conectores de IA: o rastro via_conector e os
+-- Teste da 2.43.0 — os conectores de IA: o rastro via_conector e os
 -- limites. Rode num banco com a cadeia da 2.31.1 (esqueleto, Storage,
 -- 15.0 a 24.0 pelo testes/preparar-base.sh, esqueleto da agenda, 28.0,
--- 2.31.1), a 2.17.0, a 30.0 e a 2.39.0.
+-- 2.31.1), a 2.17.0, a 30.0 e a 2.43.0.
 -- O pedido "do conector" é o request.jwt.claims com client_id, como o
 -- PostgREST põe quando chega um token OAuth do Supabase Auth.
 -- ============================================================
@@ -225,8 +225,8 @@ reset role;
 do $$ begin
   raise notice 'A migração roda de novo';
 end $$;
-\i 2.39.0_conectores.sql
+\i 2.43.0_conectores.sql
 do $$ begin
   perform ok((select count(*) from pg_trigger where tgname = 'conector_marcar') >= 7, 'os gatilhos do rastro continuam, um por tabela');
-  perform ok((select count(*) from migracoes where id = '2.39.0_conectores') = 1, 'e a migração está registrada uma vez');
+  perform ok((select count(*) from migracoes where id = '2.43.0_conectores') = 1, 'e a migração está registrada uma vez');
 end $$;

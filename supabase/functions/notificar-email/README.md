@@ -162,11 +162,22 @@ Tudo pelo navegador, sem instalar nada.
 3. no campo do nome, escreva exatamente `notificar-email` (com hífen, tudo
    minúsculo — é esse nome que vira o endereço);
 4. o editor abre com um código de exemplo. **Apague tudo** o que estiver lá;
-5. em outra aba, abra o arquivo
-   [`index.ts`](https://github.com/neurodynamics-dev/membro/blob/main/supabase/functions/notificar-email/index.ts)
-   aqui do repositório, clique no botão **Copy raw file** (o ícone de duas
-   folhas, no alto à direita do código) e **cole** no editor do Supabase;
+5. a função tem **quatro arquivos**, e os quatro precisam ir juntos, com
+   estes nomes, na mesma pasta: `index.ts` (a entrada), `marca.ts` (a
+   moldura e as paletas do brand), `patrimonio.ts` (os e-mails do
+   patrimônio, desde a 2.32.0) e `nrodocs.ts` (os do NRO Docs, desde a
+   2.38.0). Para cada um, abra o arquivo nesta pasta do repositório
+   (`supabase/functions/notificar-email/`), clique em **Copy raw file** e
+   cole no editor do Supabase, criando o arquivo com o mesmo nome (o botão
+   de arquivo novo fica ao lado da lista de arquivos do editor). Os testes
+   (`*.test.ts`) e este README **não** vão;
 6. botão **Deploy function**. Leva menos de um minuto.
+
+> **Sem os quatro arquivos, a publicação falha** com "Module not found": o
+> `index.ts` importa os outros três. Foi o que deixou os e-mails do
+> patrimônio parados em produção até a 2.40.0: a função publicada era de
+> antes da 2.32.0, só com `index.ts` e `marca.ts`. Pela CLI, que manda a
+> pasta inteira, o comando é o do fim deste arquivo.
 
 Deu certo quando `notificar-email` aparece na lista de Edge Functions com o
 status **Active**.
@@ -187,7 +198,9 @@ status **Active**.
 
 > **Quando o arquivo mudar** — porque eu corrigi alguma coisa —, é o mesmo
 > caminho: Edge Functions → `notificar-email` → **Code** → apagar, colar a
-> versão nova, **Deploy**.
+> versão nova, **Deploy**. Confira se os quatro arquivos estão lá e são os
+> atuais: um arquivo velho ao lado de um novo é o jeito mais fácil de a
+> função publicar e mandar e-mail errado.
 
 ### Passo 5b — Ver se chegou, de verdade
 

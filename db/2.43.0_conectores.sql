@@ -3,7 +3,7 @@ begin;
 drop function if exists public.conector_limite_erro(text, integer);
 
 -- ============================================================
--- 2.39.0: os conectores de IA (o Muse e outros clientes MCP)
+-- 2.43.0: os conectores de IA (o Muse e outros clientes MCP)
 --
 -- A função mcp (supabase/functions/mcp) lê e escreve no SOMA com o
 -- token OAuth da pessoa, que o Supabase Auth emite com o claim
@@ -45,7 +45,7 @@ returns text language sql stable set search_path = public as $$
   select nullif(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'client_id', '')
 $$;
 comment on function public.conector_atual() is
-  'O client_id do conector OAuth (Muse, Claude…) que fez o pedido, ou nulo quando é o portal. 2.39.0.';
+  'O client_id do conector OAuth (Muse, Claude…) que fez o pedido, ou nulo quando é o portal. 2.43.0.';
 
 -- O nome com que o conector se registrou (client_name no Supabase Auth).
 -- A tabela do Auth muda de versão para versão: qualquer erro vira "conector".
@@ -63,7 +63,7 @@ begin
   return left(coalesce(nullif(btrim(v_nome), ''), 'conector'), 60);
 end $$;
 comment on function public.conector_rotulo() is
-  'O nome do conector que fez o pedido (ex.: Muse), para o rastro "via"; nulo quando é o portal. 2.39.0.';
+  'O nome do conector que fez o pedido (ex.: Muse), para o rastro "via"; nulo quando é o portal. 2.43.0.';
 
 revoke all on function public.conector_rotulo() from public, anon;
 grant execute on function public.conector_atual(), public.conector_rotulo() to authenticated;
@@ -94,7 +94,7 @@ begin
     execute format('alter table public.%I add column if not exists via_conector text', t);
     execute format('alter table public.%I add column if not exists via_conector_em timestamptz', t);
     execute format('comment on column public.%I.via_conector is %L', t,
-      'O conector de IA (ex.: Muse) que fez a última escrita desta linha; nulo quando foi pelo portal. 2.39.0.');
+      'O conector de IA (ex.: Muse) que fez a última escrita desta linha; nulo quando foi pelo portal. 2.43.0.');
     execute format('drop trigger if exists conector_marcar on public.%I', t);
     execute format('create trigger conector_marcar before insert or update on public.%I
                     for each row execute function public.conector_marcar()', t);
@@ -273,7 +273,7 @@ begin
   execute 'revoke all on function public.email_aviso_pode() from public, anon';
   execute 'grant execute on function public.email_aviso_enviar(jsonb), public.email_aviso_pode() to authenticated';
   execute 'comment on function public.email_aviso_enviar(jsonb) is ' || quote_literal(
-    'Um aviso por e-mail, agora, pela fila do Full mailer. Só Liderança e admin. 2.39.0.');
+    'Um aviso por e-mail, agora, pela fila do Full mailer. Só Liderança e admin. 2.43.0.');
 
   -- o rastro e o limite também no e-mail
   execute 'alter table public.email_programados add column if not exists via_conector text';
@@ -329,7 +329,7 @@ begin
   $f$;
 end $$;
 
-insert into public.migracoes(id, descricao) values ('2.39.0_conectores',
+insert into public.migracoes(id, descricao) values ('2.43.0_conectores',
   'Conectores de IA (MCP): o rastro via_conector, os limites, o e-mail da Liderança e o bucket das artes do Studio')
 on conflict (id) do nothing;
 commit;

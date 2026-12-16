@@ -107,7 +107,7 @@ fechadas como no portal).
   vai ao PostgREST com o token da pessoa, e o RLS de cada tabela e as regras de
   cada função decidem. Quem não vê um quadro no portal não vê pelo Muse; quem
   não pode criar evento no portal não cria pelo Muse.
-- **Fica o rastro.** A migração 2.39.0 marca cada linha escrita pelo conector
+- **Fica o rastro.** A migração 2.43.0 marca cada linha escrita pelo conector
   com `via_conector` (o nome do cliente OAuth, ex.: *Muse*) e a hora. O portal
   mostra "via Muse" no histórico e nos comentários do cartão e no rodapé do
   evento. Uma edição depois, no portal, limpa a marca.
@@ -138,7 +138,7 @@ fechadas como no portal).
 
 ### 0. Aplicar a migração
 
-`db/2.39.0_conectores.sql` no SQL Editor: o rastro, os limites, o
+`db/2.43.0_conectores.sql` no SQL Editor: o rastro, os limites, o
 `email_aviso_enviar` e o bucket das artes. Sem ela, as leituras funcionam, as
 escritas funcionam sem rastro nem limite, e o e-mail e a arte ficam desligados.
 

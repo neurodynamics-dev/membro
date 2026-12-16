@@ -21,7 +21,7 @@
    e as regras das funções do portal (atividade_criar,
    agenda_evento_salvar…). Não há chave de serviço aqui. O banco
    marca cada escrita como "via <conector>" e limita quanto o
-   conector escreve por hora (db/2.39.0_conectores.sql); o e-mail
+   conector escreve por hora (db/2.43.0_conectores.sql); o e-mail
    exige email_aviso_pode() e a arte, studio_pode_acessar().
 
    O login é o servidor OAuth 2.1 do Supabase Auth (Authentication ›
@@ -135,7 +135,7 @@ const ler = <T>(cx: Conexao, caminho: string) => rest<T[]>(cx, caminho);
 const rpc = <T>(cx: Conexao, nome: string, args: Record<string, unknown> = {}) =>
   rest<T>(cx, `rpc/${nome}`, { method: "POST", body: JSON.stringify(args) });
 
-/** A mensagem de um limite do conector (raise 'limite_conector: …' em db/2.39.0), ou null. */
+/** A mensagem de um limite do conector (raise 'limite_conector: …' em db/2.43.0), ou null. */
 export function limiteDoConector(corpo: string): string | null {
   let m = corpo;
   try { m = String(JSON.parse(corpo).message ?? corpo); } catch { /* texto puro */ }
@@ -693,7 +693,7 @@ const FERRAMENTAS_LEITURA: Ferramenta[] = [
    (atividade_criar, agenda_evento_salvar…), com o token da pessoa:
    quem pode o quê continua sendo decidido lá. O banco marca a
    escrita como "via <conector>" e aplica os limites por hora
-   (db/2.39.0_conectores.sql).
+   (db/2.43.0_conectores.sql).
    ============================================================ */
 
 const ESCREVE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
@@ -1426,7 +1426,7 @@ const FERRAMENTA_EMAIL: Ferramenta = {
   },
   rodar: async (cx, a) => {
     const pode = await rpc<boolean>(cx, "email_aviso_pode").catch((e) => {
-      if (faltaNoBanco(e)) throw new ErroFerramenta("O envio de e-mail pelo conector ainda não foi ativado (migração 2.39.0).");
+      if (faltaNoBanco(e)) throw new ErroFerramenta("O envio de e-mail pelo conector ainda não foi ativado (migração 2.43.0).");
       throw e;
     });
     if (pode !== true) throw new ErroFerramenta("Só a Liderança envia e-mails pelo conector.");

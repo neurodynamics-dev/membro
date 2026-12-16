@@ -621,7 +621,7 @@ async function agEventoPagina(id){
     return;
   }
   const e = data.evento;
-  /* o rastro do conector (2.39.0): a última mudança veio de um assistente? */
+  /* o rastro do conector (2.43.0): a última mudança veio de um assistente? */
   const { data: rastro } = await sb.from('eventos').select('via_conector').eq('id', id).maybeSingle();
   const f = { titulo:e.titulo || '', data:e.data, data_fim:e.data_fim || '', dia_inteiro:!e.hora_inicio,
     hi:e.hora_inicio || '09:00', hf:e.hora_fim || (e.hora_inicio ? minHHMM(Math.min(hhmmMin(e.hora_inicio) + 60, 24*60 - 1)) : '10:00'),
