@@ -167,6 +167,13 @@ do 401 desta função, não do gateway. A função confere o token ela mesma.
 
 Pelo CLI: `supabase functions deploy mcp --no-verify-jwt`.
 
+A primeira publicação (16/12/2026) foi feita de outro jeito: um `index.ts`
+de uma linha que importa este arquivo do GitHub **fixado num commit**
+(`raw.githubusercontent.com/neurodynamics-dev/membro/<commit>/supabase/functions/mcp/index.ts`).
+O Supabase empacota o import no deploy, então nada é buscado depois e o
+código não muda sozinho. Para atualizar, troque o commit ou cole o arquivo
+inteiro, como acima.
+
 `SUPABASE_URL` e `SUPABASE_ANON_KEY` já vêm do Supabase; não há segredo para
 configurar.
 
