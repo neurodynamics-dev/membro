@@ -11,7 +11,9 @@ window.__chamadas = [];
 const T = () => window.__teste || {};
 const anota = (n, a) => window.__chamadas.push({ n, a });
 window.supabase = { createClient: () => ({
-  rpc: async (nome) => { anota('rpc', nome); return nome === 'conta_ativa' ? { data: T().ativa !== false, error: null } : { data: null, error: null }; },
+  rpc: async (nome) => { anota('rpc', nome); return nome === 'conta_ativa' ? { data: T().ativa !== false, error: null }
+    : nome === 'email_aviso_pode' ? { data: T().lideranca === true, error: null }
+    : nome === 'studio_pode_acessar' ? { data: T().studio === true, error: null } : { data: null, error: null }; },
   auth: {
     getSession: async () => ({ data: { session: (T().logado || window.__entrou) ? { user: { id: 'u1', email: 'ana@neurodynamics.dev' } } : null } }),
     signInWithPassword: async (c) => { anota('login', c.email);
@@ -67,9 +69,21 @@ try {
     confere('senha errada', (await p.locator('#msg').innerText()) === 'E-mail ou senha incorretos.');
     await p.fill('#s', 'certa'); await p.click('button[type=submit]');
     await p.waitForSelector('h1:has-text("Muse quer acessar")');
-    confere('mostra o que o conector vai ler', (await p.locator('ul.le li').count()) === 5);
+    confere('mostra o que o conector vai ler', (await p.locator('ul.le:not(.faz) li').count()) === 6);
+    confere('mostra o que o conector vai fazer', (await p.locator('ul.le.faz li').count()) === 4);
+    confere('sem e-mail nem arte para quem não é da Liderança nem do Studio',
+      !/e-mail para a equipe|artes/.test(await p.locator('ul.le.faz').innerText()));
     confere('diz para onde volta', (await p.locator('.nota').innerText()).includes('agent.meta.ai'));
-    confere('diz que não muda nada', (await p.locator('.nota').innerText()).includes('não cria, não muda e não apaga'));
+    confere('diz que fica marcado via o conector', (await p.locator('.nota').innerText()).includes('via Muse'));
+    await fechar(t);
+  }
+
+  console.log('Liderança com Studio: e-mail e arte na lista');
+  {
+    const t = await abrir('?authorization_id=a1', { logado: true, lideranca: true, studio: true }), { p } = t;
+    await p.waitForSelector('ul.le.faz');
+    const faz = await p.locator('ul.le.faz').innerText();
+    confere('lista o e-mail e a arte', (await p.locator('ul.le.faz li').count()) === 6 && faz.includes('Liderança') && faz.includes('Studio'), faz);
     await fechar(t);
   }
 

@@ -325,6 +325,10 @@ body.lt-animando footer#ft{transition:margin-left .22s var(--lt-ease)}
 /* os comentários: Markdown, menção e o que é seu */
 .cd-desc.md,.cm-cp.md{white-space:normal}
 .cm-tp .ed{font-family:var(--f);font-style:italic}
+/* "via Muse": o que um assistente conectado escreveu em nome da pessoa (2.39.0) */
+.via-conector{display:inline-block;font-family:var(--fm);font-size:10px;line-height:1.5;letter-spacing:.02em;
+  padding:0 6px;border-radius:999px;border:1px solid var(--line, rgba(127,127,127,.35));color:var(--dim);vertical-align:1px}
+.cm-tp .via-conector{font-size:10px}
 .cm-acs{display:flex;gap:12px;margin-top:5px}
 .cm-acs button{font-size:11.5px;color:var(--dim)}
 .cm-acs button:hover{color:var(--ink)}

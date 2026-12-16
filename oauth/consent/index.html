@@ -23,7 +23,7 @@
   O que o conector lê depois é decidido pelo banco: a função mcp
   (supabase/functions/mcp) lê com o token da pessoa, então vale o RLS.
 -->
-<link rel="stylesheet" href="../../ds/tokens.css?v=19623ff12d">
+<link rel="stylesheet" href="../../ds/tokens.css?v=b6c63e84f5">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:var(--f);background:var(--bg);color:var(--ink);min-height:100vh;display:flex;
@@ -41,6 +41,7 @@ p b,li b{color:var(--ink);font-weight:600}
 ul.le{list-style:none;margin:16px 0 6px;border-top:1px solid var(--line)}
 ul.le li{font-size:14px;padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
 ul.le li::before{content:'';flex:none;width:6px;height:6px;margin-top:8px;background:var(--syn)}
+ul.le.faz li::before{background:none;border:1.5px solid var(--syn);width:4px;height:4px}
 .nota{font-size:12.5px;color:var(--dim);margin-top:12px}
 .quem{font-size:13px;color:var(--dim);margin-top:4px}
 .quem a,.pe a{color:var(--muted)}
@@ -88,7 +89,14 @@ const LE = [
   'Suas tarefas e as dos quadros que você vê em Atividades',
   'A agenda como você a vê no portal: eventos, marcos e ausências',
   'Quem está no LABBIO agora e o placar do mês',
-  'A equipe: nome, cargo, grupos e e-mail institucional'
+  'A equipe: nome, cargo, grupos e e-mail institucional',
+  'Suas notificações do SOMA'
+];
+const FAZ = [
+  'Criar, editar, comentar e arquivar tarefas nos quadros em que você participa, e atribuí-las a colegas',
+  'Criar, mudar e cancelar eventos seus, convidar pessoas e responder convites',
+  'Marcar ausências, trabalho remoto, marcos pessoais e o seu status do dia',
+  'Marcar suas notificações como lidas'
 ];
 const ESCOPOS = { openid:'identidade', email:'e-mail da conta', profile:'nome do perfil', phone:'telefone da conta' };
 let usuario = null;
@@ -145,11 +153,21 @@ async function consentir(){
   const volta = hostDe(data.redirect_uri);
   const escopos = String(data.scope || '').split(/\s+/).filter(Boolean).map(s => ESCOPOS[s] || s);
   const ativa = await contaAtiva();
+  /* o e-mail é só da Liderança e a arte, de quem entra no Studio: quem decide é o banco */
+  const pode = async (fn) => { try { const { data } = await sb.rpc(fn); return data === true; } catch (e){ return false; } };
+  const [email, studio] = ativa ? await Promise.all([pode('email_aviso_pode'), pode('studio_pode_acessar')]) : [false, false];
+  const faz = [...FAZ,
+    ...(email ? ['Enviar avisos por e-mail para a equipe, no modelo da marca (você é da Liderança)'] : []),
+    ...(studio ? ['Gerar artes de convite e comunicado para os grupos de WhatsApp (você tem acesso ao Studio)'] : [])];
   tela(`<span class="olho">Conectar ao SOMA</span>
     <h1>${esc(cliente)} quer acessar o SOMA com a sua conta</h1>
     ${ativa ? `<p>Se você permitir, o assistente vai <b>ler</b>, em seu nome, o mesmo que você vê no portal:</p>
       <ul class="le">${LE.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      <p class="nota">Ele não cria, não muda e não apaga nada. E-mail pessoal e telefone dos colegas não saem pelo conector.
+      <p>E vai poder <b>fazer</b>, em seu nome, o que você faz no portal:</p>
+      <ul class="le faz">${faz.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p class="nota">Tudo o que ele fizer fica marcado no SOMA como <b>via ${esc(cliente)}</b>, vale só o que a sua conta
+        pode fazer e tem limite por hora. Registros de outras pessoas que você não vê continuam fechados, e e-mail pessoal
+        e telefone dos colegas não saem pelo conector.
         As respostas passam pelo serviço de ${esc(cliente)}: use para trabalho da NeuroDynamics.
         ${escopos.length ? `Dados da conta pedidos: ${esc(escopos.join(', '))}.` : ''}
         Depois de aprovar, você volta para <b>${esc(volta)}</b>.</p>`

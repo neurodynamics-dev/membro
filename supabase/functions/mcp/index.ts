@@ -8,12 +8,21 @@
    conta da NeuroDynamics e aprova o acesso na página de
    consentimento do portal (oauth/consent/). Daí em diante o
    assistente lê o que ELA lê no portal: as tarefas, a agenda, quem
-   está no LABBIO, os colegas e o e-mail institucional deles.
+   está no LABBIO, os colegas e o e-mail institucional deles. E faz
+   o que ELA faz no portal: cria e edita tarefas, comenta, marca
+   eventos, responde convites, põe ausência e status do dia.
+   A Liderança também manda avisos por e-mail (no modelo do Full
+   mailer), e quem entra no Studio gera artes de convite e
+   comunicado para os grupos de WhatsApp.
 
-   Quem decide o que cada pessoa vê é o banco, não esta função:
-   toda leitura vai ao PostgREST COM O TOKEN DA PESSOA, então valem
-   o RLS e a política conta_ativa de cada tabela. Não há chave de
-   serviço aqui. As ferramentas só leem.
+   Quem decide o que cada pessoa vê e faz é o banco, não esta
+   função: toda leitura e escrita vai ao PostgREST COM O TOKEN DA
+   PESSOA, então valem o RLS, a política conta_ativa de cada tabela
+   e as regras das funções do portal (atividade_criar,
+   agenda_evento_salvar…). Não há chave de serviço aqui. O banco
+   marca cada escrita como "via <conector>" e limita quanto o
+   conector escreve por hora (db/2.39.0_conectores.sql); o e-mail
+   exige email_aviso_pode() e a arte, studio_pode_acessar().
 
    O login é o servidor OAuth 2.1 do Supabase Auth (Authentication ›
    OAuth Server, com registro dinâmico de clientes). Esta função é o
@@ -45,7 +54,7 @@ const env = (nome: string): string =>
 const URL_BASE = env("SUPABASE_URL").replace(/\/+$/, "");
 const CHAVE_ANON = env("SUPABASE_ANON_KEY");
 
-export const VERSAO = "1.0.0";
+export const VERSAO = "1.1.0";
 /** As versões do protocolo MCP que este servidor fala, da mais nova à mais velha. */
 export const PROTOCOLOS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 /** Status de membro que contam como "da equipe hoje" (o mesmo corte do banco). */
@@ -125,6 +134,14 @@ async function rest<T>(cx: Conexao, caminho: string, init: RequestInit = {}): Pr
 const ler = <T>(cx: Conexao, caminho: string) => rest<T[]>(cx, caminho);
 const rpc = <T>(cx: Conexao, nome: string, args: Record<string, unknown> = {}) =>
   rest<T>(cx, `rpc/${nome}`, { method: "POST", body: JSON.stringify(args) });
+
+/** A mensagem de um limite do conector (raise 'limite_conector: …' em db/2.39.0), ou null. */
+export function limiteDoConector(corpo: string): string | null {
+  let m = corpo;
+  try { m = String(JSON.parse(corpo).message ?? corpo); } catch { /* texto puro */ }
+  const r = /limite_conector:\s*(.+)/.exec(m);
+  return r ? r[1].trim() : null;
+}
 
 /** A função ou a coluna não existe no banco (migração que falta). */
 const faltaNoBanco = (e: unknown) =>
@@ -251,6 +268,8 @@ interface Ferramenta {
   title: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** As dicas do MCP (readOnlyHint…). Sem elas, é uma leitura. */
+  anotacoes?: Record<string, boolean>;
   rodar: (cx: Conexao, args: Args, pessoa: Pessoa) => Promise<unknown>;
 }
 
@@ -302,18 +321,21 @@ const ordenarPorPrazo = (a: Tarefa, b: Tarefa) =>
   (a.prazo ? 0 : 1) - (b.prazo ? 0 : 1) || String(a.prazo ?? "").localeCompare(String(b.prazo ?? "")) ||
   String(a.codigo).localeCompare(String(b.codigo));
 
-export const FERRAMENTAS: Ferramenta[] = [
+const FERRAMENTAS_LEITURA: Ferramenta[] = [
   {
     name: "quem_sou_eu",
     title: "Quem sou eu no SOMA",
     description:
       "A conta conectada: nome, registro, cargo, departamento, e-mail institucional, papéis no SOMA e gestor. " +
-      "Use para saber de quem são 'minhas tarefas' e 'minha agenda'.",
+      "Use para saber de quem são 'minhas tarefas' e 'minha agenda', e se a pessoa pode enviar e-mails (Liderança) " +
+      "e gerar artes (Studio).",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     rodar: async (cx, _a, pessoa) => {
-      const [reg, papeis] = await Promise.all([
+      const [reg, papeis, email, studio] = await Promise.all([
         meuRegistro(cx),
         rpc<string[]>(cx, "papeis_atuais").catch(() => []),
+        rpc<boolean>(cx, "email_aviso_pode").catch(() => false),
+        rpc<boolean>(cx, "studio_pode_acessar").catch(() => false),
       ]);
       const mapa = reg != null ? await membrosPorRegistro(cx, [reg]) : new Map<number, Membro>();
       const eu = reg != null ? mapa.get(reg) : undefined;
@@ -328,6 +350,8 @@ export const FERRAMENTAS: Ferramenta[] = [
         email_nro: eu?.email_nro ?? null,
         gestor: eu?.gestor_registro != null ? nomeDe(gestor, eu.gestor_registro) : null,
         papeis: Array.isArray(papeis) ? papeis : [],
+        pode_enviar_email: email === true,
+        pode_gerar_arte: studio === true,
         hoje: hojeSP(),
         fuso: "America/Sao_Paulo",
       };
@@ -403,7 +427,9 @@ export const FERRAMENTAS: Ferramenta[] = [
   {
     name: "tarefa",
     title: "Detalhe de uma tarefa",
-    description: "Uma tarefa pelo código (ex.: ORT-14): descrição, status, prazo, responsável, incluídos e os últimos comentários.",
+    description:
+      "Uma tarefa pelo código (ex.: ORT-14): descrição, status, prazo, responsável, incluídos, as checklists e os " +
+      "últimos comentários (com os ids que as ferramentas de checklist e de comentário pedem).",
     inputSchema: {
       type: "object",
       properties: { codigo: { type: "string", description: "O código do cartão, ex.: ORT-14." } },
@@ -426,12 +452,21 @@ export const FERRAMENTAS: Ferramenta[] = [
       const [cartao] = await enfeitarTarefas(cx, [t]);
       let comentarios: unknown[] = [];
       try {
-        const cs = await ler<{ registro: number | null; corpo: string; criado_em: string }>(cx,
-          `atividade_comentarios?select=registro,corpo,criado_em&atividade_id=eq.${t.id}&order=criado_em.desc&limit=10`);
+        const cs = await ler<{ id: string; registro: number | null; corpo: string; criado_em: string }>(cx,
+          `atividade_comentarios?select=id,registro,corpo,criado_em&atividade_id=eq.${t.id}&order=criado_em.desc&limit=10`);
         const autores = await membrosPorRegistro(cx, cs.map((c) => c.registro ?? NaN));
-        comentarios = cs.map((c) => ({ autor: nomeDe(autores, c.registro), em: c.criado_em, texto: c.corpo }));
+        comentarios = cs.map((c) => ({ id: c.id, autor: nomeDe(autores, c.registro), em: c.criado_em, texto: c.corpo }));
       } catch { /* sem comentários legíveis: segue sem eles */ }
-      return { ...cartao, estimativa_h: t.estimativa_h, criada_em: t.criado_em, comentarios };
+      let checklists: unknown[] = [];
+      try {
+        const ls = await ler<{ id: string; titulo: string; itens: { id: string; texto: string; feito: boolean; ordem: number }[] }>(cx,
+          `atividade_checklists?select=id,titulo,itens:atividade_checklist_itens(id,texto,feito,ordem)&atividade_id=eq.${t.id}&order=ordem`);
+        checklists = ls.map((l) => ({
+          id: l.id, titulo: l.titulo,
+          itens: (l.itens ?? []).sort((x, y) => x.ordem - y.ordem).map((i) => ({ id: i.id, texto: i.texto, feito: i.feito })),
+        }));
+      } catch { /* sem a 2.17.0: sem checklists */ }
+      return { ...cartao, estimativa_h: t.estimativa_h, criada_em: t.criado_em, checklists, comentarios };
     },
   },
   {
@@ -439,7 +474,8 @@ export const FERRAMENTAS: Ferramenta[] = [
     title: "Agenda",
     description:
       "A agenda do SOMA como a pessoa conectada vê no portal: eventos (com convidados, local e Meet), marcos, ausências, " +
-      "entrevistas e prazos. Padrão: de hoje a 7 dias. Datas em AAAA-MM-DD, horários de São Paulo.",
+      "entrevistas e prazos. Padrão: de hoje a 7 dias. Datas em AAAA-MM-DD, horários de São Paulo. Cada item traz o id " +
+      "para as ferramentas de escrita: evento_id (origem evento), marco_id (marco) ou ausencia_id (ausencia).",
     inputSchema: {
       type: "object",
       properties: {
@@ -464,6 +500,8 @@ export const FERRAMENTAS: Ferramenta[] = [
       return {
         de, ate, total: lista.length,
         itens: lista.map((i) => ({
+          ...(i.ref && ["evento", "marco", "ausencia"].includes(String(i.origem))
+            ? { [`${i.origem}_id`]: i.ref } : {}),
           titulo: i.titulo,
           origem: i.origem,
           tipo: i.tipo ?? null,
@@ -592,16 +630,1167 @@ export const FERRAMENTAS: Ferramenta[] = [
       };
     },
   },
+  {
+    name: "quadros",
+    title: "Quadros das Atividades",
+    description:
+      "Os quadros (grupos com quadro de tarefas) que a pessoa vê, com a sigla dos códigos e o nível dela em cada um. " +
+      "Para criar uma tarefa, a pessoa precisa participar do quadro.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    rodar: async (cx) => {
+      const qs = await ler<Quadro>(cx, "grupos_visiveis?select=id,nome,prefixo,meu_nivel");
+      return {
+        quadros: qs.map((q) => ({ id: q.id, nome: q.nome, sigla: q.prefixo, meu_nivel: q.meu_nivel, participo: q.meu_nivel != null })),
+      };
+    },
+  },
+  {
+    name: "evento",
+    title: "Detalhe de um evento",
+    description:
+      "Um evento da agenda pelo evento_id (vem da ferramenta agenda): horário, local, Meet, pauta, organizador, " +
+      "convidados com as respostas, a resposta da pessoa e se ela pode editar.",
+    inputSchema: { type: "object", properties: { evento_id: { type: "string" } }, required: ["evento_id"], additionalProperties: false },
+    rodar: async (cx, a) => {
+      const id = uuid(a.evento_id, "evento_id");
+      const r = exigirOk(await rpc<Retorno>(cx, "agenda_evento", { p_id: id }), "ler o evento");
+      const { status: _s, ...resto } = r;
+      return { ...resto, link: linkEvento(id) };
+    },
+  },
+  {
+    name: "notificacoes",
+    title: "Notificações",
+    description: "As notificações do SOMA da pessoa conectada (menções, convites, atribuições…), das mais novas às mais velhas.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        so_nao_lidas: { type: "boolean", description: "Padrão: sim." },
+        limite: { type: "integer", minimum: 1, maximum: 100, description: "Padrão 20." },
+      },
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const eu = await meuRegistro(cx);
+      if (eu == null) throw new ErroFerramenta("Esta conta não está ligada a um registro de membro.");
+      const ns = await ler<Record<string, unknown>>(cx,
+        `notificacoes?select=id,tipo,titulo,corpo,href,lida,criado_em&registro=eq.${eu}` +
+        (a.so_nao_lidas === false ? "" : "&lida=eq.false") +
+        `&order=criado_em.desc&limit=${inteiro(a.limite, 20, 1, 100)}`);
+      return {
+        total: ns.length,
+        notificacoes: ns.map((n) => ({
+          ...n, link: typeof n.href === "string" && n.href.startsWith("#") ? `${PORTAL}/${n.href}` : n.href ?? null,
+        })),
+      };
+    },
+  },
 ];
+
+/* ============================================================
+   ESCRITA
+   Cada ferramenta chama a MESMA função do banco que o portal chama
+   (atividade_criar, agenda_evento_salvar…), com o token da pessoa:
+   quem pode o quê continua sendo decidido lá. O banco marca a
+   escrita como "via <conector>" e aplica os limites por hora
+   (db/2.39.0_conectores.sql).
+   ============================================================ */
+
+const ESCREVE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+const MUDA = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
+const APAGA = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
+const AVISA = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+
+const MOTIVOS: Record<string, string> = {
+  sem_registro: "esta conta não está ligada a um registro de membro",
+  sem_vinculo: "esta conta não está ligada a um membro ativo",
+  sem_permissao: "você não tem permissão para isso no SOMA",
+  nao_encontrado: "não encontrei, ou você não tem acesso",
+  nao_encontrada: "não encontrei, ou você não tem acesso",
+  nao_convidado: "você não está entre os convidados deste evento",
+  sem_destinatarios: "nenhuma pessoa com e-mail nesse destino",
+};
+
+type Retorno = Record<string, unknown> & { status?: string };
+
+/** O retorno {status:'ok', …} das funções do banco; qualquer outro vira uma mensagem legível. */
+export function exigirOk(r: Retorno | null, acao: string): Retorno {
+  if (r && r.status === "ok") return r;
+  const st = String(r?.status ?? "sem_resposta");
+  if (st === "invalido") throw new ErroFerramenta(`Não deu para ${acao}: o campo ${r?.campo ?? "?"} está inválido.`);
+  throw new ErroFerramenta(`Não deu para ${acao}: ${MOTIVOS[st] ?? `o SOMA respondeu "${st}"`}.`);
+}
+
+const chamar = async (cx: Conexao, nome: string, p: Record<string, unknown>, acao: string) =>
+  exigirOk(await rpc<Retorno>(cx, nome, { p }), acao);
+
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function uuid(v: unknown, campo: string): string {
+  const s = String(v ?? "").trim();
+  if (!RE_UUID.test(s)) throw new ErroFerramenta(`${campo} deve ser o id (uuid) que as ferramentas de leitura devolvem.`);
+  return s.toLowerCase();
+}
+
+function texto(v: unknown, campo: string, max: number, obrigatorio = false): string | undefined {
+  if (v == null || (typeof v === "string" && !v.trim())) {
+    if (obrigatorio) throw new ErroFerramenta(`Falta ${campo}.`);
+    return undefined;
+  }
+  if (typeof v !== "string") throw new ErroFerramenta(`${campo} deve ser texto.`);
+  const t = v.trim();
+  if (t.length > max) throw new ErroFerramenta(`${campo} passa de ${max} caracteres.`);
+  return t;
+}
+
+function registros(v: unknown, campo: string): number[] | undefined {
+  if (v == null) return undefined;
+  if (!Array.isArray(v)) throw new ErroFerramenta(`${campo} deve ser uma lista de registros (números).`);
+  const rs = v.map((x) => typeof x === "string" && x.trim() ? Number(x) : x);
+  if (rs.some((r) => typeof r !== "number" || !Number.isInteger(r) || r <= 0)) {
+    throw new ErroFerramenta(`${campo} deve ter só registros (números inteiros; veja a ferramenta colegas).`);
+  }
+  return [...new Set(rs as number[])];
+}
+
+function hora(v: unknown, campo: string): string | null | undefined {
+  if (v === undefined) return undefined;
+  if (v === null || v === "") return null;
+  if (typeof v !== "string" || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(v.trim())) throw new ErroFerramenta(`${campo} no formato HH:MM.`);
+  return v.trim().padStart(5, "0");
+}
+
+function umDe<T extends string>(v: unknown, campo: string, opcoes: readonly T[]): T | undefined {
+  if (v == null || v === "") return undefined;
+  if (!opcoes.includes(v as T)) throw new ErroFerramenta(`${campo}: use ${opcoes.join(", ")}.`);
+  return v as T;
+}
+
+/** Copia para p só as chaves que vieram nos argumentos (no banco, chave presente com nulo limpa o campo). */
+function soAsQueVieram(a: Args, chaves: string[], p: Record<string, unknown>) {
+  for (const k of chaves) if (Object.prototype.hasOwnProperty.call(a, k)) p[k] = a[k];
+}
+
+const RE_CODIGO = /^[A-Z0-9_]+-\d+$/;
+async function tarefaPorCodigo(cx: Conexao, v: unknown): Promise<{ id: string; codigo: string; titulo: string }> {
+  const codigo = String(v ?? "").trim().toUpperCase();
+  if (!RE_CODIGO.test(codigo)) throw new ErroFerramenta("Código no formato SIGLA-NÚMERO, ex.: ORT-14.");
+  const ts = await ler<{ id: string; codigo: string; titulo: string }>(cx,
+    `atividades?select=id,codigo,titulo&codigo=eq.${enc(codigo)}&limit=1`);
+  if (!ts.length) throw new ErroFerramenta(`Não achei a tarefa ${codigo}, ou ela está num quadro que você não vê.`);
+  return ts[0];
+}
+
+interface Quadro { id: number; nome: string; prefixo: string | null; meu_nivel: string | null }
+async function quadroPorNome(cx: Conexao, v: unknown): Promise<Quadro> {
+  const t = String(v ?? "").trim().toLowerCase();
+  if (!t) throw new ErroFerramenta("Falta o quadro (nome, sigla ou id; veja a ferramenta quadros).");
+  const qs = await ler<Quadro>(cx, "grupos_visiveis?select=id,nome,prefixo,meu_nivel");
+  const n = Number(t);
+  let achados = Number.isInteger(n) && n > 0 ? qs.filter((q) => q.id === n)
+    : qs.filter((q) => q.prefixo?.toLowerCase() === t || q.nome.toLowerCase() === t);
+  if (!achados.length) achados = qs.filter((q) => q.nome.toLowerCase().includes(t));
+  if (achados.length === 1) return achados[0];
+  if (!achados.length) throw new ErroFerramenta(`Não achei o quadro "${v}". Veja a ferramenta quadros.`);
+  throw new ErroFerramenta(`"${v}" bate com mais de um quadro: ${achados.map((q) => q.nome).join(", ")}. Diga qual.`);
+}
+
+/** Grupos por nome ou id (para convidar um grupo para um evento ou mandar e-mail a ele). */
+async function gruposPorNome(cx: Conexao, v: unknown, campo: string): Promise<{ id: number; nome: string }[] | undefined> {
+  if (v == null) return undefined;
+  if (!Array.isArray(v)) throw new ErroFerramenta(`${campo} deve ser uma lista de grupos (nome ou id).`);
+  if (!v.length) return [];
+  const gs = await ler<{ id: number; nome: string }>(cx, "grupos?select=id,nome&ativo=eq.true");
+  return v.map((x) => {
+    const t = String(x ?? "").trim().toLowerCase();
+    const n = Number(t);
+    let ach = Number.isInteger(n) && n > 0 ? gs.filter((g) => g.id === n) : gs.filter((g) => g.nome.toLowerCase() === t);
+    if (!ach.length) ach = gs.filter((g) => g.nome.toLowerCase().includes(t));
+    if (ach.length !== 1) {
+      throw new ErroFerramenta(ach.length ? `O grupo "${x}" bate com: ${ach.map((g) => g.nome).join(", ")}. Diga qual.`
+        : `Não achei o grupo "${x}".`);
+    }
+    return ach[0];
+  });
+}
+
+const PORTAL = "https://membro.neurodynamics.dev";
+const linkTarefa = (codigo: string) => `${PORTAL}/#/atividades/card/${enc(codigo)}`;
+const linkEvento = (id: string) => `${PORTAL}/#/agenda/evento/${id}`;
+const PRIORIDADES = ["baixa", "media", "alta", "urgente"] as const;
+const RECORRENCIAS = ["Única", "Diária", "Dias úteis", "Semanal", "Quinzenal", "Mensal", "Anual"] as const;
+const VISIBILIDADES = ["equipe", "convidados", "privado"] as const;
+const APLICAR = ["este", "seguintes"] as const;
+
+const PROPS_TAREFA = {
+  titulo: { type: "string", maxLength: 200 },
+  descricao: { type: "string", description: "Texto do cartão (markdown simples)." },
+  status: { type: "string", enum: STATUS_TAREFA },
+  prioridade: { type: "string", enum: PRIORIDADES },
+  responsavel: { type: ["integer", "null"], description: "Registro do responsável (veja colegas)." },
+  pessoas: { type: "array", items: { type: "integer" }, description: "Registros de quem mais participa." },
+  etiquetas: { type: "array", items: { type: "string" } },
+  prazo: { type: ["string", "null"], description: "AAAA-MM-DD." },
+  estimativa_h: { type: ["number", "null"], minimum: 0 },
+};
+
+function camposTarefa(a: Args, p: Record<string, unknown>) {
+  soAsQueVieram(a, ["titulo", "descricao", "etiquetas", "estimativa_h"], p);
+  if (a.titulo !== undefined) p.titulo = texto(a.titulo, "titulo", 200, true);
+  if (a.status !== undefined) p.status = umDe(a.status, "status", STATUS_TAREFA);
+  if (a.prioridade !== undefined) p.prioridade = umDe(a.prioridade, "prioridade", PRIORIDADES);
+  if (a.responsavel !== undefined) p.responsavel = a.responsavel === null ? null : registros([a.responsavel], "responsavel")![0];
+  if (a.pessoas !== undefined) p.pessoas = registros(a.pessoas, "pessoas") ?? [];
+  if (a.prazo !== undefined) p.prazo = dataValida(a.prazo, "prazo");
+  if (a.etiquetas !== undefined && !Array.isArray(a.etiquetas)) throw new ErroFerramenta("etiquetas deve ser uma lista.");
+}
+
+const PROPS_EVENTO = {
+  titulo: { type: "string", maxLength: 160 },
+  data: { type: "string", description: "AAAA-MM-DD." },
+  data_fim: { type: ["string", "null"], description: "Último dia, se durar mais de um (AAAA-MM-DD)." },
+  hora_inicio: { type: ["string", "null"], description: "HH:MM, horário de São Paulo." },
+  hora_fim: { type: ["string", "null"], description: "HH:MM." },
+  dia_inteiro: { type: "boolean" },
+  local: { type: ["string", "null"] },
+  meet_url: { type: ["string", "null"], description: "Link da chamada, se houver." },
+  descricao: { type: ["string", "null"], description: "Pauta ou descrição." },
+  obrigatorios: { type: "array", items: { type: "integer" }, description: "Registros dos convidados." },
+  opcionais: { type: "array", items: { type: "integer" }, description: "Registros dos convidados opcionais." },
+  grupos: { type: "array", items: { type: "string" }, description: "Grupos convidados (nome ou id): quem está neles recebe o convite." },
+  todos: { type: "boolean", description: "Convida a equipe toda (o banco limita a 30 convidados pelo conector)." },
+  externos: {
+    type: "array", maxItems: 10, description: "Convidados de fora, por e-mail.",
+    items: { type: "object", properties: { email: { type: "string" }, nome: { type: "string" } }, required: ["email"] },
+  },
+  recorrencia: { type: "string", enum: RECORRENCIAS },
+  repetir_ate: { type: ["string", "null"], description: "Até quando a série se repete (AAAA-MM-DD)." },
+  visibilidade: { type: "string", enum: VISIBILIDADES, description: "Quem vê o evento na agenda. Padrão: convidados." },
+  lembretes: { type: "array", items: { type: "integer" }, description: "Minutos antes, ex.: [15, 1440]." },
+  notificar: { type: "boolean", description: "Avisa os convidados (padrão: sim)." },
+};
+
+async function camposEvento(cx: Conexao, a: Args, p: Record<string, unknown>) {
+  soAsQueVieram(a, ["dia_inteiro", "todos", "lembretes", "notificar"], p);
+  if (a.titulo !== undefined) p.titulo = texto(a.titulo, "titulo", 160, true);
+  if (a.data !== undefined) p.data = dataValida(a.data, "data");
+  if (a.data_fim !== undefined) p.data_fim = dataValida(a.data_fim, "data_fim");
+  if (a.repetir_ate !== undefined) p.repetir_ate = dataValida(a.repetir_ate, "repetir_ate");
+  if (a.hora_inicio !== undefined) p.hora_inicio = hora(a.hora_inicio, "hora_inicio");
+  if (a.hora_fim !== undefined) p.hora_fim = hora(a.hora_fim, "hora_fim");
+  for (const k of ["local", "descricao"]) if (a[k] !== undefined) p[k] = texto(a[k], k, k === "local" ? 200 : 8000) ?? null;
+  if (a.meet_url !== undefined) {
+    const u = texto(a.meet_url, "meet_url", 500);
+    if (u && !/^https:\/\//i.test(u)) throw new ErroFerramenta("meet_url deve começar com https://.");
+    p.meet_url = u ?? null;
+  }
+  if (a.obrigatorios !== undefined) p.obrigatorios = registros(a.obrigatorios, "obrigatorios") ?? [];
+  if (a.opcionais !== undefined) p.opcionais = registros(a.opcionais, "opcionais") ?? [];
+  if (a.grupos !== undefined) p.grupos = (await gruposPorNome(cx, a.grupos, "grupos"))!.map((g) => g.id);
+  if (a.externos !== undefined) {
+    if (!Array.isArray(a.externos)) throw new ErroFerramenta("externos deve ser uma lista de {email, nome}.");
+    p.externos = a.externos.map((e: { email?: unknown; nome?: unknown }) => {
+      const email = String(e?.email ?? "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroFerramenta(`E-mail inválido: ${email || "(vazio)"}.`);
+      return { email, nome: texto(e?.nome, "nome", 120) ?? null };
+    });
+  }
+  if (a.recorrencia !== undefined) p.recorrencia = umDe(a.recorrencia, "recorrencia", RECORRENCIAS);
+  if (a.visibilidade !== undefined) p.visibilidade = umDe(a.visibilidade, "visibilidade", VISIBILIDADES);
+  if (a.lembretes !== undefined && !Array.isArray(a.lembretes)) throw new ErroFerramenta("lembretes deve ser uma lista de minutos.");
+}
+
+const STATUS_DO_DIA = ["find_me_at", "nao_perturbe"] as const;
+const LOCAIS_STATUS = ["LABBIO", "Lanchonete de dentro", "Lanchonete de fora", "Diretoria"];
+const TIPOS_AUSENCIA = ["ausente", "remoto", "no_lab"] as const;
+
+const FERRAMENTAS_ESCRITA: Ferramenta[] = [
+  /* ---------- tarefas ---------- */
+  {
+    name: "criar_tarefa",
+    title: "Criar tarefa",
+    description:
+      "Cria um cartão num quadro das Atividades em que a pessoa conectada participa. O responsável, se não vier, é a " +
+      "própria pessoa. Para atribuir a alguém, passe o registro (ferramenta colegas). Devolve o código e o link.",
+    anotacoes: ESCREVE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        quadro: { type: "string", description: "Nome, sigla (ex.: ORT) ou id do quadro (ferramenta quadros)." },
+        ...PROPS_TAREFA,
+        sem_responsavel: { type: "boolean", description: "Cria sem responsável (padrão: a pessoa conectada)." },
+      },
+      required: ["quadro", "titulo"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const q = await quadroPorNome(cx, a.quadro);
+      const p: Record<string, unknown> = { grupo_id: q.id };
+      camposTarefa(a, p);
+      if (p.responsavel === undefined && !a.sem_responsavel) p.responsavel = await meuRegistro(cx);
+      const r = await chamar(cx, "atividade_criar", p, "criar a tarefa");
+      const codigo = String(r.codigo ?? "");
+      return { criada: true, codigo, quadro: q.nome, titulo: p.titulo, link: codigo ? linkTarefa(codigo) : null };
+    },
+  },
+  {
+    name: "editar_tarefa",
+    title: "Editar tarefa",
+    description:
+      "Muda uma tarefa pelo código: título, descrição, status (mover de coluna, concluir), prioridade, responsável " +
+      "(atribuir), pessoas, etiquetas, prazo, estimativa, ou arquivar. Só muda o que vier; null limpa o campo.",
+    anotacoes: MUDA,
+    inputSchema: {
+      type: "object",
+      properties: {
+        codigo: { type: "string", description: "Ex.: ORT-14." },
+        ...PROPS_TAREFA,
+        arquivada: { type: "boolean", description: "true arquiva o cartão; false desarquiva." },
+      },
+      required: ["codigo"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const t = await tarefaPorCodigo(cx, a.codigo);
+      const p: Record<string, unknown> = { id: t.id };
+      camposTarefa(a, p);
+      if (typeof a.arquivada === "boolean") p.arquivada = a.arquivada;
+      if (Object.keys(p).length === 1) throw new ErroFerramenta("Nada a mudar: diga o que muda na tarefa.");
+      await chamar(cx, "atividade_editar", p, `editar ${t.codigo}`);
+      return { editada: true, codigo: t.codigo, mudou: Object.keys(p).filter((k) => k !== "id"), link: linkTarefa(t.codigo) };
+    },
+  },
+  {
+    name: "comentar_tarefa",
+    title: "Comentar numa tarefa",
+    description: "Escreve um comentário numa tarefa. mencionados (registros) recebem notificação.",
+    anotacoes: ESCREVE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        codigo: { type: "string" },
+        texto: { type: "string", maxLength: 8000 },
+        mencionados: { type: "array", items: { type: "integer" } },
+      },
+      required: ["codigo", "texto"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const t = await tarefaPorCodigo(cx, a.codigo);
+      const r = await chamar(cx, "atividade_comentar", {
+        atividade_id: t.id, corpo: texto(a.texto, "texto", 8000, true), mencionados: registros(a.mencionados, "mencionados") ?? [],
+      }, `comentar em ${t.codigo}`);
+      return { comentado: true, codigo: t.codigo, comentario_id: r.id ?? null, link: linkTarefa(t.codigo) };
+    },
+  },
+  {
+    name: "editar_comentario",
+    title: "Editar comentário",
+    description: "Reescreve um comentário seu (o id vem da ferramenta tarefa).",
+    anotacoes: MUDA,
+    inputSchema: {
+      type: "object",
+      properties: { comentario_id: { type: "string" }, texto: { type: "string", maxLength: 8000 }, mencionados: { type: "array", items: { type: "integer" } } },
+      required: ["comentario_id", "texto"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const p: Record<string, unknown> = { id: uuid(a.comentario_id, "comentario_id"), corpo: texto(a.texto, "texto", 8000, true) };
+      if (a.mencionados !== undefined) p.mencionados = registros(a.mencionados, "mencionados");
+      await chamar(cx, "atividade_comentario_editar", p, "editar o comentário");
+      return { editado: true, comentario_id: p.id };
+    },
+  },
+  {
+    name: "excluir_comentario",
+    title: "Excluir comentário",
+    description: "Apaga um comentário seu (o id vem da ferramenta tarefa).",
+    anotacoes: APAGA,
+    inputSchema: { type: "object", properties: { comentario_id: { type: "string" } }, required: ["comentario_id"], additionalProperties: false },
+    rodar: async (cx, a) => {
+      const id = uuid(a.comentario_id, "comentario_id");
+      await chamar(cx, "atividade_comentario_excluir", { id }, "excluir o comentário");
+      return { excluido: true, comentario_id: id };
+    },
+  },
+  {
+    name: "checklist_tarefa",
+    title: "Checklist de uma tarefa",
+    description:
+      "Mexe nas checklists de um cartão. acao: lista_criar (titulo), lista_renomear (checklist_id, titulo), " +
+      "lista_excluir (checklist_id), item_criar (checklist_id, texto), item_editar (item_id, texto), item_marcar " +
+      "(item_id, feito: true/false), item_excluir (item_id). Os ids vêm da ferramenta tarefa.",
+    anotacoes: MUDA,
+    inputSchema: {
+      type: "object",
+      properties: {
+        codigo: { type: "string", description: "Obrigatório em lista_criar." },
+        acao: { type: "string", enum: ["lista_criar", "lista_renomear", "lista_excluir", "item_criar", "item_editar", "item_marcar", "item_excluir"] },
+        checklist_id: { type: "string" },
+        item_id: { type: "string" },
+        titulo: { type: "string", maxLength: 200 },
+        texto: { type: "string", maxLength: 500 },
+        feito: { type: "boolean" },
+      },
+      required: ["acao"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const acao = umDe(a.acao, "acao", ["lista_criar", "lista_renomear", "lista_excluir", "item_criar", "item_editar", "item_marcar", "item_excluir"] as const)!;
+      const p: Record<string, unknown> = { acao };
+      if (acao === "lista_criar") p.atividade_id = (await tarefaPorCodigo(cx, a.codigo)).id;
+      if (["lista_renomear", "lista_excluir", "item_criar"].includes(acao)) p.checklist_id = uuid(a.checklist_id, "checklist_id");
+      if (acao.startsWith("item_") && acao !== "item_criar") p.item_id = uuid(a.item_id, "item_id");
+      if (acao === "lista_criar" || acao === "lista_renomear") p.titulo = texto(a.titulo, "titulo", 200, true);
+      if (acao === "item_criar" || acao === "item_editar") p.texto = texto(a.texto, "texto", 500, true);
+      if (acao === "item_marcar" && typeof a.feito === "boolean") p.feito = a.feito;
+      const r = await chamar(cx, "atividade_checklist", p, "mexer na checklist");
+      return { feito: true, acao, id: r.id ?? p.item_id ?? p.checklist_id ?? null };
+    },
+  },
+  {
+    name: "sinalizar_tarefa",
+    title: "Sinalizar tarefa",
+    description: "Põe (ou tira) a bandeira de atenção num cartão, com o motivo.",
+    anotacoes: MUDA,
+    inputSchema: {
+      type: "object",
+      properties: { codigo: { type: "string" }, sinalizada: { type: "boolean" }, motivo: { type: "string", maxLength: 300 } },
+      required: ["codigo", "sinalizada"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const t = await tarefaPorCodigo(cx, a.codigo);
+      await chamar(cx, "atividade_sinalizar", { id: t.id, sinalizada: a.sinalizada === true, motivo: texto(a.motivo, "motivo", 300) ?? null },
+        `sinalizar ${t.codigo}`);
+      return { codigo: t.codigo, sinalizada: a.sinalizada === true };
+    },
+  },
+  {
+    name: "seguir_tarefa",
+    title: "Seguir tarefa",
+    description: "Passa a seguir (ou deixa de seguir) um cartão, para receber as notificações dele.",
+    anotacoes: { ...MUDA, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: "object",
+      properties: { codigo: { type: "string" }, seguir: { type: "boolean" } },
+      required: ["codigo", "seguir"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const t = await tarefaPorCodigo(cx, a.codigo);
+      await chamar(cx, "atividade_seguir", { id: t.id, seguir: a.seguir === true }, `seguir ${t.codigo}`);
+      return { codigo: t.codigo, seguindo: a.seguir === true };
+    },
+  },
+
+  /* ---------- agenda ---------- */
+  {
+    name: "criar_evento",
+    title: "Criar evento",
+    description:
+      "Cria um evento na agenda do SOMA, com a pessoa conectada como organizadora, e convida pessoas (registros), " +
+      "grupos ou a equipe toda. Os convidados recebem o convite (notificação e e-mail), como no portal. Pelo conector, " +
+      "no máximo 30 convidados da equipe e 10 de fora por evento.",
+    anotacoes: AVISA,
+    inputSchema: { type: "object", properties: PROPS_EVENTO, required: ["titulo", "data"], additionalProperties: false },
+    rodar: async (cx, a) => {
+      const p: Record<string, unknown> = {};
+      await camposEvento(cx, a, p);
+      const r = await chamar(cx, "agenda_evento_salvar", p, "criar o evento");
+      const id = String(r.id ?? "");
+      return { criado: true, evento_id: id, numero: r.numero ?? null, convidados: r.convidados ?? null,
+        ocorrencias: r.ocorrencias ?? null, link: id ? linkEvento(id) : null };
+    },
+  },
+  {
+    name: "editar_evento",
+    title: "Editar evento",
+    description:
+      "Muda um evento que a pessoa organiza (o evento_id vem da agenda). Só muda o que vier. Em série, aplicar: este " +
+      "(só esta ocorrência) ou seguintes. Mudar convidados substitui a lista inteira de pessoas e grupos.",
+    anotacoes: { ...MUDA, openWorldHint: true },
+    inputSchema: {
+      type: "object",
+      properties: { evento_id: { type: "string" }, aplicar: { type: "string", enum: APLICAR }, ...PROPS_EVENTO },
+      required: ["evento_id"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const p: Record<string, unknown> = { id: uuid(a.evento_id, "evento_id") };
+      if (a.aplicar !== undefined) p.aplicar = umDe(a.aplicar, "aplicar", APLICAR);
+      await camposEvento(cx, a, p);
+      if (Object.keys(p).filter((k) => k !== "id" && k !== "aplicar" && k !== "notificar").length === 0) {
+        throw new ErroFerramenta("Nada a mudar: diga o que muda no evento.");
+      }
+      const r = await chamar(cx, "agenda_evento_salvar", p, "editar o evento");
+      return { editado: true, evento_id: p.id, convidados: r.convidados ?? null, link: linkEvento(String(p.id)) };
+    },
+  },
+  {
+    name: "cancelar_evento",
+    title: "Cancelar evento",
+    description: "Cancela um evento que a pessoa organiza (ou uma série: aplicar = seguintes). Os convidados são avisados.",
+    anotacoes: { ...APAGA, openWorldHint: true },
+    inputSchema: {
+      type: "object",
+      properties: { evento_id: { type: "string" }, aplicar: { type: "string", enum: APLICAR }, notificar: { type: "boolean", description: "Padrão: sim." } },
+      required: ["evento_id"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const id = uuid(a.evento_id, "evento_id");
+      await chamar(cx, "agenda_evento_excluir", { id, aplicar: umDe(a.aplicar, "aplicar", APLICAR) ?? "este", notificar: a.notificar !== false },
+        "cancelar o evento");
+      return { cancelado: true, evento_id: id };
+    },
+  },
+  {
+    name: "responder_convite",
+    title: "Responder convite",
+    description: "Responde a um convite da agenda: vou, talvez ou nao.",
+    anotacoes: { ...MUDA, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: "object",
+      properties: { evento_id: { type: "string" }, resposta: { type: "string", enum: ["vou", "talvez", "nao"] } },
+      required: ["evento_id", "resposta"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const id = uuid(a.evento_id, "evento_id");
+      const resposta = umDe(a.resposta, "resposta", ["vou", "talvez", "nao"] as const);
+      if (!resposta) throw new ErroFerramenta("Falta a resposta: vou, talvez ou nao.");
+      exigirOk(await rpc<Retorno>(cx, "agenda_responder", { p_id: id, p_resposta: resposta }), "responder o convite");
+      return { evento_id: id, resposta };
+    },
+  },
+  {
+    name: "salvar_marco",
+    title: "Marco na agenda",
+    description:
+      "Cria ou muda um marco (um dia ou período marcado na agenda, como entrega ou prova). pessoal: true é só da " +
+      "pessoa; os da equipe só o Depto. de Pessoal cria. Para mudar, passe o marco_id (vem da agenda).",
+    anotacoes: ESCREVE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        marco_id: { type: "string" },
+        titulo: { type: "string", maxLength: 160 },
+        data_inicio: { type: "string" },
+        data_fim: { type: ["string", "null"] },
+        tipo: { type: "string", description: "Ex.: prazo, prova, feriado, outro." },
+        observacao: { type: ["string", "null"] },
+        pessoal: { type: "boolean", description: "Padrão: sim." },
+      },
+      required: ["titulo", "data_inicio"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const p: Record<string, unknown> = {
+        titulo: texto(a.titulo, "titulo", 160, true), data_inicio: dataValida(a.data_inicio, "data_inicio"),
+        pessoal: a.pessoal !== false,
+      };
+      if (a.marco_id != null) p.id = uuid(a.marco_id, "marco_id");
+      if (a.data_fim !== undefined) p.data_fim = dataValida(a.data_fim, "data_fim");
+      if (a.tipo !== undefined) p.tipo = texto(a.tipo, "tipo", 40);
+      if (a.observacao !== undefined) p.observacao = texto(a.observacao, "observacao", 1000) ?? null;
+      const r = await chamar(cx, "agenda_marco_salvar", p, "salvar o marco");
+      return { salvo: true, marco_id: r.id ?? p.id ?? null };
+    },
+  },
+  {
+    name: "remover_marco",
+    title: "Remover marco",
+    description: "Apaga um marco da agenda (o marco_id vem da agenda).",
+    anotacoes: APAGA,
+    inputSchema: { type: "object", properties: { marco_id: { type: "string" } }, required: ["marco_id"], additionalProperties: false },
+    rodar: async (cx, a) => {
+      const id = uuid(a.marco_id, "marco_id");
+      await chamar(cx, "agenda_marco_remover", { id }, "remover o marco");
+      return { removido: true, marco_id: id };
+    },
+  },
+  {
+    name: "salvar_ausencia",
+    title: "Ausência ou trabalho remoto",
+    description:
+      "Marca na agenda que a pessoa estará fora (ausente), em trabalho remoto (remoto) ou no LABBIO (no_lab), num " +
+      "intervalo. Horários de São Paulo. Para mudar, passe o ausencia_id (vem da agenda).",
+    anotacoes: ESCREVE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        ausencia_id: { type: "string" },
+        tipo: { type: "string", enum: TIPOS_AUSENCIA },
+        data: { type: "string", description: "Primeiro dia (AAAA-MM-DD)." },
+        data_fim: { type: "string", description: "Último dia (padrão: o mesmo)." },
+        hora_inicio: { type: "string", description: "HH:MM; sem horário é o dia inteiro." },
+        hora_fim: { type: "string", description: "HH:MM." },
+        observacao: { type: ["string", "null"] },
+      },
+      required: ["tipo", "data"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const tipo = umDe(a.tipo, "tipo", TIPOS_AUSENCIA)!;
+      const d1 = dataValida(a.data, "data")!;
+      const d2 = dataValida(a.data_fim, "data_fim") ?? d1;
+      if (d2 < d1) throw new ErroFerramenta("data_fim vem antes de data.");
+      const h1 = hora(a.hora_inicio, "hora_inicio"), h2 = hora(a.hora_fim, "hora_fim");
+      const dia = !h1;
+      const inicio = `${d1}T${dia ? "00:00" : h1}:00-03:00`;
+      const fim = `${d2}T${dia ? "23:59" : (h2 ?? "23:59")}:00-03:00`;
+      if (fim <= inicio) throw new ErroFerramenta("O fim vem antes do início.");
+      const p: Record<string, unknown> = { tipo, inicio, fim, dia_inteiro: dia, observacao: texto(a.observacao, "observacao", 500) ?? null };
+      if (a.ausencia_id != null) p.id = uuid(a.ausencia_id, "ausencia_id");
+      const r = await chamar(cx, "agenda_ausencia_salvar", p, "salvar a ausência");
+      return { salvo: true, ausencia_id: r.id ?? p.id ?? null, tipo, inicio, fim };
+    },
+  },
+  {
+    name: "remover_ausencia",
+    title: "Remover ausência",
+    description: "Apaga uma ausência ou trabalho remoto da agenda (o ausencia_id vem da agenda).",
+    anotacoes: APAGA,
+    inputSchema: { type: "object", properties: { ausencia_id: { type: "string" } }, required: ["ausencia_id"], additionalProperties: false },
+    rodar: async (cx, a) => {
+      const id = uuid(a.ausencia_id, "ausencia_id");
+      const linhas = await rest<unknown[]>(cx, `agenda_ausencias?id=eq.${id}`, {
+        method: "DELETE", headers: { Prefer: "return=representation" },
+      });
+      if (!linhas?.length) throw new ErroFerramenta("Não achei essa ausência, ou ela não é sua.");
+      return { removido: true, ausencia_id: id };
+    },
+  },
+
+  /* ---------- presença e notificações ---------- */
+  {
+    name: "definir_status_do_dia",
+    title: "Status do dia",
+    description:
+      "O status do dia que aparece em Presença: find_me_at (onde a pessoa está; local: LABBIO, Lanchonete de dentro, " +
+      "Lanchonete de fora, Diretoria ou outro texto) ou nao_perturbe.",
+    anotacoes: { ...MUDA, idempotentHint: true },
+    inputSchema: {
+      type: "object",
+      properties: { tipo: { type: "string", enum: STATUS_DO_DIA }, local: { type: "string", maxLength: 80 } },
+      required: ["tipo"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const tipo = umDe(a.tipo, "tipo", STATUS_DO_DIA)!;
+      const eu = await meuRegistro(cx);
+      if (eu == null) throw new ErroFerramenta("Esta conta não está ligada a um registro de membro.");
+      const local = tipo === "find_me_at" ? texto(a.local, "local", 80) ?? LOCAIS_STATUS[0] : null;
+      await rest(cx, "status_membro?on_conflict=registro", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ registro: eu, tipo, local, definido_em: new Date().toISOString() }),
+      });
+      return { status: tipo, local };
+    },
+  },
+  {
+    name: "limpar_status_do_dia",
+    title: "Limpar status do dia",
+    description: "Tira o status do dia da pessoa conectada.",
+    anotacoes: APAGA,
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    rodar: async (cx) => {
+      const eu = await meuRegistro(cx);
+      if (eu == null) throw new ErroFerramenta("Esta conta não está ligada a um registro de membro.");
+      await rest(cx, `status_membro?registro=eq.${eu}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      return { limpo: true };
+    },
+  },
+  {
+    name: "marcar_notificacoes_lidas",
+    title: "Marcar notificações como lidas",
+    description: "Marca como lidas as notificações do SOMA da pessoa: as dos ids dados, ou todas.",
+    anotacoes: { ...MUDA, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: "object",
+      properties: { ids: { type: "array", items: { type: "integer" }, description: "Sem ids, marca todas." } },
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const ids = registros(a.ids, "ids");
+      const r = await rpc<unknown>(cx, "notificacoes_marcar_lidas", { p_ids: ids?.length ? ids : null });
+      return { marcadas: typeof r === "number" ? r : ids?.length ?? "todas" };
+    },
+  },
+];
+
+/* ============================================================
+   E-MAIL (só Liderança e admin)
+   O mesmo modelo do Full mailer do portal (mod-mailer.js,
+   construirMailerHTML), montado aqui. Vai para a fila
+   email_programados, que a função de envio programado já despacha,
+   trocando {{primeiro_nome}} e {{nome}} por pessoa. Quem pode é
+   decidido no banco (email_aviso_pode), não aqui.
+   ============================================================ */
+
+interface TemaEmail { band: string; onBand: string; bandRule: string; bodyAccent: string; btnBg: string; familia: string; dark?: boolean }
+const TEMAS_EMAIL: Record<string, TemaEmail> = {
+  cortex: { band: "#E3EFEC", onBand: "#00352F", bandRule: "#00594F", bodyAccent: "#00352F", btnBg: "#00352F", familia: "cortex" },
+  ion: { band: "#D9F7F2", onBand: "#0B4F48", bandRule: "#5BBFB0", bodyAccent: "#0B4F48", btnBg: "#0B4F48", familia: "ion" },
+  lumen: { band: "#FFF9D6", onBand: "#594A00", bandRule: "#FFD91A", bodyAccent: "#594A00", btnBg: "#594A00", familia: "lumen" },
+  retina: { band: "#E0E6FC", onBand: "#142A75", bandRule: "#3456E3", bodyAccent: "#142A75", btnBg: "#142A75", familia: "retina" },
+  neuron: { band: "#E4F2E3", onBand: "#1F4A22", bandRule: "#5AA65E", bodyAccent: "#1F4A22", btnBg: "#1F4A22", familia: "neuron" },
+  "cortex-escuro": { band: "#00352F", onBand: "#E8EDEB", bandRule: "#CEDC00", bodyAccent: "#00352F", btnBg: "#00352F", familia: "cortex", dark: true },
+};
+/** As áreas que assinam, como no seletor do Full mailer. */
+export const REMETENTES_EMAIL: Record<string, { titulo: string; de: string; tema: string }> = {
+  pd: { titulo: "Pesquisa & Desenvolvimento", de: "P&D", tema: "cortex" },
+  clinica: { titulo: "Clínica", de: "Clínica", tema: "ion" },
+  pessoal: { titulo: "Departamento de Pessoal", de: "Depto. de Pessoal", tema: "lumen" },
+  ri: { titulo: "Relações Institucionais e Parcerias", de: "Relações Institucionais", tema: "retina" },
+  marketing: { titulo: "Marketing e Comunicação", de: "Marketing", tema: "neuron" },
+  leadership: { titulo: "Leadership", de: "Leadership", tema: "cortex-escuro" },
+};
+
+const escHtml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const DIAS_SEMANA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+
+export interface Email { remetente: string; assunto: string; chamada: string; corpo: string; preheader?: string; botao_texto?: string; botao_link?: string; data?: string }
+
+export function emailHTML(e: Email): string {
+  const rem = REMETENTES_EMAIL[e.remetente] ?? REMETENTES_EMAIL.leadership;
+  const th = TEMAS_EMAIL[rem.tema];
+  const SANS = "'Instrument Sans',Helvetica,Arial,sans-serif", SERIF = "Archivo,Arial,Helvetica,sans-serif";
+  const esp = (h: number) => `<tr><td height="${h}" style="height:${h}px;font-size:0;line-height:0;mso-line-height-rule:exactly">&nbsp;</td></tr>`;
+  const fio = (cor: string) => `<tr><td height="1" style="height:1px;font-size:0;line-height:0;background:${cor};mso-line-height-rule:exactly">&nbsp;</td></tr>`;
+  const br = (s: string) => escHtml(s).replace(/\n/g, "<br>");
+  const paras = e.corpo.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+    .map((p) => `<tr><td style="font-family:${SANS};font-weight:400;font-size:15px;line-height:23px;mso-line-height-rule:exactly;color:#2E3533">${br(p)}</td></tr>${esp(14)}`).join("");
+  const cta = e.botao_texto && e.botao_link
+    ? `${esp(10)}<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${th.btnBg}" style="background:${th.btnBg};border-radius:8px"><a href="${escHtml(e.botao_link)}" target="_blank" style="display:block;padding:13px 24px;font-family:${SANS};font-weight:500;font-size:14px;line-height:18px;color:#FFFFFF;text-decoration:none">${escHtml(e.botao_texto)}</a></td></tr></table></td></tr>`
+    : "";
+  const logo = `https://brand.neurodynamics.dev/assets/logo-imagotipo-${th.familia}-${th.dark ? "light" : "dark"}.png`;
+  const d = new Date(Date.now() - 3 * 36e5);
+  const data = e.data ?? `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+  const f = (tam: number, cor: string, t: string) => `<tr><td style="font-family:${SANS};font-weight:400;font-size:${tam}px;line-height:${tam + 7}px;mso-line-height-rule:exactly;color:${cor}">${t}</td></tr>`;
+  const fine = `Você recebeu este e-mail porque faz parte da equipe da NeuroDynamics.<br>© ${d.getUTCFullYear()} NeuroDynamics. Todos os direitos reservados.`;
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="x-apple-disable-message-reformatting">
+<title>${escHtml(e.assunto)}</title><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400&family=Instrument+Sans:wght@400;500&family=IBM+Plex+Mono&display=swap" rel="stylesheet"><!--[if mso]><style>td,a,span{font-family:Arial,sans-serif!important}</style><![endif]--><style>a{color:${th.bodyAccent}}@media (max-width:620px){.wrap{width:100%!important}}</style></head>
+<body style="margin:0;padding:0;background:#E8EDEB;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%">
+<span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all">${escHtml(e.preheader ?? "")}</span>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#E8EDEB" style="background:#E8EDEB"><tr><td align="center" style="padding:24px 0">
+<table role="presentation" class="wrap" cellpadding="0" cellspacing="0" border="0" width="600" bgcolor="#FFFFFF" style="width:600px;max-width:600px;background:#FFFFFF"><tr><td style="padding:45px 28px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate">
+<tr><td bgcolor="${th.band}" style="background:${th.band};border-radius:16px;padding:30px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate">
+  <tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td width="50%" valign="middle"><img src="${logo}" width="152" height="26" alt="NeuroDynamics" style="display:block;width:152px;height:26px;border:0"></td><td width="50%" align="right" valign="middle" style="font-family:${SANS};font-size:13px;line-height:18px;color:${th.onBand}">${escHtml(data)}</td></tr></table></td></tr>
+  ${esp(32)}${fio(th.bandRule)}${esp(14)}
+  <tr><td style="font-family:${SANS};font-weight:400;font-size:19px;line-height:24px;mso-line-height-rule:exactly;color:${th.onBand}">${escHtml(rem.titulo)}</td></tr>
+</table></td></tr>
+${esp(30)}
+<tr><td style="font-family:${SERIF};font-weight:400;letter-spacing:-.3px;font-size:26px;line-height:32px;mso-line-height-rule:exactly;color:#2E3533">${escHtml(e.chamada)}</td></tr>${esp(14)}
+${paras}${cta}
+${esp(46)}${fio("#2E3533")}${esp(14)}
+${f(13, "#2E3533", `<a href="${PORTAL}" target="_blank" style="color:#2E3533;text-decoration:none">Portal do membro</a>`)}${esp(14)}${fio("#2E3533")}${esp(18)}
+${f(13, "#2E3533", "NeuroDynamics, Escola de Engenharia da UFMG, Belo Horizonte/MG")}${esp(18)}${fio("#2E3533")}${esp(14)}
+${f(11, "#616C68", fine)}
+</table></td></tr></table></td></tr></table></body></html>`;
+}
+
+export const emailTexto = (e: Email) =>
+  [e.chamada, e.corpo, e.botao_texto && e.botao_link ? `${e.botao_texto}: ${e.botao_link}` : "",
+    "NeuroDynamics, Escola de Engenharia da UFMG, Belo Horizonte/MG", `Portal do membro: ${PORTAL}`]
+    .map((s) => String(s || "").trim()).filter(Boolean).join("\n\n");
+
+const FERRAMENTA_EMAIL: Ferramenta = {
+  name: "enviar_email",
+  title: "Enviar aviso por e-mail",
+  description:
+    "SÓ LIDERANÇA (e admin). Manda agora um aviso por e-mail no modelo da marca (o mesmo do Full mailer), assinado por " +
+    "uma área, para a equipe toda, grupos ou pessoas. {{primeiro_nome}} no corpo vira o nome de cada um. Confirme o " +
+    "texto e o destino com a pessoa antes de mandar: não dá para desfazer. Limite: 5 por hora pelo conector.",
+  anotacoes: AVISA,
+  inputSchema: {
+    type: "object",
+    properties: {
+      assunto: { type: "string", maxLength: 200 },
+      remetente: { type: "string", enum: Object.keys(REMETENTES_EMAIL), description: "A área que assina. Padrão: leadership." },
+      chamada: { type: "string", maxLength: 160, description: "A manchete, em destaque no topo." },
+      corpo: { type: "string", maxLength: 20000, description: "O texto. Parágrafos separados por linha em branco." },
+      preheader: { type: "string", maxLength: 200, description: "A linha que aparece ao lado do assunto na caixa de entrada." },
+      botao_texto: { type: "string", maxLength: 60 },
+      botao_link: { type: "string", description: "https://…" },
+      todos: { type: "boolean", description: "A equipe toda (ativos)." },
+      grupos: { type: "array", items: { type: "string" }, description: "Nomes ou ids dos grupos." },
+      registros: { type: "array", items: { type: "integer" }, description: "Pessoas, por registro." },
+    },
+    required: ["assunto", "chamada", "corpo"],
+    additionalProperties: false,
+  },
+  rodar: async (cx, a) => {
+    const pode = await rpc<boolean>(cx, "email_aviso_pode").catch((e) => {
+      if (faltaNoBanco(e)) throw new ErroFerramenta("O envio de e-mail pelo conector ainda não foi ativado (migração 2.39.0).");
+      throw e;
+    });
+    if (pode !== true) throw new ErroFerramenta("Só a Liderança envia e-mails pelo conector.");
+    const remetente = umDe(a.remetente, "remetente", Object.keys(REMETENTES_EMAIL)) ?? "leadership";
+    const e: Email = {
+      remetente,
+      assunto: texto(a.assunto, "assunto", 200, true)!,
+      chamada: texto(a.chamada, "chamada", 160, true)!,
+      corpo: texto(a.corpo, "corpo", 20000, true)!,
+      preheader: texto(a.preheader, "preheader", 200),
+      botao_texto: texto(a.botao_texto, "botao_texto", 60),
+      botao_link: texto(a.botao_link, "botao_link", 500),
+    };
+    if (e.botao_link && !/^https:\/\//i.test(e.botao_link)) throw new ErroFerramenta("botao_link deve começar com https://.");
+    if (!!e.botao_texto !== !!e.botao_link) throw new ErroFerramenta("O botão precisa de botao_texto e botao_link.");
+    const grupos = await gruposPorNome(cx, a.grupos, "grupos") ?? [];
+    const regs = registros(a.registros, "registros") ?? [];
+    if (a.todos !== true && !grupos.length && !regs.length) throw new ErroFerramenta("Diga para quem: todos, grupos ou registros.");
+    const r = await chamar(cx, "email_aviso_enviar", {
+      assunto: e.assunto, html: emailHTML(e), texto: emailTexto(e), remetente,
+      remetente_nome: `${REMETENTES_EMAIL[remetente].de} | NeuroDynamics`,
+      todos: a.todos === true, grupos: grupos.map((g) => g.id), registros: regs,
+    }, "enviar o e-mail");
+    return {
+      na_fila: true, id: r.id ?? null, destinatarios: r.destinatarios ?? null, assinado_por: REMETENTES_EMAIL[remetente].titulo,
+      destino: a.todos === true ? "a equipe toda" : [...grupos.map((g) => g.nome), ...regs.map((x) => `registro ${x}`)].join(", "),
+      aviso: "Sai em instantes pela fila do mailer. Acompanhe em Admin › E-mails › Programados.",
+    };
+  },
+};
+
+/* ============================================================
+   ARTE (só quem entra no Studio)
+   Convites e comunicados quadrados (1080×1080) para os grupos de
+   WhatsApp, na linha da marca: a NeuroDynamics (e, se pedir, a
+   lab·bio) no topo; o olho em Instrument Serif itálico, o título
+   em Instrument Serif, o fio curto, a tabela de informações e a
+   nota. O SVG é desenhado aqui e vira PNG no resvg (WebAssembly);
+   o arquivo vai para o bucket conector-artes, na pasta da pessoa,
+   com o token dela: a política do bucket exige studio_pode_acessar().
+   ============================================================ */
+
+export const CORES_ARTE: Record<string, { fundo: string; acento: string; claro: string }> = {
+  cortex: { fundo: "#00352F", acento: "#A9CCC4", claro: "#E3EFEC" },
+  neuron: { fundo: "#1F4A22", acento: "#B3D9B0", claro: "#E4F2E3" },
+  retina: { fundo: "#152B76", acento: "#A9B9F6", claro: "#E0E6FC" },
+  dendrito: { fundo: "#3B2378", acento: "#CDBEFC", claro: "#EEE8FE" },
+};
+
+export interface Arte { cor: string; labbio: boolean; olho?: string; titulo: string; linhas: { rotulo: string; valor: string }[]; nota?: string }
+type Medir = (t: string, familia: string, peso: number, estilo: string, tam: number) => number;
+export interface MotorArte { medir: Medir; png: (svg: string) => Uint8Array; logos: { nro: string; labbio: string } }
+
+const escXml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
+
+/** O SVG da arte, 1080×1080. medir dá a largura de um texto na fonte (o resvg mede de verdade). */
+export function svgArte(c: Arte, medir: Medir, logos: { nro: string; labbio: string }): string {
+  const W = 1080, M = 92, larg = W - 2 * M;
+  const f = CORES_ARTE[c.cor] ?? CORES_ARTE.cortex;
+  const SERIF = "Instrument Serif", SANS = "Archivo";
+  const quebrar = (txt: string, fam: string, peso: number, tam: number, max: number) => {
+    const linhas: string[] = [];
+    for (const par of String(txt).split("\n")) {
+      let atual = "";
+      for (const p of par.split(/\s+/).filter(Boolean)) {
+        const t = atual ? atual + " " + p : p;
+        if (!atual || medir(t, fam, peso, "normal", tam) <= max) atual = t;
+        else { linhas.push(atual); atual = p; }
+      }
+      if (atual) linhas.push(atual);
+    }
+    return linhas;
+  };
+  const txt = (t: string, x: number, base: number, tam: number, fam: string, peso: number, italico: boolean, cor: string) =>
+    `<text x="${x.toFixed(1)}" y="${base.toFixed(1)}" font-family="${fam}" font-weight="${peso}"${italico ? ' font-style="italic"' : ""} font-size="${+tam.toFixed(1)}" fill="${cor}">${escXml(t)}</text>`;
+  const ret = (x: number, y: number, w: number, h: number, cor: string, op = 1) =>
+    `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w}" height="${h}" fill="${cor}"${op < 1 ? ` fill-opacity="${op}"` : ""}/>`;
+  const img = (b64: string, x: number, y: number, w: number, h: number) =>
+    `<image href="data:image/png;base64,${b64}" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${h}"/>`;
+
+  // o topo: a NeuroDynamics e, se pedir, o divisor e a lab·bio
+  const wNro = 32 * 1253 / 214;
+  const topo = [img(logos.nro, M, M, wNro, 32)];
+  if (c.labbio) {
+    const xd = M + wNro + 33;
+    topo.push(ret(xd, M - 5, 2, 43, f.acento, .55));
+    topo.push(img(logos.labbio, xd + 35, M - 8, 49 * 493 / 200, 49));
+  }
+
+  // o bloco fica embaixo; se não couber, o título e depois a tabela encolhem
+  const linhas = c.linhas.slice(0, 6);
+  const colV = M + 204, largV = W - M - colV;
+  let titTam = 98, tabTam = 25.6, notaTam = 21;
+  const partes: string[] = [];
+  for (let tentativa = 0; ; tentativa++) {
+    const lhNota = notaTam * 1.52, lhV = tabTam * 1.4, pad = 19 * tabTam / 25.6, rTam = tabTam * .78;
+    const nota = c.nota ? quebrar(c.nota, SANS, 500, notaTam, 540) : [];
+    const tab = linhas.map((l) => [quebrar(l.rotulo, SANS, 400, rTam, 190), quebrar(l.valor, SANS, 400, tabTam, largV)]);
+    const tit = quebrar(c.titulo, SERIF, 400, titTam, larg);
+    // sem palavra sozinha na última linha do título (o text-wrap: pretty do modelo)
+    const ult = tit.length > 1 ? tit[tit.length - 1].split(" ") : [];
+    const pen = tit.length > 1 ? tit[tit.length - 2].split(" ") : [];
+    if (ult.length === 1 && pen.length >= 3) {
+      const desce = pen.pop()!;
+      const nova = `${desce} ${ult[0]}`;
+      if (medir(nova, SERIF, 400, "normal", titTam) <= larg) { tit[tit.length - 2] = pen.join(" "); tit[tit.length - 1] = nova; }
+    }
+    const altLinha = (r: string[], v: string[]) => pad * 2 + Math.max(v.length * lhV, r.length * rTam * 1.3);
+    const hTab = tab.length ? 2 + tab.reduce((s, [r, v]) => s + altLinha(r, v) + 1, 0) : 0;
+    const alt = (c.olho ? titTam * .43 + 40 : 0) + tit.length * titTam - titTam * .24 + 39 + 2 + (tab.length ? 30 + hTab : 0) +
+      (nota.length ? (tab.length ? 34 : 20) + (nota.length - 1) * lhNota + notaTam * .95 : 0);
+    if (alt > W - M - 200 && tentativa < 12) {
+      titTam = Math.max(56, titTam * .9);
+      if (tentativa > 3) { tabTam = Math.max(20, tabTam * .94); notaTam = Math.max(17, notaTam * .95); }
+      continue;
+    }
+    let y = W - M - alt;
+    if (c.olho) {
+      partes.push(txt(c.olho, M, y + titTam * .43, titTam * .43, SERIF, 400, true, f.acento));
+      y += titTam * .43 + 40;
+    }
+    tit.forEach((l, i) => partes.push(txt(l, M - titTam * .01, y + titTam * (i + .76), titTam, SERIF, 400, false, "#FFFFFF")));
+    y += tit.length * titTam - titTam * .24 + 39;
+    partes.push(ret(M, y, 64, 2, f.acento));
+    y += 2;
+    if (tab.length) {
+      y += 30;
+      partes.push(ret(M, y, larg, 2, f.claro, .85));
+      y += 2;
+      for (const [r, v] of tab) {
+        r.forEach((l, i) => partes.push(txt(l, M, y + pad + tabTam - 4 + rTam * 1.3 * i, rTam, SANS, 400, false, f.acento)));
+        v.forEach((l, i) => partes.push(txt(l, colV, y + pad + lhV * i + tabTam, tabTam, SANS, 400, false, "#F4F6FB")));
+        y += altLinha(r, v);
+        partes.push(ret(M, y, larg, 1, f.acento, .4));
+        y += 1;
+      }
+    }
+    if (nota.length) {
+      y += tab.length ? 34 : 20;
+      nota.forEach((l, i) => partes.push(txt(l, M, y + lhNota * i + notaTam * .95, notaTam, SANS, 500, false, "#FFFFFF")));
+    }
+    break;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}">` +
+    `<rect width="${W}" height="${W}" fill="${f.fundo}"/>${topo.join("")}${partes.join("")}</svg>`;
+}
+
+export function base64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+const RESVG = "@resvg/resvg-wasm@2.6.2";
+let motorArte: Promise<MotorArte> | null = null;
+/** Os testes trocam o motor (resvg, fontes e logos da rede) por um falso. */
+export function definirMotorArte(m: MotorArte | null) { motorArte = m ? Promise.resolve(m) : null; }
+
+async function baixar(url: string, init?: RequestInit): Promise<Uint8Array> {
+  const r = await fetch(url, init);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+/** O resvg, as fontes da marca (Archivo e Instrument Serif) e as logos, uma vez por instância da função. */
+function carregarMotor(): Promise<MotorArte> {
+  if (motorArte) return motorArte;
+  motorArte = (async () => {
+    const rv = await import("npm:@resvg/resvg-wasm@2.6.2") as {
+      initWasm(m: ArrayBuffer): Promise<void>;
+      Resvg: new (svg: string, op: unknown) => { getBBox(): { width: number } | undefined; render(): { asPng(): Uint8Array }; free(): void };
+    };
+    const css = await (await fetch("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500&family=Instrument+Serif:ital@0;1",
+      { headers: { "User-Agent": "Mozilla/4.0" } })).text(); // esse agente recebe TTF, que o resvg lê
+    const [wasm, nro, labbio, ...fontes] = await Promise.all([
+      baixar(`https://cdn.jsdelivr.net/npm/${RESVG}/index_bg.wasm`),
+      baixar(`${PORTAL}/studio/nro-imagotipo-branco.png`),
+      baixar(`${PORTAL}/studio/labbio-curto.png`),
+      ...[...css.matchAll(/url\((https:[^)]+\.ttf)\)/g)].map((m) => baixar(m[1])),
+    ]);
+    if (fontes.length < 4) throw new Error("fontes da arte: o Google Fonts não devolveu os TTF");
+    await rv.initWasm(wasm.buffer as ArrayBuffer);
+    const op = { font: { fontBuffers: fontes, loadSystemFonts: false, defaultFontFamily: "Archivo" } };
+    const cache = new Map<string, number>();
+    const medir: Medir = (t, fam, peso, estilo, tam) => {
+      const k = `${t}|${fam}|${peso}|${estilo}|${tam}`;
+      const c = cache.get(k);
+      if (c !== undefined) return c;
+      const r = new rv.Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="6000" height="400"><text x="0" y="300" font-family="${fam}" font-weight="${peso}" font-style="${estilo}" font-size="${tam}">${escXml(t)}</text></svg>`, op);
+      const w = r.getBBox()?.width ?? 0;
+      r.free();
+      if (cache.size > 5000) cache.clear();
+      cache.set(k, w);
+      return w;
+    };
+    const png = (svg: string) => {
+      const r = new rv.Resvg(svg, op);
+      const out = r.render().asPng();
+      r.free();
+      return out;
+    };
+    return { medir, png, logos: { nro: base64(nro), labbio: base64(labbio) } };
+  })();
+  motorArte.catch(() => { motorArte = null; }); // falhou: a próxima chamada tenta de novo
+  return motorArte;
+}
+
+async function guardarArte(pessoa: Pessoa, png: Uint8Array): Promise<string | null> {
+  const nome = `${pessoa.usuario}/${crypto.randomUUID()}.png`;
+  try {
+    const r = await fetch(`${URL_BASE}/storage/v1/object/conector-artes/${nome}`, {
+      method: "POST",
+      headers: { apikey: CHAVE_ANON, Authorization: `Bearer ${pessoa.token}`, "Content-Type": "image/png", "x-upsert": "false" },
+      body: png,
+    });
+    if (!r.ok) {
+      console.error("[mcp] arte: storage", r.status, (await r.text()).slice(0, 200));
+      return null;
+    }
+    return `${URL_BASE}/storage/v1/object/public/conector-artes/${nome}`;
+  } catch (e) {
+    console.error("[mcp] arte: storage", e);
+    return null;
+  }
+}
+
+export function dataPorExtenso(iso: string, comAno = false): string {
+  const d = new Date(iso + "T12:00:00Z");
+  return `${DIAS_SEMANA[d.getUTCDay()]}, ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}${comAno ? ` de ${d.getUTCFullYear()}` : ""}`;
+}
+const hh = (h: string) => { const [H, M] = String(h).split(":"); return `${Number(H)}h${M && M !== "00" ? M : ""}`; };
+export const horario = (ini?: string | null, fim?: string | null) => ini ? (fim ? `${hh(ini)} às ${hh(fim)}` : hh(ini)) : null;
+
+/** As linhas da tabela a partir de um evento da agenda: quando, horário, onde. */
+export function linhasDoEvento(ev: Record<string, unknown>): { rotulo: string; valor: string }[] {
+  const data = String(ev.data ?? "");
+  const fim = ev.data_fim ? String(ev.data_fim) : null;
+  const quando = !data ? null : fim && fim !== data
+    ? `${dataPorExtenso(data)} a ${dataPorExtenso(fim)}` : dataPorExtenso(data);
+  const hora = horario(ev.hora_inicio ? String(ev.hora_inicio).slice(0, 5) : null, ev.hora_fim ? String(ev.hora_fim).slice(0, 5) : null);
+  const esp = ev.espaco && typeof ev.espaco === "object" ? (ev.espaco as { nome?: string }).nome : ev.espaco;
+  const onde = (ev.local as string) || (esp as string) || (ev.meet_url ? "On-line" : null);
+  return [
+    quando && { rotulo: "Quando", valor: quando },
+    hora && { rotulo: "Horário", valor: hora },
+    onde && { rotulo: "Onde", valor: onde },
+  ].filter(Boolean) as { rotulo: string; valor: string }[];
+}
+
+/** O texto que acompanha a imagem no WhatsApp (negrito com *). */
+export function legendaWhatsApp(c: Arte, link?: string | null): string {
+  return [
+    `*${c.titulo}*`,
+    c.linhas.map((l) => `${l.rotulo}: ${l.valor}`).join("\n"),
+    c.nota ?? "",
+    link ?? "",
+  ].filter(Boolean).join("\n\n");
+}
+
+/** Resultado com imagem: o protocolo devolve o texto e a imagem como conteúdos separados. */
+export class ComImagem {
+  dados: Record<string, unknown>;
+  png: Uint8Array;
+  constructor(dados: Record<string, unknown>, png: Uint8Array) {
+    this.dados = dados;
+    this.png = png;
+  }
+}
+
+const FERRAMENTA_ARTE: Ferramenta = {
+  name: "gerar_arte",
+  title: "Gerar arte de convite ou comunicado",
+  description:
+    "SÓ QUEM TEM ACESSO AO STUDIO. Gera uma arte quadrada (1080×1080, PNG) para grupos de WhatsApp, na linha da marca: " +
+    "olho (ex.: Convite, Comunicado), título, uma tabela de informações (rótulo e valor) e uma nota. Escolha a cor de " +
+    "fundo (cortex, neuron, retina, dendrito) e se a logo da lab·bio aparece ao lado da NeuroDynamics. Com evento_id " +
+    "(da agenda), preenche título, quando, horário e onde a partir do evento. Devolve a imagem, um link público dela " +
+    "e uma legenda pronta para o WhatsApp. Título curto funciona melhor; até 6 linhas na tabela.",
+  anotacoes: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  inputSchema: {
+    type: "object",
+    properties: {
+      evento_id: { type: "string", description: "Preenche a partir deste evento da agenda." },
+      olho: { type: "string", maxLength: 40, description: "Ex.: Convite, Comunicado, Save the date. Padrão: Convite com evento, Comunicado sem." },
+      titulo: { type: "string", maxLength: 140 },
+      linhas: {
+        type: "array", maxItems: 6, description: "A tabela. Com evento_id, substitui as linhas do evento; use mais_linhas para acrescentar.",
+        items: { type: "object", properties: { rotulo: { type: "string", maxLength: 30 }, valor: { type: "string", maxLength: 200 } }, required: ["rotulo", "valor"] },
+      },
+      mais_linhas: {
+        type: "array", maxItems: 6, description: "Linhas acrescentadas depois das do evento.",
+        items: { type: "object", properties: { rotulo: { type: "string" }, valor: { type: "string" } }, required: ["rotulo", "valor"] },
+      },
+      nota: { type: "string", maxLength: 300, description: "O recado final, em destaque, embaixo." },
+      cor: { type: "string", enum: Object.keys(CORES_ARTE), description: "Cor de fundo. Padrão: cortex." },
+      labbio: { type: "boolean", description: "Mostra a logo da lab·bio ao lado da NeuroDynamics (padrão: não)." },
+    },
+    additionalProperties: false,
+  },
+  rodar: async (cx, a, pessoa) => {
+    const pode = await rpc<boolean>(cx, "studio_pode_acessar").catch((e) => {
+      if (faltaNoBanco(e)) return false;
+      throw e;
+    });
+    if (pode !== true) throw new ErroFerramenta("Só quem tem acesso ao Studio gera artes pelo conector.");
+
+    const lerLinhas = (v: unknown, campo: string) => {
+      if (v == null) return undefined;
+      if (!Array.isArray(v)) throw new ErroFerramenta(`${campo} deve ser uma lista de {rotulo, valor}.`);
+      return v.map((l: { rotulo?: unknown; valor?: unknown }) => ({
+        rotulo: texto(l?.rotulo, "rotulo", 30, true)!, valor: texto(l?.valor, "valor", 200, true)!,
+      }));
+    };
+    let titulo = texto(a.titulo, "titulo", 140);
+    let linhas = lerLinhas(a.linhas, "linhas");
+    let link: string | null = null;
+    if (a.evento_id != null) {
+      const id = uuid(a.evento_id, "evento_id");
+      const r = await rpc<Retorno>(cx, "agenda_evento", { p_id: id });
+      const ev = exigirOk(r, "ler o evento").evento as Record<string, unknown> | undefined;
+      if (!ev) throw new ErroFerramenta("Não achei esse evento, ou você não tem acesso.");
+      titulo ??= String(ev.titulo ?? "");
+      linhas ??= linhasDoEvento(ev);
+      link = linkEvento(id);
+    }
+    if (!titulo) throw new ErroFerramenta("Falta o título (ou um evento_id).");
+    linhas = [...(linhas ?? []), ...(lerLinhas(a.mais_linhas, "mais_linhas") ?? [])];
+    if (linhas.length > 6) throw new ErroFerramenta("No máximo 6 linhas na tabela.");
+    const arte: Arte = {
+      cor: umDe(a.cor, "cor", Object.keys(CORES_ARTE)) ?? "cortex",
+      labbio: a.labbio === true,
+      olho: texto(a.olho, "olho", 40) ?? (a.evento_id != null ? "Convite" : "Comunicado"),
+      titulo,
+      linhas,
+      nota: texto(a.nota, "nota", 300),
+    };
+    const motor = await carregarMotor();
+    const png = motor.png(svgArte(arte, motor.medir, motor.logos));
+    const url = await guardarArte(pessoa, png);
+    return new ComImagem({
+      arte: "1080×1080 PNG",
+      link_da_imagem: url,
+      ...(url ? {} : { aviso: "A imagem não foi guardada no SOMA (veja os logs); ela segue anexa aqui." }),
+      legenda_whatsapp: legendaWhatsApp(arte, link),
+      titulo: arte.titulo, olho: arte.olho, cor: arte.cor, labbio: arte.labbio, linhas: arte.linhas, nota: arte.nota ?? null,
+    }, png);
+  },
+};
+
+
+export const FERRAMENTAS: Ferramenta[] = [...FERRAMENTAS_LEITURA, ...FERRAMENTAS_ESCRITA, FERRAMENTA_EMAIL, FERRAMENTA_ARTE];
 
 /* ---------------- o protocolo (JSON-RPC 2.0) ---------------- */
 
 interface Pedido { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown>; }
 
 const INSTRUCOES =
-  "SOMA é a plataforma interna da NeuroDynamics. Estas ferramentas leem, com a permissão da pessoa conectada, " +
-  "as tarefas (Atividades), a agenda, quem está no LABBIO e a equipe com o e-mail institucional. Datas em " +
-  "AAAA-MM-DD, fuso America/Sao_Paulo. Use quem_sou_eu para saber quem é a pessoa e qual é o dia de hoje. " +
+  "SOMA é a plataforma interna da NeuroDynamics. Estas ferramentas leem e escrevem, com a permissão da pessoa " +
+  "conectada, as tarefas (Atividades), a agenda, a presença no LABBIO e as notificações, e mostram a equipe com o " +
+  "e-mail institucional. Tudo o que é escrito fica marcado no SOMA como feito pelo conector, e vale o que a pessoa " +
+  "pode fazer no portal. Datas em AAAA-MM-DD, fuso America/Sao_Paulo. Use quem_sou_eu para saber quem é a pessoa, " +
+  "qual é o dia de hoje e se ela pode enviar e-mails (Liderança) e gerar artes (Studio). Pessoas entram por registro " +
+  "(ferramenta colegas). Antes de criar evento com convidados, enviar e-mail ou apagar algo, confirme com a pessoa. " +
   "São dados internos: não os repasse para fora da conversa sem a pessoa pedir.";
 
 export function negociarProtocolo(pedida: unknown): string {
@@ -633,8 +1822,8 @@ export async function atender(p: Pedido, pessoa: Pessoa): Promise<Record<string,
       return ok({});
     case "tools/list":
       return ok({
-        tools: FERRAMENTAS.map(({ name, title, description, inputSchema }) =>
-          ({ name, title, description, inputSchema, annotations: { title, ...SO_LEITURA } })),
+        tools: FERRAMENTAS.map(({ name, title, description, inputSchema, anotacoes }) =>
+          ({ name, title, description, inputSchema, annotations: { title, ...(anotacoes ?? SO_LEITURA) } })),
       });
     case "tools/call": {
       const nome = p.params?.name;
@@ -643,20 +1832,27 @@ export async function atender(p: Pedido, pessoa: Pessoa): Promise<Record<string,
       const args = (p.params?.arguments ?? {}) as Args;
       if (typeof args !== "object" || Array.isArray(args)) return erro(p.id, -32602, "arguments deve ser um objeto.");
       try {
-        const dados = await f.rodar({ token: pessoa.token }, args, pessoa);
+        const saida = await f.rodar({ token: pessoa.token }, args, pessoa);
+        const dados = saida instanceof ComImagem ? saida.dados : saida;
+        const content: Record<string, unknown>[] = [{ type: "text", text: JSON.stringify(dados, null, 1) }];
+        if (saida instanceof ComImagem) content.push({ type: "image", data: base64(saida.png), mimeType: "image/png" });
         return ok({
-          content: [{ type: "text", text: JSON.stringify(dados, null, 1) }],
+          content,
           structuredContent: dados && typeof dados === "object" && !Array.isArray(dados) ? dados : { dados },
           isError: false,
         });
       } catch (e) {
+        const leitura = !f.anotacoes || f.anotacoes.readOnlyHint;
+        const limite = e instanceof ErroBanco ? limiteDoConector(e.corpo) : null;
         const msg = e instanceof ErroFerramenta ? e.message
-          : e instanceof ErroBanco && (e.status === 401 || e.status === 403)
-          ? "O SOMA recusou a leitura para esta conta."
+          : limite ? `Limite do conector: ${limite}`
+          : e instanceof ErroBanco && (e.status === 401 || e.status === 403 || /42501/.test(e.corpo))
+          ? `O SOMA recusou ${leitura ? "a leitura" : "o pedido"} para esta conta.`
           : e instanceof ErroBanco && faltaNoBanco(e)
           ? "Esta parte do SOMA ainda não existe neste banco (migração pendente)."
-          : "Falha ao ler o SOMA. Tente de novo em instantes.";
-        if (!(e instanceof ErroFerramenta)) console.error(`[mcp] ${f.name}:`, e);
+          : leitura ? "Falha ao ler o SOMA. Tente de novo em instantes."
+          : "Falha ao gravar no SOMA. Confira na tela do portal se a mudança entrou antes de tentar de novo.";
+        if (!(e instanceof ErroFerramenta) && !limite) console.error(`[mcp] ${f.name}:`, e);
         return ok({ content: [{ type: "text", text: msg }], isError: true });
       }
     }

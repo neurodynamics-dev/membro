@@ -21,13 +21,13 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- design system (cópia gerada pelo brand: scripts/distribuir.mjs) e o CSS próprio do SOMA -->
-<link rel="stylesheet" href="ds/tokens.css?v=19623ff12d">
-<link rel="stylesheet" href="ds/neuro.css?v=19623ff12d">
-<link rel="stylesheet" href="ds/casca.css?v=19623ff12d">
-<link rel="stylesheet" href="ds/select.css?v=19623ff12d">
-<link rel="stylesheet" href="soma.css?v=19623ff12d">
-<script defer src="ds/select.js?v=19623ff12d"></script>
-<script src="ds/casca.js?v=19623ff12d"></script>
+<link rel="stylesheet" href="ds/tokens.css?v=b6c63e84f5">
+<link rel="stylesheet" href="ds/neuro.css?v=b6c63e84f5">
+<link rel="stylesheet" href="ds/casca.css?v=b6c63e84f5">
+<link rel="stylesheet" href="ds/select.css?v=b6c63e84f5">
+<link rel="stylesheet" href="soma.css?v=b6c63e84f5">
+<script defer src="ds/select.js?v=b6c63e84f5"></script>
+<script src="ds/casca.js?v=b6c63e84f5"></script>
 </head>
 <body>
 
@@ -292,7 +292,7 @@ const VERSAO = '2.38.0';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = '19623ff12d';
+const CARIMBO = 'b6c63e84f5';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
@@ -3257,6 +3257,12 @@ function fmtQuando(iso){
   if (min < 1440) return `há ${Math.floor(min/60)} h`;
   if (min < 2880) return 'ontem';
   return fmtD(d.toISOString().slice(0,10));
+}
+/* O rastro do conector de IA (2.39.0): o que veio do Muse (ou outro
+   assistente conectado em nome da pessoa) leva um "via Muse". */
+function viaConector(r){
+  return r && r.via_conector
+    ? `<span class="via-conector" title="Feito pelo ${esc(r.via_conector)}, conectado à conta desta pessoa">via ${esc(r.via_conector)}</span>` : '';
 }
 
 /* ---------------- modal ---------------- */

@@ -621,6 +621,8 @@ async function agEventoPagina(id){
     return;
   }
   const e = data.evento;
+  /* o rastro do conector (2.39.0): a última mudança veio de um assistente? */
+  const { data: rastro } = await sb.from('eventos').select('via_conector').eq('id', id).maybeSingle();
   const f = { titulo:e.titulo || '', data:e.data, data_fim:e.data_fim || '', dia_inteiro:!e.hora_inicio,
     hi:e.hora_inicio || '09:00', hf:e.hora_fim || (e.hora_inicio ? minHHMM(Math.min(hhmmMin(e.hora_inicio) + 60, 24*60 - 1)) : '10:00'),
     recorrencia:e.recorrencia || 'Única', repetir_ate:e.serie_ate || '', local:e.local || '', espaco_id:e.espaco_id ? String(e.espaco_id) : '',
@@ -628,6 +630,7 @@ async function agEventoPagina(id){
     lembretes:[...(e.lembretes || [])] };
   agenda.ev = { id, novo:false, pode:!!data.pode_editar && !e.cancelado, cancelado:e.cancelado, numero:e.numero, serie:!!e.serie_id && e.recorrencia !== 'Única',
     f, orig: JSON.parse(JSON.stringify(f)), minha:data.minha_resposta, dono:e.owner_registro, organizador:e.organizador,
+    via: rastro?.via_conector || null,
     conv: new Map(data.participantes.map(p => [p.registro, { nome:p.nome, opcional:p.papel === 'opcional', resposta:p.resposta }])),
     ext: (data.externos || []).map(x => ({ ...x })), grupos: new Set(e.grupos || []), ocup:null, busca:'', corEvento: e.cor };
   agenda.ev.convOrig = JSON.stringify([...agenda.ev.conv].map(([r, v]) => [r, v.opcional]).sort());
@@ -681,7 +684,7 @@ function agEventoDesenhar(){
           <span class="evp-cores" role="group" aria-label="Cor">${['', ...AG_CORES].map(c => `<button type="button" class="${(f.cor || '') === c ? 'on' : ''}"
             style="--cc:${c || 'transparent'}" title="${c ? 'Cor ' + c : 'A cor do tipo'}" aria-label="${c ? 'Cor ' + c : 'A cor do tipo'}" onclick="agEvCor('${c}', this)">${c ? '' : 'A'}</button>`).join('')}</span></div>
         <div class="evp-lin top">${ic('texto')}<textarea id="ev-desc" rows="6" placeholder="Descrição" oninput="agenda.ev.f.descricao=this.value" aria-label="Descrição">${esc(f.descricao)}</textarea></div>
-        ${ev.novo ? '' : `<p class="evp-rodape">${ev.numero ? `EVT-${String(ev.numero).padStart(3, '0')}. ` : ''}Organização: ${esc(ev.organizador || 'não informada')}.
+        ${ev.novo ? '' : `<p class="evp-rodape">${ev.numero ? `EVT-${String(ev.numero).padStart(3, '0')}. ` : ''}Organização: ${esc(ev.organizador || 'não informada')}.${ev.via ? ` Última mudança ${viaConector({ via_conector: ev.via })}.` : ''}
           <a href="${esc(agLinkGoogle())}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a></p>`}
         ${agRsvpHTML()}
       </div>
@@ -721,7 +724,7 @@ function agEventoLeitura(volta){
       ${f.lembretes.length ? `<div class="evp-lin">${ic('sino')}<span>${f.lembretes.map(agRotuloLembrete).join(', ')}</span></div>` : ''}
       <div class="evp-lin">${ic('eye')}<span>${AG_VIS[f.visibilidade]}</span></div>
       ${f.descricao ? `<div class="evp-lin top">${ic('texto')}<div class="evp-desc">${esc(f.descricao)}</div></div>` : ''}
-      <p class="evp-rodape">${ev.numero ? `EVT-${String(ev.numero).padStart(3, '0')}. ` : ''}Organização: ${esc(ev.organizador || 'não informada')}.
+      <p class="evp-rodape">${ev.numero ? `EVT-${String(ev.numero).padStart(3, '0')}. ` : ''}Organização: ${esc(ev.organizador || 'não informada')}.${ev.via ? ` Última mudança ${viaConector({ via_conector: ev.via })}.` : ''}
         <a href="${esc(agLinkGoogle())}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a></p>
       ${agRsvpHTML()}
     </div>
