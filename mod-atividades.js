@@ -741,7 +741,7 @@ function desenhaCard(a, comentarios, log, seguidores, origem){
             const q = (state.membros||[]).find(m => m.registro === e.registro);
             return `<div class="tl-item"><div class="dt">${fmtQuando(e.criado_em)}</div>
               <div class="tp">${esc(frasesLog(e))}</div>
-              <div class="rp">${esc(q?.nome || 'sistema')}</div></div>`;
+              <div class="rp">${esc(q?.nome || 'sistema')} ${viaConector(e)}</div></div>`;
           }).join('') || '<div class="kb-vazio" style="text-align:left">Sem histórico.</div>'}</div>
         </div>
       </div>
@@ -1428,7 +1428,7 @@ function comentarioHTML(c){
   return `<div class="cm" id="cm-${c.id}">
     ${q ? avatarFoto(q, 28, 10) : ''}
     <div class="cm-cx"><div class="cm-tp"><b>${esc(q?.nome || 'Alguém')}</b>
-      <span>${fmtQuando(c.criado_em)}</span>${c.editado_em ? '<span class="ed">editado</span>' : ''}</div>
+      <span>${fmtQuando(c.criado_em)}</span>${c.editado_em ? '<span class="ed">editado</span>' : ''}${viaConector(c)}</div>
     <div class="cm-cp md" id="cm-cp-${c.id}">${md(c.corpo, { mencoes: menc })}</div>
     ${foraDoTexto.length ? `<div class="cm-marcou">Marcou: ${foraDoTexto.map(m =>
       `<a class="mencao${m.registro === state.perfil?.registro ? ' eu' : ''}" href="#/equipe/${m.registro}">@${esc(rotuloMencao(m))}</a>`).join(' ')}</div>` : ''}

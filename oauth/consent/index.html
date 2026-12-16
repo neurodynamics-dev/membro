@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conectar ao SOMA, NeuroDynamics</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!--
+  O consentimento dos conectores de IA (o Muse, da Meta, ou outro cliente
+  MCP). É a "Authorization Path" do servidor OAuth 2.1 do Supabase Auth:
+  o Supabase manda a pessoa para cá com ?authorization_id=..., a página
+  confirma o login (o mesmo do portal: a sessão é a mesma, no mesmo
+  domínio), mostra quem está pedindo e o que ele vai ler, e devolve a
+  decisão ao Supabase, que leva a pessoa de volta ao conector.
+
+  Sem authorization_id, a página lista os conectores que a pessoa já
+  autorizou e deixa revogar cada um.
+
+  O que o conector lê depois é decidido pelo banco: a função mcp
+  (supabase/functions/mcp) lê com o token da pessoa, então vale o RLS.
+-->
+<link rel="stylesheet" href="../../ds/tokens.css?v=755ad85884">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--f);background:var(--bg);color:var(--ink);min-height:100vh;display:flex;
+  align-items:center;justify-content:center;padding:24px 16px;line-height:1.55}
+.cx{width:100%;max-width:500px;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);padding:28px}
+.marca{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.marca img{width:30px;height:30px;border-radius:var(--r-tag)}
+.marca span{font-family:var(--fd);font-weight:600;font-size:15px}
+.olho{font-family:var(--fd);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);
+  display:flex;align-items:center;gap:8px}
+.olho::before{content:'';width:7px;height:7px;background:var(--syn)}
+h1{font-family:var(--fd);font-size:23px;line-height:1.25;letter-spacing:-.015em;margin:10px 0 12px;word-break:break-word}
+p{font-size:14.5px;color:var(--muted)}
+p b,li b{color:var(--ink);font-weight:600}
+ul.le{list-style:none;margin:16px 0 6px;border-top:1px solid var(--line)}
+ul.le li{font-size:14px;padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+ul.le li::before{content:'';flex:none;width:6px;height:6px;margin-top:8px;background:var(--syn)}
+ul.le.faz li::before{background:none;border:1.5px solid var(--syn);width:4px;height:4px}
+.nota{font-size:12.5px;color:var(--dim);margin-top:12px}
+.quem{font-size:13px;color:var(--dim);margin-top:4px}
+.quem a,.pe a{color:var(--muted)}
+.bts{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+button{font:600 14px var(--fd);height:44px;padding:0 18px;border-radius:var(--r-sm);cursor:pointer;border:1px solid var(--line2);
+  background:transparent;color:var(--ink);transition:border-color .15s,background .15s}
+button:hover{border-color:var(--muted)}
+button.pri{background:var(--syn);border-color:var(--syn);color:var(--cortex)}
+button:disabled{opacity:.6;cursor:default}
+.bts button{flex:1;min-width:130px}
+form{display:grid;gap:10px;margin-top:16px}
+label{font-family:var(--fd);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+input{width:100%;height:44px;padding:0 12px;border-radius:var(--r-sm);border:1px solid var(--line2);background:rgba(255,255,255,.03);
+  color:var(--ink);font:15px var(--f)}
+.msg{margin-top:14px;font-size:13.5px;color:var(--muted);min-height:20px}
+.msg.err{color:var(--ink);border-left:3px solid var(--bad);padding-left:10px}
+.msg.ok{color:var(--ink);border-left:3px solid var(--ok);padding-left:10px}
+.grants{list-style:none;margin-top:14px;border-top:1px solid var(--line)}
+.grants li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.grants li span{flex:1;min-width:0;word-break:break-word}
+.grants li small{display:block;color:var(--dim);font-size:12px}
+.grants button{height:34px;padding:0 12px;font-size:13px}
+.pe{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim)}
+:focus-visible{outline:2px solid var(--syn);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="cx" id="cx" aria-live="polite">
+  <div class="marca"><img src="https://brand.neurodynamics.dev/assets/icon-square-solid-white.png" alt=""><span>NeuroDynamics</span></div>
+  <p>Carregando…</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const CONFIG = {
+  SUPABASE_URL: 'https://rxzmkyjttzzpwtodqkve.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_MJFR-aaQqTS1BthxYJG2kg_5XGhs9wg',
+  PORTAL: 'https://membro.neurodynamics.dev/'
+};
+const sb = window.supabase ? supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
+const esc = v => v == null ? '' : String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ID = new URLSearchParams(location.search).get('authorization_id');
+const TOPO = `<div class="marca"><img src="https://brand.neurodynamics.dev/assets/icon-square-solid-white.png" alt=""><span>NeuroDynamics</span></div>`;
+const LE = [
+  'Seu nome, registro, cargo e papéis no SOMA',
+  'Suas tarefas e as dos quadros que você vê em Atividades',
+  'A agenda como você a vê no portal: eventos, marcos e ausências',
+  'Quem está no LABBIO agora e o placar do mês',
+  'A equipe: nome, cargo, grupos e e-mail institucional',
+  'Suas notificações do SOMA'
+];
+const FAZ = [
+  'Criar, editar, comentar e arquivar tarefas nos quadros em que você participa, e atribuí-las a colegas',
+  'Criar, mudar e cancelar eventos seus, convidar pessoas e responder convites',
+  'Marcar ausências, trabalho remoto, marcos pessoais e o seu status do dia',
+  'Marcar suas notificações como lidas'
+];
+const ESCOPOS = { openid:'identidade', email:'e-mail da conta', profile:'nome do perfil', phone:'telefone da conta' };
+let usuario = null;
+
+function tela(html){ document.getElementById('cx').innerHTML = TOPO + html; }
+function msg(texto, cls){ const m = document.getElementById('msg'); if (m){ m.className = 'msg ' + (cls || ''); m.textContent = texto || ''; } }
+const hostDe = u => { try { return new URL(u).host; } catch (e){ return u || ''; } };
+const quem = () => usuario ? `<p class="quem">Conectado como <b>${esc(usuario.email)}</b>. <a href="#" onclick="sair();return false">Não é você?</a></p>` : '';
+
+async function sair(){ await sb.auth.signOut(); usuario = null; pedirLogin(); }
+
+function pedirLogin(aviso){
+  tela(`<span class="olho">Conectar ao SOMA</span>
+    <h1>Entre com a conta da NeuroDynamics</h1>
+    <p>A mesma do portal do membro. Depois você vê o que o conector pede e decide.</p>
+    <form id="f" onsubmit="entrar(event)">
+      <div><label for="e">E-mail</label><input id="e" type="email" autocomplete="username" required></div>
+      <div><label for="s">Senha</label><input id="s" type="password" autocomplete="current-password" required></div>
+      <button class="pri" type="submit">Entrar</button>
+    </form>
+    <p class="msg ${aviso ? 'err' : ''}" id="msg">${esc(aviso || '')}</p>
+    <p class="pe">Esqueceu a senha? Recupere pelo <a href="${CONFIG.PORTAL}">portal do membro</a> e volte para esta aba.</p>`);
+  document.getElementById('e').focus();
+}
+
+async function entrar(ev){
+  ev.preventDefault();
+  const bt = ev.target.querySelector('button'); bt.disabled = true; msg('Entrando…');
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: document.getElementById('e').value.trim(), password: document.getElementById('s').value });
+  if (error){ bt.disabled = false; return msg(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message, 'err'); }
+  usuario = data.user;
+  seguir();
+}
+
+async function contaAtiva(){
+  const r = await sb.rpc('conta_ativa').then(x => x, () => ({}));
+  return r.data !== false;
+}
+
+async function consentir(){
+  if (!sb.auth.oauth?.getAuthorizationDetails){
+    return tela(`<span class="olho">Conectar ao SOMA</span><h1>Não foi possível abrir o pedido</h1>
+      <p class="msg err">Esta versão do cliente do Supabase não tem o servidor OAuth. Recarregue a página.</p>`);
+  }
+  const { data, error } = await sb.auth.oauth.getAuthorizationDetails(ID);
+  if (error){
+    return tela(`<span class="olho">Conectar ao SOMA</span><h1>Pedido de conexão inválido</h1>
+      <p class="msg err">${esc(/expired|not found|invalid/i.test(error.message || '') ? 'O pedido expirou ou já foi usado. Volte ao conector e comece de novo.' : error.message)}</p>${quem()}`);
+  }
+  if (!('authorization_id' in data) && data.redirect_url){ location.replace(data.redirect_url); return; }
+
+  const cliente = data.client?.name || 'Um aplicativo';
+  const volta = hostDe(data.redirect_uri);
+  const escopos = String(data.scope || '').split(/\s+/).filter(Boolean).map(s => ESCOPOS[s] || s);
+  const ativa = await contaAtiva();
+  /* o e-mail é só da Liderança e a arte, de quem entra no Studio: quem decide é o banco */
+  const pode = async (fn) => { try { const { data } = await sb.rpc(fn); return data === true; } catch (e){ return false; } };
+  const [email, studio] = ativa ? await Promise.all([pode('email_aviso_pode'), pode('studio_pode_acessar')]) : [false, false];
+  const faz = [...FAZ,
+    ...(email ? ['Enviar avisos por e-mail para a equipe, no modelo da marca (você é da Liderança)'] : []),
+    ...(studio ? ['Gerar artes de convite e comunicado para os grupos de WhatsApp (você tem acesso ao Studio)'] : [])];
+  tela(`<span class="olho">Conectar ao SOMA</span>
+    <h1>${esc(cliente)} quer acessar o SOMA com a sua conta</h1>
+    ${ativa ? `<p>Se você permitir, o assistente vai <b>ler</b>, em seu nome, o mesmo que você vê no portal:</p>
+      <ul class="le">${LE.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p>E vai poder <b>fazer</b>, em seu nome, o que você faz no portal:</p>
+      <ul class="le faz">${faz.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p class="nota">Tudo o que ele fizer fica marcado no SOMA como <b>via ${esc(cliente)}</b>, vale só o que a sua conta
+        pode fazer e tem limite por hora. Registros de outras pessoas que você não vê continuam fechados, e e-mail pessoal
+        e telefone dos colegas não saem pelo conector.
+        As respostas passam pelo serviço de ${esc(cliente)}: use para trabalho da NeuroDynamics.
+        ${escopos.length ? `Dados da conta pedidos: ${esc(escopos.join(', '))}.` : ''}
+        Depois de aprovar, você volta para <b>${esc(volta)}</b>.</p>`
+    : `<p class="msg err">Esta conta não tem acesso ao SOMA pelo conector (vínculo encerrado, sob demanda ou conta externa).</p>`}
+    <div class="bts">
+      <button type="button" onclick="decidir(false)">Recusar</button>
+      ${ativa ? `<button type="button" class="pri" onclick="decidir(true)">Permitir acesso</button>` : ''}
+    </div>
+    <p class="msg" id="msg"></p>
+    ${quem()}
+    <p class="pe">Você pode revogar a qualquer momento nesta mesma página, sem o código do pedido:
+      <a href="./">conectores autorizados</a>.</p>`);
+}
+
+async function decidir(permitir){
+  document.querySelectorAll('.bts button').forEach(b => b.disabled = true);
+  msg(permitir ? 'Autorizando…' : 'Recusando…');
+  const f = permitir ? sb.auth.oauth.approveAuthorization : sb.auth.oauth.denyAuthorization;
+  const { data, error } = await f.call(sb.auth.oauth, ID, { skipBrowserRedirect: true });
+  if (error){
+    document.querySelectorAll('.bts button').forEach(b => b.disabled = false);
+    return msg('Não foi possível concluir: ' + error.message, 'err');
+  }
+  if (data?.redirect_url){ msg(permitir ? 'Pronto. Voltando ao conector…' : 'Recusado. Voltando ao conector…', 'ok'); location.href = data.redirect_url; }
+  else msg('Concluído. Pode fechar esta aba.', 'ok');
+}
+
+async function conectores(){
+  if (!sb.auth.oauth?.listGrants){
+    return tela(`<span class="olho">Conectores</span><h1>Conectores autorizados</h1><p class="msg err">Recarregue a página.</p>`);
+  }
+  const { data, error } = await sb.auth.oauth.listGrants();
+  const lista = Array.isArray(data) ? data : [];
+  tela(`<span class="olho">Conectores</span>
+    <h1>Conectores autorizados</h1>
+    <p>Os assistentes que podem ler o SOMA com a sua conta. Revogar desconecta na hora.</p>
+    ${error ? `<p class="msg err">${esc(error.message)}</p>`
+      : lista.length ? `<ul class="grants">${lista.map(g => {
+          const c = g.client || {}, id = c.id;
+          const nome = c.name || id;
+          const em = g.granted_at;
+          return `<li><span><b>${esc(nome)}</b>${em ? `<small>desde ${esc(new Date(em).toLocaleDateString('pt-BR'))}</small>` : ''}</span>
+            <button type="button" data-id="${esc(id)}" onclick="revogar(this)">Revogar</button></li>`; }).join('')}</ul>`
+      : '<p class="nota">Nenhum conector autorizado.</p>'}
+    <p class="msg" id="msg"></p>
+    ${quem()}
+    <p class="pe"><a href="${CONFIG.PORTAL}">Voltar ao portal</a></p>`);
+}
+
+async function revogar(bt){
+  bt.disabled = true;
+  const { error } = await sb.auth.oauth.revokeGrant({ clientId: bt.dataset.id });
+  if (error){ bt.disabled = false; return msg('Não foi possível revogar: ' + error.message, 'err'); }
+  bt.closest('li').remove(); msg('Conector revogado.', 'ok');
+}
+
+async function seguir(){ return ID ? consentir() : conectores(); }
+
+(async () => {
+  if (!sb) return tela('<h1>Não foi possível carregar</h1><p class="msg err">Verifique a conexão e recarregue.</p>');
+  const { data } = await sb.auth.getSession();
+  usuario = data.session?.user || null;
+  if (!usuario) return pedirLogin();
+  seguir();
+})();
+</script>
+</body>
+</html>

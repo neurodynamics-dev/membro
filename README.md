@@ -1296,6 +1296,8 @@ navegador; o membro copia o endereço e cola na janela de horários.
 | `supabase/functions/notificar-email/` | Edge Function (arquivo único) que esvazia as filas: os avisos por e-mail e no aparelho, a agenda, as declarações, os e-mails programados e o processo seletivo ([detalhes](supabase/functions/notificar-email/README.md)) |
 | `supabase/functions/agenda-sync/` | Edge Function (arquivo único) que lê o `.ics` de cada um e grava os horários ocupados ([detalhes](supabase/functions/agenda-sync/README.md)) |
 | `supabase/functions/agenda-ics/`  | Edge Function (arquivo único) que serve o feed da agenda para assinar no Google ([detalhes](supabase/functions/agenda-ics/README.md)) |
+| `supabase/functions/mcp/` | Edge Function (arquivo único): o SOMA como conector MCP do Muse e de outros assistentes de IA: lê e escreve com o token da pessoa, manda avisos por e-mail (Liderança) e gera artes de convite e comunicado (Studio) ([detalhes](supabase/functions/mcp/README.md)) |
+| `oauth/consent/` | A página em que a pessoa autoriza um conector de IA a usar o SOMA em seu nome, e revoga os que autorizou ([detalhes](supabase/functions/mcp/README.md)) |
 | `CNAME`        | Domínio do GitHub Pages (`membro.neurodynamics.dev`) |
 | [`PLANO-UNIFICACAO.md`](PLANO-UNIFICACAO.md) | O plano de fusão com o SOMA · Gestão |
 
@@ -1404,6 +1406,20 @@ pelo painel, sem CLI):
   ([como publicar](supabase/functions/agenda-ics/README.md)). **Precisa ser
   publicada com a verificação de JWT desligada**, porque quem busca o arquivo
   é o Google, sem sessão.
+
+Uma terceira, à parte do Google, abre o SOMA para assistentes de IA:
+
+- **`mcp`** — o SOMA como conector do Muse, da Meta (ou do Claude, do
+  ChatGPT…): a pessoa conecta a conta pelo assistente e ele lê as tarefas, a
+  agenda, quem está no LABBIO e os colegas com o e-mail institucional, e faz o
+  que ela faz no portal (cria e atribui tarefas, marca eventos, responde
+  convites), sempre com o token dela, então o RLS e as funções do banco
+  decidem. O que ele escreve aparece como "via Muse", com limite por hora
+  (2.43.0). A Liderança também manda avisos por e-mail pela fila do mailer, e
+  quem entra no Studio gera artes quadradas para o WhatsApp. Pede o servidor OAuth
+  do Supabase Auth ligado e a página `oauth/consent/` como *Authorization
+  Path*. **Também é publicada com a verificação de JWT desligada**
+  ([como publicar](supabase/functions/mcp/README.md)).
 
 Os e-mails que o próprio Supabase manda — a confirmação de cadastro, a
 redefinição de senha, o convite e os outros três — têm modelos em português,
