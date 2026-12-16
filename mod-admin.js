@@ -320,7 +320,7 @@ async function admCarregarAvisos(){
 }
 function desenhaAvisos(){
   $('#sec-avisos').innerHTML = `
-    <p class="small muted" style="margin-bottom:12px">Avisos publicados, na ordem definida. ${dica('Onze layouts: banda verde e hero para destaques, urgente para o que não espera, evento e contagem para datas, número e progresso para metas, lista e citação para texto. A cor vale para qualquer um.', 'Layouts')}</p>
+    <p class="small muted" style="margin-bottom:12px">Avisos publicados, na ordem definida. ${dica('Doze layouts: banda verde e hero para destaques, boas festas para o fim de ano, urgente para o que não espera, evento e contagem para datas, número e progresso para metas, lista e citação para texto. A cor vale para qualquer um.', 'Layouts')}</p>
     <div class="editor">
       <div>
         <div class="lista" id="av-lista">${adminP.avisos.length ? adminP.avisos.map(a=>`

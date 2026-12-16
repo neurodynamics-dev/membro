@@ -33,6 +33,11 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.42.0', data:'2026-12-16', titulo:'Boas festas no quadro de avisos', itens:[
+    ['novo', 'Layout **Boas festas** no quadro de avisos: uma árvore feita de rede neural, com os nós piscando, sinais correndo pelas ligações e neve de pontos de sinal. A banda fica escura também no tema claro, e com movimento reduzido a arte fica parada. *palavra* no título sai em Synapse.'],
+    ['novo', 'O aviso de boas festas de 2026 já está no ar, até 6 de janeiro.'],
+    ['aviso', 'Precisa da migração `db/2.42.0_aviso_festas.sql`, depois da 2.41.0.']
+  ]},
   { v:'2.41.0', data:'2026-12-16', titulo:'Suspender o reporte nas férias', itens:[
     ['novo', '**Suspender o reporte semanal**: em Reporte semanal › Configurar ciclo, o admin escolhe *De* e, se quiser, *Até*. Nas semanas suspensas não sai o aviso de reporte disponível, não há cobrança nem tela obrigatória, e o ciclo já nasce fechado. Sem *Até*, fica suspenso até alguém retomar; para retomar, apague *De*.'],
     ['melhoria', 'A tela do reporte avisa quando a semana está suspensa. Um ciclo que já estava aberto continua aceitando envio para quem quiser.'],

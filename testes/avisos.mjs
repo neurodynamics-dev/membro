@@ -1,10 +1,10 @@
-/* O quadro de avisos e o editor, com os onze layouts (db/2.19.0_avisos.sql).
+/* O quadro de avisos e o editor, com os doze layouts (db/2.19.0_avisos.sql e 2.42.0).
    Confere, com asserção de verdade (sai 1 se algo falhar):
      1. cada layout desenha a sua estrutura (hero, número, contagem, lista, citação, progresso...);
      2. o texto do aviso nunca vira HTML; *palavra* só vale no hero;
      3. rodízio (a grade saiu na 2.19.2);
      4. no tema claro, o hero continua escuro; nada cria rolagem lateral no celular;
-     5. o editor oferece os onze layouts e as doze cores, esconde os campos que o layout não usa,
+     5. o editor oferece os doze layouts e as doze cores, esconde os campos que o layout não usa,
         e salva layout, família e valor.
    Fotos em testes/avisos-<tema>-<modo>.png (fora do git).
    Rode com o portal servido da raiz: python3 -m http.server 8765 */
@@ -29,6 +29,7 @@ const AVISOS = [
   { id:'a08', titulo:'Artigo aceito', corpo:'Na revista X.', layout:'conquista', ordem:8, publicado:true },
   { id:'a09', titulo:'Esta semana', corpo:'Limpar a bancada\nGuardar os kits\nAssinar a lista', layout:'lista', ordem:9, publicado:true },
   { id:'a10', titulo:'Prof. Marta', corpo:'Medir é o começo de cuidar.', layout:'citacao', familia:'dendrito', ordem:10, publicado:true },
+  { id:'a12', titulo:'Boas *festas*', corpo:'Até 2027.', layout:'festas', ordem:12, publicado:true },
   { id:'a11', titulo:'<img src=x onerror=window.__xss=1> *negrito*', corpo:'<b>corpo</b>', layout:'padrao', ordem:11, publicado:true }
 ];
 async function abrir(vp, tema, hash){
@@ -51,7 +52,7 @@ for (const tema of ['escuro', 'claro']){
   console.log(`\nQuadro, tema ${tema}`);
   const html = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#board .slide')].map(s => [s.querySelector('.sl-base').className.match(/sl-(?!base)(\w+)/)[1], s.innerHTML])));
   const n = await p.locator('#board .slide').count();
-  confere('onze avisos, onze slides, rodízio por padrão', n === 11 && await p.locator('#board.grade').count() === 0 && await p.locator('[data-dot]').count() === 11);
+  confere('doze avisos, doze slides, rodízio por padrão', n === 12 && await p.locator('#board.grade').count() === 0 && await p.locator('[data-dot]').count() === 12);
   /* 2.19.2: todos os avisos têm o mesmo tamanho; o quadro não muda de altura quando o rodízio passa */
   const alturas = await p.evaluate(async () => { const out = { quadro:[], slides:new Set() };
     for (let i = 0; i < state.avisos.length; i++){ mostrarSlide(i); await new Promise(r => setTimeout(r, 80));
@@ -65,6 +66,7 @@ for (const tema of ['escuro', 'claro']){
   confere('número: o valor grande e a família Lumen', /<div class="w-num">42<\/div>/.test(html.numero) && /f-lumen/.test(html.numero));
   confere('progresso: 72% na barra, com papel de progressbar', /aria-valuenow="72"/.test(html.progresso) && /width:72%/.test(html.progresso));
   confere('lista: um item por linha', (html.lista.match(/<li>/g) || []).length === 3);
+  confere('festas: banda escura, *palavra* em Synapse e a árvore em SVG', /sl-festas[^"]*ilha-escura/.test(html.festas) && /<em>festas<\/em>/.test(html.festas) && /<svg class="festas-arte"[^>]*aria-hidden="true"/.test(html.festas));
   confere('citação: a frase em destaque e quem disse', /<blockquote>Medir é o começo de cuidar\.<\/blockquote><cite>Prof\. Marta/.test(html.citacao));
   confere('evento: bloco de data', /class="quando"/.test(html.evento));
   confere('o texto do aviso nunca vira HTML, e *negrito* fora do hero perde os asteriscos',
@@ -88,7 +90,7 @@ for (const tema of ['escuro', 'claro']){
   await p.waitForSelector('#board'); await p.waitForTimeout(300);
   console.log('\nCelular');
   for (const modo of ['rodizio']){  // 2.19.2: só rodízio
-    for (let i = 0; i < (modo === 'rodizio' ? 11 : 1); i++){
+    for (let i = 0; i < (modo === 'rodizio' ? 12 : 1); i++){
       if (modo === 'rodizio') await p.evaluate(k => mostrarSlide(k), i);
       const lateral = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       if (lateral) confere(`${modo}, slide ${i}: sem rolagem lateral`, false);
@@ -107,7 +109,7 @@ for (const tema of ['escuro', 'claro']){
   await p.evaluate(a => { window.__agenda.portal_avisos.splice(0, 99, ...a); }, AVISOS);
   await p.evaluate(() => location.hash = '#/admin/avisos'); await p.waitForSelector('#av-form .lay-opcoes', { timeout:8000 });
   console.log('\nEditor');
-  confere('onze layouts e doze cores (mais "Do layout")', await p.locator('.lay-opcoes .lay').count() === 11 && await p.locator('.fam-opcoes .fam-bt').count() === 13);
+  confere('doze layouts e doze cores (mais "Do layout")', await p.locator('.lay-opcoes .lay').count() === 12 && await p.locator('.fam-opcoes .fam-bt').count() === 13);
   await p.click('#av-lista .item:has-text("membros ativos")'); await p.waitForTimeout(300);
   confere('número: pede o Valor e esconde a data', await p.locator('#a-valor-wrap').isVisible() && !(await p.locator('#a-devento-wrap').isVisible()));
   await p.click('.lay[data-lay="evento"]');
