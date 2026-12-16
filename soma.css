@@ -2965,6 +2965,32 @@ input[data-codigo]{font-family:var(--fm);text-transform:uppercase} /* auditar: o
 .sl-hero h2{font-size:clamp(30px,5.4vw,58px);line-height:1.02;letter-spacing:-.025em;max-width:820px;text-wrap:balance}
 .sl-hero h2 em{font-style:normal;color:var(--synapse)}
 .sl-hero p{color:var(--muted)}
+/* festas (2.42.0): a árvore de neurônios, sinais e neve */
+.sl-festas{flex-direction:row;align-items:center;gap:clamp(16px,3vw,40px);min-height:300px;border:1px solid rgba(var(--syn-rgb),.22);
+  background:radial-gradient(120% 140% at 85% 20%,color-mix(in srgb,var(--axon) 34%,transparent),transparent 60%),
+    radial-gradient(90% 120% at 0% 100%,color-mix(in srgb,var(--ion-primary,var(--axon)) 22%,transparent),transparent 65%),var(--painel)}
+.sl-festas .txt{flex:1 1 0}
+.sl-festas h2{font-size:clamp(30px,5.2vw,56px);line-height:1.02;letter-spacing:-.025em;text-wrap:balance}
+.sl-festas h2 em{font-style:normal;color:var(--synapse)}
+.sl-festas .sl-tag{color:var(--syn-tx)}
+.festas-arte{flex:0 0 auto;width:clamp(170px,28vw,300px);height:auto;overflow:visible}
+.festas-arte .rede line{stroke:rgba(var(--ink-rgb),.22);stroke-width:1.2}
+.festas-arte .rede line.sinal{stroke:var(--synapse);stroke-width:2;stroke-linecap:round;stroke-dasharray:6 120;stroke-dashoffset:126;
+  animation:festas-sinal 3s linear var(--d) infinite}
+.festas-arte .tronco{stroke:rgba(var(--ink-rgb),.4);stroke-width:2.4;stroke-linecap:round;fill:none}
+.festas-arte .no{animation:festas-pisca 2.4s ease-in-out var(--d) infinite;transform-box:fill-box;transform-origin:center}
+.festas-arte .no.syn{fill:var(--synapse)}
+.festas-arte .no.ion{fill:var(--ion-medium,var(--axon))}
+.festas-arte .no.ink{fill:rgba(var(--ink-rgb),.92)}
+.festas-arte .estrela{fill:var(--synapse)}
+.festas-arte .halo{animation:festas-halo 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.festas-arte .floco{fill:rgba(var(--ink-rgb),.55);transform:translate(var(--x),0);animation:festas-neve var(--t) linear var(--d) infinite}
+@keyframes festas-sinal{to{stroke-dashoffset:0}}
+@keyframes festas-pisca{0%,100%{opacity:.55;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes festas-halo{0%,100%{opacity:.55;transform:scale(.9)}50%{opacity:1;transform:scale(1.12)}}
+@keyframes festas-neve{0%{transform:translate(var(--x),-10px);opacity:0}10%{opacity:1}100%{transform:translate(calc(var(--x) + 14px),310px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.festas-arte *{animation:none!important}.festas-arte .floco{display:none}.festas-arte .no{opacity:1}}
+@media(max-width:640px){.sl-festas{flex-direction:column-reverse;align-items:flex-start}.festas-arte{width:150px;align-self:flex-end;margin-bottom:-8px}}
 /* número, contagem e progresso: o número do widget */
 .sl-numero,.sl-contagem{flex-direction:row;align-items:center;gap:clamp(20px,4vw,52px);background:var(--panel);border:1px solid var(--line)}
 .sl-progresso{background:var(--panel);border:1px solid var(--line)}

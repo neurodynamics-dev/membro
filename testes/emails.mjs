@@ -184,7 +184,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   console.log('\nPílulas');
   const { ctx, p, erros } = await abrir({ hash:'#/admin/emails/pilulas' });
   await p.waitForSelector('.ml-rot');
-  confere('as pílulas, cada uma com quem assina', (await p.locator('.ml-rot').count()) === 7
+  confere('as pílulas, cada uma com quem assina', (await p.locator('.ml-rot').count()) === 9
     && (await texto(p, '.ml-rot:nth-child(2) .ml-rem')) === 'Leadership' && (await texto(p, '.ml-rot:nth-child(4) .ml-rem')) === 'Relações Institucionais');
   confere('para quem vai: os grupos da pílula, ou a equipe toda',
     (await texto(p, '.ml-rot:nth-child(3)')).includes('Para: NRO_PROJECTS') && (await texto(p, '.ml-rot:nth-child(1)')).includes('Para: Equipe toda'));
@@ -198,6 +198,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
     (await p.inputValue('#se-int')) === '4' && await p.isChecked('#se-fds'));
   confere('o que já está na fila vem desmarcado; a fora da série nem aparece',
     !(await p.isChecked('.se-rt[value="r-PIL-02"]')) && await p.locator('.se-rt[value="r-PIL-07"]').count() === 0);
+  confere('as datas comemorativas não entram na série', await p.locator('.se-rt[value="r-FES-01"], .se-rt[value="r-FES-02"]').count() === 0);
   confere('a pílula de grupo extinto fica de fora, com aviso', (await texto(p, '#se-prev tr.ml-fora')).includes('fica de fora')
     && (await texto(p, '#se-ok')) === 'Programar 4 e-mail(s)', await texto(p, '#se-ok'));
   await p.fill('#se-ini', dia(1)); await p.fill('#se-hora', '08:30'); await p.waitForTimeout(300);
@@ -215,6 +216,35 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
     serie[2].html.includes('background:#E0E6FC') && serie[2].html.includes('https://membro.neurodynamics.dev/#/agenda') && serie[2].texto.includes('Texto da pílula PIL-05'));
   confere('depois, a fila', await p.evaluate(() => location.hash) === '#/admin/emails/programados'
     && (await p.locator('.ml-tab').first().locator('tbody tr').count()) === 5);
+
+  /* as datas comemorativas (2.40.0) */
+  await ir(p, '#/admin/emails/pilulas', 1100);
+  const ano = new Date(Date.now() + 10 * 864e5).getFullYear();
+  confere('a data que se aproxima sem envio vira aviso', (await texto(p, '.ml-datas-aviso')).includes(`Feliz ${ano + 1}`), await texto(p, '.ml-datas-aviso'));
+  const fes = await texto(p, '.ml-rot:has-text("FES-01")');
+  confere('o cartão da data troca {{ano}} pelo ano da data e diz que falta programar',
+    fes.includes(`Feliz ${ano + 1}`) && fes.includes(`Boas festas de ${ano}`) && fes.includes('ainda não programada') && !fes.includes('{{'), fes);
+  await p.click('button:has-text("Programar as datas do ano")'); await p.waitForTimeout(600);
+  confere('as datas do ano vêm marcadas', await p.locator('.dt-rt:checked').count() === 2 && (await texto(p, '#dt-ok')) === 'Programar 2 e-mail(s)');
+  await p.click('#dt-ok'); await p.waitForTimeout(1200);
+  const dts = (await rpcs(p, 'email_programar')).at(-1)?.itens || [];
+  const q0 = new Date(dts[0]?.enviar_em), alvo = new Date(Date.now() + 10 * 864e5);
+  confere('cada data no seu dia e hora, na ordem', dts.map(i => i.roteiro_id).join() === 'r-FES-01,r-FES-02'
+    && q0.getDate() === alvo.getDate() && q0.getHours() === 10 && new Date(dts[1].enviar_em).getHours() === 9, dts.map(i => [i.roteiro_id, i.enviar_em]));
+  const mesesML = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  confere('com o ano trocado e a data do envio no cabeçalho', dts[0].assunto === `Boas festas de ${ano}` && dts[0].html.includes(`Feliz ${ano + 1}`)
+    && !dts[0].html.includes('{{ano') && dts[0].html.includes(`<!--ml-data-->${q0.getDate()} de ${mesesML[q0.getMonth()]} de ${q0.getFullYear()}<!--/ml-data-->`)
+    && dts[0].html.includes('{{primeiro_nome}}'), dts[0]?.assunto);
+
+  await ir(p, '#/admin/emails/pilulas', 1100);
+  await p.click('button:has-text("Nova data")'); await p.waitForTimeout(500);
+  confere('data nova vem com código FES e a Leadership assinando', (await p.inputValue('#rt-cod')) === 'FES-03' && (await p.inputValue('#rt-rem')) === 'leadership');
+  await p.fill('#rt-assunto', 'Dia da equipe'); await p.fill('#rt-tit', 'Dia da equipe'); await p.fill('#rt-data', '13-40');
+  await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(400);
+  confere('data anual inválida é recusada', (await aviso(p)).includes('MM-DD'));
+  await p.fill('#rt-data', '08-15'); await p.fill('#rt-hora', '11:00'); await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(800);
+  const nd = (await escritas(p, 'email_roteiros')).at(-1);
+  confere('salvar grava a data e a hora', nd?.op === 'insert' && nd.dados.data_anual === '08-15' && nd.dados.hora_anual === '11:00', nd?.dados);
 
   await ir(p, '#/admin/emails/pilulas', 1100);
   await p.locator('.ml-rot', { hasText:'PIL-07' }).locator('button[title="Pôr na série"]').click(); await p.waitForTimeout(800);

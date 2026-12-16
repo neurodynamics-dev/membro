@@ -191,7 +191,7 @@ const _hexArq = (hex) => String(hex).replace('#', '').toLowerCase();
 const BRAND_ASSETS = 'https://brand.neurodynamics.dev/assets/';
 const mailerLogoURL = (th) => `${BRAND_ASSETS}logo-imagotipo-${th.familia || 'cortex'}-${th.dark ? 'light' : 'dark'}.png`;
 const _MESES_ML = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-const mlDataHoje = () => { const d = new Date(Date.now() - 3*3600e3); return `${d.getUTCDate()} de ${_MESES_ML[d.getUTCMonth()]} de ${d.getUTCFullYear()}`; };
+const mlDataHoje = (ms = Date.now()) => { const d = new Date(ms - 3*3600e3); return `${d.getUTCDate()} de ${_MESES_ML[d.getUTCMonth()]} de ${d.getUTCFullYear()}`; };
 function _socialImg(k){
   const alt = (SOCIAIS_MAILER.find(s => s.k === k) || {}).l || k;
   return `<img src="${MAILER_IMG_BASE}ico-${k}-1d1d1f.png" width="21" height="21" alt="${alt}"
@@ -240,7 +240,7 @@ function construirMailerHTML(cfg){
 <table role="presentation" class="wrap" cellpadding="0" cellspacing="0" border="0" width="600" bgcolor="#FFFFFF" style="width:600px;max-width:600px;background:#FFFFFF"><tr><td style="padding:45px 28px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate">
 <tr><td bgcolor="${th.band}" style="background:${th.band};border-radius:16px;padding:30px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate">
-  <tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td width="50%" valign="middle"><img src="${logo}" width="152" height="26" alt="NeuroDynamics" style="display:block;width:152px;height:26px;border:0"></td><td width="50%" align="right" valign="middle" style="font-family:${_ML_SANS};font-size:13px;line-height:18px;color:${th.onBand}">${esc(cfg.data || mlDataHoje())}</td></tr></table></td></tr>
+  <tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td width="50%" valign="middle"><img src="${logo}" width="152" height="26" alt="NeuroDynamics" style="display:block;width:152px;height:26px;border:0"></td><td width="50%" align="right" valign="middle" style="font-family:${_ML_SANS};font-size:13px;line-height:18px;color:${th.onBand}"><!--ml-data-->${esc(cfg.data || mlDataHoje())}<!--/ml-data--></td></tr></table></td></tr>
   ${_mlEsp(32)}${_mlFio(th.bandRule)}${_mlEsp(14)}
   <tr><td style="font-family:${_ML_SANS};font-weight:400;font-size:19px;line-height:24px;mso-line-height-rule:exactly;color:${th.onBand}">${esc(cfg.titulo || '')}</td></tr>
 </table></td></tr>
@@ -268,6 +268,16 @@ function mlPersonalizar(html, nome){
   return String(html).replace(ML_MARCA, (_, k) => esc(k === 'nome' ? completo : primeiro));
 }
 const mlSemMarcas = (html) => String(html).replace(/,?\s*\{\{\s*(primeiro_nome|nome)\s*\}\}/g, '');
+/* A data do cabeçalho é a do envio, não a de quem programou (2.40.0): o
+   HTML guarda a data entre marcas, e programar troca pela data marcada. */
+const mlComData = (html, quando) => String(html || '').replace(/<!--ml-data-->[\s\S]*?<!--\/ml-data-->/,
+  `<!--ml-data-->${esc(mlDataHoje(new Date(quando || Date.now()).getTime()))}<!--/ml-data-->`);
+/* {{ano}} e {{ano_seguinte}}: o ano da data do envio, trocado ao montar o
+   e-mail (as datas comemorativas, 2.40.0). {{primeiro_nome}} fica para o envio. */
+function mlAnos(txt, quando){
+  const a = new Date(new Date(quando || Date.now()).getTime() - 3*3600e3).getUTCFullYear();
+  return String(txt ?? '').replace(/\{\{\s*ano_seguinte\s*\}\}/g, String(a + 1)).replace(/\{\{\s*ano\s*\}\}/g, String(a));
+}
 const mlMeuNome = () => state.perfil?.nome || (state.membros || []).find(m => m.registro === state.perfil?.registro)?.nome || '';
 
 /* ---------------- o rascunho ---------------- */
@@ -295,10 +305,10 @@ function mlCfg(r){
     ctaUrl:mlLink(r.ctaUrl), footText:r.footText, footLinks:r.footLinks, fine:r.fine, social:mlSocial(r.redesFora) };
 }
 /* um roteiro vira rascunho: a área assina, a chamada é o título dele */
-function mlDoRoteiro(rt){
-  const p = mlPadrao(), r = remetenteMl(rt.remetente) || REMETENTES_MAILER[0];
-  return { ...p, remetente:r.k, titulo:r.t, tema:r.tema, assunto:rt.assunto, preheader:rt.preheader || '',
-    chamada:rt.titulo, corpo:rt.corpo, ctaLabel:rt.cta_rotulo || '', ctaUrl:rt.cta_link || '', roteiro_id:rt.id };
+function mlDoRoteiro(rt, quando){
+  const p = mlPadrao(), r = remetenteMl(rt.remetente) || REMETENTES_MAILER[0], a = (t) => mlAnos(t, quando);
+  return { ...p, remetente:r.k, titulo:r.t, tema:r.tema, assunto:a(rt.assunto), preheader:a(rt.preheader || ''),
+    chamada:a(rt.titulo), corpo:a(rt.corpo), ctaLabel:rt.cta_rotulo || '', ctaUrl:rt.cta_link || '', roteiro_id:rt.id };
 }
 
 /* ============================================================
@@ -458,7 +468,8 @@ function mlAbrir(){
    PROGRAMAR
    Um e-mail (do rascunho ou de uma pílula) para a equipe toda, para
    grupos (contando os de baixo) ou só para quem programa, agora ou numa
-   data. A Edge Function passa a cada cinco minutos e envia o que venceu.
+   data. A fila passa a cada minuto e envia o que venceu; a data no
+   cabeçalho do e-mail é a do envio.
    ============================================================ */
 /* amanhã às 9h, no fuso de quem programa */
 function mlAmanha9(){
@@ -502,7 +513,7 @@ function mlModalProgramar(p){
         `<label class="check"><input type="checkbox" class="mp-gp" value="${g.id}" ${(p.grupos || []).includes(g.id) ? 'checked' : ''} onchange="mlProgContar()"> ${esc(g.nome)}</label>`).join('')
         || '<span class="small muted">Nenhum grupo cadastrado.</span>'}</div>
       <p class="mini" id="mp-n" aria-live="polite"></p></div>
-    <div class="fld"><label for="mp-quando">Quando ${dica('A fila de envio é conferida a cada cinco minutos. "Agora" envia na próxima conferência.')}</label>
+    <div class="fld"><label for="mp-quando">Quando ${dica('A fila de envio é conferida a cada minuto. "Agora" envia na próxima conferência. A data no cabeçalho do e-mail é a do envio.')}</label>
       <div class="ml-quando"><input id="mp-quando" type="datetime-local" value="${valor}">
         <button type="button" class="btn ghost mini" onclick="mlProgAgora()">Agora</button></div></div>
     <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
@@ -549,7 +560,7 @@ async function mlProgSalvar(){
   if (!d.todos && !d.grupos.length && !d.registros.length) return toast('Escolha para quem vai.', true);
   const enviar_em = new Date(quando);
   if (enviar_em < new Date(Date.now() - 5 * 60000)) return toast('A data já passou.', true);
-  const item = { assunto, html:p.html, texto:p.texto || '', remetente:p.remetente, remetente_nome:p.remetente_nome,
+  const item = { assunto, html:mlComData(p.html, enviar_em), texto:p.texto || '', remetente:p.remetente, remetente_nome:p.remetente_nome,
     enviar_em: enviar_em.toISOString(), roteiro_id:p.roteiro_id || null, ...d, ...(p.id ? { id:p.id } : {}) };
   $('#mp-ok').disabled = true;
   const { data, error } = await sb.rpc('email_programar', { p: item });
@@ -604,7 +615,7 @@ async function mlProgramados(){
   const tabela = (itens, vazio) => itens.length ? `<div class="wrap"><table class="tabela ml-tab"><thead><tr><th>Quando</th><th>E-mail</th><th>Para</th><th>Situação</th><th></th></tr></thead>
     <tbody>${itens.map(linha).join('')}</tbody></table></div>` : `<div class="empty">${vazio}</div>`;
   el.innerHTML = `
-    <section class="card" style="margin-bottom:16px"><div class="head"><h3>A fila de envio ${dica('Uma passada da fila manda tudo o que venceu: os avisos do sino por e-mail e no aparelho, a agenda, as declarações, estes e-mails e os do processo seletivo. O agendamento do banco passa a cada minuto; sem ele, o portal aberto aciona a fila a cada dois minutos.')}</h3></div>
+    <section class="card" style="margin-bottom:16px"><div class="head"><h3>A fila de envio ${dica('Uma passada da fila manda tudo o que venceu: os avisos do sino por e-mail e no aparelho, a agenda, as declarações, estes e-mails, os do processo seletivo, do patrimônio, do LABBIO e do NRO Docs, e o boletim. O agendamento do banco passa a cada minuto; sem ele, o portal aberto aciona a fila a cada dois minutos.')}</h3></div>
       <div id="ml-fila"><div class="carregando"><span class="spin"></span></div></div></section>
     <section class="card" style="margin-bottom:16px"><div class="head"><h3>Na fila <span class="n">${fila.length}</span></h3>
         <a href="#/admin/emails">Escrever um e-mail</a></div>
@@ -643,7 +654,8 @@ async function mlFilaSituacao(){
         Details › Enforce JWT verification. Enquanto isso, o portal aberto dá o empurrão.</div>`;
   const pend = d.pendentes || {};
   const nomes = [['avisos', 'avisos do sino'], ['agenda', 'da agenda'], ['declaracoes', 'declarações'],
-                 ['programados', 'programados vencidos'], ['selecao', 'do processo seletivo']];
+                 ['programados', 'programados vencidos'], ['selecao', 'do processo seletivo'],
+                 ['patrimonio', 'do patrimônio'], ['nrodocs', 'do NRO Docs']];
   const erro = d.ultimo_erro?.resultado;
   el.innerHTML = `${aviso}
     <div class="ml-fila-n">${nomes.filter(([k]) => k in pend).map(([k, l]) => `<span><b>${Number(pend[k]) || 0}</b>${l}</span>`).join('')}</div>
@@ -658,7 +670,8 @@ async function mlRodarFila(bt){
   else if (data?.status === 'ocupada') toast('Já havia uma passada rodando: ela leva o que estiver na fila.');
   else if (data?.status === 'ok' || data?.status === 'smtp_nao_configurado'){
     const partes = [['enviadas', 'aviso(s) por e-mail'], ['push', 'no aparelho'], ['agenda', 'da agenda'], ['documentos', 'declaração(ões)'],
-                    ['programados', 'programado(s)'], ['ps', 'do processo seletivo']]
+                    ['programados', 'programado(s)'], ['ps', 'do processo seletivo'], ['patrimonio', 'do patrimônio'],
+                    ['nrodocs', 'do NRO Docs'], ['labbio', 'do LABBIO'], ['newsletters', 'boletim(ns)'], ['confirmacoes', 'confirmação(ões) de inscrição']]
       .filter(([k]) => typeof data[k] === 'number' && data[k] > 0).map(([k, l]) => `${data[k]} ${l}`);
     toast(data.status === 'smtp_nao_configurado' ? 'A função rodou, mas falta configurar o e-mail: ' + (data.detalhe || '')
       : partes.length ? 'Passada feita: ' + partes.join(', ') + '.' : 'Passada feita: nada esperava envio.');
@@ -730,43 +743,122 @@ function mlHistoricoRoteiro(id){
   const ult = ps.filter(p => p.status === 'enviado').sort((a, b) => b.enviar_em.localeCompare(a.enviar_em))[0];
   return { prox, ult };
 }
+/* ---------------- as datas comemorativas (2.40.0) ----------------
+   O roteiro com data_anual ('12-24') não entra na série: ele sai uma vez
+   por ano, na data, na hora_anual, no fuso de quem programa. Já está
+   tratado o ano em que há um envio dele (na fila, saindo ou enviado) a
+   menos de vinte dias da data. */
+const mlEhData = (rt) => !!rt?.data_anual;
+function mlProximaData(rt, desde = new Date()){
+  const [m, d] = String(rt.data_anual).split('-').map(Number);
+  const [h, mi] = String(rt.hora_anual || '09:00').split(':').map(Number);
+  const em = (a) => new Date(a, m - 1, d, h || 0, mi || 0, 0, 0);
+  const q = em(desde.getFullYear());
+  return q < desde ? em(desde.getFullYear() + 1) : q;
+}
+function mlEnvioDaData(rt, q){
+  return (ML.programados || []).find(p => p.roteiro_id === rt.id && ['programado', 'enviando', 'enviado'].includes(p.status)
+    && Math.abs(new Date(p.enviar_em) - q) < 20 * 864e5);
+}
+const mlDiasAte = (q) => Math.ceil((q - new Date()) / 864e5);
+const mlDataCurta = (q) => q.toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' })
+  + ' às ' + q.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+/* as datas ativas que vêm nos próximos `dias` sem envio na fila */
+const mlDatasPendentes = (dias = 30) => (ML.roteiros || []).filter(r => mlEhData(r) && r.ativo)
+  .map(rt => ({ rt, q: mlProximaData(rt) })).filter(({ rt, q }) => mlDiasAte(q) <= dias && !mlEnvioDaData(rt, q));
+
+function mlCartaoRoteiro(rt){
+  const { prox, ult } = mlHistoricoRoteiro(rt.id), g = mlGruposRoteiro(rt), data = mlEhData(rt);
+  const q = data ? mlProximaData(rt) : null, env = data ? mlEnvioDaData(rt, q) : null;
+  const situacao = data
+    ? `${env ? (env.status === 'enviado' ? 'Enviada' : 'Na fila') : 'Próxima'}: ${esc(mlDataCurta(env ? new Date(env.enviar_em) : q))}`
+      + (env || !rt.ativo ? '' : ` <span style="color:var(--warn-tx)">(ainda não programada)</span>`)
+    : prox ? `Na fila: ${esc(fmtDT(prox.enviar_em))}` : ult ? `Último envio: ${esc(fmtDT(ult.enviado_em || ult.enviar_em))}` : 'Ainda não enviada';
+  const [liga, desliga] = data ? ['Ativar a data', 'Desativar a data'] : ['Pôr na série', 'Tirar da série'];
+  return `<article class="ml-rot${rt.ativo ? '' : ' off'}">
+    <div class="ml-rot-cab">${mlChipRemetente(rt.remetente)}<span class="mono small muted">${esc(rt.codigo)}</span>
+      ${rt.ativo ? '' : `<span class="pill">${data ? 'Desativada' : 'Fora da série'}</span>`}</div>
+    <h4>${esc(data ? mlAnos(rt.titulo, q) : rt.titulo)}</h4>
+    <p class="small muted">${esc(data ? mlAnos(rt.assunto, q) : rt.assunto)}</p>
+    <p class="small">Para: ${mlParaRoteiro(rt)}${g.faltam.length ? ` <span style="color:var(--warn-tx)">(grupo inexistente: ${esc(g.faltam.join(', '))})</span>` : ''}</p>
+    <p class="small muted">${situacao}</p>
+    <div class="ml-rot-bts">${ibtn('eye', 'Ver', `mlVerRoteiro('${rt.id}')`)}${ibtn('escrever', 'Abrir no mailer', `mlUsarRoteiro('${rt.id}')`)}
+      ${ibtn('relogio', 'Programar esta', `mlProgramarRoteiro('${rt.id}')`)}${ibtn('pencil', 'Editar', `mlEditarRoteiro('${rt.id}')`)}
+      ${ibtn(rt.ativo ? 'olho_fechado' : 'check', rt.ativo ? desliga : liga, `mlAtivarRoteiro('${rt.id}',${!rt.ativo})`)}</div>
+  </article>`;
+}
 async function mlPilulas(){
   const el = $('#ml-corpo-tela'); if (!el) return;
   el.innerHTML = '<div class="carregando"><span class="spin"></span> Carregando…</div>';
   try { await Promise.all([mlCarregarRoteiros(), mlCarregarProgramados()]); } catch(e){ return mlSemMigracao(el, e); }
-  const rts = ML.roteiros, ativos = rts.filter(r => r.ativo);
+  const serie = ML.roteiros.filter(r => !mlEhData(r)), datas = ML.roteiros.filter(mlEhData);
+  const ativos = serie.filter(r => r.ativo), perto = mlDatasPendentes(30);
+  datas.sort((a, b) => mlProximaData(a) - mlProximaData(b));
   el.innerHTML = `
+    ${perto.length ? `<div class="aviso-box warn ml-datas-aviso"><b>${perto.length === 1 ? 'Uma data comemorativa se aproxima' : `${perto.length} datas comemorativas se aproximam`} sem envio na fila:</b>
+      ${perto.map(({ rt, q }) => `${esc(mlAnos(rt.titulo, q))} (${esc(mlDataCurta(q))}, ${mlDiasAte(q) <= 1 ? 'amanhã ou hoje' : `em ${mlDiasAte(q)} dias`})`).join('; ')}.
+      <button class="btn solid mini" onclick="mlModalDatas()">${ic('relogio')} Programar agora</button></div>` : ''}
     <div class="ml-pil-topo">
       <p class="small muted">E-mails curtos que apresentam e relembram o que o SOMA faz, cada um assinado pela área a que interessa.
         ${dica('Sugestão: um a cada quatro dias. Cada pílula vai para os grupos indicados nela (sem grupo, para a equipe toda). A série pula fins de semana e não repete o que já está na fila.')}</p>
       <span class="ml-bts"><button class="btn ghost mini" onclick="mlEditarRoteiro()">${ic('plus')} Nova pílula</button>
         <button class="btn solid mini" onclick="mlModalSerie()" ${ativos.length ? '' : 'disabled'}>${ic('repetir')} Programar série</button></span>
     </div>
-    <div class="ml-rots">${rts.map(rt => {
-      const { prox, ult } = mlHistoricoRoteiro(rt.id), g = mlGruposRoteiro(rt);
-      return `<article class="ml-rot${rt.ativo ? '' : ' off'}">
-        <div class="ml-rot-cab">${mlChipRemetente(rt.remetente)}<span class="mono small muted">${esc(rt.codigo)}</span>
-          ${rt.ativo ? '' : '<span class="pill">Fora da série</span>'}</div>
-        <h4>${esc(rt.titulo)}</h4>
-        <p class="small muted">${esc(rt.assunto)}</p>
-        <p class="small">Para: ${mlParaRoteiro(rt)}${g.faltam.length ? ` <span style="color:var(--warn-tx)">(grupo inexistente: ${esc(g.faltam.join(', '))})</span>` : ''}</p>
-        <p class="small muted">${prox ? `Na fila: ${esc(fmtDT(prox.enviar_em))}` : ult ? `Último envio: ${esc(fmtDT(ult.enviado_em || ult.enviar_em))}` : 'Ainda não enviada'}</p>
-        <div class="ml-rot-bts">${ibtn('eye', 'Ver', `mlVerRoteiro('${rt.id}')`)}${ibtn('escrever', 'Abrir no mailer', `mlUsarRoteiro('${rt.id}')`)}
-          ${ibtn('relogio', 'Programar esta', `mlProgramarRoteiro('${rt.id}')`)}${ibtn('pencil', 'Editar', `mlEditarRoteiro('${rt.id}')`)}
-          ${ibtn(rt.ativo ? 'olho_fechado' : 'check', rt.ativo ? 'Tirar da série' : 'Pôr na série', `mlAtivarRoteiro('${rt.id}',${!rt.ativo})`)}</div>
-      </article>`; }).join('') || '<div class="empty">Nenhuma pílula. Crie a primeira.</div>'}</div>`;
+    <div class="ml-rots">${serie.map(mlCartaoRoteiro).join('') || '<div class="empty">Nenhuma pílula. Crie a primeira.</div>'}</div>
+    <div class="ml-pil-topo ml-datas-topo" style="margin-top:26px">
+      <p class="small muted"><b>Datas comemorativas</b>: e-mails que saem uma vez por ano, na data, fora da série.
+        ${dica('Natal, Ano Novo e outras datas. No texto, {{ano}} e {{ano_seguinte}} viram o ano da data do envio. O SOMA avisa aqui quando uma data ativa está a menos de 30 dias sem envio na fila.')}</p>
+      <span class="ml-bts"><button class="btn ghost mini" onclick="mlEditarRoteiro(null,true)">${ic('plus')} Nova data</button>
+        <button class="btn solid mini" onclick="mlModalDatas()" ${datas.some(r => r.ativo) ? '' : 'disabled'}>${ic('cal')} Programar as datas do ano</button></span>
+    </div>
+    <div class="ml-rots">${datas.map(mlCartaoRoteiro).join('') || '<div class="empty">Nenhuma data comemorativa. Aplique a migração 2.40.0 ou crie uma.</div>'}</div>`;
+}
+/* as datas ativas dos próximos doze meses, cada uma no seu dia e hora;
+   as que já têm envio vêm desmarcadas */
+function mlModalDatas(){
+  const itens = (ML.roteiros || []).filter(r => mlEhData(r) && r.ativo).map(rt => ({ rt, q: mlProximaData(rt) })).sort((a, b) => a.q - b.q);
+  ML.datas = itens;
+  abreModal(`<h3>${ic('cal')} Programar as datas do ano</h3>
+    <p class="small muted" style="line-height:1.6;margin:-2px 0 14px">Cada data entra na fila no seu dia e hora, para os grupos indicados nela
+      e com o remetente da área. O ano no texto já sai certo.</p>
+    <div class="wrap"><table class="tabela ml-serie-tab"><thead><tr><th></th><th>Quando</th><th>E-mail</th><th>Assina</th><th>Para</th></tr></thead><tbody>
+    ${itens.map(({ rt, q }, i) => { const env = mlEnvioDaData(rt, q), g = mlGruposRoteiro(rt), fora = !g.todos && !g.ids.length;
+      return `<tr${fora ? ' class="ml-fora"' : ''}><td><input type="checkbox" class="dt-rt" value="${i}" aria-label="${esc(rt.codigo)}" ${env || fora ? '' : 'checked'} ${fora ? 'disabled' : ''} onchange="mlDatasContar()"></td>
+        <td class="mono">${esc(mlDataCurta(q))}</td><td>${esc(mlAnos(rt.assunto, q))}${env ? ` <span class="small muted">(${env.status === 'enviado' ? 'já enviado' : 'já na fila'})</span>` : ''}</td>
+        <td>${mlChipRemetente(rt.remetente)}</td><td>${fora ? '<span style="color:var(--warn-tx)">Grupo inexistente: fica de fora</span>' : mlParaRoteiro(rt)}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
+      <button class="btn solid" id="dt-ok" onclick="mlDatasSalvar()">Programar</button></div>`, 'largo', true);
+  mlDatasContar();
+}
+function mlDatasContar(){
+  const n = document.querySelectorAll('.dt-rt:checked').length, ok = $('#dt-ok'); if (!ok) return;
+  ok.disabled = !n; ok.innerHTML = `${ic('relogio')} Programar ${n} e-mail(s)`;
+}
+async function mlDatasSalvar(){
+  const itens = [...document.querySelectorAll('.dt-rt:checked')].map(i => ML.datas[+i.value]).filter(Boolean);
+  if (!itens.length) return toast('Marque ao menos uma data.', true);
+  const p = { itens: itens.map(({ rt, q }) => { const g = mlGruposRoteiro(rt);
+    return { ...mlMontarRoteiro(rt, q), enviar_em: q.toISOString(), todos: g.todos, grupos: g.ids, registros: [] }; }) };
+  $('#dt-ok').disabled = true;
+  const { data, error } = await sb.rpc('email_programar', { p });
+  if (error || data?.status !== 'ok'){ $('#dt-ok').disabled = false; return toast(mlMotivo(data, error, 'Não foi possível programar as datas'), true); }
+  fechaModal();
+  toast(`${itens.length} data(s) na fila: ${itens.map(({ rt, q }) => `${mlAnos(rt.titulo, q)} em ${fmtDT(q)}`).join('; ')}.`);
+  ML.programados = null; location.hash = '#/admin/emails/programados';
 }
 const mlRoteiro = (id) => (ML.roteiros || []).find(r => r.id === id);
 /* o e-mail pronto de um roteiro: HTML, texto e remetente */
-function mlMontarRoteiro(rt){
-  const r = mlDoRoteiro(rt), cfg = mlCfg(r), rem = remetenteMl(rt.remetente);
-  return { assunto: rt.assunto, html: construirMailerHTML(cfg), texto: mlTexto(cfg),
+function mlMontarRoteiro(rt, quando){
+  const r = mlDoRoteiro(rt, quando), cfg = mlCfg(r), rem = remetenteMl(rt.remetente);
+  return { assunto: r.assunto, html: mlComData(construirMailerHTML(cfg), quando), texto: mlTexto(cfg),
            remetente: rt.remetente, remetente_nome: nomeDeEnvio(rem ? rem.de : 'NeuroDynamics'), roteiro_id: rt.id };
 }
+const mlQuandoRoteiro = (rt) => mlEhData(rt) ? mlProximaData(rt) : undefined;
 function mlVerRoteiro(id){
   const rt = mlRoteiro(id); if (!rt) return;
-  const m = mlMontarRoteiro(rt);
-  abreModal(`<h3>${esc(rt.assunto)}</h3>
+  const m = mlMontarRoteiro(rt, mlQuandoRoteiro(rt));
+  abreModal(`<h3>${esc(m.assunto)}</h3>
     <p class="small muted" style="margin:-2px 0 12px">${esc(m.remetente_nome)}, para ${mlParaRoteiro(rt)}.</p>
     <iframe class="ml-ver" title="A pílula"></iframe>
     <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Fechar</button>
@@ -776,38 +868,47 @@ function mlVerRoteiro(id){
 }
 function mlUsarRoteiro(id){
   const rt = mlRoteiro(id); if (!rt) return;
-  ML.rascunho = mlDoRoteiro(rt);
+  ML.rascunho = mlDoRoteiro(rt, mlQuandoRoteiro(rt));
   location.hash = '#/admin/emails';
 }
 function mlProgramarRoteiro(id){
   const rt = mlRoteiro(id); if (!rt) return;
   const g = mlGruposRoteiro(rt);
   if (!g.todos && !g.ids.length) return toast(`Os grupos desta pílula não existem mais (${g.faltam.join(', ')}). Edite a pílula.`, true);
-  mlModalProgramar({ ...mlMontarRoteiro(rt), todos: g.todos, grupos: g.ids });
+  const q = mlQuandoRoteiro(rt);
+  mlModalProgramar({ ...mlMontarRoteiro(rt, q), todos: g.todos, grupos: g.ids, ...(q ? { enviar_em: q.toISOString() } : {}) });
 }
 async function mlAtivarRoteiro(id, ativo){
   const { data, error } = await sb.from('email_roteiros').update({ ativo, atualizado_em: new Date().toISOString(), atualizado_por: mlMeuNome() || null })
     .eq('id', id).select();
   if (error || (Array.isArray(data) && !data.length)) return toast('Não foi possível salvar' + (error ? ': ' + error.message : '.'), true);
-  toast(ativo ? 'A pílula voltou para a série.' : 'A pílula saiu da série.'); mlPilulas();
+  toast(mlEhData(mlRoteiro(id)) ? (ativo ? 'A data foi ativada.' : 'A data foi desativada.')
+    : ativo ? 'A pílula voltou para a série.' : 'A pílula saiu da série.'); mlPilulas();
 }
 
 /* ---------------- editar uma pílula ---------------- */
-function mlEditarRoteiro(id){
+function mlEditarRoteiro(id, data){
   const rt = id ? mlRoteiro(id) : null;
-  const prox = 'PIL-' + String((ML.roteiros || []).reduce((m, r) => Math.max(m, +(String(r.codigo).match(/\d+/)?.[0] || 0)), 0) + 1).padStart(2, '0');
-  const v = rt || { codigo:prox, remetente:'pessoal', grupos:[], assunto:'', preheader:'', titulo:'',
-    corpo:'Olá, {{primeiro_nome}}.\n\n', cta_rotulo:'', cta_link:'', ordem:((ML.roteiros || []).at(-1)?.ordem || 0) + 10, ativo:true };
+  const pre = data ? 'FES-' : 'PIL-', doTipo = (ML.roteiros || []).filter(r => String(r.codigo).startsWith(pre));
+  const prox = pre + String(doTipo.reduce((m, r) => Math.max(m, +(String(r.codigo).match(/\d+/)?.[0] || 0)), 0) + 1).padStart(2, '0');
+  const ultimo = (ML.roteiros || []).filter(r => !!r.data_anual === !!data).at(-1);
+  const v = rt || { codigo:prox, remetente: data ? 'leadership' : 'pessoal', grupos:[], assunto:'', preheader:'', titulo:'',
+    corpo:'Olá, {{primeiro_nome}}.\n\n', cta_rotulo:'', cta_link:'', ordem:(ultimo?.ordem || (data ? 890 : 0)) + 10, ativo:true,
+    data_anual: data ? '' : null, hora_anual:'09:00' };
+  const ehData = rt ? mlEhData(rt) : !!data;
   const gs = [...(state.grupos || [])].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const soltos = (v.grupos || []).filter(n => !grupoPorNome(n));
-  abreModal(`<h3>${ic('lampada')} ${rt ? 'Editar a pílula' : 'Nova pílula'}</h3>
+  abreModal(`<h3>${ic(ehData ? 'cal' : 'lampada')} ${rt ? (ehData ? 'Editar a data comemorativa' : 'Editar a pílula') : ehData ? 'Nova data comemorativa' : 'Nova pílula'}</h3>
     <div class="dupla"><div class="fld"><label for="rt-cod">Código</label><input id="rt-cod" value="${esc(v.codigo)}"></div>
       <div class="fld"><label for="rt-rem">Quem assina</label><select id="rt-rem">${REMETENTES_MAILER.map(x =>
         `<option value="${x.k}" ${x.k === v.remetente ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></div></div>
     <div class="fld"><label for="rt-assunto">Assunto</label><input id="rt-assunto" value="${esc(v.assunto)}"></div>
     <div class="fld"><label for="rt-pre">Pré-cabeçalho</label><input id="rt-pre" value="${esc(v.preheader || '')}"></div>
     <div class="fld"><label for="rt-tit">Chamada</label><input id="rt-tit" value="${esc(v.titulo)}"></div>
-    <div class="fld"><label for="rt-corpo">Texto ${dica('Comece por "Olá, {{primeiro_nome}}." e separe os parágrafos com uma linha em branco. Frases curtas e diretas, sem travessão.')}</label>
+    <div class="dupla"><div class="fld"><label for="rt-data">Data anual ${dica('Dia e mês (12-24) para um e-mail que sai uma vez por ano, fora da série. Em branco, é uma pílula da série.')}</label>
+        <input id="rt-data" value="${esc(v.data_anual || '')}" placeholder="MM-DD, como 12-24" inputmode="numeric" maxlength="5"></div>
+      <div class="fld"><label for="rt-hora">Hora do envio na data</label><input id="rt-hora" type="time" value="${esc(String(v.hora_anual || '09:00').slice(0, 5))}"></div></div>
+    <div class="fld"><label for="rt-corpo">Texto ${dica('Comece por "Olá, {{primeiro_nome}}." e separe os parágrafos com uma linha em branco. Frases curtas e diretas, sem travessão. {{ano}} e {{ano_seguinte}} viram o ano da data do envio.')}</label>
       <textarea id="rt-corpo" style="min-height:200px">${esc(v.corpo)}</textarea></div>
     <div class="dupla"><div class="fld"><label for="rt-cta">Botão</label><input id="rt-cta" value="${esc(v.cta_rotulo || '')}" placeholder="Abrir a agenda"></div>
       <div class="fld"><label for="rt-link">Link do botão</label><input id="rt-link" value="${esc(v.cta_link || '')}" placeholder="#/agenda ou https://…"></div></div>
@@ -815,7 +916,7 @@ function mlEditarRoteiro(id){
       <div class="multi ml-lista">${gs.map(g => `<label class="check"><input type="checkbox" class="rt-gp" value="${esc(g.nome)}" ${(v.grupos || []).includes(g.nome) ? 'checked' : ''}> ${esc(g.nome)}</label>`).join('')}
         ${soltos.map(n => `<label class="check"><input type="checkbox" class="rt-gp" value="${esc(n)}" checked> <s>${esc(n)}</s> <span class="small muted">(não existe no catálogo)</span></label>`).join('')}</div></div>
     <div class="dupla"><div class="fld"><label for="rt-ordem">Ordem na série</label><input id="rt-ordem" type="number" step="10" value="${v.ordem}"></div>
-      <div class="fld"><label>&nbsp;</label><label class="check ml-chk"><input type="checkbox" id="rt-ativo" ${v.ativo ? 'checked' : ''}> Na série</label></div></div>
+      <div class="fld"><label>&nbsp;</label><label class="check ml-chk"><input type="checkbox" id="rt-ativo" ${v.ativo ? 'checked' : ''}> ${ehData ? 'Ativa' : 'Na série'}</label></div></div>
     <div class="acts" style="justify-content:flex-end">
       ${rt ? `<button class="btn perigo" style="margin-right:auto" onclick="mlApagarRoteiro('${rt.id}')">${ic('trash')} Apagar</button>` : ''}
       <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
@@ -827,6 +928,14 @@ async function mlSalvarRoteiro(id){
     titulo:v('#rt-tit'), corpo:$('#rt-corpo').value.trim(), cta_rotulo:v('#rt-cta') || null, cta_link:v('#rt-link') || null,
     grupos:[...document.querySelectorAll('.rt-gp:checked')].map(i => i.value), ordem:+$('#rt-ordem').value || 100,
     ativo:$('#rt-ativo').checked, atualizado_em:new Date().toISOString(), atualizado_por:mlMeuNome() || null };
+  /* a data anual (2.40.0): só vai ao banco quando há data, ou para apagar a que havia */
+  const dataAnual = v('#rt-data'), antes = id ? mlRoteiro(id) : null;
+  if (dataAnual){
+    const [m, d] = dataAnual.split('-').map(Number);
+    if (!/^\d{2}-\d{2}$/.test(dataAnual) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= new Date(2024, m, 0).getDate()))
+      return toast('A data anual é dia e mês no formato MM-DD, como 12-24.', true);
+    Object.assign(dados, { data_anual: dataAnual, hora_anual: $('#rt-hora').value || '09:00' });
+  } else if (antes?.data_anual) dados.data_anual = null;
   if (!dados.codigo || !dados.assunto || !dados.titulo || !dados.corpo) return toast('Preencha código, assunto, chamada e texto.', true);
   if (dados.cta_link && !/^(https?:\/\/|#\/)/i.test(dados.cta_link)) return toast('O link do botão começa com https:// ou #/.', true);
   if (dados.cta_link && !dados.cta_rotulo) return toast('Dê um rótulo ao botão.', true);
@@ -834,7 +943,7 @@ async function mlSalvarRoteiro(id){
   const { data, error } = await q.select();
   if (error || (Array.isArray(data) && !data.length))
     return toast('Não foi possível salvar' + (error ? (/duplicate|unique/i.test(error.message) ? ': já existe uma pílula com esse código.' : ': ' + error.message) : '.'), true);
-  fechaModal(); toast('Pílula salva.'); mlPilulas();
+  fechaModal(); toast(dados.data_anual ? 'Data comemorativa salva.' : 'Pílula salva.'); mlPilulas();
 }
 async function mlApagarRoteiro(id){
   const rt = mlRoteiro(id);
@@ -861,7 +970,7 @@ function mlDatasSerie(inicioISO, hora, intervalo, n, pularFds){
   return out;
 }
 function mlModalSerie(){
-  const rts = (ML.roteiros || []).filter(r => r.ativo);
+  const rts = (ML.roteiros || []).filter(r => r.ativo && !mlEhData(r));
   const naFila = new Set((ML.programados || []).filter(p => p.status === 'programado').map(p => p.roteiro_id));
   const amanha = new Date(); amanha.setDate(amanha.getDate() + 1);
   abreModal(`<h3>${ic('repetir')} Programar série</h3>

@@ -773,6 +773,7 @@
   const pil = (codigo, remetente, grupos, titulo, ordem, extra) => ({ id:'r-' + codigo, codigo, remetente, grupos, assunto:'Assunto ' + codigo,
     preheader:'Resumo ' + codigo, titulo, corpo:'Olá, {{primeiro_nome}}.\n\nTexto da pílula ' + codigo + '.', cta_rotulo:'Abrir', cta_link:'#/agenda',
     ordem, ativo:true, atualizado_em:agoraMenos(60*24*3), atualizado_por:null, ...(extra || {}) });
+  const mmdd = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   DADOS.email_roteiros = [
     pil('PIL-01', 'pessoal', [], 'Agora é possível acompanhar o ranking de acessos ao LABBIO', 10),
     pil('PIL-02', 'leadership', [], 'Uma agenda só, no modelo do Google Agenda', 20),
@@ -780,7 +781,11 @@
     pil('PIL-05', 'ri', [], 'Eventos externos geram declaração de participação', 50),
     pil('PIL-06', 'leadership', ['NRO_LEADERSHIP', 'NRO_MANAGERS'], 'Os OKRs agora se leem como um mapa', 60),
     pil('PIL-07', 'pessoal', [], 'Os treinamentos atribuídos ao seu grupo estão no SOMA', 70, { ativo:false }),
-    pil('PIL-99', 'marketing', ['Grupo Antigo'], 'Uma pílula de grupo extinto', 990)
+    pil('PIL-99', 'marketing', ['Grupo Antigo'], 'Uma pílula de grupo extinto', 990),
+    /* 2.40.0: duas datas comemorativas, uma daqui a 10 dias (sem envio na
+       fila: a tela avisa) e outra daqui a 200 */
+    pil('FES-01', 'leadership', [], 'Feliz {{ano_seguinte}}', 900, { data_anual:mmdd(10), hora_anual:'10:00:00', assunto:'Boas festas de {{ano}}' }),
+    pil('FES-02', 'leadership', [], 'Data do meio do ano', 910, { data_anual:mmdd(200), hora_anual:'09:00:00' })
   ];
   const emDias = (d) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(9, 0, 0, 0); return x.toISOString(); };
   DADOS.email_programados = [

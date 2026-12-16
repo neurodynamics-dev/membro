@@ -33,6 +33,24 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'2.42.0', data:'2026-12-16', titulo:'Boas festas no quadro de avisos', itens:[
+    ['novo', 'Layout **Boas festas** no quadro de avisos: uma árvore feita de rede neural, com os nós piscando, sinais correndo pelas ligações e neve de pontos de sinal. A banda fica escura também no tema claro, e com movimento reduzido a arte fica parada. *palavra* no título sai em Synapse.'],
+    ['novo', 'O aviso de boas festas de 2026 já está no ar, até 6 de janeiro.'],
+    ['aviso', 'Precisa da migração `db/2.42.0_aviso_festas.sql`, depois da 2.41.0.']
+  ]},
+  { v:'2.41.0', data:'2026-12-16', titulo:'Suspender o reporte nas férias', itens:[
+    ['novo', '**Suspender o reporte semanal**: em Reporte semanal › Configurar ciclo, o admin escolhe *De* e, se quiser, *Até*. Nas semanas suspensas não sai o aviso de reporte disponível, não há cobrança nem tela obrigatória, e o ciclo já nasce fechado. Sem *Até*, fica suspenso até alguém retomar; para retomar, apague *De*.'],
+    ['melhoria', 'A tela do reporte avisa quando a semana está suspensa. Um ciclo que já estava aberto continua aceitando envio para quem quiser.'],
+    ['aviso', 'Precisa da migração `db/2.41.0_reporte_suspenso.sql`, depois da 2.40.0.']
+  ]},
+  { v:'2.40.0', data:'2026-12-16', titulo:'Pílulas das funções novas e e-mails de fim de ano', itens:[
+    ['novo', '**Onze pílulas novas** em Administração › E-mails › Pílulas de conhecimento, sobre o que chegou desde setembro: patrimônio, movimentação com manifesto, campanhas de inventário, aproveitamento de AACC, trabalhos, galeria de fotos, capas do LinkedIn, artes prontas no Studio, avisos no celular, grupos convidados na agenda e os avisos do NRO Docs. Elas entram no fim da série; *Programar série* as coloca na fila.'],
+    ['novo', '**Datas comemorativas**: e-mails que saem uma vez por ano, na data, fora da série. Já vêm o **Natal** (24/12, 9h) e o **Ano Novo** (31/12, 10h), assinados pela Leadership para a equipe toda. *Programar as datas do ano* põe na fila, com um clique, as datas que ainda não têm envio, e a tela avisa quando uma data está a menos de 30 dias sem envio. No texto, `{{ano}}` e `{{ano_seguinte}}` viram o ano da data do envio.'],
+    ['melhoria', 'A data no cabeçalho de um e-mail programado passa a ser a **do envio**, e não a do dia em que foi programado.'],
+    ['melhoria', 'A fila de envio mostra também o que espera nas filas do **patrimônio** e do **NRO Docs**, e *Rodar a fila agora* conta o que saiu delas, do LABBIO e do boletim. A dica de programar diz a verdade: a fila passa a cada minuto, não a cada cinco.'],
+    ['correcao', 'Os e-mails do **patrimônio** não saíam: a função `notificar-email` em produção era de antes da 2.32.0. Ela foi publicada de novo, com os quatro arquivos, e os avisos parados foram enviados. As instruções de publicação agora dizem que a função tem quatro arquivos.'],
+    ['aviso', 'Precisa da migração `db/2.40.0_emails_datas_e_pilulas.sql`, depois da 2.38.0.']
+  ]},
   { v:'2.38.0', data:'2026-12-07', titulo:'E-mails do NRO Docs', itens:[
     ['novo', 'O **NRO Docs** (`docs.neurodynamics.dev`) envia e-mails pelo SOMA: assinatura pendente de Change Order (parecer e aprovação), devolução para Draft, Change Order pronta para o release e release, check-out desfeito pela Qualidade, lock e unlock do branch, ciência de revisão nova e lembretes, revisão periódica, cópias controladas a recolher, Change Request em triagem, prazo de CAPA e autorizações de uso de imagem a vencer ou revogadas.'],
     ['melhoria', 'Remetente **Docs | NeuroDynamics**, na paleta Lúmen da marca (o amarelo), no endereço do cadastro do SOMA. Somente membros ativos (ou em pausa) recebem; o Docs não guarda endereço de e-mail.'],
