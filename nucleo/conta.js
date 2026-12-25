@@ -81,12 +81,6 @@ async function boot(){
      que o tour lê para riscar o passo do celular */
   registrarSW();
   try { if (emApp()) localStorage.setItem('nd.instalado', 'true'); } catch(e){}
-  /* o imagotipo só no login; o menu lateral usa o ícone e o nome em texto */
-  const logo = $('#logo-login');
-  if (logo){
-    logo.onerror = () => { const s=document.createElement('span'); s.className='logotype'; s.textContent='NeuroDynamics'; logo.replaceWith(s); };
-    logo.src = temaAtual()==='claro' ? LOGO_URL : LOGO_BRANCO_URL;
-  }
   if (!sb){ $('#v-login').hidden=false;
     $('#l-erro').textContent='Não foi possível carregar a biblioteca do Supabase. Recarregue a página.'; return; }
 
