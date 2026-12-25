@@ -7,24 +7,13 @@ async function carregarNotificacoes(){
     .order('criado_em', { ascending:false }).limit(30);
   if (error) return;                       /* sem a 15.0 aplicada, o sino some */
   state.notifs = data || [];
-  const novas = state.notifs.filter(n => !n.lida).length;
-  /* dois sinos: o do menu lateral e o da barra de topo do celular */
-  ['#sino', '#sino-m'].forEach(s => { const e = $(s); if (e) e.hidden = false; });
-  ['#sino-n', '#sino-m-n'].forEach(s => { const b = $(s); if (!b) return;
-    b.hidden = !novas; b.textContent = novas > 9 ? '9+' : novas; });
-  /* no SOMA instalado na tela inicial, o número vai também no ícone */
-  try { if (navigator.setAppBadge) (novas ? navigator.setAppBadge(novas) : navigator.clearAppBadge()).catch(() => {}); } catch(e){}
+  contar({ avisos: state.notifs.filter(n => !n.lida).length });
+  if ($('#sn-lista')) desenharSino();
 }
-function abrirSino(e){
-  e?.stopPropagation();
-  const p = $('#sino-painel');
-  if (!p.hidden){ p.hidden = true; return; }
-  desenharSino();
-  p.hidden = false;
-}
+function abrirSino(){ location.hash = '#/caixa/avisos'; }
 function desenharSino(){
-  const ns = state.notifs || [];
-  $('#sn-lista').innerHTML = ns.length ? ns.map(n => `<div class="sn-linha">
+  const ns = state.notifs || [], cx = $('#sn-lista'); if (!cx) return;
+  cx.innerHTML = ns.length ? ns.map(n => `<div class="sn-linha">
     <button class="sn-item ${n.lida?'':'nova'}" onclick="irNotificacao(${n.id}, '${esc(n.href||'')}')">
       <span class="tt">${esc(String(n.titulo || '').replace(/\s—\s/g, ': '))}</span>
       ${n.corpo ? `<span class="cp">${esc(n.corpo)}</span>` : ''}
@@ -44,7 +33,6 @@ async function apagarNotificacao(id, ev){
     ? 'Falta aplicar a migração db/v32_fila_e_notificacoes.sql.' : 'Não foi possível apagar: ' + error.message, true);
   state.notifs = (state.notifs || []).filter(n => n.id !== id);
   await carregarNotificacoes();
-  if (!$('#sino-painel').hidden) desenharSino();
 }
 async function limparLidas(){
   const { data, error } = await sb.rpc('notificacoes_limpar');
@@ -54,12 +42,7 @@ async function limparLidas(){
   desenharSino();
   toast(data ? `${data} ${data === 1 ? 'aviso lido saiu' : 'avisos lidos saíram'} do sino.` : 'Nenhum aviso lido para limpar.');
 }
-function fecharSino(){ const p = $('#sino-painel'); if (p) p.hidden = true; }
-document.addEventListener('click', e => {
-  if (!$('#sino-painel')?.hidden && !e.target.closest('#sino-painel') && !e.target.closest('.sino-bt')) fecharSino();
-});
 async function irNotificacao(id, href){
-  fecharSino();
   await sb.rpc('notificacoes_marcar_lidas', { p_ids: [id] });
   await carregarNotificacoes();
   if (href) location.hash = href.replace(/^#/,'');
@@ -89,7 +72,6 @@ function canaisNotifHTML(cats){
 }
 
 async function modalPreferenciaNotif(){
-  fecharSino();
   abreModal(`<h3>Avisos</h3>
     <div class="pn-sec">Neste aparelho</div>
     <div id="pn-push" class="pn-push"><div class="carregando" style="padding:6px 0"><span class="spin"></span></div></div>
@@ -457,7 +439,7 @@ async function empurrarFila(){
 
 async function marcarTudoLido(){
   await sb.rpc('notificacoes_marcar_lidas', { p_ids: null });
-  await carregarNotificacoes(); fecharSino();
+  await carregarNotificacoes();
 }
 function fmtQuando(iso){
   const d = new Date(iso), min = Math.floor((Date.now() - d) / 60000);

@@ -63,10 +63,8 @@ const FOTO_LADO = 512;
 const fotoEd = { img:null, x:0, y:0, k:1, reg:null };
 const podeFotoDe = reg => reg != null && (can() || reg === state.perfil?.registro);
 function desenharMeuAvatar(){
-  const eu = state.membros.find(x => x.registro === state.perfil?.registro);
-  const el = $('#lt-avatar'); if (!el) return;
-  el.innerHTML = avatarFoto(eu || { nome: state.perfil?.nome || state.perfil?.email }, 28, 10.5);
-  if (eu && !state.restrito){ el.title = 'Foto de perfil'; el.classList.add('lt-foto'); el.onclick = () => modalFoto(eu.registro); }
+  const eu = state.membros.find(x => x.registro === state.perfil?.registro) || { nome: state.perfil?.nome || state.perfil?.email };
+  const el = $('#lt-avatar'); if (el) el.innerHTML = UI.retrato(eu);
 }
 function modalFoto(reg){
   if (!podeFotoDe(reg)) return;

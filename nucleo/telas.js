@@ -30,11 +30,11 @@ function navNivel2(itens, atual, rotulo){
 function cabecalho({ espaco, titulo, h1Attrs, voltar, trilha, codigo, meta, lead, acoes, secoes } = {}){
   const topo = trilha?.length
     ? `<nav class="trilha" aria-label="Trilha">${trilha.map(([l, h]) => h ? `<a href="${h}">${esc(l)}</a>` : `<span aria-current="page">${esc(l)}</span>`).join('')}</nav>`
-    : voltar ? `<a class="cab-voltar" href="${voltar[1]}" data-voltar><span class="s" aria-hidden="true">←</span>${esc(voltar[0])}</a>` : '';
+    : voltar ? `<a class="cab-voltar" href="${voltar[1]}" data-voltar>${UI.ic('voltar', 'p')}${esc(voltar[0])}</a>` : '';
   const lista = [].concat(acoes || []).filter(Boolean);
   const acs = lista.length ? `<div class="cab-acoes">${lista.join('')}</div>` : '';
   const linhaMeta = [codigo ? `<span class="cab-cod">${esc(codigo)}</span>` : '', ...[].concat(meta || [])].filter(Boolean);
-  return `<header class="cab">${topo}${espaco ? `<span class="eyebrow">${esc(espaco)}</span>` : ''}
+  return `<header class="cab">${topo}
     <div class="cab-linha"><h1${h1Attrs ? ' ' + h1Attrs : ''}>${esc(titulo || '')}</h1>${acs}</div>
     ${linhaMeta.length ? `<div class="cab-meta">${linhaMeta.join('')}</div>` : ''}
     ${lead ? `<p class="cab-lead">${lead}</p>` : ''}</header>${secoes || ''}`;

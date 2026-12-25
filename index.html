@@ -2,12 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#050807"> <!-- auditar: ok, theme-color exige valor literal -->
-<script>/* o tema escolhido vale antes de a página pintar — sem piscar */
-try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.dataset.tema = 'claro'; }catch(e){}</script>
-<title>Portal do Membro | NeuroDynamics</title>
+<script>/* o tema escolhido vale antes de a página pintar, sem piscar */
+(function(){ var t='claro', x; try{ t=localStorage.getItem('nd.tema')||t; x=localStorage.getItem('nd.texto'); }catch(e){}
+  if (t==='sistema') t=matchMedia('(prefers-color-scheme: dark)').matches?'escuro':'claro';
+  document.documentElement.dataset.tema=t; if (x) document.documentElement.dataset.texto=x; })();</script>
+<title>SOMA | NeuroDynamics</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="icone-180.png">
 <!-- o SOMA como app na tela inicial (e as notificações no iPhone, que só
@@ -17,86 +19,73 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<!-- design system (cópia gerada pelo brand: scripts/distribuir.mjs) e o CSS próprio do SOMA -->
-<link rel="stylesheet" href="ds/tokens.css?v=d8819a2d09">
-<link rel="stylesheet" href="ds/neuro.css?v=d8819a2d09">
-<link rel="stylesheet" href="ds/casca.css?v=d8819a2d09">
-<link rel="stylesheet" href="ds/select.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/base.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/menu.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/atividades.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/markdown.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/layout.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/login.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/avisos.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/comum.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/agenda.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/inicio.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/pecas.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/presenca.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/agenda-pessoal.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/organizacao.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/servicos.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/rodape.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/versoes.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/trabalho.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/gestao.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/okrs.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/selecao.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/projetos.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/arquivos.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/admin.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/gestao-ferramentas.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/studio.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/criador.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/treinamentos.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/documentos.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/formularios.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/cofre.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/janela.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/reporte.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/avisos-layouts.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/termo.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/recadastro.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/biblioteca.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/ri.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/trabalhos.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/arquivos-pastas.css?v=d8819a2d09">
-<link rel="stylesheet" href="css/fotos.css?v=d8819a2d09">
-<script defer src="ds/select.js?v=d8819a2d09"></script>
-<script src="ds/casca.js?v=d8819a2d09"></script>
+<!-- a biblioteca de interface (cópia gerada pelo brand: scripts/distribuir-biblioteca.mjs) e o CSS próprio do SOMA -->
+<link rel="preload" href="ui/fontes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="ui/fontes/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="ui/nro-ui.css?v=e58be080da">
+<link rel="stylesheet" href="css/00-antigo.css?v=e58be080da">
+<link rel="stylesheet" href="css/entrada.css?v=e58be080da">
+<link rel="stylesheet" href="css/atividades.css?v=e58be080da">
+<link rel="stylesheet" href="css/markdown.css?v=e58be080da">
+<link rel="stylesheet" href="css/comum.css?v=e58be080da">
+<link rel="stylesheet" href="css/agenda.css?v=e58be080da">
+<link rel="stylesheet" href="css/inicio.css?v=e58be080da">
+<link rel="stylesheet" href="css/pecas.css?v=e58be080da">
+<link rel="stylesheet" href="css/presenca.css?v=e58be080da">
+<link rel="stylesheet" href="css/agenda-pessoal.css?v=e58be080da">
+<link rel="stylesheet" href="css/organizacao.css?v=e58be080da">
+<link rel="stylesheet" href="css/servicos.css?v=e58be080da">
+<link rel="stylesheet" href="css/versoes.css?v=e58be080da">
+<link rel="stylesheet" href="css/trabalho.css?v=e58be080da">
+<link rel="stylesheet" href="css/gestao.css?v=e58be080da">
+<link rel="stylesheet" href="css/okrs.css?v=e58be080da">
+<link rel="stylesheet" href="css/selecao.css?v=e58be080da">
+<link rel="stylesheet" href="css/projetos.css?v=e58be080da">
+<link rel="stylesheet" href="css/arquivos.css?v=e58be080da">
+<link rel="stylesheet" href="css/admin.css?v=e58be080da">
+<link rel="stylesheet" href="css/gestao-ferramentas.css?v=e58be080da">
+<link rel="stylesheet" href="css/studio.css?v=e58be080da">
+<link rel="stylesheet" href="css/criador.css?v=e58be080da">
+<link rel="stylesheet" href="css/treinamentos.css?v=e58be080da">
+<link rel="stylesheet" href="css/documentos.css?v=e58be080da">
+<link rel="stylesheet" href="css/formularios.css?v=e58be080da">
+<link rel="stylesheet" href="css/cofre.css?v=e58be080da">
+<link rel="stylesheet" href="css/reporte.css?v=e58be080da">
+<link rel="stylesheet" href="css/avisos-layouts.css?v=e58be080da">
+<link rel="stylesheet" href="css/termo.css?v=e58be080da">
+<link rel="stylesheet" href="css/recadastro.css?v=e58be080da">
+<link rel="stylesheet" href="css/biblioteca.css?v=e58be080da">
+<link rel="stylesheet" href="css/ri.css?v=e58be080da">
+<link rel="stylesheet" href="css/trabalhos.css?v=e58be080da">
+<link rel="stylesheet" href="css/arquivos-pastas.css?v=e58be080da">
+<link rel="stylesheet" href="css/fotos.css?v=e58be080da">
 </head>
 <body>
-
-<div id="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<a class="salto" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Pular para o conteúdo</a>
 
 <!-- LOGIN -->
-<div class="login-wrap" id="v-login" hidden>
-  <!-- o mesmo fundo do site: o clipe em laço atrás de um vidro jateado fino; sem o arquivo, fica o quadro parado -->
+<div class="login-wrap noite" id="v-login" hidden>
+  <!-- o clipe do site, nítido, à esquerda; o formulário no preto, à direita. Sem o arquivo, fica o quadro parado -->
   <div class="lg-fundo" aria-hidden="true">
     <video id="lg-video" muted playsinline loop preload="none" disablepictureinpicture poster="marca/login-fundo.webp"></video>
   </div>
   <div class="lg-frase" aria-hidden="true"><p>Sistemas inteligentes<br>para a saúde humana.</p></div>
   <div class="login">
-    <div class="lg"><img id="logo-login" src="" alt="NeuroDynamics"></div>
+    <div class="lg"><img id="logo-login" src="ui/marca/soma.svg" alt="NeuroDynamics SOMA" width="195" height="26"></div>
 
     <!-- entrar -->
     <div class="lg-modo" id="lg-login">
-      <h1>Portal do Membro</h1>
-      <p class="hint">Conta NeuroDynamics.</p>
+      <h1>Entre com a sua conta da equipe</h1>
+      <p class="hint">A mesma conta abre todas as plataformas da NeuroDynamics.</p>
       <div class="aviso-box info" id="l-checkin" hidden>Entre para registrar o <b>check-in no LABBIO</b>.</div>
       <div class="fld"><label for="l-email">E-mail</label>
         <input id="l-email" type="email" autocomplete="username" placeholder="voce@neurodynamics.dev"></div>
       <div class="fld"><label for="l-senha">Senha</label>
-        <input id="l-senha" type="password" autocomplete="current-password" placeholder="••••••••"></div>
-      <button class="btn solid lg-go" style="width:100%;justify-content:center" id="l-btn" onclick="entrar()">Entrar</button>
+        <input id="l-senha" type="password" autocomplete="current-password" ></div>
+      <button class="btn solid grande cheio lg-go" id="l-btn" onclick="entrar()">Entrar</button>
       <p class="err-msg lg-err" id="l-erro"></p>
       <p class="nota">
-        <a href="#" onclick="lgModo('signup');return false">Criar conta</a>
-        <span aria-hidden="true">&nbsp;|&nbsp;</span>
+        <a href="#" onclick="lgModo('signup');return false">Primeiro acesso</a>
         <a href="#" onclick="lgModo('reset');return false">Esqueci minha senha</a></p>
     </div>
 
@@ -106,34 +95,34 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
       <p class="hint">Use o e-mail cadastrado no quadro de pessoal (NRO ou pessoal).</p>
       <div class="fld"><label for="su-email">E-mail</label>
         <input id="su-email" type="email" autocomplete="username"></div>
-      <div class="fld"><label for="su-senha">Senha (mín. 8 caracteres)</label>
+      <div class="fld"><label for="su-senha">Senha, com pelo menos 8 caracteres</label>
         <input id="su-senha" type="password" autocomplete="new-password"></div>
       <div class="fld"><label for="su-senha2">Confirmar senha</label>
         <input id="su-senha2" type="password" autocomplete="new-password"></div>
-      <button class="btn solid lg-go" style="width:100%;justify-content:center" id="su-btn" onclick="criarConta()">Criar conta</button>
+      <button class="btn solid grande cheio lg-go" id="su-btn" onclick="criarConta()">Criar conta</button>
       <p class="err-msg lg-err" id="su-erro"></p>
-      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar ao login</a></p>
+      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar</a></p>
     </div>
 
     <!-- recuperar -->
     <div class="lg-modo" id="lg-reset" hidden>
-      <h1>Recuperar</h1>
+      <h1>Recuperar o acesso</h1>
       <p class="hint">O link para a nova senha é enviado ao e-mail informado. Abra-o neste navegador.</p>
       <div class="fld"><label for="rs-email">E-mail</label>
         <input id="rs-email" type="email" autocomplete="username"></div>
-      <button class="btn solid lg-go" style="width:100%;justify-content:center" id="rs-btn" onclick="pedirReset()">Enviar link</button>
+      <button class="btn solid grande cheio lg-go" id="rs-btn" onclick="pedirReset()">Enviar link</button>
       <p class="err-msg lg-err" id="rs-erro"></p>
-      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar ao login</a></p>
+      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar</a></p>
     </div>
 
     <!-- nova senha (chega pelo link do e-mail) -->
     <div class="lg-modo" id="lg-novasenha" hidden>
       <h1>Nova senha</h1>
-      <div class="fld"><label for="ns-senha">Nova senha (mín. 8 caracteres)</label>
+      <div class="fld"><label for="ns-senha">Nova senha, com pelo menos 8 caracteres</label>
         <input id="ns-senha" type="password" autocomplete="new-password"></div>
       <div class="fld"><label for="ns-senha2">Confirmar senha</label>
         <input id="ns-senha2" type="password" autocomplete="new-password"></div>
-      <button class="btn solid lg-go" style="width:100%;justify-content:center" id="ns-btn" onclick="salvarNovaSenha()">Salvar</button>
+      <button class="btn solid grande cheio lg-go" id="ns-btn" onclick="salvarNovaSenha()">Salvar</button>
       <p class="err-msg lg-err" id="ns-erro"></p>
     </div>
 
@@ -141,160 +130,68 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
     <div class="lg-modo" id="lg-ok" hidden>
       <h1 id="lgok-t">Confira seu e-mail</h1>
       <p class="hint" id="lgok-p"></p>
-      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar ao login</a></p>
+      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar</a></p>
     </div>
   </div>
 </div>
 
-<!-- SHELL -->
-<!-- O menu lateral. O id continua "hd" — era o cabeçalho, e o check-in e
-     os testes o procuram por esse nome. A árvore de dentro (#lt-nav) é
-     montada por desenharMenu(), porque depende do papel e dos grupos. -->
-<header id="hd" hidden>
-  <div class="lt-topo">
-    <a class="lt-marca" id="lt-marca" href="#/" aria-label="Início do SOMA">
-      <img class="lt-imagotipo" src="https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png" alt="NeuroDynamics">
-      <img class="lt-simbolo" src="https://brand.neurodynamics.dev/assets/icon-square-solid-white.png" alt=""></a>
-    <!-- recolher e expandir: um botão à parte; no trilho, a logo continua levando ao Início (2.19.2) -->
-    <button class="lt-recolher" id="lt-recolher" onclick="alternarLateral()" aria-controls="hd" aria-expanded="true"
-      aria-label="Recolher o menu" title="Recolher o menu">
-      <img class="lt-simbolo" src="https://brand.neurodynamics.dev/assets/icon-square-solid-white.png" alt="">
-      <svg class="ic recolhe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-        stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.5 4v16M16 9.5 13.5 12l2.5 2.5"/></svg>
-      <svg class="ic expande" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-        stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.5 4v16M13.5 9.5 16 12l-2.5 2.5"/></svg>
-    </button>
+<!-- CASCA. O trilho é o mesmo em todas as plataformas da NeuroDynamics.
+     #lt-nav é montado por desenharMenu(), porque depende do papel e dos grupos. -->
+<div class="n-app" id="app" hidden>
+<header id="hd" class="n-trilho" hidden>
+  <div class="n-trilho-topo">
+    <button type="button" class="n-marca" id="lt-marca" onclick="abrirPlataformas(this)" aria-haspopup="menu" aria-expanded="false" aria-label="NeuroDynamics SOMA: trocar de plataforma">
+      <img class="linha" src="ui/marca/soma.svg" alt="" width="173" height="23"><img class="simbolo" src="ui/marca/simbolo.svg" alt="" width="26" height="26"></button>
+    <button type="button" class="n-bic p so-largo" id="lt-recolher" onclick="alternarLateral()" aria-controls="hd" aria-expanded="true" aria-label="Recolher o menu" data-dica="Recolher o menu" data-dica-lado="direita">
+      <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14"/></svg></button>
   </div>
-  <button class="lt-busca" id="busca-abre" onclick="abrirPaleta()" aria-label="Buscar" title="Buscar (/)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-      stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-    <span>Buscar</span><kbd>/</kbd></button>
-  <nav class="lt-nav" id="lt-nav" aria-label="Menu principal"></nav>
-  <div class="lt-pe">
-    <div class="lt-sec">
-      <div class="lt-linha">
-        <button class="lt-item sino-bt" id="sino" onclick="abrirSino(event)" aria-label="Notificações" hidden>
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-          <span class="lt-rot">Notificações</span><span class="bolha" id="sino-n" hidden>0</span></button>
-      </div>
-      <div class="lt-sub lt-dica"><div class="lt-voo"><span class="lt-voo-tit">Notificações</span></div></div>
-    </div>
-    <div class="lt-sec lt-conta">
-      <div class="lt-linha">
-        <div class="lt-item lt-eu"><span id="lt-avatar"></span>
-          <span class="lt-rot"><b id="u-nome">—</b><small id="u-papel"></small></span></div>
-        <button class="lt-seta lt-tema" id="lt-tema" onclick="alternarTema()" aria-label="Usar o tema claro" title="Tema claro">
-          <svg class="ic t-sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
-          <svg class="ic t-lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A8.5 8.5 0 0 1 9.4 4a8.5 8.5 0 1 0 10.6 10.6z"/></svg></button>
-        <button class="lt-seta" onclick="sair()" aria-label="Sair da conta" title="Sair da conta">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4H9"/><path d="M15.5 16.5 20 12l-4.5-4.5M20 12H9"/></svg></button>
-      </div>
-      <div class="lt-sub"><div class="lt-voo"><span class="lt-voo-tit" id="u-nome-voo">—</span>
-        <button class="lt-filho" id="lt-tema-voo" onclick="alternarTema()"><span class="nm">Tema claro</span></button>
-        <button class="lt-filho" onclick="sair()"><span class="nm">Sair da conta</span></button></div></div>
-    </div>
+  <button type="button" class="n-pedir" id="busca-abre" onclick="abrirPaleta()" aria-label="Buscar ou pedir">
+    <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><span>Buscar ou pedir</span><kbd>/</kbd></button>
+  <nav id="lt-nav" aria-label="Menu principal"></nav>
+  <div class="n-trilho-pe">
+    <button type="button" class="n-conta" id="lt-conta" onclick="abrirConta(this)" aria-haspopup="menu" aria-expanded="false">
+      <span id="lt-avatar"></span><span><b id="u-nome"></b><small id="u-papel"></small></span>
+      <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4-4 4 4M8 14l4 4 4-4"/></svg></button>
   </div>
 </header>
-
-<!-- Celular: a barra de topo puxa o menu como gaveta. -->
-<div id="topo-m" hidden>
-  <button class="tm-bt" id="burger" onclick="alternarGaveta()" aria-label="Abrir o menu"
-    aria-controls="hd" aria-expanded="false">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-      stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-  <a class="tm-marca" href="#/" aria-label="Início do SOMA">
-    <img class="lt-imagotipo" src="https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png" alt="NeuroDynamics"></a>
-  <button class="tm-bt" id="busca-abre-m" onclick="abrirPaleta()" aria-label="Buscar">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-      stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
-  <button class="tm-bt sino-bt" id="sino-m" onclick="abrirSino(event)" aria-label="Notificações" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-      stroke-linecap="round" stroke-linejoin="round">
-      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-    <span class="bolha" id="sino-m-n" hidden>0</span></button>
+<div class="n-gaveta-veu" id="lt-veu" onclick="fecharMenu()"></div>
+<!-- celular: a barra do alto e os cinco atalhos do pé -->
+<div class="n-topo" id="topo-m" hidden>
+  <button type="button" class="n-bic" id="burger" onclick="alternarGaveta()" aria-label="Abrir o menu" aria-controls="hd" aria-expanded="false">
+    <svg class="n-ic g" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
+  <a class="n-marca" href="#/" aria-label="Início do SOMA"><img class="linha" src="ui/marca/soma.svg" alt="" width="173" height="23"></a>
+  <button type="button" class="n-bic" id="busca-abre-m" onclick="abrirPaleta()" aria-label="Buscar ou pedir">
+    <svg class="n-ic g" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
 </div>
-<div id="lt-veu" onclick="fecharMenu()"></div>
-
-<!-- BUSCA GLOBAL — atalho "/" ou Ctrl/⌘ K -->
-<div id="paleta" hidden>
-  <div class="pl-cx" role="dialog" aria-label="Buscar">
-    <div class="pl-topo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-        stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-      <input id="pl-q" autocomplete="off" spellcheck="false"
-        placeholder="Buscar telas, pessoas, atividades, compromissos…"
-        oninput="buscarNaPaleta()" onkeydown="teclaPaleta(event)">
-      <button class="pl-fecha" onclick="fecharPaleta()" aria-label="Fechar">esc</button>
-    </div>
-    <div id="pl-res" class="pl-res"></div>
-    <div class="pl-pe"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
-      <span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> fechar</span></div>
-  </div>
+<div class="n-principal">
+  <main id="main" tabindex="-1" hidden></main>
+  <footer id="ft" class="n-rodape" hidden>
+    <a id="ft-ver" href="#/versoes"></a>
+    <a class="so-equipe" href="#/versoes/comentarios">Relatar um problema</a>
+    <a class="so-equipe" href="tour">Tour</a>
+    <a class="so-equipe" href="#/servicos/ouvidoria">Ouvidoria anônima</a>
+  </footer>
+</div>
+<nav class="n-pe-m so-equipe" id="pe-m" aria-label="Atalhos" hidden>
+  <a href="#/" data-casa="^$"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/></svg>Início</a>
+  <a href="#/caixa" data-casa="^caixa"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5h5l1.5 2.5h3l1.5-2.5h5M6.5 5h11L20 13.5V19H4v-5.5z"/></svg>Caixa<span class="n-n" data-n-caixa hidden></span></a>
+  <a href="#/pedidos" data-casa="^(pedidos|servicos)"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pedir</a>
+  <a href="#/agenda" data-casa="^agenda"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8"/></svg>Agenda</a>
+  <a href="#/pessoas" data-casa="^(pessoas|equipe)"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M3 19.5c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2M16 5.4a3.3 3.3 0 0 1 0 6.3M17.4 14.6c2 .6 3.2 2.2 3.6 4.9"/></svg>Pessoas</a>
+</nav>
 </div>
 
-<!-- NOTIFICAÇÕES -->
-<div id="sino-painel" hidden>
-  <div class="sn-topo"><b>Notificações</b>
-    <span class="sn-acts"><button onclick="marcarTudoLido()" id="sn-lidas">marcar todas como lidas</button>
-      <button onclick="limparLidas()" id="sn-limpar">limpar as lidas</button></span></div>
-  <div id="sn-lista"></div>
-  <div class="sn-pe"><span class="sn-regra">As lidas saem sozinhas em 30 dias.</span>
-    <button onclick="modalPreferenciaNotif()">Preferências de avisos</button></div>
-</div>
+<!-- A busca que também pede: atalho "/" ou Ctrl/Cmd K -->
+<dialog id="paleta" class="n-paleta" aria-label="Buscar ou pedir">
+  <div class="n-paleta-topo"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+    <input id="pl-q" role="combobox" aria-expanded="true" aria-controls="pl-res" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="O que você precisa?" aria-label="Buscar ou pedir" oninput="buscarNaPaleta()" onkeydown="teclaPaleta(event)">
+    <button type="button" class="n-bic" onclick="fecharPaleta()" aria-label="Fechar a busca"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="pl-res" class="n-paleta-res" role="listbox" aria-label="Resultados"></div>
+  <div class="n-paleta-pe" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> escolher</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> fechar</span></div>
+</dialog>
 
-<main id="main" hidden></main>
-
-<footer id="ft" class="nd-rod app" data-nd-rod hidden>
-  <div class="nd-rod-in">
-    <div class="ft-vivo" id="ft-vivo" hidden></div>
-    <div class="nd-rod-topo">
-      <div class="nd-rod-marca">
-        <p class="nd-rod-soma">SOMA</p>
-        <p>O sistema da equipe: agenda, trabalho, arquivos e pessoas.</p>
-        <a class="nd-versao" id="ft-ver" href="#/versoes" title="Notas de versão"></a>
-      </div>
-      <nav class="nd-rod-col so-equipe" aria-label="Ajuda">
-        <h2 class="nd-rod-rot">Ajuda</h2>
-        <ul>
-          <li><a href="tour">Tour do SOMA</a></li>
-          <li><button type="button" onclick="modalAtalhos()">Atalhos do teclado</button></li>
-          <li><a href="#/versoes">Notas de versão</a></li>
-          <li><a href="#/versoes/comentarios">Bugs e sugestões</a></li>
-          <li><a href="#/servicos">Pedidos ao Depto. de Pessoal</a></li>
-          <li><a href="#/servicos/ouvidoria">Ouvidoria anônima</a></li>
-          <li id="ft-cta" hidden><a id="ft-cta-a" href="#" target="_blank" rel="noopener">GitHub ↗</a></li>
-        </ul>
-      </nav>
-      <nav class="nd-rod-col" aria-label="Sua conta">
-        <h2 class="nd-rod-rot">Sua conta</h2>
-        <ul>
-          <li id="ft-foto" hidden><button type="button" onclick="modalFoto(state.perfil?.registro)">Foto de perfil</button></li>
-          <li class="so-equipe"><button type="button" onclick="modalPreferenciaNotif()">Preferências de avisos</button></li>
-          <li class="so-equipe"><a href="#/agenda/config/google">Google Agenda</a></li>
-          <li><button type="button" id="ft-tema" onclick="alternarTema()">Tema claro</button></li>
-          <li><button type="button" onclick="sair()">Sair da conta</button></li>
-        </ul>
-      </nav>
-      <nav class="nd-rod-col" aria-label="NeuroDynamics na web">
-        <h2 class="nd-rod-rot">NeuroDynamics na web</h2>
-        <div id="ft-eco"></div>
-      </nav>
-    </div>
-    <div class="nd-rod-base">
-      <span>© <span id="ft-ano">2026</span> NeuroDynamics</span>
-      <span>LABBIO, Escola de Engenharia, UFMG</span>
-      <div class="dir"><button class="nd-topo-bt" type="button" data-nd-topo>Topo <span aria-hidden="true">↑</span></button></div>
-    </div>
-  </div>
-</footer>
-
-<div id="veil" onclick="fecharPeloVeu()"></div>
-<div id="modal" role="dialog" aria-modal="true"></div>
-<div id="toast"></div>
+<dialog id="modal" class="n-janela"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
@@ -314,28 +211,28 @@ try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.d
   document.addEventListener('visibilitychange', vez); vez();
 })();
 </script>
-<script src="nucleo/config.js?v=d8819a2d09"></script>
-<script src="nucleo/apoio.js?v=d8819a2d09"></script>
-<script src="nucleo/icones.js?v=d8819a2d09"></script>
-<script src="nucleo/telas.js?v=d8819a2d09"></script>
-<script src="nucleo/texto.js?v=d8819a2d09"></script>
-<script src="nucleo/dominio.js?v=d8819a2d09"></script>
-<script src="nucleo/modulos.js?v=d8819a2d09"></script>
-<script src="nucleo/conta.js?v=d8819a2d09"></script>
-<script src="nucleo/rotas.js?v=d8819a2d09"></script>
-<script src="nucleo/menu.js?v=d8819a2d09"></script>
-<script src="nucleo/acervo.js?v=d8819a2d09"></script>
-<script src="nucleo/menu-desenho.js?v=d8819a2d09"></script>
-<script src="nucleo/tema.js?v=d8819a2d09"></script>
-<script src="nucleo/paleta.js?v=d8819a2d09"></script>
-<script src="nucleo/avisos.js?v=d8819a2d09"></script>
-<script src="nucleo/janela.js?v=d8819a2d09"></script>
-<script src="nucleo/inicio.js?v=d8819a2d09"></script>
-<script src="nucleo/agenda-comum.js?v=d8819a2d09"></script>
-<script src="nucleo/checkin.js?v=d8819a2d09"></script>
-<script src="nucleo/organizacao.js?v=d8819a2d09"></script>
-<script src="nucleo/servicos.js?v=d8819a2d09"></script>
-<script src="nucleo/pedidos.js?v=d8819a2d09"></script>
-<script src="nucleo/iniciar.js?v=d8819a2d09"></script>
+<script src="ui/nro-ui.js?v=e58be080da"></script>
+<script src="nucleo/config.js?v=e58be080da"></script>
+<script src="nucleo/apoio.js?v=e58be080da"></script>
+<script src="nucleo/icones.js?v=e58be080da"></script>
+<script src="nucleo/telas.js?v=e58be080da"></script>
+<script src="nucleo/texto.js?v=e58be080da"></script>
+<script src="nucleo/dominio.js?v=e58be080da"></script>
+<script src="nucleo/modulos.js?v=e58be080da"></script>
+<script src="nucleo/conta.js?v=e58be080da"></script>
+<script src="nucleo/rotas.js?v=e58be080da"></script>
+<script src="nucleo/menu.js?v=e58be080da"></script>
+<script src="nucleo/acervo.js?v=e58be080da"></script>
+<script src="nucleo/menu-desenho.js?v=e58be080da"></script>
+<script src="nucleo/tema.js?v=e58be080da"></script>
+<script src="nucleo/paleta.js?v=e58be080da"></script>
+<script src="nucleo/avisos.js?v=e58be080da"></script>
+<script src="nucleo/janela.js?v=e58be080da"></script>
+<script src="nucleo/inicio.js?v=e58be080da"></script>
+<script src="nucleo/agenda-comum.js?v=e58be080da"></script>
+<script src="nucleo/checkin.js?v=e58be080da"></script>
+<script src="nucleo/organizacao.js?v=e58be080da"></script>
+<script src="nucleo/servicos.js?v=e58be080da"></script>
+<script src="nucleo/iniciar.js?v=e58be080da"></script>
 </body>
 </html>

@@ -28,8 +28,8 @@ import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 const stubAdmin = readFileSync(new URL('./stub-supabase.js', import.meta.url), 'utf8');
 const stubDe = papel => stubAdmin.replace("papel:'admin'", `papel:'${papel}'`);
-/* a versão no ar é a da casca: o teste não quebra a cada versão nova */
-const NO_AR = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/const VERSAO = '([^']+)'/)[1];
+/* a versão no ar é a da casca (nucleo/config.js, desde a 3.0.0): o teste não quebra a cada versão nova */
+const NO_AR = readFileSync(new URL('../nucleo/config.js', import.meta.url), 'utf8').match(/const VERSAO = '([^']+)'/)[1];
 const NO_AR_RE = NO_AR.replace(/\./g, '\\.');
 const nav = await chromium.launch({ executablePath:'/opt/pw-browsers/chromium' });
 

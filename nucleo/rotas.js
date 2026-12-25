@@ -10,6 +10,12 @@
 const ROTAS = {
   marca: {desenha:'pageMarca',modulo:'marca'},
   home:        { desenha:'pageHome' },
+  /* 3.0.0: os espaços novos. Cada um mora no seu módulo. */
+  caixa:       { desenha:'pageCaixa', modulo:'caixa' },
+  pedidos:     { desenha:'pagePedidos', modulo:'pedidos' },
+  pessoas:     { desenha:'pagePessoas', modulo:'pessoas' },
+  acessos:     { desenha:'pageAcessos', modulo:'acessos' },
+  conta:       { desenha:'pageConta', modulo:'conta' },
   agenda:      { desenha:'pageAgenda', modulo:'agenda' },
   /* Biblioteca (2.19.2): o catálogo colaborativo de ferramentas da equipe (o módulo e o banco se chamam recursos) */
   biblioteca:  { desenha:'pageRecursos', modulo:'recursos' },
@@ -44,42 +50,42 @@ const ROTAS = {
   dev:         { desenha:'pageDevTemplates', modulo:'templates', permite: () => can() }
 };
 
-/* Endereço antigo nunca quebra. Cada alias devolve [rota, sub] — o sub
-   importa: #/quadro/4 precisa virar #/equipe/4, não só #/equipe. */
-const ALIAS = {
-  brand:['marca',null],assinatura:['marca','assinatura'],
-  feed:        ()    => ['equipe', 'feed'],
-  recursos:    (sub) => ['biblioteca', sub],   /* o primeiro nome da Biblioteca (2.19.2) */
-  calendario:  (sub) => ['agenda', sub],
-  organizacao: ()    => ['equipe', null],
-  quadro:      (sub) => ['equipe', sub || 'quadro'],
-  auditoria:   ()    => ['admin', 'auditoria'],
-  /* Meus pedidos virou subitem de Serviços (v24): o acompanhamento do
-     que se pediu mora ao lado de onde se pede */
-  pedidos:     ()    => ['servicos', 'pedidos'],
-  /* Informações saiu na revisão 28: Arquivos já tem os documentos */
-  informacoes: ()    => ['arquivos', null]
-};
-/* A agenda da revisão 28 trocou as cinco abas por uma tela só: os
-   endereços das abas antigas levam ao lugar novo de cada coisa. */
-const ALIAS_AGENDA = { agendar:['agenda','novo'], presenca:['equipe','presenca'], minha:['agenda','config','google'] };
+/* ============================================================
+   ENDEREÇOS
+   Endereço antigo nunca quebra. Duas tabelas, as duas sobre o caminho
+   sem o "#/":
 
+   LEVA    o endereço mudou de nome: corrige a barra e segue.
+   ABRE    o endereço novo que ainda é desenhado pela tela de antes: a
+           barra fica com o novo, e a tela recebe a rota que conhece.
+           Encolhe a cada tela migrada.
+   ============================================================ */
+const LEVA = [
+  [/^home$/, ''], [/^calendario(\/|$)/, 'agenda$1'], [/^organizacao$/, 'pessoas/organograma'],
+  [/^quadro$/, 'equipe/quadro'], [/^quadro\/(.+)$/, 'equipe/$1'], [/^auditoria$/, 'admin/auditoria'],
+  [/^informacoes$/, 'arquivos'], [/^brand$/, 'marca'], [/^assinatura$/, 'marca/assinatura'], [/^recursos(\/|$)/, 'biblioteca$1'],
+  [/^feed$/, 'pessoas/publicacoes'], [/^servicos\/feed$/, 'pessoas/publicacoes'],
+  [/^agenda\/agendar$/, 'agenda/novo'], [/^agenda\/minha$/, 'agenda/config/google'], [/^(agenda|equipe)\/presenca$/, 'pessoas/presenca'],
+  [/^studio\/(curadoria|banco\/(descartadas|rejeitadas))$/, 'studio/banco'],
+  [/^equipe$/, 'pessoas/organograma'], [/^okrs(\/|$)/, 'projetos/objetivos$1'],
+  [/^servicos$/, 'pedidos'], [/^servicos\/pedidos$/, 'pedidos/meus'],
+  [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1']
+];
+const ABRE = [
+  [/^pessoas\/organograma$/, 'equipe'], [/^pessoas\/presenca$/, 'equipe/presenca'], [/^pessoas\/publicacoes$/, 'servicos/feed'],
+  [/^acessos\/cofre(\/|$)/, 'servicos/cofre$1'], [/^projetos\/objetivos(\/|$)/, 'okrs$1']
+];
+const trocar = (tabela, c) => { for (const [de, para] of tabela) if (de.test(c)) return c.replace(de, para).replace(/\/$/, ''); return null; };
 function route(){
   /* o que vem depois de "?" é parâmetro da tela (#/servicos/dados?de=termo) */
-  const h = (location.hash || '#/').replace(/^#\//,'').split('?')[0];
-  let [r, sub, sub2] = h.split('/');
-  if (ALIAS[r]) [r, sub] = ALIAS[r](sub || null);
-  if (r === 'agenda' && ALIAS_AGENDA[sub]){
-    [r, sub, sub2] = ALIAS_AGENDA[sub];
-    history.replaceState(null, '', location.pathname + location.search + '#/' + [r, sub, sub2].filter(Boolean).join('/'));
-  }
-  /* a curadoria de fotos virou o banco de imagens (2.26.0) */
-  /* e a tela das rejeitadas saiu do banco: o endereço dela leva à avaliação */
-  if (r === 'studio' && (sub === 'curadoria' || (sub === 'banco' && ['descartadas', 'rejeitadas'].includes(sub2)))){
-    [sub, sub2] = ['banco', null];
-    history.replaceState(null, '', location.pathname + location.search + '#/' + [r, sub, sub2].filter(Boolean).join('/'));
-  }
-  return { r: ROTAS[r] ? r : 'home', sub: sub || null, sub2: sub2 || null };
+  const [bruto, q] = (location.hash || '#/').replace(/^#\/?/, '').split('?');
+  let c = bruto.replace(/\/$/, '');
+  /* no modo restrito os endereços ficam como estão: só dois deles abrem */
+  const novo = state.restrito ? null : trocar(LEVA, c);
+  if (novo != null){ c = novo; history.replaceState(null, '', location.pathname + location.search + '#/' + c + (q ? '?' + q : '')); }
+  const partes = (trocar(ABRE, c) ?? c).split('/').map(x => { try { return decodeURIComponent(x); } catch(_){ return x; } });
+  const [r, sub, sub2, ...mais] = partes;
+  return { r: Object.hasOwn(ROTAS, r) ? r : 'home', sub: sub || null, sub2: sub2 || null, mais };
 }
 window.addEventListener('hashchange', e => {
   /* a tela de onde se veio: quem relata um bug chega das notas de versão,
@@ -109,7 +115,7 @@ async function render(rt){
     history.replaceState(null, '', location.pathname + '#/');
     rt = { r:'home', sub:null }; def = ROTAS.home;
   }
-  marcarMenu(rt);
+  marcarMenu();
   fecharMenu();
   if (def.modulo && typeof window[def.desenha] !== 'function'){
     $('#main').innerHTML = `<div class="carregando"><span class="spin"></span> Carregando…</div>`;
@@ -124,11 +130,11 @@ async function render(rt){
     $('#main').innerHTML = cabecalho({ titulo:'Tela indisponível', lead:`Erro do portal: a rota não tem tela. Informe o Depto. de Pessoal.` });
     return;
   }
-  await desenhar(rt.sub, rt.sub2);
+  await desenhar(rt.sub, rt.sub2, ...(rt.mais || []));
   /* a tela pode ter firmado o endereço (Atividades troca #/atividades
      pelo quadro que abriu), e o menu acompanha o que ficou na barra */
   const firme = route();
-  marcarMenu(firme);
+  marcarMenu();
   registrarRecente(firme);
   atualizarRodape(firme);
 }

@@ -218,7 +218,7 @@ function registrarRecente(rt){
   const agendaCal = rt.r === 'agenda' && (!rt.sub || /^(dia|semana|mes)$/.test(rt.sub));
   const h = agendaCal ? '#/agenda' : (location.hash || '').split('?')[0];
   if (!/^#\/[\w\-\/.%]*$/.test(h)) return;
-  const no = arvoreDoMenu().find(n => n.r === rt.r);
+  const no = espacosDoMenu().flatMap(b => b.itens).find(n => new RegExp(n.casa).test(caminhoAtual()));
   const h1 = ($('#main h1')?.textContent || '').replace(/\s+/g, ' ').trim();
   const titulo = (agendaCal ? 'Calendário' : h1 || no?.rot || rt.r).slice(0, 80);
   const espaco = no?.rot || (rt.r === 'admin' ? 'Administração' : '');

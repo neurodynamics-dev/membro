@@ -152,7 +152,7 @@ document.addEventListener('keydown', e=>{
     const botao = modo?.querySelector('.lg-go');
     if (botao && !botao.disabled) botao.click();
   }
-  if (e.key==='Escape'){ fechaModal(); fecharMenu(); fecharSino(); fecharPaleta(); }
+  if (e.key==='Escape') fecharMenu();   /* janela, busca e menus fecham sozinhos: são <dialog> e popover */
   /* busca: "/" ou Ctrl/⌘ K, desde que não se esteja digitando em outro campo */
   if (!state.perfil || state.restrito) return;
   const digitando = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
@@ -234,27 +234,10 @@ async function abrirPortal(){
 function montarCasca(papel){
   const nome = state.perfil.nome || state.perfil.email;
   $('#u-nome').textContent = nome;
-  $('#u-nome-voo').textContent = nome;
   $('#u-papel').textContent = papel;
   desenharMeuAvatar();
-  const lf = $('#logo-ft');
-  if (lf){   /* o handler de erro troca a <img> por um <span>: na segunda
-                passada ela não existe mais, e ler .onerror de null derrubava
-                o resto desta função — inclusive mostrar o cabeçalho */
-    lf.onerror = () => { const sp=document.createElement('span'); sp.className='logotype';
-      sp.textContent='NeuroDynamics'; lf.replaceWith(sp); };
-    lf.src = temaAtual()==='claro' ? LOGO_URL : LOGO_BRANCO_URL;
-  }
-  $('#ft-ano').textContent = new Date().getFullYear();
   $('#ft-ver').textContent = 'SOMA ' + VERSAO;
   if (state.restrito) $('#ft-ver').removeAttribute('href');   /* as notas de versão são de quem está na equipe */
-  /* o rodapé da casca (ds/casca.js): o sinal e os quatro endereços */
-  if (window.NDCasca){
-    const eco = $('#ft-eco'); if (eco) eco.outerHTML = NDCasca.ecossistema('soma', 'pt');
-    NDCasca.ligar();
-  }
-  $('#ft-foto').hidden = !state.perfil.registro || !!state.restrito;
-  if (GITHUB_CTA_URL){ $('#ft-cta').hidden = false; $('#ft-cta-a').href = GITHUB_CTA_URL; }
 }
 /* O modo restrito (2.22.0): a conta de quem saiu da equipe, Desligado
    ou Egresso. O banco continua sem deixar ler tabela nenhuma; o que esta

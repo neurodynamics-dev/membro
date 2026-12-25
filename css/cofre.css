@@ -1,3 +1,4 @@
+@layer antigo{
 /* ============ COFRE (v27) ============
    As contas da equipe (mod-cofre). O segredo aparece num campo de cada
    vez, com o botão de copiar ao lado — o gesto que mais se repete é
@@ -13,83 +14,83 @@
 .cof-card.off{opacity:.62;border-style:dashed}
 .cof-card.destaque{border-color:var(--syn-borda);box-shadow:0 0 0 3px rgba(var(--syn-rgb),.15)}
 .cof-hd{display:flex;align-items:flex-start;gap:12px}
-.cof-ic{width:38px;height:38px;border-radius:11px;border:1px solid var(--line2);display:grid;place-items:center;color:var(--teal);flex:none}
+.cof-ic{width:38px;height:38px;border-radius:var(--raio);border:1px solid var(--line2);display:grid;place-items:center;color:var(--teal);flex:none}
 .cof-ic .ic{width:18px;height:18px}
 .cof-hd .tx{flex:1;min-width:0}
-.cof-hd h3{font-size:15.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.cof-hd h3{font-size:var(--t-base);font-weight:500;line-height:1.3;overflow-wrap:anywhere}
 .cof-hd h3 .rot{font-weight:400;color:var(--muted)}
-.cof-hd .mt{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.cof-hd .mt{display:block;font-size:var(--t-nota);color:var(--dim);margin-top:2px}
 .cof-hd .mt a{color:var(--syn-tx)}
 .cof-hd .mt a .ic{width:12px;height:12px;vertical-align:-1px}
 .cof-hd .pill{flex:none}
 .cof-campos{display:flex;flex-direction:column;gap:6px}
-.cof-campo{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:5px 6px 5px 12px;
+.cof-campo{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:var(--raio);padding:5px 6px 5px 12px;
   background:rgba(var(--tom),.02);min-height:44px}
-.cof-campo .lb{font-family:var(--fd);font-weight:600;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);width:118px;flex:none}
+.cof-campo .lb{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim);width:118px;flex:none}
 .cof-campo .vl{flex:1;min-width:0;display:flex;align-items:center;gap:6px;justify-content:flex-end}
-.cof-campo .v{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cof-campo .v{flex:1;min-width:0;font-size:var(--t-menor);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:560px){.cof-campo{flex-wrap:wrap;padding-top:8px}.cof-campo .lb{width:100%}}
-.cof-sen{letter-spacing:.1em;color:var(--muted)}
+.cof-sen{color:var(--muted)}
 .cof-sen.aberta{letter-spacing:0;color:var(--ink);user-select:all;white-space:normal;overflow-wrap:anywhere}
-.cof-cod{font-size:20px;font-weight:600;letter-spacing:.08em;color:var(--syn-tx);text-align:right}
+.cof-cod{font-size:var(--t-3);font-weight:500;color:var(--syn-tx);text-align:right}
 .cof-cod.venceu{color:var(--dim);text-decoration:line-through}
 .cof-anel{--p:1;width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;
   background:conic-gradient(var(--syn-borda) calc(var(--p) * 360deg), rgba(var(--tom),.1) 0)}
 .cof-anel b{width:23px;height:23px;border-radius:50%;background:var(--panel);display:grid;place-items:center;
-  font-family:var(--fm);font-size:9.5px;font-weight:500;color:var(--muted)}
-.cof-instr{font-size:12.5px;color:var(--muted);line-height:1.55;white-space:pre-line;border-left:2px solid var(--line2);padding-left:10px}
+  font-family:var(--fm);font-size:var(--t-nota);font-weight:500;color:var(--muted)}
+.cof-instr{font-size:var(--t-menor);color:var(--muted);line-height:1.55;white-space:pre-line;border-left:2px solid var(--line2);padding-left:10px}
 .cof-pe{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:auto}
 .cof-pe .acs,.cof-ja .acs{display:flex;gap:6px;flex-wrap:wrap}
 .cof-rodape{margin-top:22px}
-.cof-notas{font-family:var(--fm);font-size:12.5px;white-space:pre-wrap;word-break:break-word;background:rgba(var(--tom),.04);
-  border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-height:300px;overflow:auto;user-select:all}
-.cof-log{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13px;max-height:52vh;overflow:auto}
-.cof-log .qd{font-family:var(--fm);font-size:11px;color:var(--dim)}
-.cof-passos{padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:14px}
+.cof-notas{font-family:var(--fm);font-size:var(--t-menor);white-space:pre-wrap;word-break:break-word;background:rgba(var(--tom),.04);
+  border:1px solid var(--line);border-radius:var(--raio);padding:12px 14px;max-height:300px;overflow:auto;user-select:all}
+.cof-log{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:var(--t-menor);max-height:52vh;overflow:auto}
+.cof-log .qd{font-family:var(--fm);font-size:var(--t-nota);color:var(--dim)}
+.cof-passos{padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:var(--t-menor);color:var(--muted);line-height:1.55;margin-bottom:14px}
 .cof-passos li::marker{font-family:var(--fm);color:var(--syn-tx)}
 .linkish{color:var(--syn-tx);text-decoration:underline;font-size:inherit;padding:0}
 /* o gerador de senhas */
 .cof-ger{display:flex;flex-direction:column;gap:8px}
 .cof-ger-cp{display:flex;gap:6px}
-.cof-ger-cp input{flex:1;min-width:0;font-size:14px;letter-spacing:.02em}
-.cof-ger-op{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
-.cof-ger-op .check{font-size:12.5px}
+.cof-ger-cp input{flex:1;min-width:0;font-size:var(--t-base);letter-spacing:.02em}
+.cof-ger-op{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:var(--t-menor);color:var(--muted)}
+.cof-ger-op .check{font-size:var(--t-menor)}
 .cof-tam{display:inline-flex;align-items:center;gap:8px}
 .cof-tam input{width:120px;padding:0;border:0;background:none;accent-color:var(--syn-borda)}
-.cof-forca{font-size:12px;color:var(--dim)}
+.cof-forca{font-size:var(--t-nota);color:var(--dim)}
 .cof-forca .ok,.cof-totp-ok .ok{color:var(--ok)}
 .cof-forca .warn{color:var(--warn-tx)}
 .cof-forca .bad,.cof-totp-ok .bad{color:var(--bad-tx)}
 /* cadastrar e mudar */
 .form-card.cof-form{max-width:900px}
 .cof-ja{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--line2);
-  border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted)}
+  border-radius:var(--raio);padding:10px 12px;font-size:var(--t-menor);color:var(--muted)}
 .cof-ja .ic{width:15px;height:15px;vertical-align:-2px;color:var(--ok)}
 .cof-ja.warn{border-color:rgba(var(--warn-rgb),.4);background:rgba(var(--warn-rgb),.06);color:var(--warn-tx)}
 .cof-totp-l{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .cof-totp-l input{flex:1;min-width:240px}
 .cof-qr{cursor:pointer}
-.cof-totp-ok{font-size:12.5px;color:var(--muted);margin-top:6px;min-height:18px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.cof-totp-ok{font-size:var(--t-menor);color:var(--muted);margin-top:6px;min-height:18px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .cof-totp-ok .ic{width:14px;height:14px;vertical-align:-2px}
-.cof-agora{margin-left:auto;border:1px solid var(--line2);border-radius:9px;padding:3px 10px}
-.cof-agora b{color:var(--syn-tx);font-size:14px;letter-spacing:.06em}
+.cof-agora{margin-left:auto;border:1px solid var(--line2);border-radius:var(--raio);padding:3px 10px}
+.cof-agora b{color:var(--syn-tx);font-size:var(--t-base);}
 .cof-quem{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:700px){.cof-quem{grid-template-columns:1fr}}
 .cof-campo.solto{margin:4px 0 8px}
 /* a gestão */
 .cof-tab tr.off td{opacity:.55}
 .cof-sem{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-bottom:10px}
-.cof-sem .lb{font-family:var(--fd);font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);min-width:150px}
+.cof-sem .lb{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim);min-width:150px}
 .cof-sem .chip{display:inline-flex;align-items:center;gap:6px}
 .cof-sem .chip .ic{width:13px;height:13px}
 /* dentro de um .fld, todo <label> vira rótulo de campo (caixa-alta, 10,5px);
    as opções e os botões destes formulários voltam a ser o que são */
 .cof-ger-op label.check,.cof-ger-op label.cof-tam{display:inline-flex;align-items:center;gap:6px;border:0;padding:0;margin:0;
-  font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)}
+  font-size:var(--t-menor);font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)}
 .cof-form .multi label.check,.evx-cfg .multi label.check,.cof-cfg .multi label.check{display:flex;align-items:center;gap:9px;
-  border:0;border-radius:0;padding:3px 2px;font-size:13px}
-.cof-form .fld>label.check{display:flex;align-items:flex-start;gap:9px;margin:0;font-size:13px;font-weight:400;letter-spacing:0;
+  border:0;border-radius:0;padding:3px 2px;font-size:var(--t-menor)}
+.cof-form .fld>label.check{display:flex;align-items:flex-start;gap:9px;margin:0;font-size:var(--t-menor);font-weight:400;letter-spacing:0;
   text-transform:none;color:var(--muted)}
-.cof-form .fld label.btn{display:inline-flex;align-items:center;margin:0;font-size:12px;font-weight:600;letter-spacing:0;
+.cof-form .fld label.btn{display:inline-flex;align-items:center;margin:0;font-size:var(--t-nota);font-weight:500;letter-spacing:0;
   text-transform:none;color:var(--ink)}
-
+}

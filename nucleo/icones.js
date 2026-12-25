@@ -93,3 +93,8 @@ const ic = (n, cls) => `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" fil
 const ibtn = (icone, titulo, onclick, extra) =>
   `<button class="icon-btn ${extra||''}" title="${titulo}" aria-label="${titulo}" onclick="${onclick}">${ic(icone)}</button>`;
 
+
+/* os nomes novos da biblioteca que ainda não chegaram caem no desenho de antes */
+window.NRO_ICONES = { ...Object.fromEntries(Object.entries({ caixa:'pedidos', atividades:'quadro', pedido:'servicos', pessoas:'users', acessos:'key', recursos:'pasta', projetos:'projeto',
+  gestao:'engrenagem', voltar:'back', fechar:'x', visto:'check', buscar:'lupa', ir:'chevron', pessoa:'users', aviso:'megafone', treinamento:'capelo', criar:'plus' })
+  .map(([novo, velho]) => [novo, ICONS[velho]])), ...ICONS, ...window.NRO_ICONES };

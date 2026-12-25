@@ -1,22 +1,23 @@
+@layer antigo{
 /* ============ CABEÇALHO DE CARD ============ */
 .card .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
   margin-bottom:14px;flex-wrap:wrap}
-.card .head a{font-family:var(--fd);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+.card .head a{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);
   color:var(--dim);white-space:nowrap}
 .card .head a:hover{color:var(--syn-tx)}
-.card .head h3 .n{font-family:var(--fm);font-size:11px;font-weight:500;color:var(--muted);border:1px solid var(--line2);
-  border-radius:6px;padding:1px 8px;margin-left:4px;vertical-align:2px}
+.card .head h3 .n{font-family:var(--fm);font-size:var(--t-nota);font-weight:500;color:var(--muted);border:1px solid var(--line2);
+  border-radius:var(--raio);padding:1px 8px;margin-left:4px;vertical-align:2px}
 .pres-hero{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
-.pres-hero .n{font-family:var(--fd);font-size:44px;font-weight:700;color:var(--syn-tx);line-height:1}
-.pres-hero .l{font-size:12px;color:var(--muted);line-height:1.45}
+.pres-hero .n{font-family:var(--fd);font-size:var(--t-1);font-weight:500;color:var(--syn-tx);line-height:1}
+.pres-hero .l{font-size:var(--t-nota);color:var(--muted);line-height:1.45}
 .pline{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .pline:first-of-type{border-top:none}
 .pline .pinfo{flex:1;min-width:0}
-.pline .pn{font-size:13.5px;font-weight:500}
-.pline .ps{font-size:11px;color:var(--muted)}
-.pline .ps .fma{color:var(--info);font-weight:600}
-.pline .ps .ndp{color:var(--bad);font-weight:600}
-.pline .h{font-family:var(--fm);font-size:11.5px;color:var(--dim);white-space:nowrap}
+.pline .pn{font-size:var(--t-menor);font-weight:500}
+.pline .ps{font-size:var(--t-nota);color:var(--muted)}
+.pline .ps .fma{color:var(--info);font-weight:500}
+.pline .ps .ndp{color:var(--bad);font-weight:500}
+.pline .h{font-family:var(--fm);font-size:var(--t-nota);color:var(--dim);white-space:nowrap}
 .stat-mono{font-family:var(--fm);color:var(--syn-tx);font-weight:500}
 
 /* ============ A FOTO DE PERFIL (2.17.0) ============
@@ -32,9 +33,9 @@
 .ficha-foto .foto-bt .ic{width:14px;height:14px}
 .fto-ed{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;margin-top:14px}
 @media (max-width:560px){.fto-ed{grid-template-columns:1fr;justify-items:center}}
-.fto-palco{width:220px;height:220px;display:flex;align-items:center;justify-content:center;border-radius:16px;
+.fto-palco{width:220px;height:220px;display:flex;align-items:center;justify-content:center;border-radius:var(--raio);
   background:rgba(var(--tom),.03);border:1px solid var(--line)}
-.fto-palco canvas{width:220px;height:220px;border-radius:15px;touch-action:none;cursor:grab}
+.fto-palco canvas{width:220px;height:220px;border-radius:var(--raio);touch-action:none;cursor:grab}
 .fto-palco canvas:active{cursor:grabbing}
 .fto-lado{display:flex;flex-direction:column;gap:10px;align-items:flex-start;min-width:0}
 .fto-lado .fld{width:100%;margin:0}
@@ -46,4 +47,4 @@
 .calm-cab span.fds{color:rgba(var(--ink-rgb),.35)}
 .calm-cel.fds{background:rgba(var(--tom),.012)}
 .calm-cel.sobre{background:rgba(var(--syn-rgb),.08);box-shadow:inset 0 0 0 1px var(--syn-borda)}
-
+}

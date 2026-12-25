@@ -1,3 +1,4 @@
+@layer antigo{
 /* ============ PRESENÇA ============ */
 .pres-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 @media (max-width:900px){.pres-grid{grid-template-columns:1fr}}
@@ -7,16 +8,16 @@
 .pres-folhas{display:flex;flex-direction:column}
 .pres-folha{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .pres-folha:first-child{border-top:none}
-.pres-folha .cod{font-family:var(--fm);font-size:11.5px;color:var(--syn-tx);letter-spacing:.06em;flex:none}
+.pres-folha .cod{font-family:var(--fm);font-size:var(--t-nota);color:var(--syn-tx);flex:none}
 .pres-folha .tx{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.pres-folha .tx b{font-size:13.5px;font-weight:600}
-.pres-folha .tx span{font-size:11.5px;color:var(--muted)}
+.pres-folha .tx b{font-size:var(--t-menor);font-weight:500}
+.pres-folha .tx span{font-size:var(--t-nota);color:var(--muted)}
 .pres-folha.off .cod,.pres-folha.off .tx b{color:var(--dim);text-decoration:line-through}
-.int-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.int-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:var(--t-menor)}
 .int-row:first-of-type{border-top:none}
 .int-row .pt{width:9px;height:9px;border-radius:50%;flex:none;background:var(--cc,var(--idle))}
-.int-row .qd{font-family:var(--fm);font-size:11.5px;color:var(--dim);margin-left:auto;white-space:nowrap}
-.int-row .rm{width:22px;height:22px;border-radius:6px;color:var(--dim);font-size:15px;flex:none}
+.int-row .qd{font-family:var(--fm);font-size:var(--t-nota);color:var(--dim);margin-left:auto;white-space:nowrap}
+.int-row .rm{width:22px;height:22px;border-radius:var(--raio);color:var(--dim);font-size:var(--t-base);flex:none}
 .int-row .rm:hover{background:rgba(var(--bad-rgb),.12);color:var(--bad)}
 
 /* ============ CHECK-IN (QR da entrada) ============ */
@@ -28,6 +29,6 @@
   stroke-linecap:round;stroke-linejoin:round}
 .ck-circ.warn{border-color:var(--warn);background:rgba(var(--warn-rgb),.08)}
 .ck-circ.warn svg{stroke:var(--warn)}
-.ck-nome{font-family:var(--fd);font-size:23px;font-weight:600}
-.ck-info{color:var(--muted);font-size:14px;line-height:1.7;max-width:420px}
-
+.ck-nome{font-family:var(--fd);font-size:var(--t-3);font-weight:500}
+.ck-info{color:var(--muted);font-size:var(--t-base);line-height:1.7;max-width:420px}
+}
