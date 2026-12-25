@@ -1,41 +1,50 @@
 /* ============================================================
    INÍCIO
-   Os avisos, o que espera a sua ação, a sua semana (a agenda e o que
-   tem data: tarefas, publicações, treinamentos), o placar do LABBIO e
-   as suas tarefas. Na coluna da direita, os links úteis (Administração
-   › Links úteis) e o que você abriu por último neste navegador.
+   O dia da pessoa: a saudação, uma frase que resume o que importa, o dia
+   num traço, o que espera por ela e o caminho para os sistemas. O resto
+   (semana, aviso, presença, publicações) vem embaixo, em calma.
    ============================================================ */
 const inicio = { semana:0, pedido:0, itens:[], erro:null, ini:null, treinos:null };
+const saudacao = (h = new Date().getHours()) => h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 async function pageHome(){
   if (state.restrito) return pageHomeRestrito();
-  const spin = '<div class="carregando" style="padding:26px 0"><span class="spin"></span></div>';
+  const nome = primeiroNome(state.perfil.nome || state.membros.find(m => m.registro === state.perfil.registro)?.nome);
+  const w = (id, titulo, tam, acao, corpo = UI.esqueleto(3)) => `<section class="n-widget ${tam}" id="${id}"><header><h2>${titulo}</h2>${acao || ''}</header>${corpo}</section>`;
   $('#main').innerHTML = `
-    <section id="sec-board"><div class="carregando"><span class="spin"></span></div></section>
-    <section id="sec-pend"></section>
-    <section id="sec-treinos"></section>
-    <div class="ini-grid">
-      <div class="ini-main">
-        <div class="card" id="card-semana">${spin}</div>
-        <div class="ini-duo">
-          <div class="card" id="card-placar"><div class="head"><h3>Placar do LABBIO</h3></div>${spin}</div>
-          <div class="card" id="card-tarefas"><div class="head"><h3>Suas tarefas</h3></div>${spin}</div>
-        </div>
-      </div>
-      <aside class="ini-lado" aria-label="Atalhos">
-        <div class="card" id="card-feed"><div class="head"><h3>Últimas publicações</h3><a href="#/servicos/feed">feed completo →</a></div>${spin}</div>
-        <div class="card" id="card-links"><div class="head"><h3>Links úteis</h3></div>${spin}</div>
-        <div class="card" id="card-recentes"></div>
-      </aside>
+    <header class="ini-ola"><h1 class="n-humano">${saudacao()}${nome ? ', ' + esc(nome) : ''}.</h1><p class="n-guia" id="ini-resumo" aria-live="polite">&nbsp;</p></header>
+    <section id="ini-traco" aria-label="O seu dia"><div class="n-dia"><span class="n-dia-linha resto"></span></div></section>
+    <div class="n-widgets">
+      ${w('sec-pend', 'Espera por você', 'w8', '<a href="#/caixa">Abrir a caixa</a>')}
+      <section class="n-widget" id="card-links"><header><h2>Abrir</h2></header>${UI.esqueleto(4)}</section>
+      <section class="n-widget w12" id="card-semana"><header><h2>Esta semana</h2></header>${UI.esqueleto(2)}</section>
+      <section class="n-widget w12 ini-board" id="sec-board" hidden></section>
+      <section class="n-widget w6" id="card-feed"><header><h2>Publicações</h2></header>${UI.esqueleto(3)}</section>
+      <section class="n-widget w6" id="card-placar"><header><h2>No LABBIO</h2></header>${UI.esqueleto(3)}</section>
     </div>`;
   carregarBoard();
-  carregarPendenciasInicio();
-  inicio.treinos = carregarTreinamentosResumo();
-  carregarSemana(0);
-  carregarPlacarInicio();
-  carregarTarefasInicio();
+  inicio.treinos = carregarTreinamentosMeus();
   carregarLinksInicio();
   carregarFeedInicio();
-  desenharRecentes();
+  carregarPlacarInicio();
+  const [caixa] = await Promise.all([carregarPendenciasInicio(), carregarSemana(0)]);
+  desenharDiaInicio();
+  const el = $('#ini-resumo'); if (el) el.textContent = resumoDoDia(caixa);
+}
+/* uma frase, com o que a pessoa faria primeiro */
+function resumoDoDia(caixa){
+  const n = caixa?.length || 0, tarde = (caixa || []).filter(i => i.atrasado).length;
+  const agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes(), hoje = hojeISO();
+  const prox = eventosDeHoje().find(e => (e.hi ?? 0) >= min);
+  const extenso = x => ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'][x] || x;
+  const a = !n ? 'Nada espera por você agora.' : `${maiuscula(String(extenso(n)))} ${n === 1 ? 'coisa espera' : 'coisas esperam'} por você${tarde ? `, ${extenso(tarde)} fora do prazo` : ''}.`;
+  const b = prox ? ` ${prox.titulo} é às ${minHHMM(prox.hi)}.` : eventosDeHoje().length ? ' Os compromissos de hoje já passaram.' : inicio.erro ? '' : ' O dia está sem compromissos.';
+  return a + b;
+}
+const eventosDeHoje = () => { const h = hojeISO(); return (inicio.itens || []).filter(i => i.de <= h && i.ate >= h && !i.dia && i.hi != null && i.resposta !== 'nao').sort((a, b) => a.hi - b.hi); };
+function desenharDiaInicio(){
+  const el = $('#ini-traco'); if (!el) return;
+  const h = hojeISO(), em = m => `${h}T${minHHMM(m)}:00`;
+  el.innerHTML = UI.dia({ eventos: eventosDeHoje().map(i => ({ inicio:em(i.hi), fim:em(Math.min(i.hf ?? i.hi + 60, 1439)), titulo:i.titulo, href:i.href })) });
 }
 
 /* ---------- o início do modo restrito (2.22.0) ----------
@@ -85,37 +94,20 @@ function pageHomeRestrito(){
   carregarFeedInicio();
 }
 
-/* ---------- o que espera a sua ação, fora dos quadros ----------
-   Evento registrado esperando a sua aprovação (v25) e senha do cofre
-   para trocar — vencida, vencendo ou exposta por quem saiu (v27). Só
-   aparece quando há; sem as migrações, não aparece nada. */
+/* ---------- o que espera a pessoa ----------
+   As seis primeiras da caixa. Sem foto, enviar a foto é a última: a
+   equipe inteira passa a reconhecer a pessoa (2.17.0). */
 async function carregarPendenciasInicio(){
-  if (!state.perfil?.registro) return;
-  const conta = nome => sb.rpc(nome).then(r => r.error ? 0 : (Number(r.data) || 0), () => 0);
+  if (!state.perfil?.registro) return [];
   const eu = state.membros.find(m => m.registro === state.perfil.registro);
-  /* sem foto (nem na ficha, nem no repositório de fotos): enviar é um
-     clique, e a equipe inteira passa a reconhecer a pessoa (2.17.0) */
-  const [ev, cf, foto, ac] = await Promise.all([conta('eventos_ext_pendentes'), conta('cofre_pendencias'),
-    eu ? temFoto(eu) : Promise.resolve(null), conta('aacc_pendentes')]);
-  const el = $('#sec-pend'); if (!el) return;
-  const it = [];
-  if (foto === false) it.push(`<a class="pend-i" id="pend-foto" href="#" onclick="modalFoto(${eu.registro});return false">${ic('camera')}
-    <span class="tx"><b>Você ainda não tem foto no SOMA</b>
-    <span class="ds">Aparece no menu, nos cartões, no placar e na sua ficha</span></span>
-    <span class="go">Enviar foto →</span></a>`);
-  if (ev) it.push(`<a class="pend-i" href="#/servicos/eventos/aprovar">${ic('evento')}
-    <span class="tx"><b>${ev === 1 ? 'Um evento aguarda' : ev + ' eventos aguardam'} aprovação</b>
-    <span class="ds">Registro de participação da equipe</span></span>
-    <span class="go">Aprovar →</span></a>`);
-  if (ac) it.push(`<a class="pend-i" href="#/servicos/aproveitamento/aprovar">${ic('capelo')}
-    <span class="tx"><b>${ac === 1 ? 'Um pedido de aproveitamento aguarda' : ac + ' pedidos de aproveitamento aguardam'} a sua decisão</b>
-    <span class="ds">Relatório de AACC, na etapa do seu grupo</span></span>
-    <span class="go">Decidir →</span></a>`);
-  if (cf) it.push(`<a class="pend-i" href="#/servicos/cofre">${ic('cofre')}
-    <span class="tx"><b>${cf === 1 ? 'Uma senha' : cf + ' senhas'} do cofre para trocar</b>
-    <span class="ds">Prazo vencido, a vencer ou exposta por quem saiu</span></span>
-    <span class="go">Trocar →</span></a>`);
-  el.innerHTML = it.length ? `<div class="pend-faixa">${it.join('')}</div>` : '';
+  const [caixa, foto] = await Promise.all([lerCaixa(), eu ? temFoto(eu) : null]);
+  const el = $('#sec-pend'); if (!el) return caixa;
+  const linhas = caixa.slice(0, 6).map(linhaCaixa);
+  if (foto === false && linhas.length < 6) linhas.push(UI.item({ onclick:`modalFoto(${eu.registro})`, dados:{ id:'pend-foto' }, iconeHtml:`<span class="cx-ic">${UI.ic('pessoa')}</span>`,
+    titulo:'Você ainda não tem foto', detalhe:'Ela aparece no menu, nos cartões e no seu perfil', fimHtml:`<span class="cx-verbo">Enviar</span>${UI.ic('ir', 'n-seta')}` }));
+  el.innerHTML = `<header><h2>Espera por você</h2><a href="#/caixa">${caixa.length > 6 ? `Ver as ${caixa.length}` : 'Abrir a caixa'}</a></header>`
+    + UI.lista(linhas, UI.vazio({ titulo:'Tudo em dia', texto:'Quando algo precisar de você, aparece aqui primeiro.' }));
+  return caixa;
 }
 
 /* ---------- os treinamentos que esperam por você ----------
@@ -125,27 +117,6 @@ function carregarTreinamentosMeus(){
   if (!state.perfil?.registro) return Promise.resolve();
   return sb.rpc('treinamentos_meus')
     .then(r => { if (!r.error && Array.isArray(r.data)) state.treMeus = r.data; }, () => {});
-}
-async function carregarTreinamentosResumo(){
-  /* a do login, na primeira vez; depois, lida de novo a cada início —
-     quem acabou de concluir não pode ver o treinamento como pendente */
-  const doLogin = state.treMeusPronto; state.treMeusPronto = null;
-  await (doLogin || carregarTreinamentosMeus());
-  const el = $('#sec-treinos'); if (!el) return;
-  const pend = (state.treMeus || []).filter(t => t.obrigatorio && t.situacao !== 'concluido');
-  if (!pend.length){ el.innerHTML = ''; return; }
-  const st = { andamento:'Em andamento', vencido:'Vencido, refazer', nova_revisao:'Nova revisão, refazer' };
-  el.innerHTML = `<div class="card tre-inicio">
-    <div class="head"><h3>${ic('capelo')} Treinamentos obrigatórios <span class="n">${pend.length}</span></h3>
-      <a href="#/treinamentos">todos os seus →</a></div>
-    <div class="tre-inicio-l">${pend.slice(0, 3).map(t => {
-      const pct = t.n_modulos ? Math.round(100 * (t.feitos || 0) / t.n_modulos) : 0;
-      return `<a class="tre-inicio-i" href="#/treinamentos/${esc(t.codigo)}">
-        <span class="cod">${esc(t.codigo)}</span><span class="tt">${esc(t.titulo)}</span>
-        <span class="st">${st[t.situacao] || 'Não começado'}, ${t.feitos || 0} de ${t.n_modulos} módulos</span>
-        <span class="tre-prog"><i style="width:${pct}%"></i></span>
-        <span class="go">${t.situacao === 'andamento' ? 'Continuar' : t.situacao === 'pendente' ? 'Começar' : 'Refazer'} →</span></a>`; }).join('')}</div>
-    ${pend.length > 3 ? `<a class="small tre-inicio-mais" href="#/treinamentos">e mais ${pend.length - 3}…</a>` : ''}</div>`;
 }
 
 /* "5 min atrás", "2 semanas atrás": a distância até agora, sem a data cheia (2.19.2) */
@@ -168,10 +139,10 @@ async function carregarFeedInicio(){
   try{
     const r = await sb.rpc('feed_lista', { p_limite:4 });
     if (r.error || !Array.isArray(r.data)){ el.remove(); return; }
-    el.innerHTML = `<div class="head"><h3>Últimas publicações</h3><a href="#/servicos/feed">feed completo →</a></div>`
-      + (r.data.length ? r.data.map(f => `<a class="feed-ini-i" href="#/servicos/feed/${esc(f.id)}">
-          <span class="tt">${esc(f.titulo)}</span><time class="dt" datetime="${esc(f.publicado_em || '')}" title="${esc(fmtDT(f.publicado_em))}">${tempoAtras(f.publicado_em)}</time></a>`).join('')
-        : '<p class="small muted">Nada publicado ainda.</p>');
+    el.innerHTML = `<header><h2>Publicações</h2><a href="#/pessoas/publicacoes">Ver todas</a></header>`
+      + UI.lista(r.data.map(f => UI.item({ href:'#/servicos/feed/' + f.id, classe:'feed-ini-i', tituloHtml:`<span class="tt">${esc(f.titulo)}</span>`,
+          fimHtml:`<time class="dt" datetime="${esc(f.publicado_em || '')}" title="${esc(fmtDT(f.publicado_em))}">${tempoAtras(f.publicado_em)}</time>` })),
+        UI.vazio({ texto:'Nada publicado ainda.' }));
   }catch(_){ el.remove(); }
 }
 
@@ -196,12 +167,14 @@ async function carregarLinksInicio(){
   const links = (r.error ? LINKS_PADRAO : (r.data || [])).filter(l => linkSeguro(l.url) && abre(l.url));
   const grupos = [];
   links.forEach(l => { const g = l.grupo || ''; let x = grupos.find(y => y[0] === g); if (!x) grupos.push(x = [g, []]); x[1].push(l); });
-  el.innerHTML = `<div class="head"><h3>Links úteis</h3>${podeGerir() ? `<a class="ini-cfg" href="#/admin/links" title="Editar os links" aria-label="Editar os links">${ic('engrenagem')}</a>` : ''}</div>
-    ${links.length ? grupos.map(([g, ls]) => `${g ? `<div class="ini-grp">${esc(g)}</div>` : ''}${ls.map(l => {
-      const ext = !/^#\//.test(l.url);
-      return `<a class="ini-lk" href="${esc(l.url.trim())}"${ext ? ' target="_blank" rel="noopener"' : ''}>
-        <span class="tx"><b>${esc(l.titulo)}</b>${l.descricao ? `<span>${esc(l.descricao)}</span>` : ''}</span>${ic(ext ? 'externo' : 'chevron')}</a>`; }).join('')}`).join('')
-      : '<p class="small muted">Nenhum link.</p>'}`;
+  /* os sistemas que a pessoa já tem vêm primeiro: é o que ela mais abre */
+  const meus = state.restrito ? [] : await sb.rpc('acessos_meus').then(r => (r.data?.acessos || []).filter(a => a.situacao === 'ativo' && linkSeguro(a.url || a.item?.url)), () => []);
+  const linha = (titulo, url, detalhe) => { const ext = !/^#\//.test(url);
+    return `<a class="n-item clica ini-lk" href="${esc(url.trim())}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="n-item-tx"><b>${esc(titulo)}</b>${detalhe ? `<small>${esc(detalhe)}</small>` : ''}</span><span class="n-item-fim">${UI.ic(ext ? 'abrir-fora' : 'ir', 'n-seta')}</span></a>`; };
+  const jaTem = new Set(meus.map(a => (a.url || a.item?.url || '').replace(/\/$/, '')));
+  const linhas = [...meus.slice(0, 6).map(a => linha(a.item?.nome || a.nome, a.url || a.item?.url, a.nivel?.nome || a.nivel)),
+    ...grupos.flatMap(([, ls]) => ls).filter(l => !jaTem.has(l.url.trim().replace(/\/$/, ''))).map(l => linha(l.titulo, l.url, l.descricao))];
+  el.innerHTML = `<header><h2>Abrir</h2>${podeGerir() ? '<a class="ini-cfg" href="#/admin/links">Editar</a>' : ''}</header>${UI.lista(linhas, UI.vazio({ texto:'Nenhum link.' }))}`;
 }
 
 /* ---------- abertos por último ----------
@@ -435,7 +408,7 @@ async function carregarBoard(){
 function desenharBoard(){
   const el = $('#sec-board'); if(!el) return;
   pararBoard();
-  if (!state.avisos.length){ el.innerHTML = ''; return; }
+  el.hidden = !state.avisos.length; if (!state.avisos.length){ el.innerHTML = ''; return; }
   const grade = modoBoard() === 'grade', n = state.avisos.length;
   const largos = new Set(['hero','destaque']);
   el.innerHTML = `
@@ -540,14 +513,14 @@ function desenharSemana(){
     .sort((a, b) => a.de.localeCompare(b.de) || (a.hi ?? 0) - (b.hi ?? 0));
   const quando = i => dataHora(i.de, 12*60).toLocaleDateString('pt-BR', { weekday:'short', day:'numeric', month:'short' }).replace(/\./g, '')
     + (i.dia ? '' : ', ' + minHHMM(i.hi));
-  el.innerHTML = `<div class="head ini-sem-topo">
-      <h3>${inicio.semana === 0 ? 'Esta semana' : tituloSemana(dias[0], dias[6])}</h3>
+  el.innerHTML = `<header class="ini-sem-topo">
+      <h2>${inicio.semana === 0 ? 'Esta semana' : tituloSemana(dias[0], dias[6])}</h2>
       <span class="ini-sem-res">${nEv} ${nEv === 1 ? 'evento' : 'eventos'}${nEnt ? `, ${nEnt} ${nEnt === 1 ? 'entrevista' : 'entrevistas'}` : ''}${
         nOutros ? `, ${nOutros} ${nOutros === 1 ? 'prazo' : 'prazos'}` : ''}</span>
       <span class="ini-sem-nav">
         ${inicio.semana ? '<button class="btn ghost mini" onclick="carregarSemana(0)">Hoje</button>' : ''}
         ${ibtn('back', 'Semana anterior', 'carregarSemana(-1)', 'sm')}${ibtn('chevron', 'Próxima semana', 'carregarSemana(1)', 'sm')}
-        ${ag ? `<a class="btn ghost mini" href="#/agenda/semana/${de}">Agenda</a>` : ''}</span></div>
+        ${ag ? `<a class="btn ghost mini" href="#/agenda/semana/${de}">Agenda</a>` : ''}</span></header>
     ${inicio.erro ? `<div class="aviso-box err" style="margin-bottom:12px">A agenda não carregou: ${esc(inicio.erro.message || String(inicio.erro))}</div>` : ''}
     ${!state.perfil?.registro ? '<div class="aviso-box info" style="margin-bottom:12px">Conta sem vínculo com um registro de membro: convites e tarefas não aparecem.</div>' : ''}
     <div class="ini-semana">${colunas}</div>
@@ -645,8 +618,8 @@ async function carregarPlacarInicio(){
   const el = $('#card-placar'); if (!el) return;
   const agora = [...new Set((rec.data || []).map(r => r.registro))];
   const pessoas = agora.map(r => (state.membros || []).find(m => m.registro === r) || { registro:r, nome:'Registro ' + r });
-  el.innerHTML = `<div class="head"><h3>Placar do LABBIO ${dica('Ranking: dias com check-in no mês. Sequência: dias úteis seguidos com check-in; fim de semana e feriado não contam nem quebram, e o dia de hoje sem check-in ainda não quebra.')}</h3>
-      <a href="#/equipe/presenca">Presença</a></div>
+  el.innerHTML = `<header><h2>No LABBIO ${dica('Ranking: dias com check-in no mês. Sequência: dias úteis seguidos com check-in; fim de semana e feriado não contam nem quebram, e o dia de hoje sem check-in ainda não quebra.')}</h3></h2>
+      <a href="#/pessoas/presenca">Presença</a></header>
     <a class="plc-agora" href="#/equipe/presenca"><span class="av">${pessoas.slice(0, 5).map(m => avatarFoto(m, 24, 9)).join('')}</span>
       <span><b>${agora.length}</b> no LABBIO agora</span></a>
     ${placarHTML(p, 5)}`;

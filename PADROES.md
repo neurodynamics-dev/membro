@@ -6,6 +6,10 @@ que a busca encontra, como um objeto ganha identidade.
 
 Regra geral: **quando algo aqui e o código discordarem, o código é o errado.**
 
+> **Na 3.0 vale `_3.0/MISSAO.md`.** Navegação, visual e componentes descritos
+> aqui são os da 2.x e estão sendo reescritos. O que continua valendo: módulo
+> sob demanda, registro na busca, identidade dos objetos e as regras de banco.
+
 ---
 
 ## 1. Navegação: espaços, não departamentos

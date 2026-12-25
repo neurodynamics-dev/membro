@@ -13,6 +13,24 @@ O líder mantém esta tabela. Cada agente só escreve no que é seu.
 | auditores | `brand/.claude/`, `brand/scripts/auditoria/`, `.github/workflows/` dos quatro repositórios | em curso |
 | supervisor | `_3.0/SUPERVISAO.md` | em curso |
 
+## Onda 2 (telas)
+
+Arquivos, rotas e testes de cada área: parte 5 de `SUPERVISAO.md`. Regras: `ONDA2.md`.
+
+| Agente | Áreas da parte 5 | Situação |
+|---|---|---|
+| caixa-conta | 1, menos `nucleo/inicio.js`, `nucleo/caixa.js` e `css/inicio.css`, que são do líder | em curso |
+| pedidos | 2, mais `nucleo/decidir.js` | em curso |
+| acessos | 3 | em curso |
+| pessoas | 4 | em curso |
+| atividades-agenda | 5, mais os blocos quadro (kanban) e calendário da biblioteca | em curso |
+| projetos-treinamentos | 6 | na fila |
+| recursos | 7 | na fila |
+| studio-marca | 8 | na fila |
+| gestao | 9, mais o bloco de gráficos da biblioteca | na fila |
+| selecao-ri | 10 | na fila |
+| projects | o repositório `projects` inteiro | na fila |
+
 ## Decisões já tomadas (não reabrir)
 
 - Texto corrido: Instrument Sans é o padrão; Archivo leve (350) é a opção, trocada por um atributo na raiz.

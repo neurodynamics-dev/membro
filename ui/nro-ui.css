@@ -535,7 +535,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px
 .n-dia-linha{position:absolute;left:0;right:0;top:46px;border-top:1.5px solid var(--traco)}
 .n-dia-linha.passado{right:auto;border-top-color:var(--tinta)}
 .n-dia-linha.resto{border-top-color:var(--linha-2)}
-.n-dia-h{position:absolute;top:70px;transform:translateX(-50%);font-size:var(--t-nota);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.n-dia-h{position:absolute;white-space:nowrap;top:70px;transform:translateX(-50%);font-size:var(--t-nota);color:var(--tinta-3);font-variant-numeric:tabular-nums}
 .n-dia-h:first-of-type{transform:none}
 .n-dia-ev{position:absolute;top:10px;height:72px;min-width:44px;display:block;color:var(--tinta)}
 .n-dia-ev svg{position:absolute;left:0;top:0;width:100%;height:72px;background:linear-gradient(var(--fundo),var(--fundo)) 0 34px/100% 4px no-repeat} /* auditar: ok, faixa chapada que apaga a linha sob o pulso */

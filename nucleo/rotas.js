@@ -68,11 +68,16 @@ const LEVA = [
   [/^agenda\/agendar$/, 'agenda/novo'], [/^agenda\/minha$/, 'agenda/config/google'], [/^(agenda|equipe)\/presenca$/, 'pessoas/presenca'],
   [/^studio\/(curadoria|banco\/(descartadas|rejeitadas))$/, 'studio/banco'],
   [/^equipe$/, 'pessoas/organograma'], [/^okrs(\/|$)/, 'projetos/objetivos$1'],
-  [/^servicos$/, 'pedidos'], [/^servicos\/pedidos$/, 'pedidos/meus'],
+  [/^servicos$/, 'pedidos'], [/^servicos\/(pedidos|solicitacoes)$/, 'pedidos/meus'],
+  [/^servicos\/(acesso|afastamento|reuniao_1_1|desligamento|outro|ouvidoria)(\/|$)/, 'pedidos/novo/$1$2'],
+  [/^servicos\/(dados|recadastro|termo)$/, 'conta/$1'],
+  [/^equipe\/quadro$/, 'pessoas'], [/^equipe\/(\d+)$/, 'pessoas/$1'],
   [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1']
 ];
 const ABRE = [
   [/^pessoas\/organograma$/, 'equipe'], [/^pessoas\/presenca$/, 'equipe/presenca'], [/^pessoas\/publicacoes$/, 'servicos/feed'],
+  [/^pessoas\/(\d+)$/, 'equipe/$1'], [/^conta\/(dados|recadastro|termo)$/, 'servicos/$1'],
+  [/^pedidos\/novo\/(afastamento|reuniao_1_1|desligamento|outro|ouvidoria)$/, 'servicos/$1'],
   [/^acessos\/cofre(\/|$)/, 'servicos/cofre$1'], [/^projetos\/objetivos(\/|$)/, 'okrs$1']
 ];
 const trocar = (tabela, c) => { for (const [de, para] of tabela) if (de.test(c)) return c.replace(de, para).replace(/\/$/, ''); return null; };
@@ -81,7 +86,7 @@ function route(){
   const [bruto, q] = (location.hash || '#/').replace(/^#\/?/, '').split('?');
   let c = bruto.replace(/\/$/, '');
   /* no modo restrito os endereços ficam como estão: só dois deles abrem */
-  const novo = state.restrito ? null : trocar(LEVA, c);
+  let novo = null; if (!state.restrito) for (let x; (x = trocar(LEVA, novo ?? c)) != null;) novo = x;
   if (novo != null){ c = novo; history.replaceState(null, '', location.pathname + location.search + '#/' + c + (q ? '?' + q : '')); }
   const partes = (trocar(ABRE, c) ?? c).split('/').map(x => { try { return decodeURIComponent(x); } catch(_){ return x; } });
   const [r, sub, sub2, ...mais] = partes;
