@@ -1,12 +1,12 @@
 /* A entrada: o clipe do site, grande e nítido, e o formulário no preto. */
 @layer telas{
-.login-wrap{min-height:100svh;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(400px,1fr);background:var(--fundo);color:var(--tinta)}
+.login-wrap{min-height:100svh;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(420px,1fr);gap:var(--vao);padding:var(--vao);background:var(--fundo);color:var(--tinta)}
 .login-wrap[hidden]{display:none}
-.lg-fundo{position:relative;grid-area:1/1;overflow:hidden;background:var(--fundo) url(../marca/login-fundo.webp) 62% 40%/cover}
+.lg-fundo{position:relative;grid-area:1/1;overflow:hidden;border-radius:var(--raio-g);background:var(--fundo) url(../marca/login-fundo.webp) 62% 40%/cover}
 .lg-fundo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 40%}
 .lg-frase{grid-area:1/1;align-self:end;z-index:1;padding:clamp(24px,4vw,64px)}
 .lg-frase p{font-family:var(--f-titulo);font-weight:400;font-size:clamp(40px,5vw,84px);line-height:.94;letter-spacing:-.055em;color:var(--pia-1);max-width:12ch}
-.login{display:flex;flex-direction:column;justify-content:center;width:100%;max-width:460px;padding:clamp(28px,4vw,64px)}
+.login{display:flex;flex-direction:column;justify-content:center;width:100%;max-width:470px;padding:clamp(28px,4vw,56px)}
 .login .lg{margin-bottom:clamp(40px,9vh,96px)}
 .login .lg img{height:26px;width:auto}
 .login h1{font-size:var(--t-2);line-height:1.08;letter-spacing:-.035em;margin-bottom:8px}
@@ -23,7 +23,7 @@
   .login .lg{margin-bottom:28px}
 }
 /* aviso de conta sem vínculo, no alto da tela */
-.av-slot{margin-bottom:var(--e5)}
-.aviso-vinculo{position:relative;padding:12px 44px 12px 14px;border-left:3px solid var(--atencao);background:var(--atencao-fundo);line-height:1.5}
+.av-slot{margin-bottom:var(--vao)}
+.aviso-vinculo{position:relative;padding:14px 48px 14px 18px;border-radius:var(--raio-m);background:var(--atencao-fundo);line-height:1.5}
 .aviso-vinculo button{position:absolute;right:6px;top:6px;width:32px;height:32px}
 }

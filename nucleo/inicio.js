@@ -1,25 +1,25 @@
 /* ============================================================
    INÍCIO
-   O dia da pessoa: a saudação, uma frase que resume o que importa, o dia
-   num traço, o que espera por ela e o caminho para os sistemas. O resto
-   (semana, aviso, presença, publicações) vem embaixo, em calma.
+   O dia da pessoa: a saudação, o dia dela na área de cor, o que espera por
+   ela ao lado, a semana embaixo e, por fim, sistemas, publicações e
+   presença. Cada assunto na sua superfície.
    ============================================================ */
 const inicio = { semana:0, pedido:0, itens:[], erro:null, ini:null, treinos:null };
 const saudacao = (h = new Date().getHours()) => h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 async function pageHome(){
   if (state.restrito) return pageHomeRestrito();
   const nome = primeiroNome(state.perfil.nome || state.membros.find(m => m.registro === state.perfil.registro)?.nome);
-  const w = (id, titulo, tam, acao, corpo = UI.esqueleto(3)) => `<section class="n-widget ${tam}" id="${id}"><header><h2>${titulo}</h2>${acao || ''}</header>${corpo}</section>`;
+  const w = (id, titulo, tam, corpo = UI.esqueleto(3)) => `<section class="n-widget ${tam}" id="${id}"><header><h2>${titulo}</h2></header>${corpo}</section>`;
   $('#main').innerHTML = `
-    <header class="ini-ola"><h1 class="n-humano">${saudacao()}${nome ? ', ' + esc(nome) : ''}.</h1><p class="n-guia" id="ini-resumo" aria-live="polite">&nbsp;</p></header>
-    <section id="ini-traco" aria-label="O seu dia"><div class="n-dia"><span class="n-dia-linha resto"></span></div></section>
+    ${UI.cab({ titulo:`${saudacao()}${nome ? ', ' + nome : ''}`, guiaHtml:'<span id="ini-resumo" aria-live="polite">&nbsp;</span>' })}
     <div class="n-widgets">
-      ${w('sec-pend', 'Espera por você', 'w8', '<a href="#/caixa">Abrir a caixa</a>')}
-      <section class="n-widget" id="card-links"><header><h2>Abrir</h2></header>${UI.esqueleto(4)}</section>
-      <section class="n-widget w12" id="card-semana"><header><h2>Esta semana</h2></header>${UI.esqueleto(2)}</section>
+      <section class="n-widget w7 luz" id="ini-dia" aria-labelledby="ini-dia-t"><header><h2 id="ini-dia-t">${esc(maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })))}</h2></header></section>
+      ${w('sec-pend', 'Espera por você', 'w5')}
       <section class="n-widget w12 ini-board" id="sec-board" hidden></section>
-      <section class="n-widget w6" id="card-feed"><header><h2>Publicações</h2></header>${UI.esqueleto(3)}</section>
-      <section class="n-widget w6" id="card-placar"><header><h2>No LABBIO</h2></header>${UI.esqueleto(3)}</section>
+      ${w('card-semana', 'Esta semana', 'w12', UI.esqueleto(2))}
+      ${w('card-links', 'Abrir', 'w3', UI.esqueleto(4))}
+      ${w('card-feed', 'Publicações', 'w4')}
+      ${w('card-placar', 'No LABBIO', 'w5')}
     </div>`;
   carregarBoard();
   inicio.treinos = carregarTreinamentosMeus();
@@ -41,10 +41,19 @@ function resumoDoDia(caixa){
   return a + b;
 }
 const eventosDeHoje = () => { const h = hojeISO(); return (inicio.itens || []).filter(i => i.de <= h && i.ate >= h && !i.dia && i.hi != null && i.resposta !== 'nao').sort((a, b) => a.hi - b.hi); };
+/* a área de cor: o que vem agora, em número grande, e o dia inteiro em riscos */
 function desenharDiaInicio(){
-  const el = $('#ini-traco'); if (!el) return;
-  const h = hojeISO(), em = m => `${h}T${minHHMM(m)}:00`;
-  el.innerHTML = UI.dia({ eventos: eventosDeHoje().map(i => ({ inicio:em(i.hi), fim:em(Math.min(i.hf ?? i.hi + 60, 1439)), titulo:i.titulo, href:i.href })) });
+  const el = $('#ini-dia'); if (!el) return;
+  const h = hojeISO(), em = m => `${h}T${minHHMM(m)}:00`, evs = eventosDeHoje(), agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes();
+  const fim = i => Math.min(i.hf ?? i.hi + 60, 1439), ja = evs.find(i => i.hi <= min && fim(i) > min), prox = evs.find(i => i.hi > min), e = ja || prox;
+  const cheio = evs.reduce((n, i) => n + Math.max(0, fim(i) - Math.max(i.hi, min)), 0), livre = Math.max(0, 18 * 60 - Math.max(min, 8 * 60) - cheio);
+  const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
+  const n = evs.length, quantos = !n ? 'Sem compromissos' : n === 1 ? 'Um compromisso' : `${n} compromissos`;
+  el.innerHTML = `<header><h2 id="ini-dia-t">${$('#ini-dia-t').innerHTML}</h2><a class="btn ghost mini" href="#/agenda/dia">Abrir a agenda</a></header>
+    <p class="ini-agora">${e ? `<span>${ja ? 'Agora, até' : 'A seguir'}</span><a href="${esc(e.href)}"><b>${minHHMM(ja ? fim(ja) : e.hi)}</b> <i>${esc(e.titulo)}</i></a>`
+      : `<span>${n ? 'Os compromissos de hoje já passaram' : inicio.erro ? 'Não deu para ler a agenda' : 'Nada marcado hoje'}</span><b>${livre ? dur(livre) : n ? 'Até amanhã' : 'Dia livre'}</b>${livre ? ' <i>livres até as 18 h</i>' : ''}`}</p>
+    ${UI.dia({ eventos: evs.map(i => ({ inicio:em(i.hi), fim:em(fim(i)), titulo:i.titulo, href:i.href })) })}
+    <p class="ini-dia-pe"><span>${quantos}</span>${e && livre ? `<span>${dur(livre)} livres até as 18 h</span>` : ''}</p>`;
 }
 
 /* ---------- o início do modo restrito (2.22.0) ----------
@@ -102,11 +111,15 @@ async function carregarPendenciasInicio(){
   const eu = state.membros.find(m => m.registro === state.perfil.registro);
   const [caixa, foto] = await Promise.all([lerCaixa(), eu ? temFoto(eu) : null]);
   const el = $('#sec-pend'); if (!el) return caixa;
-  const linhas = caixa.slice(0, 6).map(linhaCaixa);
-  if (foto === false && linhas.length < 6) linhas.push(UI.item({ onclick:`modalFoto(${eu.registro})`, dados:{ id:'pend-foto' }, iconeHtml:`<span class="cx-ic">${UI.ic('pessoa')}</span>`,
-    titulo:'Você ainda não tem foto', detalhe:'Ela aparece no menu, nos cartões e no seu perfil', fimHtml:`<span class="cx-verbo">Enviar</span>${UI.ic('ir', 'n-seta')}` }));
-  el.innerHTML = `<header><h2>Espera por você</h2><a href="#/caixa">${caixa.length > 6 ? `Ver as ${caixa.length}` : 'Abrir a caixa'}</a></header>`
-    + UI.lista(linhas, UI.vazio({ titulo:'Tudo em dia', texto:'Quando algo precisar de você, aparece aqui primeiro.' }));
+  /* a primeira vem aberta, com o verbo num botão; as outras, em linha */
+  const [p, ...resto] = caixa, linhas = resto.slice(0, 4).map(linhaCaixa);
+  if (foto === false && linhas.length < 4) linhas.push(UI.item({ onclick:`modalFoto(${eu.registro})`, dados:{ id:'pend-foto' }, iconeHtml:UI.quadro('camera'),
+    titulo:'Você ainda não tem foto', detalhe:'Ela aparece no menu, nos cartões e no seu perfil', fimHtml:'<span class="cx-verbo">Enviar</span>' }));
+  el.innerHTML = `<header><h2>Espera por você${caixa.length ? ` <span class="q">${caixa.length}</span>` : ''}</h2>${caixa.length ? '<a href="#/caixa">Abrir a caixa</a>' : ''}</header>
+    ${p ? `<div class="n-miolo ini-primeira" data-tipo="${esc(p.tipo)}" data-id="${esc(p.id)}">${p.de ? UI.retrato(p.de) : UI.quadro(CAIXA_ICONE[p.tipo] || 'caixa')}
+      <div><b>${esc(p.titulo)}</b><small>${esc([p.detalhe, p.vence_em ? UI.prazo(p.vence_em) : p.desde ? UI.quando(p.desde) : ''].filter(Boolean).join(', '))}</small></div>
+      <a class="btn solid mini" href="${esc(p.href)}">${esc(p.verbo || 'Abrir')}</a></div>` : ''}
+    ${linhas.length || p ? UI.lista(linhas) : UI.vazio({ titulo:'Tudo em dia', texto:'Quando algo precisar de você, aparece aqui primeiro.' })}`;
   return caixa;
 }
 
@@ -622,6 +635,6 @@ async function carregarPlacarInicio(){
       <a href="#/pessoas/presenca">Presença</a></header>
     <a class="plc-agora" href="#/equipe/presenca"><span class="av">${pessoas.slice(0, 5).map(m => avatarFoto(m, 24, 9)).join('')}</span>
       <span><b>${agora.length}</b> no LABBIO agora</span></a>
-    ${placarHTML(p, 5)}`;
+    ${placarHTML(p, 4)}`;
 }
 

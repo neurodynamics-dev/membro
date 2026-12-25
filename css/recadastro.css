@@ -91,10 +91,10 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 
 /* 2.19.2: no celular, a barra de topo some ao rolar para baixo e volta ao rolar para cima (como no Instagram) */
 @media (max-width:900px){
-  #topo-m{transition:transform .25s var(--ease)}
-  body.topo-oculto #topo-m{transform:translateY(calc(-100% - 12px))}
+  #topo{transition:transform .25s var(--ease)}
+  body.topo-oculto #topo{transform:translateY(calc(-100% - 12px))}
 }
-@media (prefers-reduced-motion:reduce){#topo-m{transition:none}}
+@media (prefers-reduced-motion:reduce){#topo{transition:none}}
 
 /* o reporte do líder (2.19.2): a grade Pessoa, Assiduidade, Entregas, Sinalizar */
 .rep-grade{border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:var(--s4)}

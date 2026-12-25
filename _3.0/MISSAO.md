@@ -73,20 +73,26 @@ Endereço antigo nunca quebra: a tabela `ALIAS` em `nucleo/rotas.js` leva ao nov
 
 ## Linguagem visual
 
-Papel, tinta e fotografia. A referência é o Manual da marca (visual Índice) e o neurodynamics.dev.
+**A marca que já existe, reorganizada.** Quem usa o SOMA de hoje precisa reconhecer o de amanhã: a mesa em Pia, os cartões claros, os verdes de Cortex, a luz no canto, o Void no escuro, as famílias de cor, o Synapse nas marcas pequenas. O que muda é a ordem: cada informação tem começo e fim.
 
-1. **Dois temas**: Papel (padrão, `#F7F4EE`) e Noite (`#050807`). O trilho é escuro nos dois.
-2. **Linhas, não caixas.** Separe com espaço e uma linha de 1 px. Superfície branca (`--folha`) só para o que flutua ou se arrasta: janela, menu, cartão do quadro, campo. Nunca caixa dentro de caixa.
-3. **Escala grande no título, calma no resto.** Título de tela em Archivo 400, grande, entreletra negativa. Texto 15 px. Nada abaixo de 12 px.
-4. **NRO Serif só em título humano**: saudação, nome de pessoa no perfil, resultado de uma decisão ("Acesso concedido"), estado vazio que conversa. Nunca em rótulo, botão, tabela ou texto corrido.
-5. **Plex Mono só em código e protocolo.**
-6. **Synapse (`#CEDC00`) só no ato que confirma**: aprovar, conceder, assinar, concluir. Um por tela, no máximo. A ação principal comum é tinta cheia. Seleção, foco, contador e destaque são em tinta.
-7. **Estado = marca + palavra.** A marca de estado é um círculo que se enche (`estado()`): nunca só cor.
-8. **Raio 4 px** em controle, 6 px em camada, 0 em foto e capa. Retrato de pessoa é quadrado com raio 4.
-9. **Sem** gradiente, brilho, vidro, sombra em repouso, eyebrow, emoji, ponto médio, travessão separador, caixa alta com tracking.
-10. **Alinhado à esquerda**, sempre. Nada centralizado.
-11. **Movimento curto** (120 a 220 ms), só para mostrar de onde algo veio ou que algo mudou; `prefers-reduced-motion` desliga.
-12. **Alvo de toque** de 44 px no celular, 32 px no computador. Foco sempre visível, em tinta, 2 px.
+1. **Um assunto, uma superfície.** Três planos e só três: `--fundo` (a mesa), `--superficie` (a folha: um assunto) e `--miolo` (o recorte dentro dela: um grupo do mesmo assunto). Nunca uma superfície dentro de outra. O cabeçalho da tela é o único conteúdo que fica direto na mesa.
+2. **O mesmo espaço entre superfícies**, sempre `--vao`. Cantos concêntricos: superfície `--raio-g`, miolo `--raio-m`, item `--raio`. O que se aperta é pílula. Linhas de 1 px só dentro da superfície, entre itens da mesma lista.
+3. **Toda superfície tem cabeça**: título à esquerda, o que se faz com ela à direita. Na mesma fileira, todas têm a mesma altura e as bordas se alinham.
+4. **A cor é da Neuro, e cada uma tem um serviço.**
+   - `--marca` (Cortex; no escuro, Cortex médio): botão principal, etapa atual, escolha marcada.
+   - `--acento` (Axon; no escuro, Íon médio): link, item aberto, hoje, foco, barra de progresso.
+   - `--destaque` (Synapse): o contador do que espera, o "agora", e o botão `.confirma`. Nada além disso.
+   - **As famílias dizem o assunto**, sempre no quadro do ícone (`UI.quadro(icone)` já escolhe): agenda e projetos Íon, atividades Retina, pedidos Cortex, pessoas Neuron, acessos Nexo, cofre Lúmen, treinamentos Dendrito, documentos Glia, patrimônio e LABBIO Ritmo, publicações e marca Plexo, agentes e seleção Íris. Fundo claro com o escuro da família; no tema escuro, o contrário (`.tom-<familia>`: `--tf`, `--tt`, `--tc`).
+   - Estado tem cor própria (`--ok`, `--atencao`, `--erro`, `--info`) e sempre uma palavra.
+5. **Uma área de cor por tela, no máximo**: a **luz** (`.luz`, ou `UI.widget({ luz:true })`), nos verdes da casa com meio-tom de pontos. É para a pergunta principal da tela, com número grande. Tela de lista ou de formulário não precisa dela.
+6. **Título em Archivo.** A NRO Serif não entra na interface. Texto em Instrument Sans, 15 px; nada abaixo de 12 px (11 px só na hora, em Plex Mono, dentro de um compromisso). Plex Mono em código, protocolo e hora de agenda.
+7. **Número grande, leve, com a unidade em cinza ao lado** (`UI.metricas`). A forma do dado vai no pé: `UI.riscos` (série), `UI.partes` (partes de um todo).
+8. **Hachura é o que ainda não aconteceu**: etapa que falta, previsto, reservado. Cheio é o que aconteceu.
+9. **Etapas em pílulas** (`UI.caminho`): cumprida com visto, atual cheia, o que falta hachurado; embaixo, quem e quando.
+10. **Sem** desenho de pulso ou batimento, sombra em repouso, eyebrow, emoji, ponto médio, travessão separador, caixa alta com tracking, seta no fim do texto. Gradiente só na luz e no brilho da mesa.
+11. **Alinhado à esquerda**, sempre.
+12. **Movimento curto** (120 a 220 ms), só para mostrar de onde algo veio ou que algo mudou; `prefers-reduced-motion` desliga.
+13. **Alvo de toque** de 44 px no celular, 36 px no computador. Foco sempre visível, em `--acento`, 2 px.
 
 Escrita: português do Brasil, frase normal (só a primeira maiúscula), verbo no botão, sem jargão ("Pedir acesso", não "Abrir ticket"). O mesmo nome do começo ao fim: o botão "Conceder acesso" gera o aviso "Acesso concedido". Erro diz o que houve e o que fazer.
 
@@ -107,7 +113,7 @@ Escrita: português do Brasil, frase normal (só a primeira maiúscula), verbo n
 - **Não faça commit, push, checkout, stash nem reset.** O líder faz.
 - Rode só os testes da sua área (`node testes/<nome>.mjs`), nunca `rodar-tudo.sh`.
 - Capturas e rascunhos em `/tmp/claude-0/s/218801798164/scratchpad/<seu-nome>/`.
-- Confira no navegador antes de dizer que está pronto: 1440 e 390 px, Papel e Noite, teclado, sem erro no console. Diga o que não conferiu.
+- Confira no navegador antes de dizer que está pronto: 1440 e 390 px, claro e escuro, teclado, sem erro no console. Diga o que não conferiu.
 - Não pule, apague nem afrouxe teste para passar. Se o comportamento mudou de propósito, atualize o teste e diga por quê.
 - Nada de segredo, dado real de pessoa ou identificador de modelo no repositório.
 - Dados de exemplo: só os nomes fictícios do stub.

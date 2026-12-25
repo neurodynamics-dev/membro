@@ -269,13 +269,6 @@
     return `<span class="${junta('n-estado', op.tom ?? TOM[chave], op.fraco && 'fraco')}"><svg viewBox="0 0 16 16" aria-hidden="true">${m}</svg>${esc(texto)}</span>`;
   };
 
-  /* ---------- o pulso: a marca do sistema ----------
-     A mesma linha em três lugares: a etapa cumprida, o compromisso do
-     dia e a conclusão. */
-  const PULSO = 'M0 16H14L18 16L21.5 5L27 27L31 11.5L34 16H52';
-  const pulso = () => `<svg class="n-pulso" viewBox="0 0 52 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="${PULSO}"/></svg>`;
-  const pulsoLongo = () => `<svg class="n-pulso" viewBox="0 0 620 64" preserveAspectRatio="xMinYMid meet" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M0 34H120l6-8 7 8h16l5-26 12 50 9-34 6 10h34l8-7 9 7H620"/></svg>`;
-
   /* ---------- pessoa ---------- */
   const iniciais = n => String(n || '?').trim().split(/\s+/).filter(p => !/^(d[aeo]s?|e)$/i.test(p)).map(p => p[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase();
   const retrato = (p, tam) => {
@@ -304,14 +297,15 @@
   const horas = n => n == null ? '' : n < 24 ? `${n} h` : n % 24 === 0 && n / 24 === 1 ? '1 dia' : `${Math.round(n / 24)} dias`;
 
   /* ---------- cabeçalho, seção, lista ---------- */
-  const cab = ({ voltar, trilha, titulo, humano, guia, guiaHtml, meta, acoes, id } = {}) => `<header class="${junta('n-cab', humano && 'humano')}">
+  const cab = ({ voltar, trilha, titulo, guia, guiaHtml, meta, acoes, id } = {}) => `<header class="n-cab">
     ${trilha ? `<nav class="n-trilha" aria-label="Trilha">${trilha.map(([t, h]) => h ? `<a href="${esc(h)}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`).join('')}</nav>`
       : voltar ? `<a class="n-voltar" href="${esc(voltar[1])}" data-voltar>${ic('voltar', 'p')}${esc(voltar[0])}</a>` : ''}
     <div class="n-cab-linha"><h1${id ? ` id="${id}"` : ''}>${esc(titulo)}</h1>${acoes?.length ? `<div class="n-cab-acoes">${html([].concat(acoes))}</div>` : ''}</div>
     ${meta?.length ? `<div class="n-cab-meta">${html([].concat(meta))}</div>` : ''}
     ${guiaHtml || guia ? `<p class="n-guia">${guiaHtml || esc(guia)}</p>` : ''}</header>`;
-  const secao = ({ titulo, acaoHtml, corpoHtml, id } = {}) => `<section class="n-secao"${id ? ` id="${id}"` : ''}>${titulo ? `<div class="n-secao-topo"><h2>${esc(titulo)}</h2>${acaoHtml || ''}</div>` : ''}${corpoHtml || ''}</section>`;
-  const widget = ({ titulo, tam = '', acaoHtml, corpoHtml, id } = {}) => `<section class="${junta('n-widget', tam)}"${id ? ` id="${id}"` : ''}><header><h2>${esc(titulo)}</h2>${acaoHtml || ''}</header><div class="n-widget-corpo">${corpoHtml || ''}</div></section>`;
+  const secao = ({ titulo, acaoHtml, corpoHtml, id, solta } = {}) => `<section class="${junta('n-secao', solta && 'solta')}"${id ? ` id="${id}"` : ''}>${titulo ? `<div class="n-secao-topo"><h2>${esc(titulo)}</h2>${acaoHtml || ''}</div>` : ''}${corpoHtml || ''}</section>`;
+  /* luz:true faz dele a área de cor da tela: uma só, para o que mais importa */
+  const widget = ({ titulo, tam = '', acaoHtml, corpoHtml, id, luz } = {}) => `<section class="${junta('n-widget', tam, luz && 'luz')}"${id ? ` id="${id}"` : ''}><header><h2>${esc(titulo)}</h2>${acaoHtml || ''}</header><div class="n-widget-corpo">${corpoHtml || ''}</div></section>`;
   /* item: { href | onclick, iconeHtml (retrato ou ícone), titulo, detalhe, fimHtml, atual, quebra } */
   const item = ({ href, onclick, iconeHtml, titulo, tituloHtml, detalhe, detalheHtml, fimHtml, atual, quebra, classe, dados } = {}) => {
     const acoes = /<(a|button)\b/.test(fimHtml || ''), marca = href && !acoes ? 'a' : onclick && !acoes ? 'button' : 'div';
@@ -322,10 +316,23 @@
   const lista = (itens, seVazio) => itens?.length ? `<div class="n-lista">${itens.join('')}</div>` : (seVazio || '');
   const vazio = ({ titulo, texto, acaoHtml } = {}) => `<div class="n-vazio">${titulo ? `<b>${esc(titulo)}</b>` : ''}${texto ? `<p>${esc(texto)}</p>` : ''}${acaoHtml ? `<div class="n-acoes">${acaoHtml}</div>` : ''}</div>`;
   const nota = (tipo, corpoHtml) => `<div class="${junta('n-nota', tipo)}"${tipo === 'erro' ? ' role="alert"' : ''}>${corpoHtml}</div>`;
-  const metricas = l => `<div class="n-metricas">${l.map(([v, r]) => `<div class="n-metrica"><b>${esc(v)}</b><span>${esc(r)}</span></div>`).join('')}</div>`;
+  /* número: [valor, rótulo, { un, sub, peHtml, href }]. un vem ao lado, em cinza; peHtml é a forma do dado (UI.riscos, UI.partes) */
+  const metricas = l => `<div class="n-metricas">${l.map(([v, r, o = {}]) => { const m = o.href ? 'a' : 'div'; return `<${m} class="n-metrica"${o.href ? ` href="${esc(o.href)}"` : ''}><b>${esc(v)}${o.un ? ` <i>${esc(o.un)}</i>` : ''}</b><span>${esc(r)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}${o.peHtml ? `<div class="n-pe">${o.peHtml}</div>` : ''}</${m}>`; }).join('')}</div>`;
+  /* partes de um todo: [[quantidade, tom, nome]]. tom: '', 'ok', 'atencao', 'erro', 'info', 'fraco', 'falta' (hachurado) */
+  const partes = (l, rotulo) => `<div class="n-partes" role="img" aria-label="${esc(rotulo || l.filter(p => p[0]).map(([n, , t]) => `${n} ${t || ''}`.trim()).join(', '))}">${l.filter(([n]) => n > 0).map(([n, tom]) => `<i class="${tom || ''}" style="--p:${n}"></i>`).join('')}</div>`;
+  /* série miúda: um risco por ponto, o último (ou o de índice "on") em destaque */
+  const riscos = (v, { on = v.length - 1, rotulo, largo } = {}) => { const mx = Math.max(1, ...v); return `<div class="${junta('n-riscos', largo && 'largo')}" role="img" aria-label="${esc(rotulo || v.join(', '))}">${v.map((x, i) => `<i${i === on ? ' class="on"' : ''} style="--v:${Math.round(x / mx * 100)}%"></i>`).join('')}</div>`; };
+  const feito = ({ titulo, texto, textoHtml, acaoHtml, corpoHtml, id } = {}) => `<section class="n-feito"${id ? ` id="${id}"` : ''}><div class="n-feito-marca">${ic('visto')}</div><h1 tabindex="-1">${esc(titulo)}</h1>${textoHtml || texto ? `<p>${textoHtml || esc(texto)}</p>` : ''}${corpoHtml || ''}${acaoHtml ? `<div class="n-acoes">${acaoHtml}</div>` : ''}</section>`;
+  /* o quadro de um ícone leva a cor do assunto: uma família por assunto, sempre a mesma */
+  const TOM_DE = { agenda:'ion', evento:'ion', calendario:'ion', atividades:'retina', tarefa:'retina', quadro:'retina', checklist:'retina', pedido:'cortex', pedidos:'cortex', caixa:'cortex', visto:'cortex', assinatura:'cortex', atendimento:'cortex',
+    pessoa:'neuron', pessoas:'neuron', cracha:'neuron', organograma:'neuron', presenca:'neuron', rosto:'neuron', acessos:'nexo', chave:'nexo', sistema:'nexo', escudo:'nexo', cadeado:'nexo', conta:'nexo', senha:'lumen', cofre:'lumen',
+    treinamento:'dendrito', capelo:'dendrito', certificado:'dendrito', documento:'glia', documentos:'glia', pasta:'glia', relatorio:'glia', livro:'glia', anexo:'glia', formulario:'glia', patrimonio:'ritmo', etiqueta:'ritmo', eletrodo:'ritmo', bancada:'ritmo', labbio:'ritmo', recursos:'ritmo',
+    projetos:'ion', alvo:'ion', marco:'ion', publicacao:'plexo', megafone:'plexo', camera:'plexo', galeria:'plexo', video:'plexo', studio:'plexo', marca:'plexo', agente:'iris', selecao:'iris', codigo:'iris', ramo:'iris', relogio:'lumen', dinheiro:'neuron', alerta:'impulso', gestao:'glia' };
+  const tomDe = nome => TOM_DE[nome] || '';
+  const quadro = (nome, { tom, classe } = {}) => { const t = tom ?? tomDe(nome); return `<span class="${junta('n-quadro', t && 'tom-' + t, classe)}">${ic(nome)}</span>`; };
   const pares = l => `<dl class="n-pares">${l.filter(Boolean).filter(([, v]) => v != null && v !== '').map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const indice = l => `<div class="n-indice">${l.map(x => `<a href="${esc(x.href)}"${x.fora ? ' target="_blank" rel="noopener"' : ''}><b>${esc(x.titulo)}</b>${x.detalhe ? `<small>${esc(x.detalhe)}</small>` : ''}${ic(x.fora ? 'abrir-fora' : 'ir')}</a>`).join('')}</div>`;
-  const esqueleto = (n = 4) => `<div class="n-lista" aria-hidden="true">${Array.from({ length:n }, (_, i) => `<div class="n-item"><span class="n-esq" style="width:36px;height:36px"></span><span class="n-item-tx"><span class="n-esq" style="width:${[52, 38, 61, 45][i % 4]}%"></span></span></div>`).join('')}</div>`;
+  const esqueleto = (n = 4) => `<div class="n-lista" aria-hidden="true">${Array.from({ length:n }, (_, i) => `<div class="n-item"><span class="n-esq" style="width:36px;height:36px;border-radius:12px"></span><span class="n-item-tx"><span class="n-esq" style="width:${[52, 38, 61, 45][i % 4]}%"></span></span></div>`).join('')}</div>`;
 
   /* seções: [chave, rótulo, href, contagem] */
   const secoes = (l, atual, rotulo) => `<nav class="n-secoes" aria-label="${esc(rotulo || 'Seções')}">${l.filter(Boolean).map(([k, t, h, n]) => `<a href="${esc(h)}"${k === atual ? ' aria-current="page"' : ''}>${esc(t)}${n ? `<span class="n">${esc(n)}</span>` : ''}</a>`).join('')}</nav>`;
@@ -345,26 +352,26 @@
   const erroNoCampo = (id, texto, focar = true) => { const c = document.getElementById(id), e = document.getElementById(`${id}-er`); if (e) e.textContent = texto || '';
     if (c) { texto ? c.setAttribute('aria-invalid', 'true') : c.removeAttribute('aria-invalid'); if (texto && focar) c.focus(); } return !texto; };
 
-  /* ---------- o traço de um pedido ----------
+  /* ---------- as etapas de um pedido ----------
      etapas: [{ nome, situacao:'feito'|'agora'|'falta'|'parou', pessoa, texto }] */
-  const caminho = (etapas, rotulo) => `<ol class="n-caminho" aria-label="${esc(rotulo || 'Etapas do pedido')}">${etapas.map(e => `<li class="${e.situacao}"${e.situacao === 'agora' ? ' aria-current="step"' : ''}>${e.situacao === 'feito' || e.situacao === 'parou' ? pulso() : ''}<b>${esc(e.nome)}</b>${e.texto ? `<span>${esc(e.texto)}</span>` : ''}${e.pessoa ? pessoa(e.pessoa, false, 'p') : ''}<span class="sr">${{ feito:'concluída', agora:'em andamento', falta:'ainda não começou', parou:'interrompida' }[e.situacao]}</span></li>`).join('')}</ol>`;
+  const caminho = (etapas, rotulo) => `<ol class="n-caminho" aria-label="${esc(rotulo || 'Etapas do pedido')}">${etapas.map(e => `<li class="${e.situacao}"${e.situacao === 'agora' ? ' aria-current="step"' : ''}><span class="n-etapa"><b title="${esc(e.nome)}">${esc(e.nome)}</b><span class="sr">${{ feito:'concluída', agora:'em andamento', falta:'ainda não começou', parou:'interrompida' }[e.situacao]}</span>${e.situacao === 'feito' ? ic('visto') : e.situacao === 'parou' ? ic('fechar') : ''}</span>${e.texto || e.pessoa ? `<div class="n-etapa-d">${e.pessoa ? pessoa(e.pessoa, e.texto || false, 'p') : `<span>${esc(e.texto)}</span>`}</div>` : ''}</li>`).join('')}</ol>`;
   /* eventos: [{ autor, texto (html), quando, fala, icone }] */
   const tempo = l => `<ol class="n-tempo">${l.map(e => `<li>${e.autor ? retrato(e.autor) : `<span class="n-marco">${ic(e.icone || 'registro')}</span>`}<div><p>${e.textoHtml || esc(e.texto)} <time datetime="${esc(e.quando)}">${esc(quando(e.quando))}</time></p>${e.fala ? `<div class="fala">${esc(e.fala)}</div>` : ''}</div></li>`).join('')}</ol>`;
 
-  /* ---------- o dia num traço ----------
-     eventos: [{ inicio, fim, titulo, href }]; de/ate em horas */
-  const diaTraco = ({ eventos = [], de = 8, ate = 18, agora = new Date() } = {}) => {
-    const h = d => d.getHours() + d.getMinutes() / 60, evs = eventos.map(e => ({ ...e, i:data(e.inicio), f:data(e.fim) })).filter(e => e.i).sort((a, b) => a.i - b.i);
-    evs.forEach(e => { de = Math.min(de, Math.floor(h(e.i))); if (e.f) ate = Math.max(ate, Math.min(24, Math.ceil(h(e.f)))); });
-    const x = v => Math.max(0, Math.min(100, (v - de) / (ate - de) * 100)), hj = h(agora), dentro = hj >= de && hj <= ate;
+  /* ---------- o dia em riscos ----------
+     Um risco a cada quarto de hora. eventos: [{ inicio, fim, titulo, href }]; de/ate em horas */
+  const diaRiscos = ({ eventos = [], de = 8, ate = 18, agora = new Date() } = {}) => {
+    const h = d => d.getHours() + d.getMinutes() / 60, evs = eventos.map(e => ({ ...e, i:data(e.inicio), f:data(e.fim) })).filter(e => e.i).sort((a, b) => a.i - b.i)
+      .map(e => { const a = h(e.i), b = e.f && e.f > e.i ? (e.f.getDate() !== e.i.getDate() ? 24 : h(e.f)) : a + 1; return { ...e, a, b }; });
+    evs.forEach(e => { de = Math.min(de, Math.floor(e.a)); ate = Math.max(ate, Math.min(24, Math.ceil(e.b))); });
+    const n = (ate - de) * 4, q = v => Math.max(0, Math.min(n, Math.round((v - de) * 4))), hj = h(agora), x = v => (v - de) / (ate - de) * 100, dentro = hj >= de && hj <= ate;
+    evs.forEach(e => { e.x = Math.min(q(e.a), n - 1); e.y = Math.max(q(e.b), e.x + 1); });
     const passo = ate - de > 12 ? 3 : 2, marcas = []; for (let k = de; k <= ate; k += passo) marcas.push(k);
-    return `<div class="n-dia" role="list" aria-label="Compromissos de hoje">
-      <span class="n-dia-linha resto"></span><span class="n-dia-linha passado" style="width:${dentro ? x(hj) : hj > ate ? 100 : 0}%"></span>
-      ${evs.map(e => { const a = x(h(e.i)), b = x(e.f ? h(e.f) : h(e.i) + 1), w = Math.max(3, b - a);
-        const n = Math.max(1, Math.round(w / 6)), u = 100 / n; let d = 'M0 36'; for (let i = 0; i < n; i++) { const o = i * u; const amp = 1 - (i % 3) * .28; d += `H${(o + u * .3).toFixed(1)}L${(o + u * .4).toFixed(1)} ${(36 - 25 * amp).toFixed(1)}L${(o + u * .55).toFixed(1)} ${(36 + 23 * amp).toFixed(1)}L${(o + u * .68).toFixed(1)} ${(36 - 10 * amp).toFixed(1)}L${(o + u * .76).toFixed(1)} 36`; } d += 'H100';
-        return `<a role="listitem" class="n-dia-ev" href="${esc(e.href || '#/agenda')}" style="left:${a}%;width:${w}%" data-dica="${esc(hora(e.i) + ' ' + e.titulo)}" aria-label="${esc(`${hora(e.i)}${e.f ? ' às ' + hora(e.f) : ''}, ${e.titulo}`)}"><svg viewBox="0 0 100 72" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${d}"/></svg></a>`; }).join('')}
-      ${dentro ? `<span class="n-dia-agora" style="left:${x(hj)}%" aria-hidden="true"><span>agora</span></span>` : ''}
-      ${marcas.map((k, i) => `<span class="n-dia-h" aria-hidden="true" style="left:${x(k)}%${i === 0 ? ';transform:none' : k === ate ? ';transform:translateX(-100%)' : ''}">${k} h</span>`).join('')}</div>`; };
+    return `<div class="n-dia"><div class="n-dia-g" style="--n:${n}" role="list" aria-label="Compromissos de hoje">${Array.from({ length:n }, (_, k) => { const e = evs.find(e => k >= e.x && k < e.y);
+        return `<i class="${junta(e && 'on', e && k === e.x && 'abre', e && e.a <= hj && e.b > hj && 'vivo', de + k / 4 < hj - .2 && 'ido')}" style="grid-column:${k + 1}" aria-hidden="true"></i>`; }).join('')}
+      ${evs.map(e => `<a role="listitem" class="n-dia-ev" href="${esc(e.href || '#/agenda')}" style="grid-column:${e.x + 1}/${e.y + 1}" data-dica="${esc(hora(e.i) + ' ' + e.titulo)}" aria-label="${esc(`${hora(e.i)}${e.f ? ' às ' + hora(e.f) : ''}, ${e.titulo}`)}"></a>`).join('')}
+      ${dentro ? `<span class="${junta('n-dia-agora', x(hj) > 88 && 'fim')}" style="left:${x(hj).toFixed(2)}%" aria-hidden="true"><span>${esc(hora(agora))}</span></span>` : ''}</div>
+      <div class="n-dia-hs" aria-hidden="true">${marcas.map(k => `<span style="left:${x(k)}%">${k} h</span>`).join('')}</div></div>`; };
 
   /* ============================================================
      Comportamento
@@ -392,22 +399,26 @@
       { tamanho:'pequena', aoFechar:v => ok(v === 'sim' ? (campoTexto ? { texto:d.valorDigitado } : true) : false) });
     d.querySelector('#n-perg-ok').onclick = () => { const c = d.querySelector('#n-perg'); if (c && obrigatorio && c.value.trim().length < 3) return erroNoCampo('n-perg', 'Escreva o motivo: a pessoa vai ler.'); d.valorDigitado = c?.value.trim(); d.close('sim'); }; });
 
-  /* menu preso a um botão. itens: [{ texto, icone, detalhe, fazer|href, perigo, marcado } | '-' | { titulo }] */
+  /* menu preso a um botão. itens: [{ texto, icone, detalhe, fazer|href, perigo, marcado } | '-' | { titulo }
+     | { eu:pessoa, detalhe, seloHtml } | { linha:'Aparência', opcoes:[[valor, rótulo]], valor, aoMudar }] */
   function menu(bt, itens, { rotulo = 'Ações' } = {}) {
     const antigo = doc.getElementById('n-menu-aberto'); if (antigo) { const mesmo = antigo._bt === bt; antigo.hidePopover(); if (mesmo) return; }
     const m = doc.createElement('div'); m.id = 'n-menu-aberto'; m.className = 'n-menu'; m.popover = 'auto'; m._bt = bt; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', rotulo);
-    m.innerHTML = itens.map((i, n) => i === '-' ? '<hr>' : i.titulo ? `<p class="tit">${esc(i.titulo)}</p>` : `<${i.href ? `a href="${esc(i.href)}"${i.fora ? ' target="_blank" rel="noopener"' : ''}` : 'button type="button"'} role="${i.marcado != null ? 'menuitemradio' : 'menuitem'}"${i.marcado != null ? ` aria-checked="${!!i.marcado}"` : ''} tabindex="-1" data-n="${n}" class="${i.perigo ? 'perigo' : ''}">${i.imagem ? `<img src="${esc(i.imagem)}" width="20" height="20" alt="">` : i.icone ? ic(i.icone) : ''}<span>${esc(i.texto)}${i.detalhe ? `<small>${esc(i.detalhe)}</small>` : ''}</span>${i.marcado ? `<span class="atalho">${ic('visto', 'p')}</span>` : i.atalho ? `<span class="atalho">${esc(i.atalho)}</span>` : ''}</${i.href ? 'a' : 'button'}>`).join('');
+    m.innerHTML = itens.map((i, n) => i === '-' ? '<hr>' : i.eu ? `<div class="n-menu-eu">${retrato(i.eu)}<span><b>${esc(i.eu.nome)}</b><small>${esc(i.detalhe)}</small></span>${i.seloHtml || ''}</div>`
+      : i.linha ? `<div class="n-menu-linha" role="group" aria-label="${esc(i.linha)}"><span>${esc(i.linha)}</span><span class="n-recorte">${i.opcoes.map(([v, t]) => `<button type="button" role="menuitemradio" aria-checked="${v === i.valor}" aria-pressed="${v === i.valor}" tabindex="-1" data-linha="${n}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</span></div>`
+      : i.titulo ? `<p class="tit">${esc(i.titulo)}</p>` : `<${i.href ? `a href="${esc(i.href)}"${i.fora ? ' target="_blank" rel="noopener"' : ''}` : 'button type="button"'} role="${i.marcado != null ? 'menuitemradio' : 'menuitem'}"${i.marcado != null ? ` aria-checked="${!!i.marcado}"` : ''} tabindex="-1" data-n="${n}" class="${i.perigo ? 'perigo' : ''}">${i.imagem ? `<img src="${esc(i.imagem)}" width="20" height="20" alt="">` : i.icone ? ic(i.icone) : ''}<span>${esc(i.texto)}${i.detalhe ? `<small>${esc(i.detalhe)}</small>` : ''}</span>${i.marcado ? `<span class="atalho">${ic('visto', 'p')}</span>` : i.atalho ? `<span class="atalho">${esc(i.atalho)}</span>` : ''}</${i.href ? 'a' : 'button'}>`).join('');
     /* dentro de uma janela aberta, o menu precisa nascer nela para ficar por cima e ser alcançado */
     (bt.closest('dialog') || doc.body).append(m); m.showPopover(); bt.setAttribute('aria-expanded', 'true');
     const r = bt.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, V = raiz.innerWidth, H = raiz.innerHeight;
     m.style.left = Math.max(8, Math.min(r.left + w > V - 8 ? r.right - w : r.left, V - w - 8)) + 'px';
     m.style.top = (r.bottom + h + 6 > H && r.top - h - 6 > 0 ? r.top - h - 6 : Math.min(r.bottom + 6, H - h - 8)) + 'px';
-    const els = [...m.querySelectorAll('[role^=menuitem]')]; (els.find(e => e.getAttribute('aria-checked') === 'true') || els[0])?.focus();
+    const els = [...m.querySelectorAll('[role^=menuitem]')]; (els.find(e => e.getAttribute('aria-checked') === 'true' && e.dataset.n) || els[0])?.focus({ preventScroll:true });
     let digitado = '', limpa;
     m.addEventListener('keydown', e => { const i = els.indexOf(doc.activeElement), vai = n => { e.preventDefault(); els[(n + els.length) % els.length]?.focus(); };
-      if (e.key === 'ArrowDown') vai(i + 1); else if (e.key === 'ArrowUp') vai(i - 1); else if (e.key === 'Home') vai(0); else if (e.key === 'End') vai(els.length - 1); else if (e.key === 'Tab') m.hidePopover();
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') vai(i + 1); else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') vai(i - 1); else if (e.key === 'Home') vai(0); else if (e.key === 'End') vai(els.length - 1); else if (e.key === 'Tab') m.hidePopover();
       else if (e.key.length === 1 && e.key !== ' ') { digitado += e.key.toLowerCase(); clearTimeout(limpa); limpa = setTimeout(() => digitado = '', 600); els.find(x => x.textContent.trim().toLowerCase().startsWith(digitado))?.focus(); } });
-    m.addEventListener('click', e => { const el = e.target.closest('[data-n]'); if (!el) return; const it = itens[+el.dataset.n]; m.hidePopover(); it.fazer?.(); });
+    m.addEventListener('click', e => { const l = e.target.closest('[data-linha]'); if (l) { l.parentNode.querySelectorAll('button').forEach(b => { b.setAttribute('aria-checked', b === l); b.setAttribute('aria-pressed', b === l); }); return itens[+l.dataset.linha].aoMudar(l.dataset.v); }
+      const el = e.target.closest('[data-n]'); if (!el) return; const it = itens[+el.dataset.n]; m.hidePopover(); it.fazer?.(); });
     m.addEventListener('toggle', e => { if (e.newState === 'closed') { bt.setAttribute('aria-expanded', 'false'); const devolver = m.contains(doc.activeElement) || doc.activeElement === doc.body; m.remove(); if (devolver) bt.focus({ preventScroll:true }); } });
     return m;
   }
@@ -440,16 +451,17 @@
   const ocupado = async (bt, fn) => { if (!bt) return fn(); bt.setAttribute('aria-busy', 'true'); try { return await fn(); } finally { bt.removeAttribute('aria-busy'); } };
 
   /* ---------- tema e texto ---------- */
-  const TEMA = 'nd.tema', TEXTO = 'nd.texto', escuroDoSistema = () => raiz.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const TEMA = 'nd.tema', TEXTO = 'nd.texto', BASE = 'nd.base', escuroDoSistema = () => raiz.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const lido = k => { try { return raiz.localStorage.getItem(k); } catch (_) { return null; } }, grava = (k, v) => { try { v ? raiz.localStorage.setItem(k, v) : raiz.localStorage.removeItem(k); } catch (_) {} };
   const temaEscolhido = () => lido(TEMA) || 'claro';
-  const aplicarTema = () => { const t = temaEscolhido(); const r = doc.documentElement; r.dataset.tema = t === 'sistema' ? (escuroDoSistema() ? 'escuro' : 'claro') : t; const x = lido(TEXTO); x ? r.dataset.texto = x : delete r.dataset.texto; };
+  const aplicarTema = () => { const t = temaEscolhido(); const r = doc.documentElement; r.dataset.tema = t === 'sistema' ? (escuroDoSistema() ? 'escuro' : 'claro') : t; const x = lido(TEXTO); x ? r.dataset.texto = x : delete r.dataset.texto; const b = lido(BASE); b ? r.dataset.base = b : delete r.dataset.base; };
   const tema = t => { grava(TEMA, t); aplicarTema(); doc.dispatchEvent(new CustomEvent('nro:tema', { detail:t })); };
   const texto = t => { grava(TEXTO, t === 'archivo' ? t : null); aplicarTema(); };
-  if (doc) { aplicarTema(); raiz.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', aplicarTema); raiz.addEventListener?.('storage', e => { if (e.key === TEMA || e.key === TEXTO) aplicarTema(); }); }
+  const base = b => { grava(BASE, b === 'medula' ? b : null); aplicarTema(); };
+  if (doc) { aplicarTema(); raiz.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', aplicarTema); raiz.addEventListener?.('storage', e => { if ([TEMA, TEXTO, BASE].includes(e.key)) aplicarTema(); }); }
 
-  raiz.UI = Object.assign(raiz.UI || {}, { esc, ic, estado, pulso, pulsoLongo, iniciais, retrato, pessoa, pessoas, data, hora, dataCurta, quando, prazo, horas, cab, secao, widget, item, lista, vazio, nota, metricas, pares, indice, esqueleto, secoes, recorte, campo, opcoes, escolhas, erroNoCampo, caminho, tempo, dia:diaTraco });
-  raiz.NRO = Object.assign(raiz.NRO || {}, { janela, folha, perguntar, menu, recado, ocupado, tema, texto, temaEscolhido, aplicarTema });
+  raiz.UI = Object.assign(raiz.UI || {}, { esc, ic, estado, quadro, tomDe, iniciais, retrato, pessoa, pessoas, data, hora, dataCurta, quando, prazo, horas, cab, secao, widget, item, lista, vazio, nota, metricas, partes, riscos, feito, pares, indice, esqueleto, secoes, recorte, campo, opcoes, escolhas, erroNoCampo, caminho, tempo, dia:diaRiscos });
+  raiz.NRO = Object.assign(raiz.NRO || {}, { janela, folha, perguntar, menu, recado, ocupado, tema, texto, base, temaEscolhido, aplicarTema });
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ============================================================

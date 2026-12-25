@@ -8,7 +8,7 @@ const nDoMenu = n => n ? `<span class="n-n">${n > 99 ? '99+' : n}</span>` : '';
 function desenharMenu(){
   const nav = $('#lt-nav'); if (!nav || !state.perfil) return;
   const foco = document.activeElement?.closest?.('#lt-nav') ? document.activeElement.getAttribute('href') : null;
-  nav.innerHTML = espacosDoMenu().map(b => `<div class="n-bloco"${b.nome ? ` role="group" aria-label="${esc(b.nome)}"` : ''}>${b.itens.map(e => `
+  nav.innerHTML = espacosDoMenu().map(b => `<div class="n-bloco"${b.nome ? ` role="group" aria-label="${esc(b.nome)}"` : ''}>${b.nome ? `<span class="n-bloco-nome" aria-hidden="true">${esc(b.nome)}</span>` : ''}${b.itens.map(e => `
     <div class="lt-sec" data-k="${e.k}" data-casa="${esc(e.casa)}">
       <a class="n-espaco" href="${e.href}" data-dica="${esc(e.rot)}" data-dica-lado="direita"${e.filhos?.length ? ` aria-controls="lt-sub-${e.k}"` : ''}>${UI.ic(e.ic)}<span class="rot">${esc(e.rot)}</span>${nDoMenu(e.n)}</a>
       ${e.filhos?.length ? `<div class="n-filhos" id="lt-sub-${e.k}" hidden>${e.filhos.map(f =>
@@ -48,6 +48,7 @@ function contar(novos){
   c.caixa = (c.decidir || 0) + (c.fazer || 0);
   desenharMenu();
   document.querySelectorAll('[data-n-caixa]').forEach(e => { e.textContent = c.caixa > 99 ? '99+' : c.caixa || ''; e.hidden = !c.caixa; });
+  document.querySelectorAll('[data-n-avisos]').forEach(e => { e.textContent = c.avisos > 99 ? '99+' : c.avisos || ''; e.hidden = !c.avisos; });
   try { if (navigator.setAppBadge) (c.caixa ? navigator.setAppBadge(c.caixa) : navigator.clearAppBadge()).catch(() => {}); } catch(e){ /* sem o ícone do app: só o menu */ }
 }
 
@@ -58,11 +59,11 @@ function abrirPlataformas(bt){
     : { texto:p.nome, detalhe:p.texto, href:p.href, fora:!p.href.startsWith('#') })], { rotulo:'Plataformas da NeuroDynamics' });
 }
 function abrirConta(bt){
-  const t = NRO.temaEscolhido();
+  const eu = state.membros?.find(m => m.registro === state.perfil?.registro);
   NRO.menu(bt, [
+    { eu:{ nome:$('#u-nome').textContent, foto_url:eu?.foto_url }, detalhe:state.user?.email || state.perfil?.email || $('#u-papel').textContent, seloHtml:`<span class="n-tag">${esc($('#u-papel').textContent)}</span>` }, '-',
     ...(state.restrito ? [] : [{ texto:'Minha conta', icone:'pessoa', href:'#/conta' }, { texto:'Segurança e aparelhos', icone:'cadeado', href:'#/conta/seguranca' }, { texto:'Avisos', icone:'aviso', href:'#/conta/avisos' }, '-']),
-    { titulo:'Aparência' },
-    ...[['claro', 'Papel'], ['escuro', 'Noite'], ['sistema', 'Igual ao aparelho']].map(([v, n]) => ({ texto:n, marcado:t === v, fazer:() => aplicarTema(v) })), '-',
-    ...(state.restrito ? [] : [{ texto:'Atalhos do teclado', atalho:'?', fazer:() => modalAtalhos() }]),
+    { linha:'Aparência', opcoes:[['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Auto']], valor:NRO.temaEscolhido(), aoMudar:aplicarTema }, '-',
+    ...(state.restrito ? [] : [{ texto:'Atalhos do teclado', icone:'ajuda', atalho:'?', fazer:() => modalAtalhos() }]),
     { texto:'Sair', icone:'sair', fazer:() => sair() }], { rotulo:'Sua conta' });
 }

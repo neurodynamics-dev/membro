@@ -144,34 +144,27 @@
   </div>
 </div>
 
-<!-- CASCA. O trilho é o mesmo em todas as plataformas da NeuroDynamics.
-     #lt-nav é montado por desenharMenu(), porque depende do papel e dos grupos. -->
+<!-- CASCA. A barra do alto e o menu são os mesmos em todas as plataformas da
+     NeuroDynamics. #lt-nav é montado por desenharMenu(), porque depende do
+     papel e dos grupos; o nome e o papel ficam no botão da conta, para o
+     leitor de tela, e à vista no menu que ele abre. -->
 <div class="n-app" id="app" hidden>
-<header id="hd" class="n-trilho" hidden>
-  <div class="n-trilho-topo">
-    <button type="button" class="n-marca" id="lt-marca" onclick="abrirPlataformas(this)" aria-haspopup="menu" aria-expanded="false" aria-label="NeuroDynamics SOMA: trocar de plataforma">
-      <img class="linha" src="ui/marca/soma.svg" alt="" width="173" height="23"><img class="simbolo" src="ui/marca/simbolo.svg" alt="" width="26" height="26"></button>
-    <button type="button" class="n-bic p so-largo" id="lt-recolher" onclick="alternarLateral()" aria-controls="hd" aria-expanded="true" aria-label="Recolher o menu" data-dica="Recolher o menu" data-dica-lado="direita">
-      <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14"/></svg></button>
-  </div>
+<header class="n-topo" id="topo" hidden>
+  <button type="button" class="n-bic" id="burger" onclick="alternarGaveta()" aria-label="Abrir o menu" aria-controls="hd" aria-expanded="false"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
+  <button type="button" class="n-bic" id="lt-recolher" onclick="alternarLateral()" aria-controls="hd" aria-expanded="true" aria-label="Recolher o menu" data-dica="Recolher o menu"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14"/></svg></button>
+  <button type="button" class="n-marca" id="lt-marca" onclick="abrirPlataformas(this)" aria-haspopup="menu" aria-expanded="false" aria-label="NeuroDynamics SOMA: trocar de plataforma">
+    <img src="ui/marca/soma.svg" alt="" width="165" height="22"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button>
   <button type="button" class="n-pedir" id="busca-abre" onclick="abrirPaleta()" aria-label="Buscar ou pedir">
     <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><span>Buscar ou pedir</span><kbd>/</kbd></button>
-  <nav id="lt-nav" aria-label="Menu principal"></nav>
-  <div class="n-trilho-pe">
-    <button type="button" class="n-conta" id="lt-conta" onclick="abrirConta(this)" aria-haspopup="menu" aria-expanded="false">
-      <span id="lt-avatar"></span><span><b id="u-nome"></b><small id="u-papel"></small></span>
-      <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4-4 4 4M8 14l4 4 4-4"/></svg></button>
-  </div>
+  <a class="n-bic so-equipe so-largo" id="topo-avisos" href="#/caixa/avisos" aria-label="Avisos" data-dica="Avisos"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg><span class="n-n" data-n-avisos hidden></span></a>
+  <button type="button" class="n-bic so-largo" id="topo-tema" onclick="alternarTema()" aria-label="Mudar para o tema escuro" data-dica="Mudar para o tema escuro"></button>
+  <button type="button" class="n-conta" id="lt-conta" onclick="abrirConta(this)" aria-haspopup="menu" aria-expanded="false">
+    <span id="lt-avatar"></span><span class="sr">Sua conta: <b id="u-nome"></b>, <span id="u-papel"></span></span></button>
 </header>
+<aside id="hd" class="n-trilho" hidden>
+  <nav id="lt-nav" aria-label="Menu principal"></nav>
+</aside>
 <div class="n-gaveta-veu" id="lt-veu" onclick="fecharMenu()"></div>
-<!-- celular: a barra do alto e os cinco atalhos do pé -->
-<div class="n-topo" id="topo-m" hidden>
-  <button type="button" class="n-bic" id="burger" onclick="alternarGaveta()" aria-label="Abrir o menu" aria-controls="hd" aria-expanded="false">
-    <svg class="n-ic g" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
-  <a class="n-marca" href="#/" aria-label="Início do SOMA"><img class="linha" src="ui/marca/soma.svg" alt="" width="173" height="23"></a>
-  <button type="button" class="n-bic" id="busca-abre-m" onclick="abrirPaleta()" aria-label="Buscar ou pedir">
-    <svg class="n-ic g" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
-</div>
 <div class="n-principal">
   <main id="main" tabindex="-1" hidden></main>
   <footer id="ft" class="n-rodape" hidden>

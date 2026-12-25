@@ -6,8 +6,13 @@
 const temaAtual = () => document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro';
 function aplicarTema(t){ if (t) NRO.tema(t); else NRO.aplicarTema(); corDaBarra(); }
 function alternarTema(){ aplicarTema(temaAtual() === 'claro' ? 'escuro' : 'claro'); }
-/* a barra do navegador acompanha o trilho, que é escuro nos dois temas */
-function corDaBarra(){ document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#050807'); } // auditar: ok, theme-color exige valor literal
+/* a barra do navegador acompanha a mesa; o botão do alto diz o que faz */
+function corDaBarra(){
+  const e = temaAtual() === 'escuro', b = $('#topo-tema'), nome = `Mudar para o tema ${e ? 'claro' : 'escuro'}`;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--fundo').trim());
+  if (b){ b.innerHTML = UI.ic(e ? 'sol' : 'lua'); b.setAttribute('aria-label', nome); b.dataset.dica = nome; }
+}
+document.addEventListener('nro:tema', corDaBarra);
 
 /* Largo ou fino é escolha de cada pessoa e fica no navegador. */
 const CHAVE_MENU = 'nd.menu';
@@ -47,6 +52,6 @@ MQ_MOVEL.addEventListener('change', () => { fecharMenu(); sincronizarGaveta(); }
 
 /* O que aparece com a sessão aberta, e sai de cena no check-in. */
 function mostrarCasca(sim){
-  ['#app', '#hd', '#topo-m', '#pe-m', '#main', '#ft', '#av-vinculo'].forEach(s => { const e = $(s); if (e) e.hidden = !sim; });
-  sincronizarGaveta();
+  ['#app', '#hd', '#topo', '#pe-m', '#main', '#ft', '#av-vinculo'].forEach(s => { const e = $(s); if (e) e.hidden = !sim; });
+  sincronizarGaveta(); if (sim) corDaBarra();
 }

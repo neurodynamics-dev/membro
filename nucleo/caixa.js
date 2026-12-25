@@ -36,6 +36,6 @@ async function caixaDeAntes(){
   ].filter(Boolean);
 }
 /* uma linha da caixa: quem ou o quê, o assunto, quando e o verbo */
-const linhaCaixa = i => UI.item({ href:i.href, iconeHtml: i.de ? UI.retrato(i.de) : `<span class="cx-ic">${UI.ic(CAIXA_ICONE[i.tipo] || 'caixa')}</span>`,
+const linhaCaixa = i => UI.item({ href:i.href, iconeHtml: i.de ? UI.retrato(i.de) : UI.quadro(CAIXA_ICONE[i.tipo] || 'caixa'),
   titulo:i.titulo, detalhe:i.detalhe, dados:{ 'data-tipo':i.tipo, 'data-id':i.id },
   fimHtml:`${i.vence_em ? `<span class="${i.atrasado ? 'cx-atraso' : ''}">${esc(UI.prazo(i.vence_em))}</span>` : i.desde ? `<span>${esc(UI.quando(i.desde))}</span>` : ''}<span class="cx-verbo">${esc(i.verbo || 'Abrir')}</span>${UI.ic('ir', 'n-seta')}` });
