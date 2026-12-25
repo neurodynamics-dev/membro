@@ -1,0 +1,15 @@
+/* ============ ETIQUETAS ============ */
+.tag-mini{font-family:var(--fd);font-weight:600;font-size:9px;letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid var(--line2);border-radius:4px;padding:2px 6px;color:var(--dim);white-space:nowrap}
+.tag-mini.serie{border-color:rgba(var(--roxo-rgb),.4);color:var(--roxo-tx)}
+.tag-mini.equipe{border-color:rgba(var(--teal-rgb),.4);color:var(--teal)}
+.tag-mini.privado{border-color:rgba(var(--bad-rgb),.4);color:var(--bad)}
+
+/* ============ MODAL LARGO ============ */
+#modal.largo{width:min(700px,calc(100vw - 32px))}
+/* para o que precisa de largura de verdade: a prévia de um e-mail
+   (programado ou pílula) e os formulários com pré-visualização ao lado */
+#modal.imenso{width:min(1180px,calc(100vw - 40px));max-height:92vh;padding:24px 26px}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.dupla{grid-template-columns:1fr}}
+

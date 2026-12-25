@@ -1,0 +1,70 @@
+/* ============ FORMULÁRIOS (v26) ============
+   Escrever o PN no portal (mod-formularios): as seções do template,
+   cada uma num cartão, e ao lado o documento — o que falta, o rascunho
+   que grava sozinho, a prévia e o envio. */
+.frm-h1-t{display:block;font-size:.62em;font-weight:500;color:var(--muted);margin-top:4px}
+.frm-cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media (max-width:1040px){.frm-cols{grid-template-columns:minmax(0,1fr)}}
+.frm-corpo{display:flex;flex-direction:column;gap:14px;min-width:0}
+.frm-sec{padding:18px 20px 6px}
+.frm-sec h2{font-family:var(--fd);font-weight:600;font-size:10.5px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--syn-tx);
+  display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.frm-sec h2::before{content:'';width:7px;height:7px;background:var(--syn)}
+.frm-fld textarea{line-height:1.6;min-height:64px}
+.frm-fld.erro input,.frm-fld.erro textarea,.frm-fld.erro select,.frm-fld.erro .frm-linhas{border-color:rgba(var(--bad-rgb),.6)}
+.frm-fld.erro>label{color:var(--bad-tx)}
+.frm-obr{color:var(--warn-tx)}
+.frm-lado{position:sticky;top:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:1040px){.frm-lado{position:static}}
+.frm-lado h3{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.frm-lado h3 .ic{width:17px;height:17px;color:var(--syn-tx)}
+.frm-ficha{grid-template-columns:1fr;margin-bottom:8px}
+.frm-status{font-size:12px;color:var(--dim);margin:6px 0 8px;min-height:18px}
+.frm-status.sujo{color:var(--warn-tx)}
+.frm-status.bad{color:var(--bad-tx)}
+.frm-falta{font-size:12.5px;line-height:1.55;color:var(--warn-tx);border:1px solid rgba(var(--warn-rgb),.35);
+  background:rgba(var(--warn-rgb),.06);border-radius:11px;padding:8px 11px}
+.frm-pronto{font-size:12.5px;color:var(--ok);display:flex;align-items:center;gap:6px}
+.frm-pronto .ic{width:15px;height:15px}
+.frm-acs{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.frm-acs .btn{justify-content:center}
+.frm-redacao{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:640px){.frm-redacao{grid-template-columns:1fr}}
+.frm-frase{font-style:italic}
+.frm-linhas{display:flex;flex-direction:column;gap:6px}
+.frm-linhas:empty{display:none}
+.frm-pessoa{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
+.frm-item{display:grid;grid-template-columns:24px minmax(0,1fr) 30px;gap:6px;align-items:center}
+.frm-item .n{font-family:var(--fm);font-size:11px;color:var(--syn-tx);text-align:right}
+.frm-linhas input{padding:7px 10px;font-size:13.5px;min-width:0;width:100%}
+.frm-add{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.frm-tab-w{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.frm-tab{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+.frm-tab th{font-family:var(--fd);font-weight:600;font-size:10px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);
+  text-align:left;padding:8px;border-bottom:1px solid var(--line2);background:rgba(var(--tom),.03)}
+.frm-tab td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}
+.frm-tab tr:last-child td{border-bottom:0}
+.frm-tab th.n,.frm-tab td.n{width:30px;text-align:center;font-family:var(--fm);font-size:11px;color:var(--syn-tx);padding-top:12px}
+.frm-tab td.acs{width:72px;white-space:nowrap}
+.frm-tab td.acs .icon-btn{display:inline-grid}
+.frm-tab textarea,.frm-tab input,.frm-tab select{width:100%;padding:6px 8px;font-size:12.5px;min-height:0;border-radius:8px}
+.frm-tab textarea{resize:none;overflow:hidden;line-height:1.45}
+/* configurações › formulários */
+.frm-modelo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.frm-json{font-size:12px;line-height:1.55;min-height:320px;tab-size:2}
+.frm-ajuda{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.frm-ajuda summary{cursor:pointer;font-size:13px;font-weight:600}
+.frm-ajuda-c{margin-top:10px;display:flex;flex-direction:column;gap:8px;color:var(--muted);line-height:1.6}
+.frm-ajuda-c ul{padding-left:18px}
+.frm-ajuda-c code{font-family:var(--fm);font-size:.92em;color:var(--ink)}
+/* em Arquivos: a série que se escreve no portal e a que não mora no rol */
+.arq-frm-nota{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--muted);
+  border:1px solid rgba(var(--syn-rgb),.3);background:rgba(var(--syn-rgb),.05);border-radius:12px;padding:10px 13px;margin-bottom:10px}
+.arq-frm-nota>.ic{width:17px;height:17px;color:var(--syn-tx);flex:none;margin-top:2px}
+.arq-frm-nota b{color:var(--ink);font-weight:600}
+.arq-pn-origem{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line2);border-radius:14px;padding:14px 16px;
+  background:rgba(var(--tom),.03);font-size:13.5px;line-height:1.6;color:var(--muted)}
+.arq-pn-origem>.ic{width:22px;height:22px;color:var(--syn-tx);flex:none}
+.arq-pn-origem .btn{margin-top:10px}
+.arq-pn-origem .btn .ic{width:14px;height:14px}
+

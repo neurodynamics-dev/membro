@@ -1,0 +1,23 @@
+/* ============ TELAS DE TRABALHO ============
+   Os componentes do card 15 do design system (brand.neurodynamics.dev
+   → design-system/neuro.css). Ficam na casca porque é aqui que os
+   módulos carregados sob demanda encontram estilo: eles injetam
+   marcação neste mesmo documento.
+   Ao mexer, mexa lá primeiro — aqui é cópia, não fonte. */
+
+.wrap{overflow:auto;max-height:70vh;border-radius:14px}
+.tabela.trabalho{font-size:12.5px}
+.tabela.trabalho th{position:sticky;top:0;z-index:1;background:var(--panel);padding:9px 12px}
+.tabela.trabalho td{padding:9px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabela.trabalho.fixa{table-layout:fixed}
+.tabela.trabalho tr.click{cursor:pointer}
+.tabela.trabalho tr.click:hover td{background:rgba(var(--tom),.04)}
+.tabela.trabalho tr.click:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.tabela.trabalho .reg{font-family:var(--fm);font-size:11px;color:var(--dim)}
+.tabela.trabalho .nome{font-weight:600;color:var(--ink)}
+.filtros .fld.cresce{flex:1;min-width:220px}
+@media (max-width:640px){.filtros .fld,.filtros .fld.cresce{min-width:100%}}
+
+/* abas em <button>, como o design system as define. As de <a> logo
+   acima continuam valendo para as rotas da agenda. */
+

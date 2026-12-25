@@ -1,0 +1,82 @@
+/* ============ QUADRO DE AVISOS ============ */
+/* 2.19.2: todos os avisos ocupam a mesma célula da grade, então o quadro tem a altura do MAIOR deles o tempo todo
+   e nada muda de tamanho quando o rodízio passa */
+.board{position:relative;border-radius:22px;overflow:hidden;min-height:250px;display:grid}
+.board .slide{grid-area:1/1;position:relative;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .55s ease,visibility 0s linear .55s;display:flex}
+.board .slide.on{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+.sl-base{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  padding:clamp(26px,4.5vw,52px);border-radius:22px;position:relative;overflow:hidden}
+.sl-base h2{font-size:clamp(22px,3.6vw,38px);font-weight:600;line-height:1.1;max-width:760px}
+.sl-base p{color:var(--muted);max-width:640px;font-size:14.5px}
+.sl-base .acts{margin-top:8px}
+.sl-tag{display:inline-flex;align-items:center;gap:9px;font-family:var(--fd);font-weight:600;font-size:10.5px;
+  letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+.sl-tag::before{content:'';width:7px;height:7px;background:var(--syn)}
+/* padrão: vidro sóbrio */
+.sl-padrao{background:var(--card);border:1px solid var(--line);backdrop-filter:blur(8px)}
+/* destaque: banda em gradiente (mesma do site) */
+/* no claro a banda continua escura: dentro dela, todo token que o claro
+   troca volta ao valor do escuro — a lista é a do bloco claro, com os
+   valores do :root (e as bordas, que derivam de --ink-rgb). Mudou um
+   token de tema? Mude aqui também; testes/menu-lateral.mjs confere. */
+[data-tema="claro"] .sl-destaque{--idle-tx:var(--fn-idle-medium);color:var(--ink);color-scheme:dark;
+  --bg:var(--sulco-dark);--panel:var(--sulco-primary);--ink:var(--pia-light);--muted:var(--pia-primary);--dim:var(--sulco-light);
+  --teal:var(--ion-medium);--bad:var(--fn-critical-primary);--ok:var(--fn-nominal-primary);--warn:var(--fn-caution-primary);--info:var(--fn-signal-primary);
+  --card:rgba(var(--tom),.03);--glass:rgba(var(--fundo-rgb),.62);
+  --line:rgba(var(--ink-rgb),.08);--line2:rgba(var(--ink-rgb),.16);
+  --tom:255,255,255;--ink-rgb:232,237,235;--syn-rgb:206,220,0;--bad-rgb:255,45,32;--ok-rgb:0,245,155;
+  --warn-rgb:255,170,0;--info-rgb:0,200,255;--teal-rgb:91,191,176;--cinza-rgb:124,132,153;
+  --roxo-rgb:167,139,250;--fundo-rgb:6,10,9;--painel-rgb:11,18,16;
+  --sombra-rgb:0,0,0;--sombra-k:1;--veu-rgb:4,7,6;--veu-k:1;
+  --syn-tx:var(--cortex-accent);--syn-borda:var(--cortex-accent);--foco:var(--cortex-accent);
+  --bad-tx:var(--fn-critical-medium);--warn-tx:var(--fn-caution-medium);--info-tx:var(--fn-signal-medium);--lima-tx:var(--cortex-medium);--teal-tx:#D6FBF6; /* auditar: ok, paleta local do SOMA sem token no DS */
+  --roxo-tx:var(--dendrito-medium);--cinza-tx:#E4E4E6;--ocup-tx:#FFE8E3;--fora-tx:#E8A79B; /* auditar: ok, paleta local do SOMA sem token no DS */
+  --bg-topo:var(--painel);--toast:#151B19 /* auditar: ok, valor do escuro dentro da banda */;--campo:rgba(255,255,255,.05); /* auditar: ok, paleta local do SOMA sem token no DS */
+  --ok-tx:var(--fn-nominal-medium);
+}
+.sl-destaque{background:linear-gradient(118deg,var(--cortex) 0%,var(--axon) 100%);
+  border:1px solid rgba(var(--syn-rgb),.18)}
+.sl-destaque::after{content:'';position:absolute;right:-90px;top:-90px;width:330px;height:330px;border-radius:50%;
+  background:radial-gradient(circle,rgba(var(--syn-rgb),.22),transparent 70%);filter:blur(34px)}
+.sl-destaque p{color:rgba(var(--ink-rgb),.78)}
+.sl-destaque .sl-tag{color:rgba(var(--ink-rgb),.6)}
+/* urgente: contorno coral + brilho */
+.sl-urgente{background:var(--panel);border:1px solid rgba(var(--bad-rgb),.45)}
+.sl-urgente::after{content:'';position:absolute;left:-70px;top:-70px;width:260px;height:260px;border-radius:50%;
+  background:radial-gradient(circle,rgba(var(--bad-rgb),.16),transparent 70%);filter:blur(26px)}
+.sl-urgente .sl-tag{color:var(--bad)}
+.sl-urgente .sl-tag::before{background:var(--bad)}
+/* conquista: acentos lima */
+.sl-conquista{background:var(--card);border:1px solid rgba(var(--syn-rgb),.32);backdrop-filter:blur(8px)}
+.sl-conquista::after{content:'';position:absolute;right:-60px;bottom:-90px;width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle,rgba(var(--syn-rgb),.14),transparent 70%);filter:blur(30px)}
+.sl-conquista .sl-tag{color:var(--syn-tx)}
+.sl-conquista h2 b{box-shadow:inset 0 -2px 0 var(--syn)}
+/* evento: bloco de data à esquerda */
+.sl-evento{background:var(--card);border:1px solid var(--line);backdrop-filter:blur(8px);
+  flex-direction:row;align-items:center;gap:clamp(20px,3.5vw,40px)}
+.sl-evento .quando{flex-shrink:0;text-align:center;border-right:1px solid var(--line2);
+  padding-right:clamp(20px,3.5vw,40px)}
+.sl-evento .quando .d{font-family:var(--fd);font-size:clamp(40px,6vw,62px);font-weight:700;
+  line-height:1;color:var(--ink)}
+.sl-evento .quando .m{font-family:var(--fd);font-weight:600;font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--syn-tx);margin-top:6px}
+.sl-evento .quando .a{font-family:var(--fm);font-size:10px;color:var(--dim);margin-top:2px}
+.sl-evento .txt{display:flex;flex-direction:column;gap:8px}
+@media (max-width:640px){
+  .sl-evento{flex-direction:column;align-items:flex-start}
+  .sl-evento .quando{border-right:none;border-bottom:1px solid var(--line2);
+    padding:0 0 12px;text-align:left}
+}
+/* controles */
+.board-ctl{display:flex;align-items:center;gap:12px;margin-top:12px}
+.board-dots{display:flex;gap:7px}
+.board-dots button{width:22px;height:4px;border-radius:4px;background:var(--line2);
+  transition:background .2s;padding:0}
+.board-dots button.on{background:var(--syn-borda)}
+.board-arrows{margin-left:auto;display:flex;gap:8px}
+.board-arrows button{width:34px;height:34px;border:1px solid var(--line2);border-radius:9px;
+  color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.board-arrows button:hover{color:var(--ink);border-color:var(--dim)}
+

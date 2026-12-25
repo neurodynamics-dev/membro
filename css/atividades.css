@@ -1,0 +1,120 @@
+/* ============ QUADRO DE ATIVIDADES ============
+   Componentes do design system (neuro.css). Ao mexer, mexa lá primeiro. */
+
+/* O topo em uma linha só: título, seletor de grupo e ações. */
+
+/* Seletor de grupo. Eram abas: com nove grupos a fileira quebrava em
+   duas linhas e empurrava o quadro para baixo — justo o espaço que
+   falta. Um botão só ocupa uma linha sempre. */
+.kb-filtros #atv-resumo{margin-left:auto}
+
+/* Cinco colunas que cabem na janela: sem rolagem horizontal e sem
+   rolagem da página. O que rola é cada coluna, por dentro. A altura
+   vem do JS (ajustarAlturaQuadro), porque só ele sabe onde o quadro
+   começou depois dos filtros. */
+.kb-col.sobre{border-color:var(--syn-borda);background:rgba(var(--syn-rgb),.05)}
+
+/* O cartão. Tem profundidade porque é para ser pego com a mão: a
+   sombra é a única pista de que dá para arrastar. Em tile estático a
+   marca não usa sombra — aqui usa, e é essa a diferença entre os
+   dois. */
+/* o brilho no topo: prioridade, ou âmbar quando sinalizado */
+/* na mão: inclinado, maior e bem acima da mesa */
+/* concluída: o brilho sai, fica o ponto de prioridade */
+/* no claro, o cartão é papel branco sobre a coluna — o relevo é a sombra */
+
+/* Quadro fechado: a pessoa vê que existe e a quem pedir. */
+
+/* Abaixo de 900px as colunas empilham. Continua sem rolagem
+   horizontal — o que muda é que a página volta a rolar. */
+
+/* ---- o cartão aberto ---- */
+.cd-grade{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+@media (max-width:920px){.cd-grade{grid-template-columns:1fr}}
+.editavel{cursor:text;border-radius:10px;transition:background .15s}
+.editavel:hover{background:rgba(var(--tom),.04)}
+.cd-desc{font-size:13.5px;line-height:1.65;color:var(--muted);white-space:pre-wrap;
+  margin-top:10px;padding:8px 10px;margin-left:-10px}
+.cd-campos{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.cd-campos .fld{margin-bottom:12px}
+@media (max-width:480px){.cd-campos{grid-template-columns:1fr}}
+.cd-coments{display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
+.cm{display:flex;gap:11px;align-items:flex-start}
+.cm-cx{flex:1;min-width:0}
+.cm-tp{display:flex;gap:9px;align-items:baseline;font-size:12.5px;margin-bottom:3px}
+.cm-tp span{font-family:var(--fm);font-size:10.5px;color:var(--dim)}
+.cm-cp{font-size:13px;color:var(--muted);line-height:1.6;white-space:pre-wrap}
+.cd-novo{border-top:1px solid var(--line);padding-top:16px}
+.cd-novo textarea{width:100%;background:var(--campo);border:1px solid var(--line2);
+  border-radius:11px;padding:10px 12px;color:var(--ink);font:inherit;font-size:13.5px;outline:none}
+.cd-novo textarea:focus{border-color:var(--syn-borda);background:rgba(var(--syn-rgb),.04)}
+.cd-menc{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.barra.carga{grid-template-columns:150px 1fr 40px auto}
+.barra.carga .tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media (max-width:640px){.barra.carga{grid-template-columns:1fr;gap:6px}}
+
+/* ---- 2.17.0: etiquetas, outras pessoas, checklist, cópia ----
+   Componentes do design system (card Quadro e atribuição). */
+/* a etiqueta: ponto na cor que sai do nome e o texto; não tinge o
+   fundo, para ler igual nos dois temas */
+.et .x{margin-left:2px;color:var(--dim);font-size:12px;line-height:1}
+.et .x:hover{color:var(--ink)}
+.kb-meta .ck,.kb-meta .cmt,.kb-meta .dsc{display:inline-flex;align-items:center;gap:3px}
+.kb-filtros .fld.et-f{min-width:150px}
+/* o cartão aberto: pessoas, etiquetas e os seletores deles */
+.cd-linha{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cd-bloco{margin-bottom:14px}
+/* os quadros de um cartão espelhado (2.18.0) */
+.cd-quadro{display:inline-flex;align-items:center;gap:4px}
+.cd-quadro .x{background:none;border:0;padding:0 0 0 2px;color:var(--dim);font-size:13px;line-height:1;cursor:pointer}
+.cd-quadro .x:hover{color:var(--ink)}
+.cd-bloco>label{display:block;font-family:var(--fd);font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--dim);margin-bottom:7px}
+.sel-pop{position:absolute;z-index:45;min-width:250px;max-width:320px;background:var(--panel);border:1px solid var(--line2);
+  border-radius:13px;padding:7px;box-shadow:0 18px 40px -12px rgba(var(--sombra-rgb),calc(.7 * var(--sombra-k)))}
+.sel-pop>input{width:100%;margin-bottom:6px}
+.sel-lista{display:flex;flex-direction:column;gap:2px;max-height:280px;overflow-y:auto}
+.sel-op{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:9px;font-size:13px;
+  color:var(--muted);text-align:left}
+.sel-op:hover,.sel-op.ativo{background:rgba(var(--tom),.06);color:var(--ink)}
+.sel-op .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-op .sub{font-size:11px;color:var(--dim);white-space:nowrap}
+.sel-op .ok{width:15px;height:15px;color:var(--syn-tx);flex:none}
+.sel-grp{font-family:var(--fd);font-weight:600;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:6px 8px 3px}
+.sel-vazio{font-size:12px;color:var(--dim);padding:8px}
+/* a checklist */
+.ck-lista+.ck-lista{margin-top:20px}
+.ck-item .acs{display:flex;gap:2px;opacity:0;transition:opacity .15s}
+.ck-item:hover .acs,.ck-item:focus-within .acs{opacity:1}
+@media (hover:none){.ck-item .acs{opacity:1}}
+.ck-novo{display:flex;gap:8px;margin-top:6px}
+.ck-novo input{flex:1;min-width:0}
+.cd-copia{font-size:12.5px;color:var(--muted);margin-top:4px}
+.cd-copia a{color:var(--syn-tx);font-family:var(--fm);font-size:12px}
+/* os comentários: Markdown, menção e o que é seu */
+.cd-desc.md,.cm-cp.md{white-space:normal}
+.cm-tp .ed{font-family:var(--f);font-style:italic}
+/* "via Muse": o que um assistente conectado escreveu em nome da pessoa (2.43.0) */
+.via-conector{display:inline-block;font-family:var(--fm);font-size:10px;line-height:1.5;letter-spacing:.02em;
+  padding:0 6px;border-radius:999px;border:1px solid var(--line, rgba(127,127,127,.35));color:var(--dim);vertical-align:1px}
+.cm-tp .via-conector{font-size:10px}
+.cm-acs{display:flex;gap:12px;margin-top:5px}
+.cm-acs button{font-size:11.5px;color:var(--dim)}
+.cm-acs button:hover{color:var(--ink)}
+.cm-marcou{font-size:11.5px;color:var(--dim);margin-top:4px}
+.cd-novo-pe{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.cd-novo-pe .small{margin-right:auto}
+/* o campo de Markdown: a barra e escrever/ver */
+.md-barra{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-bottom:6px}
+.md-bt{min-width:30px;height:28px;border-radius:8px;color:var(--muted);font-size:13px;display:inline-flex;
+  align-items:center;justify-content:center;padding:0 6px}
+.md-bt:hover{background:rgba(var(--tom),.07);color:var(--ink)}
+.md-bt .ic{width:15px;height:15px}
+.md-dica{margin-left:auto;font-family:var(--fd);font-weight:600;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.md-ver{min-height:90px;border:1px dashed var(--line2);border-radius:11px;padding:10px 12px}
+.arq-lista .arq{display:flex;align-items:center;gap:12px;padding:11px 4px;border-top:1px solid var(--line)}
+.arq-lista .arq:first-child{border-top:none}
+.arq-lista .arq .cod{font-family:var(--fm);font-size:11px;color:var(--syn-tx);flex:none}
+.arq-lista .arq .tt{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arq-lista .arq .q{font-size:11.5px;color:var(--dim);white-space:nowrap}
+

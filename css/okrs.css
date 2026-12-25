@@ -1,0 +1,71 @@
+/* ============ OKRs ============
+   Do SOMA · Gestão (soma-legado.html). A árvore de objetivos usa a
+   mesma cadeia do organograma (.org-*): quem está acima, o objetivo em
+   foco, os desdobramentos e os do mesmo nível. Lá as peças eram claras
+   sobre branco; aqui, borda e vidro, com o código em Synapse. */
+.okr-cod{font-family:var(--fm);font-size:10px;letter-spacing:.06em;color:var(--syn-tx);flex:none;
+  background:rgba(var(--syn-rgb),.10);border:1px solid rgba(var(--syn-rgb),.25);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.okr-eixo{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);
+  border:1px solid var(--line2);border-radius:6px;padding:2px 9px;white-space:nowrap}
+.okr-eixo .dt{width:7px;height:7px;border-radius:50%;flex:none}
+.okr-prazo{font-family:var(--fm);font-size:11px;white-space:nowrap}
+.okr-prazo.ok{color:var(--ok)} .okr-prazo.warn{color:var(--warn)}
+.okr-prazo.bad{color:var(--bad)} .okr-prazo.off{color:var(--dim)}
+.okr-prog{display:flex;align-items:center;gap:9px;margin-top:10px}
+.okr-prog .trilho{flex:1;display:block;height:6px;border-radius:4px;background:rgba(var(--tom),.06);overflow:hidden}
+.okr-prog .fill{display:block;height:100%;border-radius:4px;background:var(--syn-borda)}
+.okr-prog .pc{font-family:var(--fm);font-size:10.5px;color:var(--muted);white-space:nowrap}
+.okr-resps{display:inline-flex;align-items:center}
+.okr-resps .avx{margin-left:-7px;box-shadow:0 0 0 2px var(--bg)}
+.okr-resps .avx:first-child{margin-left:0}
+/* OKRs: o mapa (um quadro que se arrasta e se amplia) */
+.okr-tela{position:relative;height:calc(100vh - 220px);min-height:460px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+  background-color:var(--card);background-image:radial-gradient(rgba(var(--tom),.1) 1px,transparent 1.3px);background-size:22px 22px;
+  cursor:grab;touch-action:none;outline:none;user-select:none;-webkit-user-select:none}
+.okr-tela:focus-visible{box-shadow:0 0 0 2px var(--syn-borda)}
+.okr-tela.arrastando{cursor:grabbing}
+.okr-mundo{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.okr-mundo.anima{transition:transform .3s ease}
+.okr-fios{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.okr-fios path{fill:none;stroke:var(--line2);stroke-width:1.6}
+/* 2.17.0: largura fixa e altura do texto — o título aparece inteiro. A
+   altura final vem do JS: cada nível do mapa fica com a do maior cartão
+   (okrDesenharTela, em mod-okrs); a daqui é só o mínimo. */
+.okr-no{position:absolute;width:320px;min-height:172px;display:flex;flex-direction:column;gap:7px;padding:13px 15px 11px;cursor:default;
+  background:var(--panel);border:1px solid var(--line2);border-top:3px solid var(--eixo,var(--line2));border-radius:14px;
+  box-shadow:0 8px 22px rgba(var(--sombra-rgb),calc(.22 * var(--sombra-k)))}
+.okr-no.foco{border-color:var(--syn-borda);border-top-color:var(--eixo,var(--syn-borda));box-shadow:0 0 0 3px rgba(var(--syn-rgb),.2),0 8px 22px rgba(var(--sombra-rgb),calc(.22 * var(--sombra-k)))}
+.okr-no .ln1{display:flex;align-items:center;gap:7px}
+.okr-no .ln1 .pill{margin-left:auto}
+.okr-no .nm{font-family:var(--fd);font-weight:600;font-size:14.5px;line-height:1.38;text-align:left;color:var(--ink);padding:0;
+  overflow-wrap:anywhere;cursor:pointer}
+.okr-no .nm:hover{color:var(--syn-tx)}
+.okr-no .mt{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px;min-height:24px}
+.okr-no .okr-prog{margin-top:0}
+.okr-no .okr-sem-prog{display:block;height:14px}
+.okr-no .pe{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.okr-abre{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;border:1px solid var(--line2);
+  font-size:12px;font-weight:600;color:var(--muted)}
+.okr-abre:hover{color:var(--ink);border-color:var(--dim)}
+.okr-no.aberto .okr-abre{color:var(--syn-tx);border-color:var(--syn-borda)}
+.okr-abre .n{font-family:var(--fm);font-size:10.5px;font-weight:500}
+.okr-abre .ic{width:13px;height:13px}
+.okr-abre .ic.baixo{transform:rotate(90deg)}
+.okr-abre .ic.cima{transform:rotate(-90deg)}
+.okr-folha{font-size:11px;color:var(--dim)}
+.okr-ferr{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:5px;border:1px solid var(--line2);border-radius:12px;
+  background:var(--panel);box-shadow:0 8px 22px rgba(var(--sombra-rgb),calc(.22 * var(--sombra-k)));cursor:default}
+.okr-ferr-busca{left:12px;top:12px;width:min(340px,calc(100% - 24px));padding:0;border:none;background:none;box-shadow:none}
+.okr-ferr-busca .org-busca{margin:0;max-width:none;width:100%}
+.okr-ferr-busca input{background:var(--panel)}
+.okr-ferr-zoom{right:12px;bottom:12px}
+.okr-pct{font-family:var(--fm);font-size:11.5px;min-width:46px;height:30px;border-radius:8px;color:var(--muted)}
+.okr-pct:hover{color:var(--ink);background:rgba(var(--tom),.06)}
+@media (max-width:700px){.okr-tela{height:calc(100vh - 170px);min-height:380px}.okr-ferr-zoom .btn{display:none}}
+.okr-com{border-top:1px solid var(--line);padding:10px 2px}
+.okr-com:first-child{border-top:none}
+.okr-com .hd{font-size:11.5px;color:var(--dim);margin-bottom:3px}
+.okr-com .hd b{color:var(--ink);font-weight:600}
+.okr-com .tx{font-size:13px;line-height:1.55;white-space:pre-wrap;color:var(--muted)}
+.okr-com.sistema .tx{font-style:italic;color:var(--dim);font-size:12.5px}
+

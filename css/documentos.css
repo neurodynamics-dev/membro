@@ -1,0 +1,107 @@
+/* ============ DOCUMENTOS E EVENTOS (v25) ============
+   A declaração de vínculo, os eventos registrados e o que espera a sua
+   ação no início (mod-documentos). A folha da prévia é papel — branca
+   nos dois temas, como o certificado dos treinamentos —, e imita o
+   modelo da NRO só o bastante para se reconhecer o documento: quem
+   desenha de verdade é o doc-nro.js. */
+.srv-bloco{font-family:var(--fd);font-weight:600;font-size:10.5px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);
+  display:flex;align-items:center;gap:10px;margin:30px 0 12px}
+.srv-bloco::before{content:'';width:7px;height:7px;background:var(--syn)}
+.aviso-box+.srv-bloco{margin-top:0}
+a.srv.agora .lb{display:inline-flex;align-items:center;gap:7px;color:var(--syn-tx)}
+a.srv.agora .lb .ic{width:14px;height:14px}
+.fld label .opc{font-weight:400;letter-spacing:0;text-transform:none;color:var(--dim)}
+/* o início: o que espera a sua ação fora dos quadros */
+#sec-pend:empty{display:none}
+.pend-faixa{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:18px}
+a.pend-i{display:flex;align-items:center;gap:12px;border:1px solid rgba(var(--warn-rgb),.35);background:rgba(var(--warn-rgb),.06);
+  border-radius:14px;padding:12px 16px;transition:border-color .15s,background .15s}
+a.pend-i:hover{border-color:rgba(var(--warn-rgb),.6);background:rgba(var(--warn-rgb),.1)}
+a.pend-i>.ic{width:22px;height:22px;color:var(--warn-tx);flex:none}
+a.pend-i .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+a.pend-i .tx b{font-size:14px;font-weight:600}
+a.pend-i .ds{font-size:12px;color:var(--muted);line-height:1.45}
+a.pend-i .go{font-family:var(--fd);font-size:12.5px;font-weight:600;color:var(--warn-tx);white-space:nowrap}
+/* tabelas que rolam de lado no celular, e a coluna de botões */
+.tabela-rolar{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.tabela-rolar .tabela tr:last-child td{border-bottom:0}
+.tabela td.acoes-linha{white-space:nowrap;text-align:right;overflow:visible}
+.acoes-linha>*{vertical-align:middle}
+.acoes-linha>*+*{margin-left:6px}
+.acoes-linha .icon-btn{display:inline-grid}
+/* a declaração */
+.dcl-quem{max-width:420px}
+.dcl-grade{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width:980px){.dcl-grade{grid-template-columns:minmax(0,1fr)}}
+.dcl-folha{background:var(--paper);color:var(--sulco-medium);border-radius:6px;padding:20px 24px 14px;margin-bottom:18px;max-width:600px;
+  font-family:Arial,Helvetica,sans-serif;font-size:12.5px;line-height:1.6;box-shadow:0 10px 32px rgba(var(--sombra-rgb),calc(.28 * var(--sombra-k)))}
+.dcl-folha-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:10px;border-bottom:1px solid #D9D9D9} /* auditar: ok, cores da folha do documento (registro formal) */
+.dcl-folha-cab .lg{font-family:var(--fd);font-weight:700;font-size:15px;letter-spacing:-.02em;color:var(--cortex-dark)}
+.dcl-folha-cab .dp{text-align:right;font-size:10px;line-height:1.45;color:#3A3A3C} /* auditar: ok, cores da folha do documento (registro formal) */
+.dcl-folha p{text-align:justify;margin:16px 0}
+.dcl-folha-pe{display:flex;align-items:center;gap:6px;border-top:3px double #8E8E93;padding-top:6px; /* auditar: ok, cores da folha do documento (registro formal) */
+  font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#6E6E73} /* auditar: ok, cores da folha do documento (registro formal) */
+.dcl-folha-pe .ic{width:12px;height:12px;flex:none}
+.dcl-dados{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 18px}
+.dcl-dados>div{padding:9px 0;border-bottom:1px solid var(--line);min-width:0}
+.dcl-dados>div.full{grid-column:1/-1}
+.dcl-dados dt{font-family:var(--fd);font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.dcl-dados dd{font-size:13.5px;margin-top:2px;overflow-wrap:anywhere;white-space:pre-line}
+.dcl-como h3,.evx-aprov h3,.evx-hist h3{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dcl-como h3 .ic,.evx-aprov h3 .ic,.evx-hist h3 .ic{width:17px;height:17px;color:var(--syn-tx)}
+.dcl-como ol{padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.55;color:var(--muted)}
+.dcl-como ol b{color:var(--ink);font-weight:600}
+.dcl-como li::marker{font-family:var(--fm);font-size:11.5px;color:var(--syn-tx)}
+.dcl-tab .chip.mini{margin-left:4px}
+/* os eventos: a lista */
+.evx-lista{display:flex;flex-direction:column;gap:10px}
+a.evx-card{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);
+  padding:14px 18px;transition:border-color .15s,background .15s}
+a.evx-card:hover{border-color:var(--line2);background:rgba(var(--tom),.04)}
+.evx-data{width:58px;flex:none;display:flex;flex-direction:column;align-items:center;border:1px solid var(--line2);border-radius:12px;
+  padding:6px 0 5px;font-family:var(--fm);font-size:10px;letter-spacing:.12em;color:var(--syn-tx);line-height:1.2}
+.evx-data b{font-family:var(--fd);font-size:22px;font-weight:600;letter-spacing:-.02em;color:var(--ink);line-height:1.1}
+.evx-data i{font-style:normal;color:var(--dim);letter-spacing:.06em}
+.evx-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.evx-tx .cod{font-family:var(--fm);font-size:10.5px;letter-spacing:.08em;color:var(--dim)}
+.evx-tx .tt{font-family:var(--fd);font-size:15.5px;font-weight:600;line-height:1.3}
+.evx-tx .mt{font-size:12.5px;color:var(--muted)}
+.evx-tx .nm{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evx-lado{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none;text-align:right}
+@media (max-width:640px){a.evx-card{flex-wrap:wrap}.evx-lado{flex-direction:row;flex-wrap:wrap;align-items:center;width:100%;justify-content:flex-start}}
+.tag-mini.evx-sua{border-color:var(--syn-borda);color:var(--syn-tx)}
+/* os eventos: a página de um */
+.evx-selos{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 16px}
+.evx-minha{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid rgba(var(--ok-rgb),.35);background:rgba(var(--ok-rgb),.07);
+  border-radius:14px;padding:12px 16px;margin-bottom:16px}
+.evx-minha>span .ic{width:24px;height:24px;color:var(--ok);display:block}
+.evx-minha>div{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}
+.evx-cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width:980px){.evx-cols{grid-template-columns:minmax(0,1fr)}}
+.evx-main{min-width:0}
+.evx-lado-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.evx-dados>div:nth-last-child(-n+1){border-bottom:0}
+.evx-tab td{vertical-align:middle}
+.evx-barra{height:5px;border-radius:3px;background:rgba(var(--tom),.08);overflow:hidden;margin:10px 0 4px}
+.evx-barra i{display:block;height:100%;background:var(--syn-borda);border-radius:3px;transition:width .3s}
+.evx-quem{list-style:none;display:flex;flex-direction:column;gap:8px;margin-top:10px;font-size:13px}
+.evx-quem:empty{display:none}
+.evx-quem .ic{width:14px;height:14px;color:var(--ok);vertical-align:-2px}
+.evx-hist ol{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.5;
+  border-left:1px solid var(--line2);padding-left:12px;max-height:420px;overflow:auto}
+.evx-hist .qd{display:block;font-family:var(--fm);font-size:10.5px;color:var(--dim)}
+/* os eventos: registrar e editar */
+.form-card.evx-form{max-width:860px}
+.evx-part{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 84px 30px;gap:8px;align-items:center;
+  padding:8px 0;border-bottom:1px solid var(--line)}
+.evx-part:first-child{border-top:1px solid var(--line)}
+.evx-part input{padding:7px 10px;font-size:13px;min-width:0;width:100%}
+.ep-quem{display:flex;align-items:center;gap:9px;min-width:0}
+.ep-quem b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep-quem.ext{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+@media (max-width:700px){.evx-part{grid-template-columns:minmax(0,1fr) 84px 30px}.ep-quem{grid-column:1/-1}.ep-papel{grid-column:1}}
+.evx-add{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.evx-add .btn{height:40px}
+.evx-cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+.evx-cfg .card h3{margin-bottom:6px}
+

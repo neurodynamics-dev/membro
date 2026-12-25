@@ -1,0 +1,73 @@
+/* ============ MODAL / TOAST ============ */
+#veil{position:fixed;inset:0;z-index:80;background:rgba(var(--veu-rgb),calc(.66 * var(--veu-k)));
+  backdrop-filter:blur(8px);display:none}
+#veil.open{display:block}
+#modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:81;display:none;
+  width:min(520px,calc(100vw - 32px));max-height:86vh;overflow-y:auto;
+  background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:26px;
+  box-shadow:0 30px 90px rgba(var(--sombra-rgb),calc(.6 * var(--sombra-k)))}
+#modal.open{display:block}
+#modal h3{font-size:17px;margin-bottom:12px}
+.pn-teste:empty{display:none}
+.pn-tabela td{padding:7px 8px}
+.pn-tabela th{padding:6px 8px}
+.pn-tabela .pn-c{text-align:center;width:56px}
+.pn-tabela .pn-c input{width:16px;height:16px;accent-color:var(--syn-borda);cursor:pointer}
+.pn-tabela select{width:100%;min-width:0}
+.pn-nota{margin-top:12px}
+@media (max-width:560px){
+  .pn-tabela td,.pn-tabela th{padding:6px 4px}
+  .pn-tabela .pn-c{width:40px}
+  .pn-tabela select{font-size:12px;padding-left:6px;padding-right:20px}
+}
+/* as preferências de avisos: o aparelho e o e-mail, cada um com o seu título */
+.pn-sec{font-family:var(--fd);font-weight:600;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+  margin:16px 0 8px;display:flex;align-items:center;gap:10px}
+.pn-sec::after{content:'';flex:1;height:1px;background:var(--line)}
+.pn-push{font-size:13px;color:var(--muted);line-height:1.55}
+.pn-push b{color:var(--ink)}
+.pn-push .acts{margin-top:10px;justify-content:flex-start}
+.pn-push .pn-ap{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+.pn-push .pn-ap:first-of-type{border-top:none}
+.pn-push .pn-ap span{flex:1;min-width:0}
+.pn-teste .aviso-box{font-size:12.5px;line-height:1.6}
+.aviso-vinculo{position:relative;
+  background:rgba(var(--warn-rgb),.09);border:1px solid rgba(var(--warn-rgb),.30);
+  border-radius:12px;padding:12px 44px 12px 16px;color:var(--muted);
+  font-size:13px;line-height:1.55}
+.aviso-vinculo b{color:var(--ink)}
+.aviso-vinculo button{position:absolute;right:8px;top:8px;width:26px;height:26px;
+  border-radius:7px;color:var(--dim);font-size:16px;line-height:1}
+.aviso-vinculo button:hover{color:var(--ink);background:rgba(var(--tom),.06)}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:99;display:flex;
+  flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:92vw}
+.toast{background:var(--toast);border:1px solid var(--line2);color:var(--ink);border-radius:12px;
+  padding:12px 20px;font-size:13.5px;box-shadow:0 12px 40px rgba(var(--sombra-rgb),calc(.5 * var(--sombra-k)))}
+.toast.err{border-color:rgba(var(--bad-rgb),.4);color:var(--bad-tx)}
+.ok-page{max-width:520px;margin:40px auto;text-align:center}
+.ok-page .circ{width:92px;height:92px;border-radius:50%;margin:0 auto 20px;
+  display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--ok);background:rgba(var(--ok-rgb),.08)}
+.ok-page .circ svg{width:40px;height:40px;stroke:var(--ok);fill:none;stroke-width:2.2}
+.ok-page h2{font-size:22px;margin-bottom:8px}
+.ok-page p{color:var(--muted);font-size:14px}
+.ok-page .prot{font-family:var(--fm);color:var(--syn-tx);font-size:15px;margin:14px 0}
+
+/* Design v2: canonical portal components, mirrored in brand/design-system/portal.css. */
+
+.chip,.chip-b{border-radius:6px}
+.seg button.on,.chip-b.on,.chip.on{background:rgba(var(--tom),.09);color:var(--ink);font-weight:600;border-color:var(--line2)}
+.seg button.on:hover,.chip-b.on:hover{background:rgba(var(--tom),.12);color:var(--ink)}
+.aviso-box.lima,.tre-caixa.dica{background:rgba(0,89,79,.12);color:var(--lima-tx)}
+.p-ok,.aviso-box.ok{color:var(--ok-tx)}
+.p-bad,.aviso-box.err{color:var(--bad-tx)}
+.p-warn,.aviso-box.warn{color:var(--warn-tx)}
+.p-info,.aviso-box.info{color:var(--info-tx)}
+.evp-p .rs.ok,.evp-p .rs.warn,.evp-p .rs.bad,.tre-ed-marca.on{color:var(--ink);background:rgba(var(--tom),.09)}
+[data-tema="claro"] :is(.on,:hover)>:is(.dim,.muted){color:var(--muted)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;animation-iteration-count:1!important}}
+
+
+/* Marca: os tiles dos modelos */
+.marca-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:var(--s4)}
+
