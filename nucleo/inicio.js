@@ -204,7 +204,7 @@ function desenharRecentes(){
   const lista = lerRecentes().filter(x => x && /^#\//.test(x.h));
   el.innerHTML = `<div class="head"><h3>Abertos por último</h3>${lista.length ? '<button class="ini-limpar" onclick="limparRecentes()">Limpar</button>' : ''}</div>
     ${lista.length ? lista.map(x => `<a class="ini-rc" href="${esc(x.h)}">
-      <span class="ic-q">${ic(ICONS[x.i] ? x.i : 'historico')}</span>
+      <span class="ic-q">${ic(NRO_ICONES[x.i] ? x.i : 'historico')}</span>
       <span class="tx"><b>${esc(x.t)}</b><span>${[x.s, fmtQuando(new Date(x.em).toISOString())].filter(Boolean).map(esc).join(', ')}</span></span></a>`).join('')
       : '<p class="small muted">Nenhuma tela recente.</p>'}`;
 }

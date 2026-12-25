@@ -45,7 +45,7 @@ function mostrarNaLista(el){
 /* os números do menu: quanto espera a pessoa. Quem sabe chama com o que mudou. */
 function contar(novos){
   const c = state.contagens = { ...state.contagens, ...novos };
-  c.caixa = (c.decidir || 0) + (c.fazer || 0) + (c.avisos || 0);
+  c.caixa = (c.decidir || 0) + (c.fazer || 0);
   desenharMenu();
   document.querySelectorAll('[data-n-caixa]').forEach(e => { e.textContent = c.caixa > 99 ? '99+' : c.caixa || ''; e.hidden = !c.caixa; });
   try { if (navigator.setAppBadge) (c.caixa ? navigator.setAppBadge(c.caixa) : navigator.clearAppBadge()).catch(() => {}); } catch(e){ /* sem o ícone do app: só o menu */ }

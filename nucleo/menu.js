@@ -68,9 +68,9 @@ function espacosDoMenu(){
         f('Cofre de senhas', '#/acessos/cofre', '^(acessos/cofre|servicos/cofre)'),
         ...(gere || adm ? [f('Contas', '#/acessos/contas', '^acessos/contas'), f('Agentes', '#/acessos/agentes', '^acessos/agentes'),
           f('Revisões', '#/acessos/revisoes', '^acessos/revisoes'), f('Registro', '#/acessos/registro')] : [])] },
-      { k:'recursos', rot:'Recursos', ic:'recursos', href:'#/arquivos', casa:'^(arquivos|patrimonio|biblioteca|marca)', filhos:[
+      { k:'recursos', rot:'Recursos', ic:'recursos', href:'#/arquivos', casa:'^(arquivos|patrimonio|biblioteca|marca|interface)', filhos:[
         f('Arquivos', '#/arquivos', '^arquivos'), f('Patrimônio', '#/patrimonio', '^patrimonio'),
-        f('Biblioteca', '#/biblioteca', '^biblioteca'), f('Marca', '#/marca', '^marca')] },
+        f('Biblioteca', '#/biblioteca', '^biblioteca'), f('Marca', '#/marca', '^marca'), f('Interface', '#/interface', '^interface')] },
       { k:'projetos', rot:'Projetos', ic:'projetos', href:'#/projetos', casa:'^(projetos|okrs)', filhos:[
         f('Carteira', '#/projetos', '^projetos/(?!trabalhos|alocacao|objetivos|trb-)'), f('Trabalhos', '#/projetos/trabalhos', '^projetos/trb-'),
         f('Pessoas e trabalhos', '#/projetos/alocacao'), f('Objetivos', '#/projetos/objetivos', '^(okrs|projetos/objetivos)')] }] },

@@ -46,6 +46,8 @@ const ROTAS = {
   /* O Comitê de Seleção entra em Administração só pelos Relatórios e pelos E-mails —
      a galeria mostra apenas os painéis que o papel permite. */
   admin:       { desenha:'pageAdmin', modulo:'admin', permite: () => can() || podeSelecao() },
+  /* a biblioteca de interface, viva: só para quem entrou */
+  interface:   { desenha:'pageInterface', modulo:'interface' },
   /* o catálogo vivo dos templates de tela, fora do menu (só admin) */
   dev:         { desenha:'pageDevTemplates', modulo:'templates', permite: () => can() }
 };
