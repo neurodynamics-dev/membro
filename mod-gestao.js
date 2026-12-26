@@ -1,264 +1,211 @@
 /* ============================================================
-   MÓDULO · GESTÃO DO QUADRO
-   Carregado sob demanda pela casca (index.html) quando alguém abre
-   o quadro (#/equipe/quadro), uma ficha ou a auditoria (#/admin/auditoria). Script clássico, não módulo ES: os
-   handlers são onclick="…" e dependem de escopo global.
+   A FICHA DA PESSOA E A TRILHA DE AUDITORIA
+   Carregado sob demanda por mod-pessoas.js (#/pessoas/<registro>) e pela
+   Administração (#/admin/auditoria). Script clássico: os botões chamam
+   funções globais.
 
-   Veio do SOMA · Gestão (pessoal.neurodynamics.dev), re-vestido nos
-   tokens da marca. O que mudou em relação ao original:
+     #/pessoas/<registro>                resumo              de todos
+     #/pessoas/<registro>/dados          vínculo e contato   quem vê a ficha
+     #/pessoas/<registro>/pessoais       dados sob a LGPD    quem vê a ficha
+     #/pessoas/<registro>/acessos        em que entra        a pessoa, o gestor, quem cuida
+     #/pessoas/<registro>/trabalho       projetos, trabalhos e habilidades
+     #/pessoas/<registro>/treinamentos   obrigatórios e certificados
+     #/pessoas/<registro>/avaliacoes     ciclos e reporte semanal
+     #/pessoas/<registro>/ocorrencias    o que foi registrado         quem cuida
+     #/pessoas/<registro>/historico      a linha do tempo
 
-   - o tema claro virou o escuro do design system: cartão é borda e
-     vidro, não sombra; a ação é Synapse, não o verde institucional,
-     que não tem contraste sobre o Void;
-   - as telas ganharam endereço (#/equipe/quadro, #/equipe/<registro>)
-     — no SOMA a navegação era por showView() e nenhuma ficha podia ser
-     mandada por mensagem;
-   - .tb virou .tabela.trabalho, .filters virou .filtros, .stat virou
-     .metrica, .banner virou .aviso-box — os nomes do design system;
-   - os tipos de ocorrência moram aqui como gestao.tiposOcorrencia: na
-     casca, state.tipos já é o catálogo de tipos de evento da agenda.
+   Quem não tem papel de gestão abre só o que o banco devolve em
+   pessoa_ver. Acesso não se escreve mais na tabela: concede, renova e
+   retira por função, sempre com o motivo.
 
-   Depende da casca para: sb, $, esc, norm, state, can, podeQuadro, ic, ibtn,
-   toast, abreModal, fechaModal, fmtD, fmtDT, hojeISO, pad3, nomeDe,
-   quemSouEu, avatarFoto, carregarLib, carregarModulo, confirma, falha,
-   gruposEfetivos. A aba Treinamentos chama mod-treinamentos
-   (treBaixarCertificado) depois de carregá-lo.
+   Usam daqui: mod-relatorios (gestao.ficha, membroAtual, CAMPOS_MEMBRO,
+   camposPess, enderecoPess) e mod-pessoas (pageFicha, modalMembro).
+   O registro do que mudou é #/acessos/registro (mod-acessos-contas.js).
    ============================================================ */
+const gestao = { pronto:false, tiposOcorrencia:[], ficha:null, patrimonioVisto:null };
 
-/* ---------------- estado do módulo ---------------- */
-const gestao = {
-  pronto: false, apont: null,
-  tiposOcorrencia: [],
-  filtros: { q:'', status:['Ativo'], dep:[], grupo:[], trainee:false },
-  ficha: null,
-  aud: []
-};
-
-/* ---------------- constantes do quadro ---------------- */
-/* STATUS_LIST e falha() moraram aqui e foram para a casca: mod-relatorios
-   e mod-admin usam os dois, e módulo não pode depender de módulo — quem
-   abrisse Relatórios sem ter passado pelo quadro achava "STATUS_LIST is
-   not defined" no lugar do formulário. */
-const STATUS_DOT  = {'Ativo':['dt-ok','p-ok'], 'Em pausa / avaliação':['dt-warn','p-warn'],
-  'Sob demanda':['dt-info','p-info'], 'Desligado':['dt-bad','p-bad'], 'Egresso':['dt-gray','']};
-const TAB_LABEL = {membros:'Membros', dados_pessoais:'Dados pessoais', acessos_concedidos:'Acessos',
-  ocorrencias:'Ocorrências', avaliacoes:'Avaliações', itens_de_acesso:'Catálogo',
-  apontamentos:'Apontamentos', apontamento_itens:'Apontamentos', eventos:'Eventos',
-  evento_participantes:'Eventos, presenças', evento_checklist:'Eventos, checklist'};
-
-/* ---------------- utilidades ---------------- */
-const pill = (st) => { const [dot, cor] = STATUS_DOT[st] || ['dt-gray',''];
-  return `<span class="pill ${cor}"><span class="dt ${dot}"></span>${esc(st||'—')}</span>`; };
-function chips(arr, max){
-  if (!arr || !arr.length) return '<span class="muted">—</span>';
-  const v = arr.slice(0, max||99).map(g => `<span class="chip mini">${esc(g)}</span>`).join(' ');
-  return v + (arr.length > (max||99) ? ` <span class="chip mini">+${arr.length-max}</span>` : '');
-}
-/* ============================================================
-   CARGA
-   A casca carrega membros com as colunas que o plano do membro usa.
-   A ficha precisa da linha inteira, então aqui o quadro é relido —
-   um superconjunto, inofensivo para quem já o estava usando.
-   ============================================================ */
+/* ---------- a carga ----------
+   A casca carrega membros com as colunas que o portal inteiro usa; a ficha
+   precisa da linha toda. Só quem vê a ficha pede. */
 async function gestaoCarregar(){
   if (gestao.pronto) return;
   const [m, t] = await Promise.all([
     sb.from('membros').select('*').order('nome'),
-    sb.from('tipos_ocorrencia').select('*').eq('ativo', true).order('nome')
-  ]);
+    sb.from('tipos_ocorrencia').select('*').eq('ativo', true).order('nome')]);
   if (m.error) throw m.error;
   state.membros = m.data || [];
   gestao.tiposOcorrencia = t.error ? [] : (t.data || []);
   gestao.pronto = true;
 }
+const membroAtual = () => pesMembro(gestao.ficha?.reg);
+async function carregarFicha(){
+  const f = gestao.ficha, reg = f.reg;
+  /* A linha é relida a cada abertura: quem pôs a pessoa num grupo noutra
+     tela, ou noutra sessão, vê o grupo aqui. */
+  const linha = await sb.from('membros').select('*').eq('registro', reg).maybeSingle();
+  if (!linha.error && linha.data){ const m = pesMembro(reg); if (m) Object.assign(m, linha.data); else state.membros.push(linha.data); }
+  /* A ficha é de quem tem o quadro, liderança inclusive; ocorrência, só de
+     admin e pessoal. O papel de consulta nem chega a pedi-las. */
+  const q = {
+    acessos:sb.from('acessos_concedidos').select('*').eq('registro', reg),
+    avals:sb.from('avaliacoes').select('*').eq('registro', reg).order('data', { ascending:false }),
+    aponts:sb.from('apontamento_itens').select('*').eq('registro', reg).order('data', { ascending:false }).limit(12),
+    pess:sb.from('dados_pessoais').select('*').eq('registro', reg).maybeSingle() };
+  if (can()) q.ocorr = sb.from('ocorrencias').select('*').eq('registro', reg).order('data', { ascending:false }).order('criado_em', { ascending:false });
+  const chaves = Object.keys(q), res = await Promise.all(chaves.map(k => q[k])), out = Object.fromEntries(chaves.map((k, i) => [k, res[i]]));
+  const falhou = res.find(r => r?.error); if (falhou) throw falhou.error;
+  f.ocorr = out.ocorr?.data || []; f.acessos = out.acessos.data || []; f.avals = out.avals.data || []; f.pess = out.pess.data || null;
+  f.aponts = await juntarCabecalhos(out.aponts.data || []);
+  /* os treinamentos vêm à parte: sem a migração, a ficha abre sem a seção */
+  const [tr, co] = await Promise.all([sb.rpc('treinamentos_de', { p_reg:reg }), sb.from('treinamento_conclusoes').select('*').eq('registro', reg).order('concluido_em', { ascending:false })]);
+  f.treinos = tr.error || !Array.isArray(tr.data) ? null : tr.data;
+  f.concl = co.error ? [] : (co.data || []);
+}
+/* Junta {apont:{grupo,responsavel}} aos itens pelo id. A junção é aqui
+   porque a consulta aninhada depende da chave estrangeira declarada: sem
+   ela, a consulta inteira falhava e a ficha vinha sem os resultados. */
+async function juntarCabecalhos(itens){
+  const ids = [...new Set(itens.map(x => x.apontamento_id).filter(Boolean))];
+  if (!ids.length) return itens.map(x => ({ apont:null, ...x }));
+  const { data, error } = await sb.from('apontamentos').select('id,grupo,responsavel').in('id', ids);
+  if (error) throw error;
+  const por = new Map((data || []).map(c => [c.id, c]));
+  return itens.map(x => ({ ...x, apont:por.get(x.apontamento_id) || null }));
+}
 
 /* ============================================================
-   #/equipe/quadro — visão geral + lista, ou a ficha quando vem registro
+   A PÁGINA
    ============================================================ */
-async function pageQuadro(sub){
-  $('#main').innerHTML = `<div class="carregando"><span class="spin"></span> Carregando o quadro…</div>`;
-  try { await gestaoCarregar(); }
-  catch(e){
-    $('#main').innerHTML = cabecalho({ espaco:'Equipe', titulo:'Quadro de pessoal' })
-      + `<div class="aviso-box err">Não foi possível carregar o quadro de pessoal:
-         ${esc(e.message)}. Se o erro fala de permissão, Sem permissão para esta tela..</div>`;
+const FIC_PARTES = ['dados', 'pessoais', 'acessos', 'trabalho', 'treinamentos', 'avaliacoes', 'ocorrencias', 'historico'];
+/* as chaves de antes, para quem mandou o link ou ainda chama por elas */
+const FIC_ANTIGAS = { ocorr:'ocorrencias', avals:'avaliacoes', pess:'pessoais', treinos:'treinamentos', trabalhos:'trabalho' };
+const ficHref = (parte = gestao.ficha.tab, reg = gestao.ficha.reg) => `#/pessoas/${reg}${parte ? '/' + parte : ''}`;
+const ficAqui = f => gestao.ficha === f && new RegExp(`^#/pessoas/${f.reg}(/|$|\\?)`).test(location.hash);
+
+async function pageFicha(reg, parte){
+  pes.deFicha = true;
+  const tab = FIC_PARTES.includes(parte) ? parte : FIC_ANTIGAS[parte] || '';
+  if (gestao.ficha?.reg === reg && gestao.ficha.pronta && Date.now() - gestao.ficha.em < 90e3){ gestao.ficha.tab = tab; gestao.ficha.editando = false; return renderFicha(); }
+  const f = gestao.ficha = { reg, tab, ocorr:[], acessos:[], avals:[], aponts:[], concl:[], treinos:null, pess:null, editando:false, em:Date.now() };
+  const m = pesMembro(reg);
+  $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m?.nome || 'Ficha' }) + UI.esqueleto(6);
+  try {
+    const [v] = await Promise.all([pesRpc('pessoa_ver', { p_registro:reg }), pesAgora(), (async () => { if (podeVerFicha()){ await gestaoCarregar(); await carregarFicha(); } })()]);
+    f.v = v;
+  } catch(e){
+    if (!ficAqui(f)) return;
+    console.error('ficha', e);
+    $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m?.nome || 'Ficha' }) + UI.nota('erro', `<b>A ficha não abriu.</b><p>${esc(e.message || 'Confira a conexão e tente de novo.')}</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="pesDeNovo()">Tentar de novo</button></div>`);
     return;
   }
-  const reg = sub != null ? parseInt(sub, 10) : null;
-  if (reg != null && !isNaN(reg)) return abrirFicha(reg);
-  renderQuadro();
-  carregarTermosDoQuadro();
+  if (!ficAqui(f)) return;
+  f.pronta = true; renderFicha();
 }
-/* O termo de sigilo do LABBIO (2.19.1): uma coluna a mais para quem gere.
-   Sem a 2.19.1 no banco (ou sem permissão), a coluna não aparece. */
-async function carregarTermosDoQuadro(){
-  if (!can()) return;
-  try {
-    const { data, error } = await sb.rpc('termo_painel');
-    if (error || data?.status !== 'ok') return;
-    gestao.termo = Object.fromEntries((data.pessoas || []).map(p => [p.registro, p]));
-    renderTabelaMembros();
-  } catch (e) { /* sem a função: segue sem a coluna */ }
+/* quem chama de outra tela: o endereço é a fonte, a página se desenha por ele */
+function abrirFicha(reg, parte = ''){
+  const h = ficHref(parte, reg);
+  if (location.hash.split('?')[0] !== h){ location.hash = h; return; }
+  gestao.ficha = null; return pageFicha(reg, parte);
 }
-const TERMO_ICONE = { conferido: ['check', 'Termo conferido', 'ok'], enviado: ['doc', 'Termo enviado, a conferir', 'info'],
-  devolvido: ['x', 'Termo devolvido', 'err'], pendente: ['relogio', 'Termo pendente', 'warn'] };
-function celulaTermo(m){
-  const t = gestao.termo?.[m.registro];
-  if (!t) return '<td class="termo-col"><span class="sr">Fora da campanha</span></td>';
-  const [icone, rotulo, cls] = TERMO_ICONE[t.situacao] || TERMO_ICONE.pendente;
-  return t.arquivo
-    ? `<td class="termo-col"><button class="termo-ic ${cls}" title="${esc(rotulo)}: abrir o PDF" aria-label="${esc(rotulo)}: abrir o PDF de ${esc(m.nome)}"
-        onclick="event.stopPropagation();abrirTermoAssinado('${esc(t.arquivo)}')">${ic(icone)}</button></td>`
-    : `<td class="termo-col"><span class="termo-ic ${cls}" title="${esc(rotulo)}" role="img" aria-label="${esc(rotulo)}">${ic(icone)}</span></td>`;
+/* depois de um ato: relê e desenha onde a pessoa estava */
+async function ficReler(){
+  const f = gestao.ficha; f.acs = f.reg_ev = null;
+  const [v] = await Promise.all([pesRpc('pessoa_ver', { p_registro:f.reg }), podeVerFicha() ? carregarFicha() : null]);
+  if (!ficAqui(f)) return;
+  f.v = v; f.em = Date.now(); renderFicha();
 }
-async function abrirTermoAssinado(caminho){
-  const w = window.open('', '_blank');
-  const { data, error } = await sb.storage.from('termos').createSignedUrl(caminho, 120);
-  if (error || !data?.signedUrl){ w?.close(); toast('Não foi possível abrir o termo.', true); return; }
-  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
-}
+const ficPosso = () => gestao.ficha.v?.posso || {};
+const ficSaiu = m => ['Desligado', 'Egresso'].includes(m?.status);
 
-function renderQuadro(){
-  const ms = state.membros;
-  const c = (st) => ms.filter(m => m.status === st).length;
-  const deptos = {};
-  ms.filter(m => m.status === 'Ativo').forEach(m => {
-    const d = m.departamento || 'Sem departamento'; deptos[d] = (deptos[d]||0) + 1;
-  });
-  const maxDep = Math.max(1, ...Object.values(deptos));
-
-  $('#main').innerHTML = cabecalho({
-    espaco: 'Equipe',
-    titulo: 'Quadro de pessoal',
-    acoes: can() ? `<button class="btn solid" onclick="modalMembro()">${ic('plus')}Novo membro</button>` : '',
-    secoes: abasEquipe('quadro')
-  }) + `
-    <div class="metricas" style="margin-bottom:18px">
-      <div class="metrica"><span class="rot">Membros ativos</span><span class="val">${c('Ativo')}</span></div>
-      <div class="metrica"><span class="rot">Em pausa / avaliação</span><span class="val">${c('Em pausa / avaliação')}</span></div>
-      <div class="metrica"><span class="rot">Sob demanda</span><span class="val">${c('Sob demanda')}</span></div>
-      <div class="metrica"><span class="rot">Desligados e egressos</span><span class="val">${c('Desligado')+c('Egresso')}</span></div>
-    </div>
-    <div id="q-pendencias"></div>
-    <div class="card" style="margin-bottom:18px"><h3>Ativos por departamento</h3>
-      <p class="sub" style="margin-bottom:14px">${ms.length} registros no quadro</p>
-      ${Object.keys(deptos).length ? `<div class="barras">${Object.entries(deptos).sort((a,b)=>b[1]-a[1]).map(([d,n])=>`
-        <div class="barra"><span class="k">${esc(d)}</span>
-          <span class="trilho"><span class="fill" style="width:${Math.round(n/maxDep*100)}%"></span></span>
-          <span class="n">${n}</span></div>`).join('')}</div>`
-        : '<div class="empty">Nenhum membro ativo cadastrado.</div>'}
-    </div>
-    <div class="q-filtros">${filtrosHTML()}</div>
-    <div class="card" style="padding:8px 14px"><div id="tb-membros"></div></div>
-    <div id="q-ocorr" style="margin-top:18px"></div>`;
-
-  fbDesenhar('q-fb');
-  renderTabelaMembros();
-  carregarPendencias();
-  if (can()) carregarOcorrenciasRecentes();
-}
-
-function opcoesDe(campo){ return [...new Set(state.membros.map(m=>m[campo]).filter(Boolean))].sort(); }
-/* o catálogo mais o que só existe escrito em alguma ficha: grupo
-   guarda-chuva (NRO_PROJECTS) não tem ninguém direto e sumiria */
-function todosGrupos(){
-  return [...new Set([...(state.grupos||[]).map(g=>g.nome), ...state.membros.flatMap(m=>m.grupos||[])])].sort();
-}
-function membrosFiltrados(){
-  const f = gestao.filtros, q = norm(f.q);
-  return state.membros.filter(m =>
-    (!f.status.length || f.status.includes(m.status)) &&
-    (!f.dep.length || f.dep.includes(m.departamento)) &&
-    (!f.grupo.length || f.grupo.some(g => gruposEfetivos(m).has(g))) &&
-    (!f.trainee || ehTrainee(m)) &&
-    (!q || norm(m.nome).includes(q) || norm(m.email_nro).includes(q)
-        || norm(m.email_pessoal).includes(q) || String(m.registro).includes(q))
-  ).sort((a,b) => a.registro - b.registro);
-}
-/* os filtros do quadro: a FilterBar do sistema de design, como no Arquivo (2.19.2) */
-function filtrosHTML(){
-  const f = gestao.filtros, ops = l => l.map(o => [o, o]);
-  return filtroBarra({ id:'q-fb', aoMudar: quadroFiltroMudou,
-    antes: `<input id="q-busca" class="fb-busca" type="search" value="${esc(f.q)}" placeholder="Nome, e-mail ou registro"
-      aria-label="Buscar por nome, e-mail ou registro" oninput="gestao.filtros.q=this.value;renderTabelaMembros()">`,
-    grupos: [
-      { k:'status', rot:'Status', ops: ops(STATUS_LIST), sel: f.status },
-      { k:'dep', rot:'Departamento', ops: ops(opcoesDe('departamento')), sel: f.dep },
-      { k:'grupo', rot:'Grupo', ops: ops(todosGrupos()), sel: f.grupo },
-      { k:'trainee', rot:'Trainees', unico:true, ops: [['sim', 'Só trainees']], sel: f.trainee ? ['sim'] : [] },
-    ] });
-}
-function quadroFiltroMudou(k, vals){
-  if (k === 'trainee') gestao.filtros.trainee = vals[0] === 'sim';
-  else gestao.filtros[k] = vals;
-  renderTabelaMembros();
-}
-function renderTabelaMembros(){
-  const ms = membrosFiltrados();
-  const el = $('#tb-membros'); if (!el) return;
-  el.innerHTML = ms.length ? `
-    <div class="wrap"><table class="tabela trabalho fixa" style="--tab-min:900px">
-      <thead><tr><th style="width:64px">Reg.</th><th>Nome</th><th>Departamento</th>
-        <th>Cargo</th><th style="width:150px">Grupos</th><th style="width:132px">Status</th>${gestao.termo ? '<th style="width:64px" title="Termo de sigilo do LABBIO">Termo</th>' : ''}</tr></thead>
-      <tbody>${ms.map(m=>`<tr class="click" tabindex="0" onclick="abrirFicha(${m.registro})"
-        onkeydown="if(event.key==='Enter')abrirFicha(${m.registro})">
-        <td class="reg">${pad3(m.registro)}</td>
-        <td class="nome" title="${esc(m.nome)}">${esc(m.nome)}${chipTrainee(m)}</td>
-        <td title="${esc(m.departamento||'')}">${esc(m.departamento||'—')}</td>
-        <td title="${esc(m.cargo||'')}">${esc(m.cargo||'—')}</td>
-        <td title="${esc([...gruposEfetivos(m)].join(', '))}">${chips([...gruposEfetivos(m)],2)}</td>
-        <td>${pill(m.status)}</td>${gestao.termo ? celulaTermo(m) : ''}</tr>`).join('')}</tbody></table></div>
-    <div class="small muted" style="padding:10px 4px">${ms.length} de ${state.membros.length} registros</div>`
-    : `<div class="empty">Nenhum membro corresponde aos filtros.</div>`;
-  const tot = document.querySelector('#q-fb .fb-total');
-  if (tot){ tot.hidden = false; tot.innerHTML = `<b>${ms.length}</b> ${ms.length === 1 ? 'resultado' : 'resultados'}`; }
-}
-
-async function carregarPendencias(){
-  if (!can()) return;
-  try{
-    let html = '';
-    const desligados = state.membros.filter(m=>['Desligado','Egresso'].includes(m.status)).map(m=>m.registro);
-    if (desligados.length){
-      const { data:ac } = await sb.from('acessos_concedidos').select('registro').eq('ativo',true).in('registro', desligados);
-      const n = new Set((ac||[]).map(a=>a.registro)).size;
-      if (n) html += `<div class="aviso-box err"><b>Checklist de revogação pendente:</b>
-        ${n} membro(s) desligado(s) ainda com acessos ativos.</div>`;
-    }
-    const [{data:sin}, {data:av}] = await Promise.all([
-      sb.from('apontamento_itens').select('id').eq('sinalizado',true).eq('tratado',false),
-      sb.from('avaliacoes').select('id').eq('encaminhar_pessoal',true).eq('tratado',false)
-    ]);
-    const pend = (sin||[]).length + (av||[]).length;
-    if (pend) html += `<div class="aviso-box warn"><b>${pend} encaminhamento(s)</b> aguardando
-      o Painel do Depto. de Pessoal.</div>`;
-    const el = $('#q-pendencias'); if (el) el.innerHTML = html;
-  }catch(e){ /* informativo — não atrapalha o quadro */ }
-}
-
-async function carregarOcorrenciasRecentes(){
-  try{
-    const { data:oc } = await sb.from('ocorrencias').select('*, membro:membros(nome)')
-      .order('data',{ascending:false}).order('criado_em',{ascending:false}).limit(8);
-    const el = $('#q-ocorr'); if (!el) return;
-    el.innerHTML = `<div class="card"><h3>Ocorrências recentes</h3>
-      <p class="sub" style="margin-bottom:14px">Os últimos movimentos registrados no quadro</p>
-      ${(oc && oc.length) ? `<div class="timeline">${oc.map(o=>`
-        <div class="tl-item"><div class="dt">${fmtD(o.data)}</div>
-          <div class="tp">${esc(o.tipo)}, <a href="#/equipe/${o.registro}">${esc(o.membro?.nome || 'registro '+o.registro)}</a></div>
-          ${o.descricao ? `<div class="ds">${esc(o.descricao)}</div>` : ''}</div>`).join('')}</div>`
-        : '<div class="empty">Nenhuma ocorrência registrada.</div>'}</div>`;
-  }catch(e){
-    const el = $('#q-ocorr'); if (el) el.innerHTML = '';
+function renderFicha(){
+  const f = gestao.ficha, m = membroAtual();
+  if (!m || (!pesNaEquipe(m) && !podeVerFicha() && f.v?.status === 'nao_encontrado')){
+    $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:'Ficha não encontrada' }) + UI.vazio({ titulo:'Ninguém da equipe com este registro', texto:'A pessoa pode ter saído, ou o link veio cortado.', acaoHtml:'<a class="btn solid" href="#/pessoas">Ver o diretório</a>' });
+    return;
   }
+  const v = f.v || {}, ve = podeVerFicha(), eu = m.registro === pesEu();
+  const pjs = projetosDe(m).filter(p => p.status !== 'encerrado'), tbs = trabalhosDe(m).filter(TRB_ABERTO);
+  const nAc = v.acessos ? v.acessos.length + (v.pelo_grupo?.length || 0) : f.acessos.filter(a => a.ativo).length;
+  f.tab = FIC_ANTIGAS[f.tab] || f.tab;
+  const abas = [['', 'Resumo'], ve && ['dados', 'Dados'], ve && ['pessoais', 'Dados pessoais'], (v.acessos || ve) && ['acessos', 'Acessos', nAc], ['trabalho', 'Trabalhos', pjs.length + tbs.length],
+    f.treinos && ['treinamentos', 'Treinamentos', f.concl.length], ve && ['avaliacoes', 'Avaliações', f.avals.length], can() && ['ocorrencias', 'Ocorrências', f.ocorr.length], (ve || eu) && ['historico', 'Linha do tempo']].filter(Boolean);
+  if (!abas.some(([k]) => k === f.tab)) f.tab = '';
+  $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m.nome, acoes:[
+      ve && `<button type="button" class="btn ghost" onclick="relatorioDoMembro(this)">${UI.ic('relatorio')}Relatório</button>`,
+      can() && !f.editando && `<button type="button" class="btn ghost" onclick="ficEditar('dados')">${UI.ic('editar')}Editar dados</button>`,
+      !can() && eu && `<a class="btn ghost" href="#/conta/dados">${UI.ic('editar')}Meus dados</a>`,
+      `<button type="button" class="n-bic" aria-label="Mais ações" aria-haspopup="menu" onclick="ficMais(this)">${UI.ic('opcoes')}</button>`].filter(Boolean) })
+    + ficCapa(m, v)
+    + UI.secoes(abas.map(([k, t, n]) => [k, t, ficHref(k), n]), f.tab, 'Ficha')
+    + `<div id="ficha-body" class="fic-corpo"></div>${ve ? datalistsHTML() : ''}`;
+  ({ '':ficResumo, dados:renderTabDados, pessoais:renderTabPess, acessos:ficAcessos, trabalho:renderTabTrabalhos, treinamentos:renderTabTreinos, avaliacoes:renderTabAvals, ocorrencias:renderTabOcorr, historico:ficHistorico }[f.tab])();
+  const on = document.querySelector('.n-secoes[aria-label="Ficha"] [aria-current]'); if (on && on.parentElement.scrollWidth > on.parentElement.clientWidth) on.parentElement.scrollLeft = on.offsetLeft - 24;
+}
+/* quem é, em uma olhada: a única pintura da tela */
+function ficCapa(m, v){
+  const onde = pesOndeHtml(m), jor = (v.jornadas || []).find(j => ['aberta', 'marcada'].includes(j.estado));
+  return `<section class="fic-capa noite tom-${m.status === 'Ativo' ? 'cortex' : ficSaiu(m) ? 'neuron' : 'ion'}" aria-label="Quem é">${UI.pintura('seda', { noite:true, semente:1 + m.registro * 7 % 23 / 4 })}
+    <span class="fic-foto">${pesRetrato(m, 'gg')}${podeFotoDe(m.registro) ? `<button type="button" class="fic-camera" onclick="modalFoto(${m.registro})" aria-label="${m.foto_url ? 'Trocar a foto' : 'Enviar foto'}">${UI.ic('camera')}</button>` : ''}</span>
+    <div class="fic-quem"><p class="fic-cargo">${esc(m.cargo || 'Sem cargo')}</p><p>${esc(m.departamento || 'Sem departamento')}</p></div>
+    <div class="fic-hoje">${onde}${m.status !== 'Ativo' || !onde ? pesEstado(m) : ''}${ehTrainee(m) ? '<span class="n-tag pes-trainee">Trainee</span>' : ''}
+      ${jor ? `<a class="fic-jor" href="#/pessoas/entrada/${esc(jor.id)}">${esc(PES_JORNADA[jor.tipo][0])}, ${jor.feitos} de ${jor.total}</a>` : ''}</div></section>`;
+}
+function ficMais(bt){
+  const m = membroAtual(), p = ficPosso(), v = gestao.ficha.v || {}, ir = h => () => { location.hash = h; };
+  NRO.menu(bt, [{ texto:'Ver no organograma', icone:'organograma', fazer:() => { state.orgFoco = m.registro; location.hash = '#/pessoas/organograma'; } },
+    m.email_nro && { texto:'Copiar o e-mail', icone:'copiar', fazer:() => copiar(m.email_nro) },
+    podeFotoDe(m.registro) && { texto:m.foto_url ? 'Trocar a foto' : 'Enviar foto', icone:'camera', fazer:() => modalFoto(m.registro) },
+    can() && { texto:'Registrar ocorrência', icone:'registro', fazer:() => modalOcorrencia(m.registro) },
+    p.convidar && !v.conta?.tem && { texto:'Convidar para o portal', icone:'email', fazer:() => pesConvidar(m.registro, ficReler) },
+    p.conceder && pesNaEquipe(m) && { texto:'Conceder acesso', icone:'chave', fazer:() => ficConceder() },
+    p.jornada && pesNaEquipe(m) && { texto:'Abrir a chegada', icone:'pessoa-mais', fazer:ir(`#/pessoas/entrada/nova?tipo=entrada&para=${m.registro}`) },
+    p.jornada && pesNaEquipe(m) && { texto:'Abrir a saída', icone:'sair', perigo:true, fazer:ir(`#/pessoas/entrada/nova?tipo=saida&para=${m.registro}`) }].filter(Boolean), { rotulo:`Ações sobre ${m.nome}` });
+}
+
+/* ---------- resumo ---------- */
+function ficResumo(){
+  const f = gestao.ficha, m = membroAtual(), v = f.v || {}, ve = podeVerFicha(), eu = m.registro === pesEu();
+  const gestor = pesMembro(m.gestor_registro), lid = pesLidera(m.registro), sub = v.pessoa?.substituto, desde = m.data_ingresso || v.pessoa?.na_equipe_desde;
+  const pjs = projetosDe(m).filter(p => p.status !== 'encerrado'), tbs = trabalhosDe(m).filter(TRB_ABERTO), jor = (v.jornadas || []).filter(j => ['aberta', 'marcada'].includes(j.estado));
+  const vivos = v.acessos ? v.acessos.filter(a => ['ativo', 'suspenso', 'preparando', 'retirando'].includes(a.situacao)) : null, vence = (vivos || []).filter(a => a.vence_em && new Date(a.vence_em) < Date.now() + 14 * 864e5).length;
+  const obrig = (f.treinos || []).filter(t => t.obrigatorio), emDia = obrig.filter(t => t.situacao === 'concluido').length;
+  const met = [vivos && [vivos.length + (v.pelo_grupo?.length || 0), 'Acessos', { href:ficHref('acessos'), sub:vence ? `${vence} ${vence === 1 ? 'vence' : 'vencem'} em duas semanas` : v.pelo_grupo?.length ? `${v.pelo_grupo.length} pelos grupos` : 'nenhum perto de vencer' }],
+    f.treinos && [obrig.length ? emDia : 0, 'Treinamentos em dia', { href:ficHref('treinamentos'), un:obrig.length ? `de ${obrig.length}` : '', sub:obrig.length ? emDia === obrig.length ? 'tudo em dia' : `${obrig.length - emDia} por fazer` : 'nenhum obrigatório' }],
+    [pjs.length + tbs.length, 'Projetos e trabalhos', { href:ficHref('trabalho'), sub:tbs.length ? `${tbs.length} ${tbs.length === 1 ? 'trabalho aberto' : 'trabalhos abertos'}` : 'nenhum trabalho aberto' }],
+    ve && [f.avals.length, 'Avaliações', { href:ficHref('avaliacoes'), sub:f.avals[0] ? `última no ciclo ${f.avals[0].ciclo}` : 'nenhuma ainda' }]].filter(Boolean);
+  const ativosDeQuemSaiu = ficSaiu(m) ? vivos ? vivos.length : f.acessos.filter(a => a.ativo).length : 0;
+  $('#ficha-body').innerHTML = `${ativosDeQuemSaiu ? UI.nota('erro', `<b>${esc(primeiroNome(m.nome))} saiu e ainda tem ${ativosDeQuemSaiu === 1 ? 'um acesso' : `${ativosDeQuemSaiu} acessos`}.</b><div class="n-acoes"><a class="btn solid" href="${ficHref('acessos')}">Ver e retirar</a></div>`) : ''}
+    ${met.length > 1 ? UI.metricas(met) : ''}
+    <div class="n-objeto"><div class="fic-coluna">
+      ${jor.length ? UI.secao({ titulo:'Em andamento', corpoHtml:UI.lista(jor.map(j => { const [nome, ic, tom] = PES_JORNADA[j.tipo]; return UI.item({ href:`#/pessoas/entrada/${j.id}`, iconeHtml:UI.quadro(ic, { tom }), titulo:nome, quebra:true,
+          detalhe:j.proximo ? `Agora: ${j.proximo.nome}${j.proximo.pessoas?.length ? `, com ${j.proximo.pessoas.map(p => primeiroNome(p.nome)).join(' e ')}` : ', sem dono'}` : 'Todos os passos feitos', fimHtml:`<span class="pes-fraco">${j.feitos} de ${j.total} passos</span>` }); })) }) : ''}
+      ${UI.secao({ titulo:'Trabalha em', acaoHtml:pjs.length + tbs.length ? `<a href="${ficHref('trabalho')}">Ver com habilidades</a>` : '', corpoHtml:UI.lista(ficTrabalhos(m, pjs, tbs), UI.vazio({ titulo:'Em nenhum projeto agora', texto:'Projetos e trabalhos entram pelo grupo: pôr a pessoa no grupo de um projeto a põe aqui.' })) })}
+      ${lid.length ? UI.secao({ titulo:`Lidera ${lid.length === 1 ? 'uma pessoa' : `${lid.length} pessoas`}`, corpoHtml:UI.lista(lid.map(x => pesItem(x, { fimHtml:pesOndeHtml(x) }))) }) : ''}
+      <div id="fic-bens"></div>
+    </div><aside class="n-lateral">
+      ${UI.secao({ titulo:'Contato', corpoHtml:'<div class="fic-contato">' + UI.pares([['E-mail da NRO', m.email_nro ? `<a class="pes-ln" href="mailto:${esc(m.email_nro)}">${esc(m.email_nro)}</a>` : '<span class="pes-fraco">Ainda não tem</span>'],
+        (ve || eu) && m.telefone && ['Telefone', `<a class="pes-ln" href="tel:${esc(String(m.telefone).replace(/[^\d+]/g, ''))}">${esc(m.telefone)}</a>`], (ve || eu) && m.email_pessoal && ['E-mail pessoal', `<a class="pes-ln" href="mailto:${esc(m.email_pessoal)}">${esc(m.email_pessoal)}</a>`]]) + '</div>' })}
+      ${UI.secao({ titulo:'Na equipe', corpoHtml:UI.pares([['Responde a', gestor ? `<a class="pes-liga" href="${pesHref(gestor)}">${pesPessoa(gestor, false, 'p')}</a>` : '<span class="pes-fraco">Ninguém</span>'],
+        sub && ['Quem decide no lugar', `<a class="pes-liga" href="${pesHref(sub)}">${pesPessoa(sub, false, 'p')}</a>`],
+        ['Grupos', pesEtiquetas(m)], desde && ['Desde', esc(fmtD(desde))], ['Registro', `<span class="n-cod">${pad3(m.registro)}</span>`]]) })}
+    </aside></div>`;
+  if (can()) ficBens(f);
+}
+const ficTrabalhos = (m, pjs, tbs) => [...tbs.map(t => UI.item({ classe:'ficha-trb', href:`#/projetos/${t.codigo}`, iconeHtml:UI.quadro('tarefa', { tom:'cortex' }), titulo:t.referencia, detalhe:`${t.codigo}, ${(t.responsaveis || []).includes(m.registro) ? 'responsável' : 'na equipe'}`, fimHtml:typeof trbPill === 'function' ? trbPill(t.status) : '' })),
+  ...pjs.map(p => UI.item({ href:`#/projetos/${p.codigo}`, iconeHtml:logoProjeto(p.logo_semente, 40, p.nome), titulo:p.nome, detalhe:`${p.codigo}, ${p.supervisor === m.registro ? 'supervisão' : 'na equipe'}`, fimHtml:p.status && p.status !== 'ativo' ? UI.estado('espera', maiuscula(p.status), { fraco:true }) : '' }))];
+/* o que está sob a guarda da pessoa: a mesma conta que a saída usa */
+async function ficBens(f){
+  const r = await pesRpc('patrimonio_responsaveis_membro', { p_registro:f.reg }), el = $('#fic-bens'); if (!r.ok || !el || !ficAqui(f)) return;
+  const l = r.itens || [], p = r.pessoais || []; if (!l.length && !p.length) return;
+  el.innerHTML = UI.secao({ titulo:'Sob a guarda da pessoa', corpoHtml:UI.lista([...l, ...p.map(i => ({ ...i, pessoal:true }))].slice(0, 8).map(i => UI.item({ iconeHtml:UI.quadro('patrimonio', { tom:'dendrito' }), titulo:i.descricao, detalhe:[i.codigo || 'Sem etiqueta', i.pessoal ? 'bem pessoal' : i.tipo === 'comodato' ? 'comodato' : 'bem da equipe', i.local].filter(Boolean).join(', ') }))) + (l.length + p.length > 8 ? `<p class="n-ajuda">E mais ${l.length + p.length - 8}, em Patrimônio.</p>` : '') });
 }
 
 /* ============================================================
-   FICHA DO MEMBRO — #/equipe/<registro>
+   DADOS
    ============================================================ */
 const CAMPOS_MEMBRO = [
   {k:'nome', l:'Nome completo', t:'text'},
-  {k:'status', l:'Status', t:'select', opts:STATUS_LIST},
+  {k:'status', l:'Situação', t:'select', opts:STATUS_LIST},
   {k:'departamento', l:'Departamento', t:'datalist', list:'dl-deptos'},
   {k:'cargo', l:'Cargo atual', t:'datalist', list:'dl-cargos'},
   {k:'gestor_registro', l:'Gestor imediato', t:'gestor'},
@@ -266,7 +213,7 @@ const CAMPOS_MEMBRO = [
   {k:'email_nro', l:'E-mail NRO', t:'text'},
   {k:'email_pessoal', l:'E-mail pessoal', t:'text'},
   {k:'telefone', l:'Telefone', t:'text'},
-  {k:'foto_url', l:'Foto (link; vazio usa fotos/REG.jpg do repositório; a câmera no avatar envia a imagem)', t:'text', full:true},
+  {k:'foto_url', l:'Link da foto', t:'text', full:true},
   {k:'data_ingresso', l:'Data de ingresso', t:'date'},
   {k:'forma_ingresso', l:'Forma de ingresso', t:'datalist', list:'dl-formas'},
   {k:'data_desligamento', l:'Data de desligamento', t:'date'},
@@ -275,8 +222,12 @@ const CAMPOS_MEMBRO = [
   {k:'bolsa', l:'Bolsa', t:'text'},
   {k:'data_encerramento', l:'Data de encerramento da bolsa', t:'date'}
 ];
-/* a aba "Dados pessoais": tudo o que o recadastro (Meus dados) grava, em grupos (2.19.2).
-   O endereço aparece numa linha, montado das partes; na edição, vão as partes. */
+/* os mesmos campos, na ordem em que se lê e se preenche */
+const FIC_BLOCOS = [['Vínculo', ['nome', 'status', 'departamento', 'cargo', 'gestor_registro', 'data_ingresso', 'forma_ingresso', 'data_desligamento']], ['Grupos', ['grupos']],
+  ['Contato', ['email_nro', 'email_pessoal', 'telefone', 'foto_url']], ['Bolsa e fomento', ['bolsa', 'data_encerramento', 'projeto_fomento', 'classificacao']]];
+const ficCampo = k => CAMPOS_MEMBRO.find(c => c.k === k);
+/* tudo o que o recadastro (Meus dados) grava, em grupos. O endereço aparece
+   numa linha, montado das partes; na edição, vão as partes. */
 const CAMPOS_PESS = [
   {g:'Identificação'},
   {k:'nome_civil', l:'Nome civil', full:true}, {k:'cpf', l:'CPF'}, {k:'data_nascimento', l:'Data de nascimento', t:'date'},
@@ -307,785 +258,428 @@ function enderecoPess(p){
     [p.end_cidade, p.end_uf].filter(Boolean).join('/'), cep.length === 8 ? `CEP ${cep.slice(0, 5)}-${cep.slice(5)}` : ''].filter(Boolean).join(', ');
 }
 
-
+function opcoesDe(campo){ return [...new Set(state.membros.map(m => m[campo]).filter(Boolean))].sort(); }
 function datalistsHTML(){
-  const dl = (id, vals) => `<datalist id="${id}">${vals.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
-  return dl('dl-deptos', opcoesDe('departamento')) + dl('dl-cargos', opcoesDe('cargo'))
-       + dl('dl-formas', opcoesDe('forma_ingresso'));
+  const dl = (id, vals) => `<datalist id="${id}">${vals.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+  return dl('dl-deptos', opcoesDe('departamento')) + dl('dl-cargos', opcoesDe('cargo')) + dl('dl-formas', opcoesDe('forma_ingresso'));
 }
+const ficVazio = '<span class="pes-fraco">Sem registro</span>';
+/* um campo de edição: o rótulo ligado, o erro no lugar, a chave em f-<campo> */
 function campoInput(c, val, regAtual){
-  if (c.t === 'select')   return `<select id="f-${c.k}">${c.opts.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select>`;
-  if (c.t === 'date')     return `<input type="date" id="f-${c.k}" value="${esc(val||'')}">`;
-  if (c.t === 'textarea') return `<textarea id="f-${c.k}" rows="3">${esc(val||'')}</textarea>`;
-  if (c.t === 'bool')     return `<select id="f-${c.k}"><option value="" ${val==null?'selected':''}>—</option>
-    <option value="sim" ${val===true?'selected':''}>Sim</option>
-    <option value="nao" ${val===false?'selected':''}>Não</option></select>`;
-  if (c.t === 'gestor'){
-    const opts = state.membros.filter(m => m.status==='Ativo' && m.registro !== regAtual)
-      .map(m => `<option value="${m.registro}" ${m.registro===val?'selected':''}>${esc(m.nome)}</option>`).join('');
-    return `<select id="f-${c.k}"><option value="">Sem gestor</option>${opts}</select>`;
-  }
-  if (c.t === 'grupos') return pillsGrupos(val);
-  const v = val == null ? '' : val;
-  return `<input id="f-${c.k}" value="${esc(v)}"${c.list ? ` list="${c.list}"` : ''}>`;
-}
-
-/* ============================================================
-   GRUPOS POR PILLS
-   Antes era um campo de texto e a instrução "separados por
-   vírgula". Quem escrevia "Órtese, ortese" ficava com dois grupos,
-   e quem esquecia a vírgula ficava com um grupo de nome comprido.
-
-   O <input type="hidden"> continua sendo a fonte da verdade, no
-   mesmo formato de antes: assim lerCampos() não muda e o resto da
-   ficha não sabe que a tela mudou.
-   ============================================================ */
-/* Na ordem configurada em Administração -> Grupos, e não em ordem
-   alfabética: é a mesma hierarquia que o seletor do quadro usa, e duas
-   listas dos mesmos grupos em ordens diferentes confundem. No fim ficam
-   os nomes que só existem em fichas antigas e não estão no catálogo. */
-function gruposConhecidos(){
-  const doCatalogo = (state.grupos || []).map(g => g.nome);
-  const soltos = todosGrupos().filter(n => !doCatalogo.includes(n))
-    .sort((a,b) => a.localeCompare(b,'pt'));
-  return [...doCatalogo, ...soltos].filter(Boolean);
-}
-const chaveGrupo = g => norm(String(g).trim());
-const grpValores = () => {
-  const el = document.getElementById('f-grupos');
-  return el ? el.value.split(',').map(x=>x.trim()).filter(Boolean) : [];
-};
-
-function pillsGrupos(val){
-  const atuais = (val || []).filter(Boolean);
-  return `<input type="hidden" id="f-grupos" value="${esc(atuais.join(', '))}">
-    <div class="pills-ed" onclick="if(event.target===this)document.getElementById('pe-in').focus()">
-      <span id="pe-lista">${pillsGruposLista(atuais)}</span>
-      <input id="pe-in" list="dl-grupos-ed" autocomplete="off"
-        placeholder="${atuais.length ? 'adicionar…' : 'digite o grupo e tecle Enter'}"
-        onkeydown="grpTecla(event)" onblur="grpAdicionar()">
-    </div>
-    <datalist id="dl-grupos-ed">${gruposConhecidos().map(g =>
-      `<option value="${esc(g)}"></option>`).join('')}</datalist>
-    <p class="small muted" style="margin-top:6px">Enter ou vírgula adiciona.
-      Clique no × para tirar. A lista sugere os grupos que já existem —
-      usar a sugestão evita "Órtese" e "ortese" virarem dois.</p>`;
-}
-
-function pillsGruposLista(gs){
-  if (!gs.length) return '';
-  return gs.map((g,i) => `<span class="pill-ed">${esc(g)}<button type="button"
-    onclick="grpRemover(${i})" aria-label="Tirar do grupo ${esc(g)}" title="Tirar">×</button></span>`).join('');
-}
-
-function grpGravar(arr){
-  const el = document.getElementById('f-grupos'); if (!el) return;
-  el.value = arr.join(', ');
-  const lista = document.getElementById('pe-lista');
-  if (lista) lista.innerHTML = pillsGruposLista(arr);
-  const inp = document.getElementById('pe-in');
-  if (inp) inp.placeholder = arr.length ? 'adicionar…' : 'digite o grupo e tecle Enter';
-}
-
-function grpRemover(i){
-  const arr = grpValores(); arr.splice(i,1); grpGravar(arr);
-  const inp = document.getElementById('pe-in'); if (inp) inp.focus();
-}
-
-/* Um nome que já existe no catálogo entra com a grafia do catálogo:
-   é isso que impede o mesmo grupo de nascer duas vezes por acento. */
-function grpCanonico(nome){
-  const achado = gruposConhecidos().find(g => chaveGrupo(g) === chaveGrupo(nome));
-  return achado || String(nome).trim();
-}
-
-function grpAdicionar(){
-  const inp = document.getElementById('pe-in'); if (!inp) return;
-  const bruto = inp.value; if (!bruto.trim()) { inp.value=''; return; }
-  const arr = grpValores();
-  bruto.split(',').map(x => x.trim()).filter(Boolean).forEach(nome => {
-    const can = grpCanonico(nome);
-    if (!arr.some(g => chaveGrupo(g) === chaveGrupo(can))) arr.push(can);
-  });
-  inp.value = '';
-  grpGravar(arr);
-}
-
-function grpTecla(ev){
-  if (ev.key === 'Enter' || ev.key === ','){ ev.preventDefault(); grpAdicionar(); return; }
-  if (ev.key === 'Backspace' && !ev.target.value){
-    const arr = grpValores();
-    if (arr.length){ ev.preventDefault(); arr.pop(); grpGravar(arr); }
-  }
+  const id = 'f-' + c.k, op = { id, rotulo:c.l, valor:val ?? '' };
+  if (c.t === 'select') return UI.campo({ ...op, opcoes:c.opts });
+  if (c.t === 'date') return UI.campo({ ...op, tipo:'date' });
+  if (c.t === 'textarea') return UI.campo({ ...op, linhas:3 });
+  if (c.t === 'bool') return UI.campo({ ...op, valor:val == null ? '' : val ? 'sim' : 'nao', opcoes:[['', 'Sem resposta'], ['sim', 'Sim'], ['nao', 'Não']] });
+  if (c.t === 'gestor') return UI.campo({ ...op, opcoes:[['', 'Sem gestor'], ...pesEquipe().filter(m => (m.status === 'Ativo' || m.registro === val) && m.registro !== regAtual).map(m => [m.registro, m.nome])] });
+  if (c.t === 'grupos') return `<div class="fld"><label for="pe-in">${c.l}</label>${pillsGrupos(val)}</div>`;
+  return UI.campo({ ...op, extra:c.list ? { list:c.list } : null });
 }
 function lerCampos(defs){
   const o = {};
   defs.forEach(c => {
-    const el = document.getElementById('f-'+c.k); if (!el) return;
+    const el = document.getElementById('f-' + c.k); if (!el) return;
     const v = el.value;
-    if (c.t === 'grupos')      o[c.k] = v.split(',').map(x=>x.trim()).filter(Boolean);
-    else if (c.t === 'bool')   o[c.k] = v === '' ? null : v === 'sim';
-    else if (c.t === 'gestor') o[c.k] = v === '' ? null : parseInt(v, 10);
-    else                       o[c.k] = String(v).trim() === '' ? null : String(v).trim();
+    o[c.k] = c.t === 'grupos' ? v.split(',').map(x => x.trim()).filter(Boolean) : c.t === 'bool' ? v === '' ? null : v === 'sim' : c.t === 'gestor' ? v === '' ? null : parseInt(v, 10) : String(v).trim() || null;
   });
   return o;
 }
-const membroAtual = () => state.membros.find(m => m.registro === gestao.ficha?.reg);
 
-/* Os grupos da ficha são os mesmos que Administração → Grupos mostra:
-   os postos direto (membros.grupos) e os que vêm por um subgrupo, na
-   ordem do catálogo. O herdado leva o nome do grupo de origem no title. */
-function gruposDaFicha(m){
-  const ordem = new Map((state.grupos || []).map((g, i) => [g.nome, i]));
-  return [...gruposEfetivos(m)]
-    .sort((a, b) => (ordem.get(a) ?? 1e6) - (ordem.get(b) ?? 1e6) || a.localeCompare(b, 'pt-BR'))
-    .map(nome => ({ nome, direto: (m.grupos || []).includes(nome), via: viaDoGrupo(m, nome) }));
+/* ---------- os grupos, em etiquetas que se põem e tiram ----------
+   O campo escondido é a fonte, no formato da coluna: quem escrevia
+   "Órtese, ortese" ficava com dois grupos. Embaixo, o que a mudança dá e
+   tira, antes de salvar. */
+function gruposConhecidos(){
+  const doCatalogo = (state.grupos || []).map(g => g.nome), soltos = [...new Set((state.membros || []).flatMap(m => m.grupos || []))].filter(n => !doCatalogo.includes(n)).sort((a, b) => a.localeCompare(b, 'pt'));
+  return [...doCatalogo, ...soltos].filter(Boolean);
 }
-function chipsGruposFicha(m){
-  const lista = gruposDaFicha(m);
-  if (!lista.length) return '<span class="muted">Sem grupo</span>';
-  return lista.map(g => {
-    const pf = grupoPorNome(g.nome)?.prefixo;
-    const dica = g.direto ? 'Na ficha' : `Por ${g.via}`;
-    const cls = `chip mini${g.direto ? '' : ' herdado'}`;
-    return can() && pf
-      ? `<a class="${cls}" href="#/admin/grupos/${esc(pf)}" title="${esc(dica)}">${esc(g.nome)}</a>`
-      : `<span class="${cls}" title="${esc(dica)}">${esc(g.nome)}</span>`;
-  }).join(' ');
+const chaveGrupo = g => norm(String(g).trim());
+const grpValores = () => (document.getElementById('f-grupos')?.value || '').split(',').map(x => x.trim()).filter(Boolean);
+function pillsGrupos(val){
+  const atuais = (val || []).filter(Boolean);
+  return `<input type="hidden" id="f-grupos" value="${esc(atuais.join(', '))}" data-antes="${esc(atuais.join(', '))}">
+    <div class="pills-ed" onclick="if(event.target===this)document.getElementById('pe-in').focus()"><span id="pe-lista">${pillsGruposLista(atuais)}</span>
+      <input id="pe-in" list="dl-grupos-ed" autocomplete="off" aria-describedby="pe-aj" placeholder="${atuais.length ? 'adicionar…' : 'digite o grupo e tecle Enter'}" onkeydown="grpTecla(event)" onblur="grpAdicionar()"></div>
+    <datalist id="dl-grupos-ed">${gruposConhecidos().map(g => `<option value="${esc(g)}"></option>`).join('')}</datalist>
+    <p class="n-ajuda" id="pe-aj">Enter ou vírgula adiciona. A lista sugere os grupos que já existem.</p><div id="grp-efeito" aria-live="polite"></div>`;
 }
-
-async function abrirFicha(reg){
-  if (location.hash.split('?')[0] !== '#/pessoas/' + reg) { location.hash = '#/pessoas/' + reg; return; }
-  gestao.ficha = { reg, tab:'dados', ocorr:[], acessos:[], avals:[], aponts:[], pess:null, editando:false };
-  $('#main').innerHTML = `<div class="carregando"><span class="spin"></span> Carregando a ficha…</div>`;
-  try { await gestaoCarregar(); await carregarFicha(); renderFicha(); }
-  catch(e){ falha(e, 'Erro ao abrir a ficha'); }
+const pillsGruposLista = gs => gs.map((g, i) => `<span class="pill-ed">${esc(g)}<button type="button" onclick="grpRemover(${i})" aria-label="Tirar do grupo ${esc(g)}">${UI.ic('fechar')}</button></span>`).join('');
+async function grpGravar(arr){
+  const el = document.getElementById('f-grupos'); if (!el) return;
+  el.value = arr.join(', ');
+  const lista = document.getElementById('pe-lista'); if (lista) lista.innerHTML = pillsGruposLista(arr);
+  const inp = document.getElementById('pe-in'); if (inp) inp.placeholder = arr.length ? 'adicionar…' : 'digite o grupo e tecle Enter';
+  const antes = el.dataset.antes.split(',').map(x => x.trim()).filter(Boolean), perfis = await pesPerfis(), ef = document.getElementById('grp-efeito');
+  if (ef && el.value === arr.join(', ')) ef.innerHTML = antes.join() === arr.join() ? '' : pesEfeitoHtml(pesEfeito(antes, arr, perfis), 'Nada muda nos acessos, no papel nem nos quadros.');
 }
-
-async function carregarFicha(){
-  const reg = gestao.ficha.reg;
-  /* A linha do membro é relida a cada abertura: quem pôs a pessoa num
-     grupo em Administração → Grupos (ou noutra sessão) vê o grupo aqui. */
-  const linha = await sb.from('membros').select('*').eq('registro', reg).maybeSingle();
-  if (!linha.error && linha.data){
-    const ix = state.membros.findIndex(m => m.registro === reg);
-    if (ix >= 0) Object.assign(state.membros[ix], linha.data); else state.membros.push(linha.data);
-  }
-  /* Consultas por chave: a ficha (dados pessoais, avaliações, acessos)
-     é de quem tem o quadro, liderança inclusive; ocorrências, só de
-     admin e pessoal. Assim o papel de consulta nem chega a pedi-las. */
-  const q = {
-    acessos: sb.from('acessos_concedidos').select('*').eq('registro', reg),
-    avals:   sb.from('avaliacoes').select('*').eq('registro', reg).order('data',{ascending:false}),
-    aponts:  sb.from('apontamento_itens').select('*').eq('registro', reg).order('data',{ascending:false}).limit(12)
-  };
-  if (can()) q.ocorr = sb.from('ocorrencias').select('*').eq('registro', reg)
-    .order('data',{ascending:false}).order('criado_em',{ascending:false});
-  if (podeVerFicha()) q.pess = sb.from('dados_pessoais').select('*').eq('registro', reg).maybeSingle();
-
-  const chaves = Object.keys(q);
-  const res = await Promise.all(chaves.map(k => q[k]));
-  const out = {}; chaves.forEach((k,i) => out[k] = res[i]);
-  const falhou = Object.values(out).find(r => r && r.error);
-  if (falhou) throw falhou.error;
-
-  gestao.ficha.ocorr   = out.ocorr?.data || [];
-  gestao.ficha.acessos = out.acessos.data || [];
-  gestao.ficha.avals   = out.avals.data || [];
-  gestao.ficha.aponts  = await juntarCabecalhos(out.aponts.data || []);
-  gestao.ficha.pess    = out.pess ? (out.pess.data || null) : null;
-  /* os treinamentos (v24) vêm à parte: sem a migração, a ficha abre do
-     mesmo jeito, só sem a aba */
-  const [tr, co] = await Promise.all([
-    sb.rpc('treinamentos_de', { p_reg: reg }),
-    sb.from('treinamento_conclusoes').select('*').eq('registro', reg).order('concluido_em', { ascending:false })]);
-  gestao.ficha.treinos = tr.error || !Array.isArray(tr.data) ? null : tr.data;
-  gestao.ficha.concl   = co.error ? [] : (co.data || []);
+function grpRemover(i){ const arr = grpValores(); arr.splice(i, 1); grpGravar(arr); document.getElementById('pe-in')?.focus(); }
+/* o nome que já existe entra com a grafia do catálogo: o mesmo grupo não nasce duas vezes por acento */
+const grpCanonico = nome => gruposConhecidos().find(g => chaveGrupo(g) === chaveGrupo(nome)) || String(nome).trim();
+function grpAdicionar(){
+  const inp = document.getElementById('pe-in'); if (!inp) return;
+  const bruto = inp.value; inp.value = ''; if (!bruto.trim()) return;
+  const arr = grpValores();
+  bruto.split(',').map(x => x.trim()).filter(Boolean).forEach(nome => { const g = grpCanonico(nome); if (!arr.some(x => chaveGrupo(x) === chaveGrupo(g))) arr.push(g); });
+  grpGravar(arr);
 }
-/* Anexa {apont:{grupo,responsavel}} aos itens buscando os cabeçalhos por
-   id. A junção é feita no cliente porque a consulta aninhada do PostgREST
-   depende da foreign key declarada — quando ela falta, a consulta inteira
-   falha e a ficha aparecia sem os resultados. */
-async function juntarCabecalhos(itens){
-  const ids = [...new Set(itens.map(x => x.apontamento_id).filter(Boolean))];
-  if (!ids.length) return itens.map(x => ({ apont:null, ...x }));
-  const { data, error } = await sb.from('apontamentos').select('id,grupo,responsavel').in('id', ids);
-  if (error) throw error;
-  const por = new Map((data||[]).map(c => [c.id, c]));
-  return itens.map(x => ({ ...x, apont: por.get(x.apontamento_id) || null }));
+function grpTecla(ev){
+  if (ev.key === 'Enter' || ev.key === ','){ ev.preventDefault(); grpAdicionar(); return; }
+  if (ev.key === 'Backspace' && !ev.target.value){ const arr = grpValores(); if (arr.length){ ev.preventDefault(); arr.pop(); grpGravar(arr); } }
 }
 
-function renderFicha(){
-  const m = membroAtual();
-  if (!m){
-    $('#main').innerHTML = cabecalho({ espaco:'Equipe', titulo:'Registro não encontrado', voltar:['Quadro de pessoal', '#/equipe/quadro'] })
-      + '<div class="empty">Nenhum membro com este número de registro.</div>';
-    return;
-  }
-  const f = gestao.ficha;
-  const gestor = m.gestor_registro ? nomeDe(m.gestor_registro) : null;
-  const abas = [['dados','Dados']];
-  if (can()) abas.push(['ocorr', `Ocorrências (${f.ocorr.length})`]);
-  abas.push(['acessos','Acessos'], ['avals', `Avaliações (${f.avals.length})`]);
-  if (f.treinos) abas.push(['treinos', `Treinamentos (${f.concl.length})`]);
-  /* 2.23.0: os projetos e trabalhos da pessoa, e as habilidades */
-  abas.push(['trabalhos', `Projetos e trabalhos (${projetosDe(m).filter(p => p.status !== 'encerrado').length + trabalhosDe(m).filter(TRB_ABERTO).length})`]);
-  if (podeVerFicha()) abas.push(['pess','Dados pessoais']);
-
-  $('#main').innerHTML = cabecalho({
-    espaco: 'Equipe',
-    titulo: m.nome,
-    codigo: String(m.registro).padStart(3, '0'),
-    meta: ehTrainee(m) ? '<span class="chip mini">Trainee</span>' : '',
-    voltar: podeQuadro() ? ['Quadro de pessoal', '#/equipe/quadro'] : ['Organograma', '#/equipe'],
-    acoes: [`<button class="btn ghost" onclick="relatorioDoMembro()">${ic('doc')}Relatório</button>`,
-      can() ? `<button class="btn ghost" onclick="gestao.ficha.editando=true;gestao.ficha.tab='dados';renderFicha()">${ic('pencil')}Editar dados</button>` : '']
-  }) + `
-    <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px">
-      <span class="ficha-foto"><span onclick="alternarCampoFoto()" style="line-height:0;cursor:${f.editando&&f.tab==='dados'?'pointer':'default'}"
-        title="${f.editando&&f.tab==='dados'?'Clique para alterar o link da foto':''}">${avatarFoto(m, 52, 17)}</span>
-        ${podeFotoDe(m.registro) ? `<button class="foto-bt" onclick="modalFoto(${m.registro})"
-          title="${m.foto_url ? 'Trocar a foto' : 'Enviar foto'}" aria-label="${m.foto_url ? 'Trocar a foto' : 'Enviar foto'}">${ic('camera')}</button>` : ''}</span>
-      <div style="flex:1;min-width:220px">
-        <div style="font-family:var(--fd);font-size:17px;font-weight:600">${esc(m.nome)}</div>
-        <div class="small muted" style="margin-top:3px">
-          <span class="mono" style="color:var(--dim)">REG ${pad3(m.registro)}</span>, ${esc(m.cargo||'Sem cargo')}, ${esc(m.departamento||'Sem departamento')}${gestor?`, Gestor: ${esc(gestor)}`:''}</div>
-        <div class="ficha-grupos">${chipsGruposFicha(m)}</div>
-      </div>
-      <div>${pill(m.status)}</div>
-    </div>
-    <nav class="nav1" aria-label="Ficha">${abas.map(([k,l]) => `<button class="${f.tab===k?'on':''}"
-      onclick="gestao.ficha.tab='${k}';gestao.ficha.editando=false;renderFicha()">${l}</button>`).join('')}</nav>
-    <div id="ficha-body"></div>${datalistsHTML()}`;
-
-  ({dados:renderTabDados, ocorr:renderTabOcorr, acessos:renderTabAcessos,
-    avals:renderTabAvals, pess:renderTabPess, treinos:renderTabTreinos, trabalhos:renderTabTrabalhos}[f.tab])();
+/* ---------- ver e editar ---------- */
+function ficEditar(parte){
+  if (!can()) return;
+  const f = gestao.ficha; f.tab = parte; f.editando = true;
+  history.replaceState(null, '', location.pathname + location.search + ficHref(parte));
+  renderFicha(); document.querySelector('#ficha-body input:not([type=hidden])')?.focus({ preventScroll:true });
 }
-
-/* Os treinamentos da pessoa: o que é obrigatório para ela, onde ela
-   está e os certificados. O PDF quem desenha é mod-treinamentos —
-   carregado aqui, antes de chamar, porque módulo não depende de módulo. */
-function renderTabTreinos(){
-  const f = gestao.ficha, ts = (f.treinos || []).filter(t => t.obrigatorio != null || t.situacao !== 'pendente');
-  const obrig = ts.filter(t => t.obrigatorio), emDia = obrig.filter(t => t.situacao === 'concluido').length;
-  const sit = { pendente:['Não começado','dt-gray',''], andamento:['Em andamento','dt-info','p-info'], concluido:['Concluído','dt-ok','p-ok'],
-    nova_revisao:['Nova revisão','dt-warn','p-warn'], vencido:['Vencido','dt-bad','p-bad'] };
-  const pl = s => { const [l, dt, c] = sit[s] || [s || '—', 'dt-gray', '']; return `<span class="pill ${c}"><span class="dt ${dt}"></span>${l}</span>`; };
-  $('#ficha-body').innerHTML = `<div class="card">
-      <div class="head"><h3>Treinamentos</h3><span class="small muted">${obrig.length
-        ? `${emDia} de ${obrig.length} obrigatório${obrig.length === 1 ? '' : 's'} em dia` : 'Nenhum treinamento obrigatório para esta pessoa'}</span></div>
-      ${ts.length ? `<div class="wrap"><table class="tabela trabalho"><thead><tr><th>Código</th><th>Treinamento</th><th>Atribuição</th>
-        <th>Situação</th><th>Progresso</th><th>Concluído em</th></tr></thead><tbody>${ts.map(t => `<tr>
-          <td class="reg">${esc(t.codigo)}</td><td class="nome">${esc(t.titulo)}</td>
-          <td>${t.obrigatorio ? 'Obrigatório' : t.obrigatorio === false ? 'Opcional' : '<span class="muted">não atribuído</span>'}</td>
-          <td>${pl(t.situacao)}</td><td class="mono small">${t.situacao === 'concluido' ? t.n_modulos : t.feitos}/${t.n_modulos}</td>
-          <td>${t.concluido_em ? fmtD(t.concluido_em) : '—'}</td></tr>`).join('')}</tbody></table></div>`
-        : '<div class="empty">Nenhum treinamento atribuído aos grupos desta pessoa, e nenhum feito por conta própria.</div>'}
-    </div>
-    <div class="card" style="margin-top:14px"><h3>Certificados</h3>
-      <p class="sub" style="margin-bottom:10px">Cada conclusão, com o que foi concluído na época: o certificado não muda quando o treinamento é revisado</p>
-      ${f.concl.length ? f.concl.map(c => `<div class="acc-row">
-          <span class="nm">${esc(c.titulo)} <span class="mt">${esc(c.codigo)}, Rev. ${esc(c.revisao)}</span></span>
-          <span class="mt">${fmtD(c.concluido_em)}${c.nota != null ? ', ' + c.nota + '%' : ''}</span>
-          <span class="mt">${esc(c.certificado)}</span>
-          ${ibtn('down', 'Baixar o certificado', `fichaCertificado('${esc(c.certificado)}', this)`, 'sm')}</div>`).join('')
-        : '<div class="empty">Nenhum certificado.</div>'}
-    </div>`;
-}
-/* Os projetos e os trabalhos da pessoa (2.23.0), com o papel em cada um,
-   e o que ela já sabe e quer desenvolver. As habilidades e os convidados
-   moram em mod-trabalhos, carregado aqui antes de desenhar. */
-async function renderTabTrabalhos(){
-  const m = membroAtual(), el = $('#ficha-body');
-  el.innerHTML = '<div class="carregando"><span class="spin"></span> Carregando…</div>';
-  try { await carregarModulo('trabalhos'); await trbCarregar(); }
-  catch(e){ el.innerHTML = `<div class="aviso-box err">Os trabalhos não carregaram (${esc(e.message)}).</div>`; return; }
-  if (gestao.ficha.tab !== 'trabalhos' || membroAtual() !== m) return;
-  const pjs = projetosDe(m), tbs = trabalhosDe(m);
-  const pjPapel = p => p.supervisor === m.registro ? '<span class="pj-sup">Supervisor</span>' : '';
-  const tbPapel = t => (t.responsaveis || []).includes(m.registro) ? '<span class="pj-sup">Responsável</span>' : '';
-  const pode = m.registro === state.perfil?.registro || can();
-  el.innerHTML = `<div class="pj-cols">
-    <div class="card"><h3>Trabalhos (${tbs.length})</h3>
-      ${tbs.length ? tbs.map(t => `<a class="pj-membro ficha-trb" href="#/projetos/${esc(t.codigo)}"><span class="trb-num mini">${t.numero}</span>
-          <span class="tx"><span class="nm">${esc(t.referencia)}</span><span class="cg">${esc(t.codigo)}, ${esc(TRB_TIPOS[t.tipo] || 'Outro')}</span></span>
-          ${tbPapel(t)}${trbPill(t.status)}</a>`).join('') : '<p class="muted small">Em nenhum trabalho.</p>'}
-      <h3 style="margin-top:20px">Projetos (${pjs.length})</h3>
-      ${pjs.length ? pjs.map(p => `<a class="pj-membro" href="#/projetos/${esc(p.codigo)}">${logoProjeto(p.logo_semente, 32, p.nome)}
-          <span class="tx"><span class="nm">${esc(p.nome)}</span><span class="cg">${esc(p.codigo)}${p.status !== 'ativo' ? ', ' + esc(p.status) : ''}</span></span>
-          ${pjPapel(p)}</a>`).join('') : '<p class="muted small">Em nenhum projeto.</p>'}
-    </div>
-    <div class="card"><h3 style="display:flex;align-items:center;gap:8px">Habilidades
-        ${pode ? `<button class="btn ghost mini" style="margin-left:auto" onclick="modalHabilidades(${m.registro}, renderTabTrabalhos)">${ic('pencil')} Editar</button>` : ''}</h3>
-      ${trbHabilidadesHTML(m.registro)}
-    </div></div>`;
-}
-async function fichaCertificado(cod, bt){
-  try { await carregarModulo('treinamentos'); }
-  catch(e){ return falha(e, 'Os treinamentos não carregaram'); }
-  treBaixarCertificado(cod, bt);
-}
-
-function alternarCampoFoto(){
-  if (!can() || !gestao.ficha.editando || gestao.ficha.tab !== 'dados') return;
-  const w = $('#field-foto_url'); if (!w) return;
-  const abrir = w.style.display === 'none';
-  w.style.display = abrir ? '' : 'none';
-  if (abrir){ const i = $('#f-foto_url'); if (i){ i.focus(); i.scrollIntoView({block:'center', behavior:'smooth'}); } }
-}
-
+function ficCancelar(){ gestao.ficha.editando = false; renderFicha(); }
+const ficBarra = salvar => `<div class="n-decisao"><p>Toda alteração fica na trilha de auditoria.</p><button type="button" class="btn ghost" onclick="ficCancelar()">Cancelar</button><button type="button" class="btn solid" onclick="${salvar}">Salvar</button></div>`;
 function renderTabDados(){
-  const m = membroAtual();
+  const m = membroAtual(), el = $('#ficha-body');
   if (gestao.ficha.editando && can()){
-    $('#ficha-body').innerHTML = `<div class="card"><h3>Editar dados institucionais</h3>
-      <p class="sub" style="margin-bottom:18px">Toda alteração fica na trilha de auditoria</p>
-      <div class="form-grid">${CAMPOS_MEMBRO.map(c =>
-        `<div class="fld ${c.full?'full':''}"${c.k==='foto_url'?' id="field-foto_url" style="display:none"':''}>
-          <label>${c.l}</label>${campoInput(c, m[c.k], m.registro)}</div>`).join('')}</div>
-      <div class="acts" style="justify-content:flex-end">
-        <button class="btn ghost" onclick="gestao.ficha.editando=false;renderFicha()">Cancelar</button>
-        <button class="btn solid" onclick="salvarMembro()">${ic('check')} Salvar</button></div>
-      <p class="small muted" style="margin-top:14px;line-height:1.6">Para enviar a foto, use a câmera no avatar;
-        para colar um link, clique no avatar. Mudanças de status, cargo, departamento, grupos e gestor também geram ocorrências.</p></div>`;
+    el.innerHTML = `<div class="n-coluna">${FIC_BLOCOS.map(([t, ks]) => UI.secao({ titulo:t, corpoHtml:`<div class="pes-campos">${ks.map(ficCampo).map(c => `<div class="${c.full ? 'todo' : ''}">${campoInput(c, m[c.k], m.registro)}</div>`).join('')}</div>${t === 'Vínculo' && pesNaEquipe(m)
+      ? `<p class="n-ajuda">Alguém vai sair? <a class="pes-ln" href="#/pessoas/entrada/nova?tipo=saida&para=${m.registro}">Abra a saída</a>: acessos, bens e tarefas viram passos com dono e prazo.</p>` : ''}` })).join('')}
+      <p class="n-ajuda">Mudar situação, cargo, departamento, gestor ou grupos também registra uma ocorrência.</p>${ficBarra('salvarMembro(this)')}</div>`;
     return;
   }
-  $('#ficha-body').innerHTML = `<div class="card"><div class="dl">
-    ${CAMPOS_MEMBRO.filter(c => !['nome','status','foto_url'].includes(c.k)).map(c => {
-      let v = m[c.k];
-      if (c.t === 'grupos') return `<div class="it"><dt>${c.l}</dt>
-        <dd class="ficha-grupos">${chipsGruposFicha(m)}</dd></div>`;
-      if (c.t === 'date')        v = v ? fmtD(v) : null;
-      else if (c.t === 'gestor') v = v ? nomeDe(v) : null;
-      return `<div class="it"><dt>${c.l}</dt>
-        <dd>${esc(v) || '<span class="muted">—</span>'}</dd></div>`;
-    }).join('')}
-    <div class="it"><dt>Cadastro atualizado em</dt><dd>${fmtDT(m.atualizado_em)}</dd></div>
-  </div></div>`;
+  const valor = c => { const v = m[c.k]; return c.t === 'grupos' ? pesEtiquetas(m) : c.k === 'status' ? pesEstado(m) : c.t === 'date' ? v ? esc(fmtD(v)) : ficVazio : c.t === 'gestor' ? v ? `<a class="pes-liga" href="${pesHref(v)}">${pesPessoa(pesMembro(v) || { nome:nomeDe(v) }, false, 'p')}</a>` : ficVazio : v ? esc(v) : ficVazio; };
+  el.innerHTML = `<div class="fic-blocos">${FIC_BLOCOS.map(([t, ks]) => UI.secao({ titulo:t, corpoHtml:UI.pares(ks.filter(k => !['nome', 'foto_url'].includes(k) && !(k === 'data_desligamento' && !m[k])).map(ficCampo).map(c => [c.l, valor(c)])) })).join('')}</div>
+    ${m.atualizado_em ? `<p class="n-ajuda">Cadastro atualizado em ${esc(fmtDT(m.atualizado_em))}.</p>` : ''}`;
 }
 
-async function salvarMembro(){
-  const m = membroAtual();
-  const novo = lerCampos(CAMPOS_MEMBRO);
-  if (!novo.nome) return toast('O nome é obrigatório.', true);
-  if (['Desligado','Egresso'].includes(novo.status) && !novo.data_desligamento) novo.data_desligamento = hojeISO();
-  if (!['Desligado','Egresso'].includes(m.status) && ['Desligado','Egresso'].includes(novo.status) && gestao.patrimonioVisto !== m.registro){
-    try{
-      const {data,error}=await sb.rpc('patrimonio_responsaveis_membro',{p_registro:m.registro});
-      if(error) throw error;
-      if(data?.status==='ok' && (data.itens?.length || data.pessoais?.length)){ modalTransferenciaPatrimonio(m,novo,data.itens||[],data.pessoais||[]); return; }
-    }catch(e){ falha(e,'Antes de concluir o desligamento, verifique os itens de patrimônio deste membro'); return; }
+async function salvarMembro(bt){
+  grpAdicionar();
+  const m = membroAtual(), novo = lerCampos(CAMPOS_MEMBRO);
+  if (!novo.nome) return UI.erroNoCampo('f-nome', 'Escreva o nome.');
+  if (ficSaiu({ status:novo.status }) && !novo.data_desligamento) novo.data_desligamento = hojeISO();
+  if (!ficSaiu(m) && ficSaiu({ status:novo.status }) && gestao.patrimonioVisto !== m.registro){
+    try {
+      const { data, error } = await sb.rpc('patrimonio_responsaveis_membro', { p_registro:m.registro });
+      if (error) throw error;
+      if (data?.status === 'ok' && (data.itens?.length || data.pessoais?.length)) return modalTransferenciaPatrimonio(m, data.itens || [], data.pessoais || []);
+    } catch(e){ return falha(e, 'Antes de concluir o desligamento, verifique os itens de patrimônio desta pessoa'); }
   }
   gestao.patrimonioVisto = null;
-  try{
-    const { error } = await sb.from('membros').update(novo).eq('registro', m.registro);
-    if (error) throw error;
-    const ocs = [];
-    const oc = (tipo, descricao) => ocs.push({ registro:m.registro, tipo, descricao, responsavel:quemSouEu(), data:hojeISO() });
-    if (novo.status !== m.status)
-      oc(['Desligado','Egresso'].includes(novo.status) ? 'Desligamento' : 'Mudança de status',
-         `De "${m.status||'—'}" para "${novo.status}".`);
-    if (novo.cargo !== m.cargo) oc('Mudança de cargo', `De "${m.cargo||'—'}" para "${novo.cargo||'—'}".`);
-    if (novo.departamento !== m.departamento)
-      oc('Mudança de departamento', `De "${m.departamento||'—'}" para "${novo.departamento||'—'}".`);
-    if ((novo.gestor_registro||null) !== (m.gestor_registro||null))
-      oc('Mudança de gestão', `De "${m.gestor_registro?nomeDe(m.gestor_registro):'—'}" para "${novo.gestor_registro?nomeDe(novo.gestor_registro):'—'}".`);
-    const antes = m.grupos||[], depois = novo.grupos||[];
-    const add = depois.filter(g=>!antes.includes(g)), rem = antes.filter(g=>!depois.includes(g));
-    if (add.length) oc('Adição a grupo', add.join(', '));
-    if (rem.length) oc('Remoção de grupo', rem.join(', '));
-    if (ocs.length){ const r = await sb.from('ocorrencias').insert(ocs); if (r.error) throw r.error; }
-    Object.assign(m, novo);
-    gestao.ficha.editando = false;
-    await carregarFicha(); renderFicha();
-    toast('Dados salvos.');
-  }catch(e){ falha(e, 'Erro ao salvar'); }
+  await NRO.ocupado(bt, async () => {
+    try {
+      const { error } = await sb.from('membros').update(novo).eq('registro', m.registro); if (error) throw error;
+      const ocs = [], oc = (tipo, descricao) => ocs.push({ registro:m.registro, tipo, descricao, responsavel:quemSouEu(), data:hojeISO() }), de = (a, b) => `De "${a || 'nada'}" para "${b || 'nada'}".`;
+      if (novo.status !== m.status) oc(ficSaiu({ status:novo.status }) ? 'Desligamento' : 'Mudança de status', de(m.status, novo.status));
+      if (novo.cargo !== m.cargo) oc('Mudança de cargo', de(m.cargo, novo.cargo));
+      if (novo.departamento !== m.departamento) oc('Mudança de departamento', de(m.departamento, novo.departamento));
+      if ((novo.gestor_registro || null) !== (m.gestor_registro || null)) oc('Mudança de gestão', de(m.gestor_registro && nomeDe(m.gestor_registro), novo.gestor_registro && nomeDe(novo.gestor_registro)));
+      const antes = m.grupos || [], depois = novo.grupos || [], add = depois.filter(g => !antes.includes(g)), rem = antes.filter(g => !depois.includes(g));
+      if (add.length) oc('Adição a grupo', add.join(', '));
+      if (rem.length) oc('Remoção de grupo', rem.join(', '));
+      if (ocs.length){ const r = await sb.from('ocorrencias').insert(ocs); if (r.error) throw r.error; }
+      Object.assign(m, novo); gestao.ficha.editando = false;
+      if (add.length || rem.length) desenharMenu();
+      await ficReler(); toast('Dados salvos.');
+    } catch(e){ falha(e, 'Erro ao salvar'); }
+  });
 }
 
-/* O desligamento começa pelo repasse dos itens da equipe e em comodato
-   (patrimônio 2.33.0). Os bens pessoais em que a pessoa é dona só
-   aparecem, para conferir: continuam dela. A RPC agrupa os avisos por
-   novo responsável: um e-mail para cada um, com todos os itens. */
-function modalTransferenciaPatrimonio(m, novo, itens, pessoais){
-  const elegiveis=state.membros.filter(x=>x.status==='Ativo'&&x.registro!==m.registro);
-  const opcoes=`<option value="">Escolha um responsável</option><option value="externo">Pessoa de fora</option>${elegiveis.map(x=>`<option value="${x.registro}">${esc(x.nome)}</option>`).join('')}`;
-  abreModal(`<h3>Patrimônio sob responsabilidade de ${esc(m.nome)}</h3>
-    ${itens.length?`<p class="small muted">Atribua cada item a outro membro ou a uma pessoa de fora. Os acessórios seguem o item principal. Cada novo responsável recebe um e-mail com todos os itens dele.</p>
-    ${itens.length>1?`<div class="fld"><label for="pat-dl-todos">Para todos os itens</label><select id="pat-dl-todos" onchange="aplicarTransferenciaTodos(this)">${opcoes}</select></div>`:''}
-    <div class="pat-desligamento">${itens.map(i=>`<div class="pat-dl-row" data-item="${esc(i.id)}"><div><b>${esc(i.codigo||'Sem etiqueta')} ${esc(i.descricao)}</b><small>${esc([i.tipo==='comodato'?'Comodato':'Bem da equipe',i.local||'Sem local',i.acessorios?`${i.acessorios} ${i.acessorios==1?'acessório':'acessórios'}`:''].filter(Boolean).join(', '))}</small></div>
-      <select aria-label="Novo responsável por ${esc(i.descricao)}" data-pat-reg onchange="preencherContatoTransferencia(this)">${opcoes}</select>
-      <input data-pat-nome placeholder="Nome de quem é de fora" aria-label="Nome do responsável de fora" disabled>
-      <input data-pat-email type="email" placeholder="E-mail" aria-label="E-mail do novo responsável">
-      <input data-pat-tel type="tel" placeholder="WhatsApp" aria-label="WhatsApp do novo responsável"></div>`).join('')}</div>`:''}
-    ${pessoais.length?`<h4 class="pat-subtitulo">Bens pessoais (${pessoais.length})</h4><p class="small muted">Continuam registrados em nome de ${esc(m.nome)}. Confira se ficam na equipe ou saem com a pessoa.</p>
-      <ul class="small">${pessoais.map(i=>`<li>${esc((i.codigo?i.codigo+' ':'')+i.descricao)}, ${esc(i.local||'sem local')}</li>`).join('')}</ul>`:''}
-    <div class="acts"><button class="btn ghost" onclick="fechaModal()">Voltar à ficha</button><button class="btn solid" onclick="confirmarTransferenciaPatrimonio(${m.registro},${itens.length})">${itens.length?'Transferir e concluir desligamento':'Concluir desligamento'}</button></div>`, true, true);
+/* O desligamento começa pelo repasse dos itens da equipe e em comodato. Os
+   bens pessoais só aparecem, para conferir: continuam da pessoa. A função
+   agrupa os avisos: um e-mail por novo responsável, com todos os itens. */
+function modalTransferenciaPatrimonio(m, itens, pessoais){
+  const opcoes = [['', 'Escolha quem recebe'], ['externo', 'Pessoa de fora'], ...pesEquipe().filter(x => x.status === 'Ativo' && x.registro !== m.registro).map(x => [x.registro, x.nome])].map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
+  pesForma({ titulo:`O que está com ${primeiroNome(m.nome)}`, tamanho:'larga', guia:itens.length ? 'Escolha quem recebe cada item. Os acessórios seguem o item principal, e cada pessoa recebe um e-mail só, com tudo o que passa para ela.' : 'Nada da equipe para repassar.', botao:itens.length ? 'Transferir e concluir a saída' : 'Concluir a saída', classe:'confirma',
+    corpoHtml:`${itens.length > 1 ? `<div class="fld"><label for="pat-dl-todos">Para todos os itens</label><select id="pat-dl-todos" onchange="aplicarTransferenciaTodos(this)">${opcoes}</select></div>` : ''}
+      ${itens.length ? `<div class="pat-desligamento">${itens.map(i => `<div class="pat-dl-row" data-item="${esc(i.id)}"><div><b>${esc(i.codigo || 'Sem etiqueta')} ${esc(i.descricao)}</b><small>${esc([i.tipo === 'comodato' ? 'Comodato' : 'Bem da equipe', i.local || 'Sem local', i.acessorios ? `${i.acessorios} ${i.acessorios == 1 ? 'acessório' : 'acessórios'}` : ''].filter(Boolean).join(', '))}</small></div>
+        <select aria-label="Quem recebe ${esc(i.descricao)}" data-pat-reg onchange="preencherContatoTransferencia(this)">${opcoes}</select>
+        <input data-pat-nome placeholder="Nome de quem é de fora" aria-label="Nome da pessoa de fora" disabled><input data-pat-email type="email" placeholder="E-mail" aria-label="E-mail de quem recebe"><input data-pat-tel type="tel" placeholder="WhatsApp" aria-label="WhatsApp de quem recebe"></div>`).join('')}</div>` : ''}
+      ${pessoais.length ? `<h4 class="pat-subtitulo">Bens pessoais (${pessoais.length})</h4><p class="n-ajuda">Continuam em nome de ${esc(m.nome)}. Confira se ficam na equipe ou saem com a pessoa.</p><ul class="small">${pessoais.map(i => `<li>${esc((i.codigo ? i.codigo + ' ' : '') + i.descricao)}, ${esc(i.local || 'sem local')}</li>`).join('')}</ul>` : ''}`,
+    enviar:(f, bt) => confirmarTransferenciaPatrimonio(m.registro, itens.length, bt) });
 }
-function aplicarTransferenciaTodos(sel){
-  document.querySelectorAll('.pat-dl-row [data-pat-reg]').forEach(s=>{ s.value=sel.value; preencherContatoTransferencia(s); });
-}
+function aplicarTransferenciaTodos(sel){ document.querySelectorAll('.pat-dl-row [data-pat-reg]').forEach(s => { s.value = sel.value; preencherContatoTransferencia(s); }); }
 function preencherContatoTransferencia(sel){
-  const row=sel.closest('[data-item]'), ext=sel.value==='externo', m=state.membros.find(x=>String(x.registro)===sel.value);
-  row.querySelector('[data-pat-nome]').disabled=!ext;row.querySelector('[data-pat-nome]').value='';
-  row.querySelector('[data-pat-email]').value=m?.email_nro||'';row.querySelector('[data-pat-tel]').value=m?.telefone||'';
+  const row = sel.closest('[data-item]'), nome = row.querySelector('[data-pat-nome]'), m = state.membros.find(x => String(x.registro) === sel.value);
+  nome.disabled = sel.value !== 'externo'; nome.value = '';
+  row.querySelector('[data-pat-email]').value = m?.email_nro || ''; row.querySelector('[data-pat-tel]').value = m?.telefone || '';
 }
-async function confirmarTransferenciaPatrimonio(registro, n){
-  if(n){
-    const transferencias=[...document.querySelectorAll('.pat-dl-row')].map(row=>{
-      const select=row.querySelector('[data-pat-reg]'), externo=select.value==='externo';
-      const membro=state.membros.find(x=>String(x.registro)===select.value);
-      return {item_id:row.dataset.item,responsavel_registro:membro?.registro||null,responsavel_externo:externo?row.querySelector('[data-pat-nome]').value.trim():null,
-        email:row.querySelector('[data-pat-email]').value.trim(),telefone:row.querySelector('[data-pat-tel]').value.trim()};
+async function confirmarTransferenciaPatrimonio(registro, n, bt){
+  if (n){
+    const t = [...document.querySelectorAll('.pat-dl-row')].map(row => { const s = row.querySelector('[data-pat-reg]'), externo = s.value === 'externo', m = state.membros.find(x => String(x.registro) === s.value);
+      return { item_id:row.dataset.item, responsavel_registro:m?.registro || null, responsavel_externo:externo ? row.querySelector('[data-pat-nome]').value.trim() : null, email:row.querySelector('[data-pat-email]').value.trim(), telefone:row.querySelector('[data-pat-tel]').value.trim() }; });
+    if (t.some(x => !x.responsavel_registro && !x.responsavel_externo)){ toast('Escolha quem recebe cada item.', true); return false; }
+    if (t.some(x => x.responsavel_externo && !x.email)){ toast('Escreva o e-mail de cada pessoa de fora.', true); return false; }
+    try {
+      const { data, error } = await NRO.ocupado(bt, () => sb.rpc('patrimonio_desligamento_transferir', { p_registro:registro, p_transferencias:t }));
+      if (error) throw error;
+      if (data?.status !== 'ok') throw new Error({ responsavel_invalido:'Uma das pessoas escolhidas não pode receber itens.', item_alterado:'Os itens mudaram. Abra a lista de novo.' }[data?.status] || 'Não foi possível transferir os itens.');
+    } catch(e){ falha(e, 'O repasse dos itens não terminou'); return false; }
+  }
+  gestao.patrimonioVisto = registro; await salvarMembro();
+}
+
+/* ---------- pessoa nova ---------- */
+async function modalMembro(){
+  if (!can()) return;
+  try { await gestaoCarregar(); } catch(e){ return falha(e, 'O cadastro não abriu'); }
+  const prox = state.membros.length ? Math.max(...state.membros.map(x => x.registro)) + 1 : 1, inicial = { status:'Ativo', data_ingresso:hojeISO() };
+  pesForma({ titulo:'Nova pessoa', tamanho:'larga', botao:'Cadastrar',
+    corpoHtml:`<div class="pes-campos"><div>${UI.campo({ id:'f-registro', rotulo:'Número de registro', tipo:'number', valor:prox })}</div>${CAMPOS_MEMBRO.filter(c => !['foto_url', 'data_desligamento', 'data_encerramento', 'classificacao', 'projeto_fomento'].includes(c.k)).map(c => `<div class="${c.full ? 'todo' : ''}">${campoInput(c, inicial[c.k] ?? null, null)}</div>`).join('')}</div>
+      <label class="check pes-check"><input type="checkbox" id="f-chegada" checked><span><b>Abrir a chegada</b><small>Conta, acessos, crachá e apresentação viram passos, com dono e prazo.</small></span></label>${datalistsHTML()}`,
+    enviar:(f, bt) => criarMembro(bt, f.querySelector('#f-chegada').checked) });
+}
+async function criarMembro(bt, chegada){
+  grpAdicionar();
+  const novo = lerCampos(CAMPOS_MEMBRO); novo.registro = parseInt(document.getElementById('f-registro').value, 10);
+  if (!novo.registro){ UI.erroNoCampo('f-registro', 'Escreva o número.'); return false; }
+  if (state.membros.some(x => x.registro === novo.registro)){ UI.erroNoCampo('f-registro', 'Este número já é de outra pessoa.'); return false; }
+  if (!novo.nome){ UI.erroNoCampo('f-nome', 'Escreva o nome.'); return false; }
+  try {
+    await NRO.ocupado(bt, async () => {
+      const { error } = await sb.from('membros').insert(novo); if (error) throw error;
+      await sb.from('ocorrencias').insert({ registro:novo.registro, tipo:'Ingresso', descricao:`Ingresso via ${novo.forma_ingresso || 'cadastro manual'}.`, responsavel:quemSouEu(), data:novo.data_ingresso || hojeISO() });
+      state.membros.push(novo); state.membros.sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     });
-    if(transferencias.some(x=>!x.responsavel_registro&&!x.responsavel_externo))return toast('Escolha um novo responsável para cada item.',true);
-    if(transferencias.some(x=>x.responsavel_externo&&!x.email))return toast('Informe o e-mail de cada pessoa de fora.',true);
-    try{
-      const {data,error}=await sb.rpc('patrimonio_desligamento_transferir',{p_registro:registro,p_transferencias:transferencias});
-      if(error)throw error;
-      if(data?.status!=='ok')throw new Error({responsavel_invalido:'Responsável inválido.',item_alterado:'Os itens mudaram. Abra a lista de novo.'}[data?.status]||data?.status||'Não foi possível transferir os itens.');
-    }catch(e){return falha(e,'Não foi possível concluir o repasse dos itens');}
-  }
-  gestao.patrimonioVisto=registro; fechaModal(); await salvarMembro();
-}
-
-function modalMembro(){
-  const prox = state.membros.length ? Math.max(...state.membros.map(x=>x.registro)) + 1 : 1;
-  abreModal(`<h3>Novo membro</h3>
-    <div class="form-grid">
-      <div class="fld"><label>Nº de registro</label><input id="f-registro" type="number" value="${prox}"></div>
-      ${CAMPOS_MEMBRO.map(c => `<div class="fld ${c.full?'full':''}"${c.k==='foto_url'?' style="display:none"':''}>
-        <label>${c.l}</label>${campoInput(c, c.k==='status' ? 'Ativo' : (c.k==='data_ingresso' ? hojeISO() : null), null)}</div>`).join('')}
-    </div>${datalistsHTML()}
-    <div class="acts" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" onclick="criarMembro()">Cadastrar</button></div>`, true);
-}
-async function criarMembro(){
-  const novo = lerCampos(CAMPOS_MEMBRO);
-  novo.registro = parseInt(document.getElementById('f-registro').value, 10);
-  if (!novo.registro || !novo.nome) return toast('Registro e nome são obrigatórios.', true);
-  if (state.membros.some(x => x.registro === novo.registro))
-    return toast('Já existe um membro com esse número de registro.', true);
-  try{
-    const { error } = await sb.from('membros').insert(novo); if (error) throw error;
-    await sb.from('ocorrencias').insert({ registro:novo.registro, tipo:'Ingresso',
-      descricao:`Ingresso via ${novo.forma_ingresso || 'cadastro manual'}.`,
-      responsavel:quemSouEu(), data:novo.data_ingresso || hojeISO() });
-    state.membros.push(novo);
-    state.membros.sort((a,b) => String(a.nome).localeCompare(String(b.nome),'pt-BR'));
-    fechaModal(); toast('Membro cadastrado.');
-    abrirFicha(novo.registro);
-  }catch(e){ falha(e, 'Erro ao cadastrar'); }
-}
-
-/* --- aba: ocorrências --- */
-function renderTabOcorr(){
-  const f = gestao.ficha;
-  $('#ficha-body').innerHTML = `<div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px">
-      <div><h3>Linha do tempo</h3><p class="sub">Tudo o que aconteceu com este registro</p></div>
-      ${can() ? ibtn('plus','Registrar ocorrência', `modalOcorrencia(${f.reg})`, 'primary sm') : ''}
-    </div>
-    ${f.ocorr.length ? `<div class="timeline">${f.ocorr.map(o=>`
-      <div class="tl-item"><div class="dt">${fmtD(o.data)}</div>
-        <div class="tp">${esc(o.tipo)}</div>
-        ${o.descricao ? `<div class="ds">${esc(o.descricao)}</div>` : ''}
-        <div class="rp">Registrado por ${esc(o.responsavel||'—')}${can()
-          ? `, <a href="#" onclick="excluirOcorrencia('${o.id}');return false">excluir</a>` : ''}</div>
-      </div>`).join('')}</div>`
-    : '<div class="empty">Nenhuma ocorrência registrada para este membro.</div>'}
-  </div>`;
-}
-function modalOcorrencia(reg){
-  abreModal(`<h3>Registrar ocorrência</h3>
-    <div class="fld"><label>Tipo</label><select id="oc-tipo">${
-      gestao.tiposOcorrencia.map(t=>`<option>${esc(t.nome)}</option>`).join('')
-      || '<option>Outro</option>'}</select></div>
-    <div class="fld"><label>Data</label><input id="oc-data" type="date" value="${hojeISO()}"></div>
-    <div class="fld"><label>Descrição</label>
-      <textarea id="oc-desc" rows="3" placeholder="Contexto, decisão, encaminhamento…"></textarea></div>
-    <div class="acts" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" onclick="salvarOcorrencia(${reg})">Registrar</button></div>`);
-}
-async function salvarOcorrencia(reg){
-  try{
-    const { error } = await sb.from('ocorrencias').insert({ registro:reg, tipo:$('#oc-tipo').value,
-      data:$('#oc-data').value || hojeISO(), descricao:$('#oc-desc').value.trim() || null,
-      responsavel:quemSouEu() });
-    if (error) throw error;
-    fechaModal(); toast('Ocorrência registrada.');
-    await carregarFicha(); renderFicha();
-  }catch(e){ falha(e, 'Erro ao registrar'); }
-}
-async function excluirOcorrencia(id){
-  if (!await confirma('Excluir esta ocorrência? A exclusão fica registrada na auditoria.', 'Excluir')) return;
-  try{
-    const { error } = await sb.from('ocorrencias').delete().eq('id', id); if (error) throw error;
-    await carregarFicha(); renderFicha(); toast('Ocorrência excluída.');
-  }catch(e){ falha(e, 'Erro ao excluir'); }
-}
-
-/* --- aba: acessos --- */
-function renderTabAcessos(){
-  const f = gestao.ficha, m = membroAtual();
-  const conc = new Map(f.acessos.map(a => [a.item_id, a]));
-  const ativos = f.acessos.filter(a => a.ativo);
-  const desligado = ['Desligado','Egresso'].includes(m.status);
-  const itensCat = state.itensAcesso || [];
-  $('#ficha-body').innerHTML = `
-    ${desligado && ativos.length ? `<div class="aviso-box err"><b>Checklist de revogação:</b>
-      membro com status "${esc(m.status)}" e ${ativos.length} acesso(s) ativo(s).
-      ${can() ? `<button class="btn perigo" style="height:30px;padding:0 12px;font-size:12px;margin-left:8px"
-        onclick="revogarTodos()">Revogar todos</button>` : ''}</div>` : ''}
-    <div class="card">
-    ${['documento','local','sistema'].map(cat => {
-      const itens = itensCat.filter(i => i.categoria === cat && (i.ativo || conc.has(i.id)));
-      if (!itens.length) return '';
-      return `<div class="acc-group"><h4>${CAT_LABEL[cat]}</h4>
-        ${itens.map(i => {
-          const a = conc.get(i.id);
-          let st, mt;
-          if (a && a.ativo){
-            st = `<span class="pill p-ok"><span class="dt dt-ok"></span>Concedido</span>`;
-            mt = `${a.concedido_em ? 'desde '+fmtD(a.concedido_em) : ''}${a.responsavel ? ', por '+esc(a.responsavel) : ''}`;
-          } else if (a){
-            st = `<span class="pill"><span class="dt dt-gray"></span>Revogado</span>`;
-            mt = `${a.revogado_em ? 'em '+fmtD(a.revogado_em) : ''}${a.responsavel ? ', por '+esc(a.responsavel) : ''}`;
-          } else { st = `<span class="muted small">Não concedido</span>`; mt = ''; }
-          const btn = !can() ? '' : (a && a.ativo
-            ? ibtn('x','Revogar acesso', `revogarAcesso('${a.id}')`, 'perigo sm')
-            : ibtn('key','Conceder acesso', `concederAcesso('${i.id}')`, 'sm'));
-          return `<div class="acc-row"><div class="nm">${esc(i.nome)}</div><div class="mt">${mt}</div>
-            <div style="display:flex;align-items:center;gap:8px">${st} ${btn}</div></div>`;
-        }).join('')}</div>`;
-    }).join('') || '<div class="empty">O catálogo de acessos está vazio.</div>'}
-    </div>`;
-}
-async function concederAcesso(itemId){
-  try{
-    const { error } = await sb.from('acessos_concedidos').upsert({ registro:gestao.ficha.reg, item_id:itemId,
-      ativo:true, concedido_em:hojeISO(), revogado_em:null, responsavel:quemSouEu() },
-      { onConflict:'registro,item_id' });
-    if (error) throw error;
-    await carregarFicha(); renderFicha(); toast('Acesso concedido.');
-  }catch(e){ falha(e, 'Erro ao conceder'); }
-}
-async function revogarAcesso(id){
-  try{
-    const { error } = await sb.from('acessos_concedidos')
-      .update({ ativo:false, revogado_em:hojeISO(), responsavel:quemSouEu() }).eq('id', id);
-    if (error) throw error;
-    await carregarFicha(); renderFicha(); toast('Acesso revogado.');
-  }catch(e){ falha(e, 'Erro ao revogar'); }
-}
-async function revogarTodos(){
-  const n = gestao.ficha.acessos.filter(a => a.ativo).length;
-  if (!await confirma(`Revogar os ${n} acessos ativos deste membro?`, 'Revogar todos')) return;
-  try{
-    const { error } = await sb.from('acessos_concedidos')
-      .update({ ativo:false, revogado_em:hojeISO(), responsavel:quemSouEu() })
-      .eq('registro', gestao.ficha.reg).eq('ativo', true);
-    if (error) throw error;
-    await carregarFicha(); renderFicha(); toast('Todos os acessos foram revogados.');
-  }catch(e){ falha(e, 'Erro ao revogar'); }
-}
-
-/* --- aba: avaliações --- */
-function cicloAtual(){ const d = new Date(); return d.getFullYear() + '/' + (d.getMonth() < 6 ? '1' : '2'); }
-function renderTabAvals(){
-  const f = gestao.ficha;
-  const score = (n, l) => n == null ? ''
-    : `<span class="score"><span class="light ${n<=2?'lt-bad':'lt-ok'}"></span>${l} ${n}/5</span>`;
-  const luz = (v) => v == null ? `<span class="light lt-off"></span>`
-    : `<span class="light ${v==='SUFICIENTE'?'lt-ok':'lt-bad'}" title="${v}"></span>`;
-  const insuf = f.aponts.filter(a => a.assiduidade==='INSUFICIENTE' || a.entregas==='INSUFICIENTE').length;
-
-  $('#ficha-body').innerHTML = `<div class="card" style="margin-bottom:16px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px">
-      <div><h3>Avaliações periódicas</h3><p class="sub">Um registro por ciclo</p></div>
-      ${can() ? ibtn('plus','Nova avaliação', `modalAval(${f.reg})`, 'primary sm') : ''}
-    </div>
-    ${f.avals.length ? f.avals.map(a => `
-      <div class="aval-card"><div class="hd">
-        <div><b>Ciclo ${esc(a.ciclo)}</b>
-         <span class="muted small">, ${fmtD(a.data)}, por ${esc(a.responsavel||'—')}</span></div>
-        <div>${score(a.assiduidade,'Assiduidade')}${score(a.comprometimento,'Comprometimento')}</div></div>
-        ${a.apontamentos ? `<div class="small" style="line-height:1.55;white-space:pre-wrap;color:var(--muted)">${esc(a.apontamentos)}</div>` : ''}
-        ${a.encaminhar_pessoal ? `<div style="margin-top:9px"><span class="pill ${a.tratado?'':'p-warn'}">
-          <span class="dt ${a.tratado?'dt-gray':'dt-warn'}"></span>${a.tratado?'Tratado pelo Depto. de Pessoal':'Encaminhado, pendente'}</span></div>` : ''}
-      </div>`).join('')
-    : '<div class="empty">Nenhuma avaliação registrada.</div>'}
-  </div>
-  <div class="card"><h3>Apontamentos semanais recentes</h3>
-    ${f.aponts.length ? `<p class="sub" style="margin-bottom:14px">${insuf
-        ? `${insuf} de ${f.aponts.length} com resultado insuficiente`
-        : `Todos os ${f.aponts.length} com resultado suficiente`}</p>
-    <div class="wrap"><table class="tabela trabalho">
-      <thead><tr><th>Data</th><th>Grupo</th><th>Assiduidade</th><th>Entregas</th>
-        <th>Sinalização</th><th>Liderança</th></tr></thead>
-      <tbody>${f.aponts.map(a => `<tr>
-        <td>${fmtD(a.data)}</td><td>${esc(a.apont?.grupo||'—')}</td>
-        <td>${luz(a.assiduidade)}</td><td>${luz(a.entregas)}</td>
-        <td>${a.sinalizado ? `<span class="pill ${a.tratado?'':'p-bad'}">
-          <span class="dt ${a.tratado?'dt-gray':'dt-bad'}"></span>${a.tratado?'Tratada':'Pendente'}</span>` : '<span class="muted">—</span>'}</td>
-        <td>${esc(a.apont?.responsavel||'—')}</td></tr>`).join('')}</tbody></table></div>`
-    : '<div class="empty">Nenhum apontamento semanal. Registro em Equipe, Reporte semanal.</div>'}
-  </div>`;
-}
-function modalAval(reg){
-  const notas = (id) => `<select id="${id}"><option value="">—</option>${[1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')}</select>`;
-  abreModal(`<h3>Nova avaliação</h3>
-    <div class="form-grid">
-      <div class="fld"><label>Ciclo</label><input id="av-ciclo" value="${cicloAtual()}"></div>
-      <div class="fld"><label>Assiduidade (1 a 5)</label>${notas('av-assid')}</div>
-      <div class="fld"><label>Comprometimento (1 a 5)</label>${notas('av-comp')}</div>
-      <div class="fld full"><label>Apontamentos e circunstâncias</label>
-        <textarea id="av-apont" rows="3" placeholder="Contexto relevante para o Depto. de Pessoal…"></textarea></div>
-      <div class="fld full"><label class="check"><input type="checkbox" id="av-enc">
-        Encaminhar ao Depto. de Pessoal para conversa</label></div>
-    </div>
-    <div class="acts" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" onclick="salvarAval(${reg})">Registrar</button></div>`, true);
-}
-async function salvarAval(reg){
-  try{
-    const v = (id) => { const x = $('#'+id).value; return x === '' ? null : parseInt(x, 10); };
-    const { error } = await sb.from('avaliacoes').insert({ registro:reg,
-      ciclo:$('#av-ciclo').value.trim() || cicloAtual(),
-      assiduidade:v('av-assid'), comprometimento:v('av-comp'),
-      apontamentos:$('#av-apont').value.trim() || null,
-      encaminhar_pessoal:$('#av-enc').checked, responsavel:quemSouEu() });
-    if (error) throw error;
-    fechaModal(); toast('Avaliação registrada.');
-    await carregarFicha(); renderFicha();
-  }catch(e){ falha(e, 'Erro ao registrar'); }
-}
-
-/* --- aba: dados pessoais --- */
-function renderTabPess(){
-  const p = gestao.ficha.pess;
-  if (gestao.ficha.editando){
-    $('#ficha-body').innerHTML = `<div class="card"><h3>Editar dados pessoais</h3>
-      <div class="form-grid" style="margin-top:16px">${CAMPOS_PESS.filter(c => !c.k || c.so !== 'ver').map(c => c.g
-        ? `<h4 class="full pess-grupo">${esc(c.g)}</h4>`
-        : `<div class="fld ${c.full?'full':''}"><label>${c.l}</label>${campoInput(c, p ? p[c.k] : null, null)}</div>`).join('')}</div>
-      <div class="acts" style="justify-content:flex-end">
-        <button class="btn ghost" onclick="gestao.ficha.editando=false;renderFicha()">Cancelar</button>
-        <button class="btn solid" onclick="salvarPess()">Salvar</button></div></div>`;
-    return;
-  }
-  $('#ficha-body').innerHTML = `<div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px">
-      <div><h3>Dados pessoais</h3><p class="sub">Sob a LGPD</p></div>
-      ${can() ? ibtn('pencil','Editar dados pessoais', "gestao.ficha.editando=true;renderFicha()", 'sm') : ''}</div>
-    <div class="aviso-box warn">Dados sensíveis (LGPD), visíveis apenas para a Diretoria, o Depto. de Pessoal e a liderança.
-      Não inclua estes campos em relatórios ou comunicações.</div>
-    ${p ? `<div class="dl">${CAMPOS_PESS.filter(c => !c.k || c.so !== 'editar').map(c => {
-        if (c.g) return `<h4 class="full pess-grupo">${esc(c.g)}</h4>`;
-        let v = c.k === 'endereco' ? enderecoPess(p) : p[c.k];
-        if (c.t === 'date') v = v ? fmtD(v) : null;
-        if (c.t === 'bool') v = v === true ? 'Sim' : v === false ? 'Não' : null;
-        return `<div class="it${c.full?' full':''}"><dt>${c.l}</dt>
-          <dd>${esc(v) || '<span class="muted">—</span>'}</dd></div>`;
-      }).join('')}</div>`
-    : '<div class="empty">Nenhum dado pessoal cadastrado. Edite aqui ou importe a aba FORM da planilha.</div>'}
-  </div>`;
-}
-async function salvarPess(){
-  try{
-    const o = lerCampos(camposPess('editar')); o.registro = gestao.ficha.reg;
-    if (o.end_logradouro) o.endereco = enderecoPess(o);   // a linha única acompanha as partes, como no recadastro
-    const { error } = await sb.from('dados_pessoais').upsert(o, { onConflict:'registro' });
-    if (error) throw error;
-    gestao.ficha.editando = false;
-    await carregarFicha(); renderFicha(); toast('Dados pessoais salvos.');
-  }catch(e){ falha(e, 'Erro ao salvar'); }
+  } catch(e){ falha(e, 'O cadastro não foi salvo'); return false; }
+  if (chegada){
+    const r = await pesRpc('jornada_abrir', { p:{ tipo:'entrada', registro:novo.registro, data:novo.data_ingresso || hojeISO() } });
+    if (r.id){ toast('Pessoa cadastrada e chegada aberta.'); location.hash = '#/pessoas/entrada/' + r.id; return; }
+    if (r.status !== 'falta') toast(`Pessoa cadastrada. A chegada não abriu: ${pesMotivo(r)}`, true);
+  } else toast('Pessoa cadastrada.');
+  abrirFicha(novo.registro);
 }
 
 /* ============================================================
-   #/admin/auditoria — trilha. Desenha dentro do painel da
-   Administração, que já tem o cabeçalho: aqui só o corpo.
+   DADOS PESSOAIS
    ============================================================ */
-async function pageAuditoria(alvo){
-  const el = alvo || $('#main'); if (!el) return;
-  el.innerHTML = `<div class="carregando"><span class="spin"></span> Carregando a trilha de auditoria…</div>`;
-  try{
-    await gestaoCarregar();
-    const { data, error } = await sb.from('auditoria').select('*')
-      .order('ocorrido_em',{ascending:false}).limit(400);
-    if (error) throw error;
-    gestao.aud = data || [];
-    const tabelas = [...new Set(gestao.aud.map(r => r.tabela))];
-    el.innerHTML = `
-      <div class="filtros">
-        <div class="fld cresce"><label>Buscar</label>
-          <input id="au-q" placeholder="Campo, valor, responsável ou membro" oninput="renderTabelaAud()"></div>
-        <div class="fld"><label>Tabela</label><select id="au-tb" onchange="renderTabelaAud()">
-          <option value="">Todas</option>${tabelas.map(t=>`<option value="${t}">${TAB_LABEL[t]||t}</option>`).join('')}</select></div>
-      </div>
-      <div class="card" style="padding:8px 14px"><div id="tb-aud"></div></div>`;
-    renderTabelaAud();
-  }catch(e){
-    el.innerHTML = `<div class="aviso-box err">Não foi possível carregar a trilha: ${esc(e.message)}</div>`;
+function renderTabPess(){
+  const p = gestao.ficha.pess, el = $('#ficha-body');
+  if (gestao.ficha.editando && can()){
+    el.innerHTML = `<div class="n-coluna">${UI.secao({ titulo:'Dados pessoais', corpoHtml:`<div class="pes-campos">${CAMPOS_PESS.filter(c => !c.k || c.so !== 'ver').map(c => c.g ? `<h3 class="todo pess-grupo">${esc(c.g)}</h3>` : `<div class="${c.full ? 'todo' : ''}">${campoInput(c, p ? p[c.k] : null, null)}</div>`).join('')}</div>` })}${ficBarra('salvarPess(this)')}</div>`;
+    return;
   }
+  const blocos = []; CAMPOS_PESS.filter(c => !c.k || c.so !== 'editar').forEach(c => c.g ? blocos.push([c.g, []]) : blocos.at(-1)[1].push(c));
+  const valor = c => { const v = c.k === 'endereco' ? enderecoPess(p) : p[c.k]; return c.t === 'date' ? v ? esc(fmtD(v)) : ficVazio : c.t === 'bool' ? v === true ? 'Sim' : v === false ? 'Não' : ficVazio : v ? esc(v) : ficVazio; };
+  el.innerHTML = UI.nota('atencao', '<b>Protegido pela LGPD.</b><p>Só a Diretoria, o Depto. de Pessoal e a liderança leem isto. Não copie para relatórios nem mensagens.</p>')
+    + UI.secao({ titulo:'Dados pessoais', acaoHtml:can() ? `<button type="button" class="btn ghost mini" onclick="ficEditar('pessoais')">${UI.ic('editar')}Editar</button>` : '',
+      corpoHtml:p ? `<div class="fic-pess">${blocos.map(([g, cs]) => `<div><h3 class="pess-grupo">${esc(g)}</h3>${UI.pares(cs.map(c => [c.l, valor(c)]))}</div>`).join('')}</div>` : UI.vazio({ titulo:'Nada preenchido ainda', texto:'A pessoa preenche no recadastro, em Minha conta. Quem cuida também pode escrever aqui.' }) });
 }
-function nomePorRef(ref){
-  const n = parseInt(ref, 10);
-  if (!isNaN(n) && String(n) === String(ref)){
-    const m = state.membros.find(x => x.registro === n); if (m) return m.nome;
+async function salvarPess(bt){
+  await NRO.ocupado(bt, async () => {
+    try {
+      const o = lerCampos(camposPess('editar')); o.registro = gestao.ficha.reg;
+      if (o.end_logradouro) o.endereco = enderecoPess(o);   // a linha única acompanha as partes, como no recadastro
+      const { error } = await sb.from('dados_pessoais').upsert(o, { onConflict:'registro' }); if (error) throw error;
+      gestao.ficha.editando = false; await ficReler(); toast('Dados pessoais salvos.');
+    } catch(e){ falha(e, 'Erro ao salvar'); }
+  });
+}
+
+/* ============================================================
+   ACESSOS
+   O que a pessoa tem, por qual caminho veio e até quando. Todo ato passa
+   pela função do domínio e pede o motivo: é o que fica no registro. O que
+   vem do grupo sai com o grupo, e a tela diz isso em vez de oferecer um
+   botão que não funciona.
+   ============================================================ */
+const FIC_SIT = { preparando:['andamento', 'Esperando liberar'], ativo:['aprovado', 'Ativo'], suspenso:['espera', 'Suspenso'], retirando:['andamento', 'Saindo'], revogado:['cancelado', 'Retirado'], vencido:['vencido', 'Venceu'] };
+const ficSit = a => { const [k, t] = FIC_SIT[a.situacao] || ['rascunho', a.situacao]; return UI.estado(k, t, { fraco:a.situacao === 'ativo' }); };
+async function ficAcessos(){
+  const f = gestao.ficha, el = $('#ficha-body');
+  if (!f.acs){ el.innerHTML = UI.esqueleto(4); f.acs = await pesRpc('acessos_da_pessoa', { p_registro:f.reg }); if (!ficAqui(f) || f.tab !== 'acessos') return; }
+  const r = f.acs, m = membroAtual();
+  if (!r.ok) return r.status === 'falta' && podeVerFicha() ? ficAcessosAntigos(m) : void (el.innerHTML = pesSemLeitura(r, 'os acessos'));
+  const vivos = r.acessos || [], tira = vivos.filter(a => a.posso?.revogar), po = ficPosso();
+  el.innerHTML = `${ficSaiu(m) && vivos.length ? UI.nota('erro', `<b>${esc(primeiroNome(m.nome))} não está mais na equipe e ainda entra em ${vivos.length === 1 ? 'um lugar' : `${vivos.length} lugares`}.</b>${tira.length ? `<div class="n-acoes"><button type="button" class="btn perigo" onclick="ficRetirarTodos()">Retirar ${tira.length === 1 ? 'o acesso' : `os ${tira.length} acessos`}</button></div>` : ''}`) : ''}
+    ${UI.tabela({ id:'fic-acessos', rotulo:'Acessos', linhas:vivos, chave:a => a.id, conta:['acesso', 'acessos'], ordem:['nome', 1], lembrar:false,
+      colunas:[{ chave:'nome', nome:'Onde entra', valor:a => a.item.nome, html:a => `<span class="pes-onde-entra">${pesQuadro(a.item)}<span><b>${esc(a.item.nome)}</b>${a.nivel_nome ? `<small>${esc(a.nivel_nome)}</small>` : ''}</span></span>`, cel:'nome' },
+        { chave:'origem', nome:'Como veio', valor:a => a.origem_nome || '', html:a => `${esc(a.origem_nome || 'Direto')}${a.concedido_por ? `<small class="pes-sub">liberado por ${esc(primeiroNome(a.concedido_por.nome))}</small>` : ''}`, cel:'sub' },
+        { chave:'desde', nome:'Desde', valor:a => a.desde || '', html:a => a.desde ? esc(UI.dataCurta(a.desde)) : '', cel:'nao' },
+        { chave:'vence', nome:'Vai até', valor:a => a.vence_em || '9999', html:a => a.renovacao ? 'Renovação pedida' : a.vence_em ? `<span class="${new Date(a.vence_em) < Date.now() + 14 * 864e5 ? 'pes-logo' : ''}">${esc(UI.dataCurta(a.vence_em))}</span>` : '<span class="pes-fraco">Sem prazo</span>', cel:'nao' },
+        { chave:'situacao', nome:'Situação', valor:a => (FIC_SIT[a.situacao] || [])[1] || '', html:ficSit, cel:'fim' }],
+      acoes:a => [a.posso?.renovar && { texto:'Renovar', icone:'recalcular', fazer:() => ficRenovar(a) }, a.posso?.retirar && { texto:'Já retirei no sistema', icone:'visto', fazer:() => ficRetirado(a) },
+        a.pedido && { texto:'Ver o pedido', icone:'pedidos', href:`#/pedidos/${a.pedido.protocolo || a.pedido}`, fazer:() => { location.hash = `#/pedidos/${a.pedido.protocolo || a.pedido}`; } }, a.posso?.revogar && { texto:'Retirar', icone:'revogar', perigo:true, fazer:() => ficRetirar(a) }],
+      extraHtml:po.conceder && pesNaEquipe(m) ? `<button type="button" class="btn solid" onclick="ficConceder()">${UI.ic('chave')}Conceder acesso</button>` : m.registro === pesEu() ? '<a class="btn solid" href="#/acessos/sistemas">Pedir acesso</a>' : '',
+      vazio:{ titulo:'Nenhum acesso concedido', texto:(r.pelo_grupo || []).length ? 'O que esta pessoa usa vem dos grupos, logo abaixo.' : 'Quando alguém liberar um sistema, ele aparece aqui.' } })}
+    ${(r.pelo_grupo || []).length ? UI.secao({ titulo:'Vem dos grupos', corpoHtml:`<p class="n-ajuda">Entra e sai com o grupo: para tirar um destes, tire a pessoa do grupo.</p>${UI.lista(r.pelo_grupo.map(x => { const g = x.grupo && grupoPorId(x.grupo.id); return UI.item({ iconeHtml:pesQuadro(x.item), titulo:x.item.nome, detalhe:x.nivel_nome || '', fimHtml:x.grupo ? g?.prefixo ? `<a class="n-tag pes-g" href="#/pessoas/grupos/${encodeURIComponent(g.prefixo)}">${esc(x.grupo.nome)}</a>` : `<span class="n-tag">${esc(x.grupo.nome)}</span>` : '' }); }))}` }) : ''}
+    ${(f.v?.pedidos || []).length ? UI.secao({ titulo:'Pedidos recentes', corpoHtml:UI.lista(f.v.pedidos.slice(0, 6).map(q => UI.item({ href:`#/pedidos/${q.protocolo}`, iconeHtml:UI.quadro('pedidos', { tom:'nexo' }), titulo:q.titulo || q.item?.nome || q.protocolo, detalhe:[q.protocolo, q.criado_em && UI.quando(q.criado_em)].filter(Boolean).join(', '), fimHtml:q.estado_nome ? UI.estado(q.estado === 'concluido' ? 'aprovado' : ['recusado', 'cancelado'].includes(q.estado) ? q.estado : 'andamento', q.estado_nome, { fraco:true }) : '' }))) }) : ''}
+    ${(r.encerrados || []).length ? pesDobra('Já terminaram', r.encerrados.length, UI.lista(r.encerrados.map(a => UI.item({ iconeHtml:pesQuadro(a.item), titulo:a.item.nome, detalhe:[a.nivel_nome, a.motivo_fim].filter(Boolean).join('. '), quebra:true, fimHtml:ficSit(a) })))) : ''}`;
+}
+/* o banco ainda sem a 3.0: o que já estava concedido, só para ler */
+function ficAcessosAntigos(m){
+  const f = gestao.ficha, por = new Map((state.itensAcesso || []).map(i => [i.id, i])), l = f.acessos.filter(a => a.ativo);
+  $('#ficha-body').innerHTML = UI.nota('atencao', '<b>Conceder e retirar chegam com a versão 3.0 do banco.</b><p>Até lá, a lista abaixo é só para consulta.</p>')
+    + UI.secao({ titulo:'Acessos concedidos', corpoHtml:UI.lista(l.map(a => UI.item({ iconeHtml:pesQuadro(por.get(a.item_id)), titulo:por.get(a.item_id)?.nome || 'Item fora do catálogo', detalhe:[a.concedido_em && `desde ${fmtD(a.concedido_em)}`, a.responsavel && `por ${a.responsavel}`].filter(Boolean).join(', ') })), UI.vazio({ titulo:'Nenhum acesso concedido' })) });
+}
+const ficMotivo = (rotulo = 'Por quê', ajuda = 'Fica no registro, com o seu nome.', valor = '') => UI.campo({ id:'fic-mot', rotulo, linhas:2, ajuda, valor });
+/* lê o motivo e reclama no campo; devolve null quando falta */
+function ficLerMotivo(f){ const t = f.querySelector('#fic-mot').value.trim(); if (t.length < 3){ UI.erroNoCampo('fic-mot', 'Escreva o motivo em uma frase.'); return null; } return t; }
+const FIC_DIAS = [['30', '30 dias'], ['90', '90 dias'], ['180', '6 meses'], ['365', '1 ano']];
+const ficPrazos = i => { const mx = i?.prazo_maximo_dias, l = FIC_DIAS.filter(([d]) => !mx || +d <= mx); if (mx && !l.some(([d]) => +d === mx)) l.push([String(mx), `${mx} dias, o máximo`]); return mx ? l : [['', 'Sem prazo'], ...l]; };
+
+async function ficConceder(){
+  const f = gestao.ficha, m = membroAtual(), r = await pesRpc('sistemas_lista');
+  if (!r.ok) return toast(pesMotivo(r), true);
+  const tem = new Set([...(f.v?.acessos || []), ...(f.v?.pelo_grupo || [])].map(a => a.item.id)), l = r.sistemas.filter(i => i.gere || souAdmin()), critico = i => i.sensibilidade === 'critico' && !souAdmin();
+  if (!l.length) return toast('Você não cuida de nenhum sistema.', true);
+  const achar = v => l.find(i => String(i.id) === String(v));
+  const d = pesForma({ titulo:`Conceder acesso a ${primeiroNome(m.nome)}`, guia:'Vale na hora, sem passar por pedido. Se o sistema tem tarefa para liberar, ela vai para a sua caixa.', botao:'Conceder',
+    corpoHtml:`${UI.campo({ id:'fic-it', rotulo:'Sistema', opcoes:[['', 'Escolha'], ...l.map(i => [i.id, `${i.nome}${tem.has(i.id) ? ' (já tem)' : critico(i) ? ' (só por pedido)' : ''}`])] })}<div id="fic-det"></div>${ficMotivo()}`,
+    enviar:async (fm, bt) => {
+      const i = achar(fm.querySelector('#fic-it').value); if (!i){ UI.erroNoCampo('fic-it', 'Escolha o sistema.'); return false; }
+      const motivo = ficLerMotivo(fm); if (!motivo) return false;
+      const x = await pesFazer(bt, 'acesso_conceder', { p:{ registro:m.registro, item_id:i.id, nivel:fm.querySelector('#fic-ni')?.value || null, dias:+fm.querySelector('#fic-di')?.value || null, motivo } },
+        { certo:y => y.situacao === 'preparando' ? `${i.nome}: falta liberar no sistema.` : `${primeiroNome(m.nome)} já entra em ${i.nome}.`, campos:{ item_id:'fic-it', nivel:'fic-ni', dias:'fic-di', motivo:'fic-mot', registro:'fic-it' } });
+      if (!x.ok) return false; await ficReler();
+    } });
+  d.querySelector('#fic-it').onchange = ev => { const i = achar(ev.target.value), el = d.querySelector('#fic-det'); UI.erroNoCampo('fic-it', '', false);
+    el.innerHTML = !i ? '' : critico(i) ? UI.nota('atencao', `<b>${esc(i.nome)} é crítico.</b><p>Só entra por pedido: duas pessoas diferentes confirmam.</p>`) : `<div class="pes-campos">${i.niveis?.length ? `<div>${UI.campo({ id:'fic-ni', rotulo:'Nível', opcoes:i.niveis.map(n => [n.chave, n.nome]) })}</div>` : ''}<div>${UI.campo({ id:'fic-di', rotulo:'Por quanto tempo', valor:i.prazo_padrao_dias || '', opcoes:ficPrazos(i) })}</div></div>`; };
+}
+function ficRenovar(a){
+  pesForma({ titulo:`Renovar ${a.item.nome}`, guia:a.vence_em ? `Hoje vai até ${UI.dataCurta(a.vence_em)}.` : '', botao:'Renovar', corpoHtml:UI.campo({ id:'fic-di', rotulo:'Por mais quanto tempo', valor:'90', opcoes:FIC_DIAS }) + ficMotivo(),
+    enviar:async (f, bt) => { const motivo = ficLerMotivo(f); if (!motivo) return false; const r = await pesFazer(bt, 'acesso_renovar', { p:{ id:a.id, dias:+f.querySelector('#fic-di').value, motivo } }, { certo:'Prazo renovado.', campos:{ dias:'fic-di', motivo:'fic-mot' } }); if (!r.ok) return false; await ficReler(); } });
+}
+function ficRetirar(a){
+  const m = membroAtual();
+  pesForma({ titulo:`Retirar ${a.item.nome}?`, guia:`${primeiroNome(m.nome)} deixa de entrar. Se alguém precisa tirar à mão no sistema, a tarefa vai para quem cuida dele.`, botao:'Retirar', classe:'perigo', corpoHtml:ficMotivo('Por que retirar'),
+    enviar:async (f, bt) => { const motivo = ficLerMotivo(f); if (!motivo) return false; const r = await pesFazer(bt, 'acesso_revogar', { p:{ id:a.id, motivo } }, { certo:x => x.situacao === 'retirando' ? 'Falta tirar no sistema. A tarefa já está com quem cuida.' : 'Acesso retirado.', campos:{ motivo:'fic-mot' } }); if (!r.ok) return false; await ficReler(); } });
+}
+function ficRetirado(a){
+  pesForma({ titulo:`Já saiu de ${a.item.nome}?`, guiaHtml:(a.tarefas || []).length ? `Confirme que foi feito: ${a.tarefas.map(t => esc(t.texto)).join('; ')}.` : 'Confirme que a pessoa não entra mais.', botao:'Confirmar', classe:'confirma', corpoHtml:UI.campo({ id:'fic-nota', rotulo:'Observação', opcional:true, linhas:2 }),
+    enviar:async (f, bt) => { const r = await pesFazer(bt, 'acesso_retirar_feito', { p:{ id:a.id, nota:f.querySelector('#fic-nota').value.trim() || null } }, { certo:'Retirada confirmada.' }); if (!r.ok) return false; await ficReler(); } });
+}
+/* quem saiu: um a um, com o mesmo motivo, para cada retirada ter a sua linha no registro */
+function ficRetirarTodos(){
+  const m = membroAtual(), l = (gestao.ficha.acs?.acessos || []).filter(a => a.posso?.revogar);
+  pesForma({ titulo:`Retirar ${l.length === 1 ? 'o acesso' : `os ${l.length} acessos`} de ${primeiroNome(m.nome)}?`, guia:l.map(a => a.item.nome).join(', ') + '.', botao:'Retirar tudo', classe:'perigo', corpoHtml:ficMotivo('Por que retirar', 'Vale para todos e fica no registro.', 'Saída da equipe'),
+    enviar:async (f, bt) => {
+      const motivo = ficLerMotivo(f); if (!motivo) return false; const ruins = [];
+      await NRO.ocupado(bt, async () => { for (const a of l){ const r = await pesRpc('acesso_revogar', { p:{ id:a.id, motivo } }); if (!r.ok) ruins.push(`${a.item.nome}: ${pesMotivo(r)}`); } });
+      toast(ruins.length ? `Ficaram ${ruins.length}: ${ruins[0]}` : 'Acessos retirados.', !!ruins.length); await ficReler();
+    } });
+}
+
+/* ============================================================
+   TRABALHOS E HABILIDADES
+   As habilidades moram em mod-trabalhos, carregado aqui antes de desenhar.
+   ============================================================ */
+async function renderTabTrabalhos(){
+  const f = gestao.ficha, m = membroAtual(), el = $('#ficha-body');
+  if (typeof trbCarregar !== 'function') el.innerHTML = UI.esqueleto(4);
+  try { await carregarModulo('trabalhos'); await trbCarregar(); }
+  catch(e){ if (ficAqui(f)) el.innerHTML = UI.nota('erro', `<b>Os trabalhos não chegaram.</b><p>${esc(e.message)}</p>`); return; }
+  if (!ficAqui(f) || f.tab !== 'trabalho') return;
+  const pjs = projetosDe(m), tbs = trabalhosDe(m), pode = m.registro === pesEu() || can();
+  el.innerHTML = `<div class="n-objeto"><div class="fic-coluna">
+      ${UI.secao({ titulo:'Trabalhos', acaoHtml:tbs.length ? `<span class="pes-fraco">${tbs.length}</span>` : '', corpoHtml:UI.lista(ficTrabalhos(m, [], tbs), UI.vazio({ titulo:'Em nenhum trabalho', texto:'Trabalhos são projetos curtos: a pessoa entra pela equipe de cada um.', acaoHtml:'<a class="btn ghost" href="#/projetos/alocacao">Ver quem está em quê</a>' })) })}
+      ${UI.secao({ titulo:'Projetos', acaoHtml:pjs.length ? `<span class="pes-fraco">${pjs.length}</span>` : '', corpoHtml:UI.lista(ficTrabalhos(m, pjs, []), UI.vazio({ titulo:'Em nenhum projeto' })) })}
+    </div><aside class="n-lateral">${UI.secao({ titulo:'Habilidades', acaoHtml:pode ? `<button type="button" class="btn ghost mini" onclick="modalHabilidades(${m.registro}, renderTabTrabalhos)">${UI.ic('editar')}Editar</button>` : '', corpoHtml:trbHabilidadesHTML(m.registro) })}</aside></div>`;
+}
+
+/* ============================================================
+   TREINAMENTOS
+   O que é obrigatório para ela, onde está e os certificados. O PDF quem
+   desenha é mod-treinamentos.
+   ============================================================ */
+const FIC_TREINO = { pendente:['rascunho', 'Não começado'], andamento:['andamento', 'Em andamento'], concluido:['aprovado', 'Concluído'], nova_revisao:['espera', 'Nova revisão'], vencido:['vencido', 'Vencido'] };
+function renderTabTreinos(){
+  const f = gestao.ficha, ts = (f.treinos || []).filter(t => t.obrigatorio != null || t.situacao !== 'pendente'), obrig = ts.filter(t => t.obrigatorio), emDia = obrig.filter(t => t.situacao === 'concluido').length;
+  $('#ficha-body').innerHTML = `<p class="fic-resumo">${obrig.length ? `${emDia} de ${obrig.length} obrigatório${obrig.length === 1 ? '' : 's'} em dia` : 'Nenhum treinamento obrigatório para esta pessoa'}</p>
+    ${UI.tabela({ id:'fic-treinos', rotulo:'Treinamentos', linhas:ts, chave:t => t.codigo, conta:['treinamento', 'treinamentos'], lembrar:false,
+      colunas:[{ chave:'titulo', nome:'Treinamento', valor:t => t.titulo, html:t => `<b>${esc(t.titulo)}</b><small class="pes-sub">${esc(t.codigo)}</small>`, cel:'nome' },
+        { chave:'atrib', nome:'Para esta pessoa', valor:t => t.obrigatorio ? 'Obrigatório' : t.obrigatorio === false ? 'Opcional' : 'Por conta própria', cel:'sub' },
+        { chave:'feitos', nome:'Módulos', valor:t => t.situacao === 'concluido' ? t.n_modulos : t.feitos, html:t => `${t.situacao === 'concluido' ? t.n_modulos : t.feitos} de ${t.n_modulos}`, num:true, cel:'nao' },
+        { chave:'quando', nome:'Concluído em', valor:t => t.concluido_em || '', html:t => t.concluido_em ? esc(fmtD(t.concluido_em)) : '', cel:'nao' },
+        { chave:'sit', nome:'Situação', valor:t => (FIC_TREINO[t.situacao] || [])[1] || '', html:t => { const [k, n] = FIC_TREINO[t.situacao] || ['rascunho', t.situacao]; return UI.estado(k, n); }, cel:'fim' }],
+      vazio:{ titulo:'Nenhum treinamento', texto:'Nada atribuído aos grupos desta pessoa, e nada feito por conta própria.' } })}
+    ${UI.secao({ titulo:'Certificados', corpoHtml:UI.lista(f.concl.map(c => UI.item({ classe:'fic-cert', iconeHtml:UI.quadro('certificado', { tom:'plexo' }), titulo:c.titulo, detalhe:`${c.codigo}, revisão ${c.revisao}. ${fmtD(c.concluido_em)}${c.nota != null ? `, nota ${c.nota}%` : ''}`,
+      fimHtml:`<span class="n-cod">${esc(c.certificado)}</span><button type="button" class="n-bic" aria-label="Baixar o certificado de ${esc(c.titulo)}" onclick="fichaCertificado('${esc(c.certificado)}', this)">${UI.ic('baixar')}</button>` })), UI.vazio({ titulo:'Nenhum certificado', texto:'Cada conclusão guarda o que foi concluído na época.' })) })}`;
+}
+async function fichaCertificado(cod, bt){
+  try { await carregarModulo('treinamentos'); } catch(e){ return falha(e, 'Os treinamentos não carregaram'); }
+  treBaixarCertificado(cod, bt);
+}
+
+/* ============================================================
+   AVALIAÇÕES
+   ============================================================ */
+function cicloAtual(){ const d = new Date(); return d.getFullYear() + '/' + (d.getMonth() < 6 ? '1' : '2'); }
+function renderTabAvals(){
+  const f = gestao.ficha, nota = (n, l) => n == null ? '' : `<span class="fic-nota${n <= 2 ? ' baixa' : ''}">${UI.medida(n, 5, `${l} ${n} de 5`)}</span>`;
+  const suf = v => v == null ? '<span class="pes-fraco">Sem nota</span>' : UI.estado(v === 'SUFICIENTE' ? 'aprovado' : 'recusado', v === 'SUFICIENTE' ? 'Suficiente' : 'Insuficiente', { fraco:true });
+  const insuf = f.aponts.filter(a => a.assiduidade === 'INSUFICIENTE' || a.entregas === 'INSUFICIENTE').length;
+  $('#ficha-body').innerHTML = UI.secao({ titulo:'Avaliações por ciclo', acaoHtml:can() ? `<button type="button" class="btn solid mini" onclick="modalAval(${f.reg})">Nova avaliação</button>` : '',
+      corpoHtml:UI.lista(f.avals.map(a => UI.item({ quebra:true, iconeHtml:UI.quadro('revisao', { tom:'iris' }), titulo:`Ciclo ${a.ciclo}`, detalheHtml:`${esc(fmtD(a.data))}, por ${esc(a.responsavel || 'alguém da gestão')}${a.apontamentos ? `<span class="fic-fala">${esc(a.apontamentos)}</span>` : ''}`,
+        fimHtml:`<span class="fic-notas">${nota(a.assiduidade, 'Assiduidade')}${nota(a.comprometimento, 'Comprometimento')}${a.encaminhar_pessoal ? UI.estado(a.tratado ? 'aprovado' : 'espera', a.tratado ? 'Tratado pelo Depto. de Pessoal' : 'Espera o Depto. de Pessoal', { fraco:true }) : ''}</span>` })), UI.vazio({ titulo:'Nenhuma avaliação ainda', texto:'Um registro por ciclo, a cada semestre.' })) })
+    + UI.tabela({ id:'fic-aponts', rotulo:'Reporte semanal', linhas:f.aponts, chave:a => a.id, conta:['semana', 'semanas'], ordem:['data', -1], lembrar:false,
+      extraHtml:f.aponts.length ? `<span class="${insuf ? 'pes-logo' : 'pes-fraco'}">${insuf ? `${insuf} de ${f.aponts.length} com resultado insuficiente` : `Todas as ${f.aponts.length} com resultado suficiente`}</span>` : '',
+      colunas:[{ chave:'data', nome:'Semana', valor:a => a.data, html:a => esc(fmtD(a.data)), cel:'nome' }, { chave:'grupo', nome:'Grupo', valor:a => a.apont?.grupo || '', cel:'sub' }, { chave:'assid', nome:'Assiduidade', valor:a => a.assiduidade || '', html:a => suf(a.assiduidade) }, { chave:'entregas', nome:'Entregas', valor:a => a.entregas || '', html:a => suf(a.entregas) },
+        { chave:'sinal', nome:'Sinalização', valor:a => a.sinalizado ? a.tratado ? 'Tratada' : 'Pendente' : '', html:a => a.sinalizado ? UI.estado(a.tratado ? 'aprovado' : 'recusado', a.tratado ? 'Tratada' : 'Pendente', { fraco:a.tratado }) : '', cel:'fim' }, { chave:'resp', nome:'Liderança', valor:a => a.apont?.responsavel || '', cel:'nao' }],
+      vazio:{ titulo:'Nenhum reporte semanal', texto:'O reporte é feito pela liderança, em Reporte semanal.' } });
+}
+function modalAval(reg){
+  const notas = [['', 'Sem nota'], ...[1, 2, 3, 4, 5].map(n => [n, String(n)])];
+  pesForma({ titulo:'Nova avaliação', botao:'Registrar', corpoHtml:`<div class="pes-campos"><div class="todo">${UI.campo({ id:'av-ciclo', rotulo:'Ciclo', valor:cicloAtual() })}</div><div>${UI.campo({ id:'av-assid', rotulo:'Assiduidade, de 1 a 5', opcoes:notas })}</div><div>${UI.campo({ id:'av-comp', rotulo:'Comprometimento, de 1 a 5', opcoes:notas })}</div></div>
+      ${UI.campo({ id:'av-apont', rotulo:'O que aconteceu', linhas:3, opcional:true })}<label class="check pes-check"><input type="checkbox" id="av-enc"><span><b>Pedir uma conversa ao Depto. de Pessoal</b></span></label>`,
+    enviar:async (f, bt) => {
+      const n = id => { const x = f.querySelector(id).value; return x === '' ? null : parseInt(x, 10); };
+      try {
+        const { error } = await NRO.ocupado(bt, () => sb.from('avaliacoes').insert({ registro:reg, ciclo:f.querySelector('#av-ciclo').value.trim() || cicloAtual(), assiduidade:n('#av-assid'), comprometimento:n('#av-comp'), apontamentos:f.querySelector('#av-apont').value.trim() || null, encaminhar_pessoal:f.querySelector('#av-enc').checked, responsavel:quemSouEu() }));
+        if (error) throw error;
+      } catch(e){ falha(e, 'A avaliação não foi salva'); return false; }
+      toast('Avaliação registrada.'); await ficReler();
+    } });
+}
+
+/* ============================================================
+   OCORRÊNCIAS E LINHA DO TEMPO
+   ============================================================ */
+function renderTabOcorr(){
+  const f = gestao.ficha;
+  $('#ficha-body').innerHTML = UI.secao({ titulo:'Ocorrências', acaoHtml:can() ? `<button type="button" class="btn solid mini" onclick="modalOcorrencia(${f.reg})">Registrar ocorrência</button>` : '',
+    corpoHtml:UI.lista(f.ocorr.map(o => UI.item({ classe:'fic-oc', quebra:true, iconeHtml:UI.quadro('registro', { tom:'glia' }), titulo:o.tipo, detalheHtml:`${esc(fmtD(o.data))}, por ${esc(o.responsavel || 'alguém da gestão')}${o.descricao ? `<span class="fic-fala">${esc(o.descricao)}</span>` : ''}`,
+      fimHtml:can() ? `<button type="button" class="n-bic" aria-label="Excluir a ocorrência ${esc(o.tipo)} de ${esc(fmtD(o.data))}" onclick="excluirOcorrencia('${esc(o.id)}')">${UI.ic('excluir')}</button>` : '' })), UI.vazio({ titulo:'Nenhuma ocorrência', texto:'Mudanças de cargo, grupo e situação entram aqui sozinhas.' })) });
+}
+function modalOcorrencia(reg){
+  const tipos = gestao.tiposOcorrencia.map(t => t.nome);
+  pesForma({ titulo:'Registrar ocorrência', botao:'Registrar', corpoHtml:`<div class="pes-campos"><div>${UI.campo({ id:'oc-tipo', rotulo:'Tipo', opcoes:tipos.length ? tipos : ['Outro'] })}</div><div>${UI.campo({ id:'oc-data', rotulo:'Data', tipo:'date', valor:hojeISO() })}</div></div>${UI.campo({ id:'oc-desc', rotulo:'O que aconteceu', linhas:3, opcional:true, ajuda:'Só o Depto. de Pessoal e a administração leem.' })}`,
+    enviar:async (f, bt) => {
+      try {
+        const { error } = await NRO.ocupado(bt, () => sb.from('ocorrencias').insert({ registro:reg, tipo:f.querySelector('#oc-tipo').value, data:f.querySelector('#oc-data').value || hojeISO(), descricao:f.querySelector('#oc-desc').value.trim() || null, responsavel:quemSouEu() }));
+        if (error) throw error;
+      } catch(e){ falha(e, 'A ocorrência não foi salva'); return false; }
+      toast('Ocorrência registrada.'); await ficReler();
+    } });
+}
+async function excluirOcorrencia(id){
+  if (!await NRO.perguntar({ titulo:'Excluir esta ocorrência?', texto:'Ela some da ficha. A exclusão fica na trilha de auditoria.', botao:'Excluir', perigo:true })) return;
+  try { const { error } = await sb.from('ocorrencias').delete().eq('id', id); if (error) throw error; await ficReler(); toast('Ocorrência excluída.'); }
+  catch(e){ falha(e, 'A ocorrência não foi excluída'); }
+}
+/* o que o portal anotou sobre a pessoa e, para quem cuida, as ocorrências no meio */
+async function ficHistorico(mais){
+  const f = gestao.ficha, el = $('#ficha-body');
+  if (!f.reg_ev){ el.innerHTML = UI.esqueleto(5); f.reg_ev = { l:[], proximo:null }; mais = true; }
+  if (mais === true){
+    const r = await pesRpc('registro_buscar', { p:{ pessoa:f.reg, limite:40, ...(f.reg_ev.proximo ? { antes_de:f.reg_ev.proximo } : {}) } });
+    if (r.ok){ f.reg_ev.l.push(...(r.eventos || [])); f.reg_ev.proximo = r.proximo || null; } else f.reg_ev.erro = r;
+    if (!ficAqui(f) || f.tab !== 'historico') return;
   }
-  return null;
-}
-function renderTabelaAud(){
-  const q = norm($('#au-q')?.value), tb = $('#au-tb')?.value;
-  const rows = gestao.aud.filter(r =>
-    (!tb || r.tabela === tb) &&
-    (!q || [r.campo, r.valor_anterior, r.valor_novo, r.responsavel_email, r.registro_ref, nomePorRef(r.registro_ref)]
-      .some(v => v && norm(v).includes(q))));
-  const OP = {INSERT:'Criação', UPDATE:'Alteração', DELETE:'Exclusão'};
-  $('#tb-aud').innerHTML = rows.length ? `
-    <div class="wrap"><table class="tabela trabalho fixa" style="--tab-min:1100px">
-      <thead><tr><th style="width:132px">Quando</th><th>Responsável</th><th style="width:110px">Tabela</th>
-        <th>Registro</th><th style="width:92px">Ação</th><th>Campo</th><th>De</th><th>Para</th></tr></thead>
-      <tbody>${rows.slice(0,200).map(r => {
-        const nm = nomePorRef(r.registro_ref);
-        return `<tr><td>${fmtDT(r.ocorrido_em)}</td>
-          <td title="${esc(r.responsavel_email||'')}">${esc(r.responsavel_email||'sistema')}</td>
-          <td>${TAB_LABEL[r.tabela] || esc(r.tabela)}</td>
-          <td>${nm ? esc(nm) : `<span class="reg">${esc(String(r.registro_ref||'').slice(0,8))}</span>`}</td>
-          <td>${OP[r.operacao] || esc(r.operacao)}</td>
-          <td>${esc(r.campo||'—')}</td>
-          <td title="${esc(r.valor_anterior)}">${esc(r.valor_anterior) || '—'}</td>
-          <td title="${esc(r.valor_novo)}">${esc(r.valor_novo) || '—'}</td></tr>`;
-      }).join('')}</tbody></table></div>
-    <div class="small muted" style="padding:10px 4px">Exibindo ${Math.min(rows.length,200)} de ${rows.length} eventos ${dica('A trilha traz os últimos 400 eventos registrados.')}</div>`
-    : '<div class="empty">Nenhum evento encontrado.</div>';
+  const fim = f.reg_ev.proximo && f.reg_ev.l.length ? f.reg_ev.l.at(-1).quando : '';
+  const oc = f.ocorr.map(o => ({ quando:o.criado_em || o.data + 'T12:00:00', icone:'registro', textoHtml:`<b>${esc(o.tipo)}</b>`, fala:o.descricao, dia:o.data })).filter(o => !fim || o.quando >= fim);
+  const l = [...f.reg_ev.l.map(e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`<b>${esc(e.autor ? e.autor.registro === pesEu() ? 'Você' : e.autor.nome : 'O portal')}</b>: ${esc(e.texto)}` })), ...oc].sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
+  el.innerHTML = `${f.reg_ev.erro && f.reg_ev.erro.status !== 'falta' && !l.length ? pesSemLeitura(f.reg_ev.erro, 'a linha do tempo') : UI.secao({ titulo:'Linha do tempo', corpoHtml:l.length ? UI.tempo(l) : UI.vazio({ titulo:'Nada registrado ainda', texto:'Pedidos, acessos, grupos e mudanças da ficha aparecem aqui, do mais novo para o mais antigo.' }) })}
+    ${f.reg_ev.proximo ? '<div class="n-acoes"><button type="button" class="btn ghost" onclick="NRO.ocupado(this, () => ficHistorico(true))">Ver mais antigos</button></div>' : ''}`;
 }
 
 /* ============================================================
    O QUE ESTE MÓDULO SABE ACHAR
    ============================================================ */
-registrarBusca({
-  fonte:'quadro', rotulo:'No quadro',
-  buscar: (t) => {
-    if (!podeQuadro()) return [];
-    return filtrarSimples(state.membros.map(m => ({
-      titulo: m.nome,
-      sub: `${m.status}${m.cargo ? ', ' + m.cargo : ''}`,
-      codigo: pad3(m.registro),
-      href: '#/equipe/' + m.registro
-    })), t, 6);
-  }
-});
+registrarBusca({ fonte:'quadro', rotulo:'Fichas', buscar:t => podeQuadro() ? filtrarSimples(state.membros.map(m => ({ titulo:m.nome, sub:`${m.status}${m.cargo ? ', ' + m.cargo : ''}`, codigo:pad3(m.registro), href:'#/pessoas/' + m.registro })), t, 6) : [] });
 
-/* O relatório em PDF mora no módulo de relatórios, que é quem carrega o
-   jsPDF. A ficha só pede — e a biblioteca desce na primeira vez. */
-async function relatorioDoMembro(){
+/* O relatório em PDF mora em mod-relatorios, que carrega o jsPDF: a ficha
+   só pede, e a biblioteca desce na primeira vez. */
+async function relatorioDoMembro(bt){
   if (typeof gerarRelatorioMembro !== 'function'){
-    toast('Preparando o relatório…');
-    try { await carregarModulo('relatorios'); }
-    catch(e){ toast('Não foi possível carregar o gerador de relatório.', true); return; }
+    try { await NRO.ocupado(bt, () => carregarModulo('relatorios')); }
+    catch(e){ return toast('O gerador de relatório não carregou. Tente de novo.', true); }
   }
   gerarRelatorioMembro();
 }

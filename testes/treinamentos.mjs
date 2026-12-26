@@ -352,11 +352,11 @@ const DO_AGENTE = '```markdown\n# Apresentação do Studio\n\n## Módulo 1: O qu
 
   /* a ficha */
   await ir(p, '#/equipe/4', 1500);
-  const abas = await p.evaluate(() => [...document.querySelectorAll('.nav1 button')].map(a => a.textContent));
-  confere('a ficha tem a aba Treinamentos, com o número de certificados', abas.includes('Treinamentos (1)'), abas);
-  await p.click('.nav1 button:has-text("Treinamentos")'); await p.waitForTimeout(400);
+  const abas = await p.evaluate(() => [...document.querySelectorAll('nav[aria-label="Ficha"] a')].map(a => a.textContent.replace(/\s+/g, ' ').trim()));
+  confere('a ficha tem a parte Treinamentos, com o número de certificados', abas.some(a => /^Treinamentos ?1$/.test(a)), abas);
+  await p.click('nav[aria-label="Ficha"] a:has-text("Treinamentos")'); await p.waitForTimeout(400);
   confere('a aba mostra o obrigatório e o certificado', /0 de 1 obrigatório em dia/.test(await texto(p, '#ficha-body')) && /CERT-2A4B-9C1D/.test(await texto(p, '#ficha-body')));
-  const pf = await baixa(p, () => p.click('#ficha-body .acc-row .icon-btn'));
+  const pf = await baixa(p, () => p.click('#ficha-body .fic-cert .n-bic'));
   confere('e o certificado baixa dali (o módulo de treinamentos desce antes)', /^certificado-nro-tre-002-/.test(pf.nome), pf.nome);
   confere('nenhum erro de página (gerir)', erros.length === 0, erros);
   await ctx.close();

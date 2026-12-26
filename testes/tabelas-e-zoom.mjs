@@ -1,5 +1,5 @@
 /* 2.19.2: tabelas no celular, ordenar por coluna e sem zoom por gesto.
-   - o Quadro de pessoal e a Auditoria rolam na horizontal no celular, com o nome visível (antes a coluna de nome sumia);
+   - no celular o diretório de Pessoas (era o Quadro de pessoal) vira uma lista que cabe na tela, e a Auditoria rola na horizontal;
    - clicar no cabeçalho ordena: crescente, decrescente e volta à ordem de origem; números e datas por valor; a escolha
      fica ao filtrar; o Arquivo (com ordem própria) segue com a dele;
    - nada de zoom: viewport sem escala, gestos do iOS barrados, campos de 16 px no toque. */
@@ -27,26 +27,34 @@ async function abrir(hash, { celular = false } = {}){
 }
 const fim = async ({ ctx, erros }) => { confere('sem erro de página', erros.length === 0, erros); await ctx.close(); };
 const col = (p, sel, i) => p.evaluate(([s, i]) => [...document.querySelectorAll(s + ' tbody tr')].map(r => r.cells[i].textContent.replace(/\s+/g, ' ').trim()), [sel, i]);
+/* o diretório, que é uma UI.tabela */
+const PES = '[data-n-tab="pessoas"]', nomesDe = p => p.locator(PES + ' tbody .c-nome .n-cobre').evaluateAll(l => l.map(x => (x.querySelector('b') || x).textContent.trim()));
+/* #/admin/auditoria leva a Acessos › Registro desde a 3.0.0, que é uma UI.tabela, e a trilha saiu do módulo gestao. O
+   ordenador da casca (o que age em tabela sem ordem própria) e a rolagem de tabela larga continuam valendo para as telas que
+   ainda usam .tabela.trabalho: aqui a mesma marcação, com os dados da tabela auditoria do banco falso. */
+const abrirTrilha = async o => { const t = await abrir('#/conta', o); await t.p.evaluate(async () => {
+  const { data } = await sb.from('auditoria').select('*').order('ocorrido_em', { ascending:false }).limit(400), c = v => `<td>${esc(v == null || v === '' ? '—' : v)}</td>`;
+  $('#main').innerHTML = `<div class="card"><div id="tb-aud"><div class="wrap"><table class="tabela trabalho fixa" style="--tab-min:1100px"><thead><tr>${['Quando', 'Responsável', 'Tabela', 'Registro', 'Ação', 'Campo', 'De', 'Para'].map(h => `<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${data.map(r => `<tr>${[fmtDT(r.ocorrido_em), r.responsavel_email || 'sistema', r.tabela, r.registro_ref, r.operacao, r.campo, r.valor_anterior, r.valor_novo].map(c).join('')}</tr>`).join('')}</tbody></table></div></div></div>`; }); return t; };
 const COL = new Intl.Collator('pt', { numeric:true, sensitivity:'base' });
 
 try{
-  console.log('Quadro de pessoal no celular');
+  console.log('O diretório no celular');
   {
+    /* 3.0.0: o quadro de pessoal virou o diretório; no celular cada linha vira um cartão, em vez de rolar de lado */
     const t = await abrir('#/equipe/quadro', { celular:true }), { p } = t;
-    await p.waitForSelector('#tb-membros tbody tr');
-    const m = await p.evaluate(() => { const w = document.querySelector('#tb-membros .wrap'), tb = w.querySelector('table'), th = [...tb.tHead.rows[0].cells];
-      const nome = th.find(c => /Nome/.test(c.textContent)).getBoundingClientRect(), r = w.getBoundingClientRect();
-      return { rola:w.scrollWidth > w.clientWidth + 1, tabela:Math.round(tb.getBoundingClientRect().width), nome:Math.round(nome.width), tela:Math.round(r.width),
-        pagina:document.documentElement.scrollWidth <= innerWidth + 1 }; });
-    confere('a tabela é mais larga que a tela e rola na horizontal, só ela', m.rola && m.tabela >= 880 && m.pagina, m);
-    confere('o nome tem largura para aparecer (não é mais espremido)', m.nome >= 110, m);
-    const nomes = await col(p, '#tb-membros', 1);
+    await p.waitForSelector(PES + ' tbody tr');
+    const m = await p.evaluate(s => { const w = document.querySelector(s), l = [...w.querySelectorAll('tbody tr')].map(r => r.getBoundingClientRect()), n = [...w.querySelectorAll('.c-nome .n-cobre')].map(x => x.getBoundingClientRect().width);
+      return { cabe:w.scrollWidth <= w.clientWidth + 1, alvo:Math.min(...l.map(r => r.height)), nome:Math.min(...n), pagina:document.documentElement.scrollWidth <= innerWidth + 1 }; }, PES);
+    confere('a lista cabe na tela, sem rolar de lado', m.cabe && m.pagina, m);
+    confere('cada pessoa é um alvo de toque inteiro, com largura para o nome', m.alvo >= 44 && m.nome >= 110, m);
+    const nomes = await nomesDe(p);
     confere('e mostra os nomes', nomes.length > 0 && nomes.every(n => n.length > 3), nomes);
     await fim(t);
   }
   console.log('Auditoria no celular');
   {
-    const t = await abrir('#/admin/auditoria', { celular:true }), { p } = t;
+    const t = await abrirTrilha({ celular:true }), { p } = t;
     await p.waitForSelector('#tb-aud tbody tr');
     const m = await p.evaluate(() => { const w = document.querySelector('#tb-aud .wrap'); return { rola:w.scrollWidth > w.clientWidth + 1, tabela:Math.round(w.querySelector('table').getBoundingClientRect().width) }; });
     confere('a auditoria também rola na horizontal, com as oito colunas largas', m.rola && m.tabela >= 1100, m);
@@ -56,31 +64,24 @@ try{
   console.log('Ordenar por coluna');
   {
     const t = await abrir('#/equipe/quadro'), { p } = t;
-    await p.waitForSelector('#tb-membros tbody tr');
-    const regs0 = await col(p, '#tb-membros', 0), nomes0 = await col(p, '#tb-membros', 1);
-    await p.waitForSelector('#tb-membros th.ord-auto');
-    confere('os cabeçalhos viram botões de ordenar', await p.locator('#tb-membros th.ord-auto').count() >= 5 && await p.locator('#tb-membros th.ord-auto[tabindex="0"]').count() >= 5);
-    const thNome = p.locator('#tb-membros th', { hasText:'Nome' });
-    await thNome.click();
-    const asc = await col(p, '#tb-membros', 1);
-    confere('um clique em Nome: de A a Z', JSON.stringify(asc) === JSON.stringify([...nomes0].sort((a, b) => COL.compare(a, b))) && await thNome.getAttribute('aria-sort') === 'ascending', asc);
-    await thNome.click();
-    confere('dois cliques: de Z a A', JSON.stringify(await col(p, '#tb-membros', 1)) === JSON.stringify([...nomes0].sort((a, b) => COL.compare(b, a))) && await thNome.getAttribute('aria-sort') === 'descending');
-    await thNome.click();
-    confere('três cliques: volta à ordem de origem', JSON.stringify(await col(p, '#tb-membros', 0)) === JSON.stringify(regs0) && await thNome.getAttribute('aria-sort') === 'none');
-    await p.locator('#tb-membros th', { hasText:'Reg.' }).click(); await p.locator('#tb-membros th', { hasText:'Reg.' }).click();
-    const regs = (await col(p, '#tb-membros', 0)).map(Number);
-    confere('número ordena por valor (Reg., decrescente)', regs.every((v, i) => i === 0 || regs[i - 1] >= v), regs);
-    await thNome.click();
-    await p.fill('#q-busca', 'a'); await p.waitForTimeout(400);
-    const dep = await col(p, '#tb-membros', 1);
-    confere('filtrar redesenha a tabela e a ordem escolhida continua', JSON.stringify(dep) === JSON.stringify([...dep].sort((a, b) => COL.compare(a, b))) && await p.locator('#tb-membros th[aria-sort="ascending"]').count() === 1, dep);
-    await p.locator('#tb-membros tbody tr').first().focus();
-    await p.keyboard.press('Shift+Tab');
+    await p.waitForSelector(PES + ' tbody tr');
+    const cab = nome => p.locator(PES + ' th', { hasText:nome }), regs = async () => (await p.locator(PES + ' tbody .n-cod').allTextContents()).map(Number);
+    confere('os cabeçalhos são botões de ordenar', await p.locator(PES + ' th button').count() >= 4);
+    const asc = await nomesDe(p);
+    confere('o diretório abre de A a Z', JSON.stringify(asc) === JSON.stringify([...asc].sort((a, b) => COL.compare(a, b))) && await cab('Pessoa').getAttribute('aria-sort') === 'ascending', asc);
+    await cab('Pessoa').locator('button').click();
+    confere('um clique inverte: de Z a A', JSON.stringify(await nomesDe(p)) === JSON.stringify([...asc].sort((a, b) => COL.compare(b, a))) && await cab('Pessoa').getAttribute('aria-sort') === 'descending');
+    await cab('Registro').locator('button').click();
+    const r1 = await regs();
+    confere('número ordena por valor (Registro)', r1.length === asc.length && r1.every((v, i) => i === 0 || r1[i - 1] <= v), r1);
+    await cab('Registro').locator('button').click();
+    await p.fill(PES + ' [data-n-busca]', 'a'); await p.waitForTimeout(400);
+    const r2 = await regs();
+    confere('buscar redesenha a tabela e a ordem escolhida continua', r2.length > 0 && r2.every((v, i) => i === 0 || r2[i - 1] >= v) && await p.locator(PES + ' th[aria-sort="descending"]').count() === 1, r2);
     await fim(t);
   }
   {
-    const t = await abrir('#/admin/auditoria'), { p } = t;
+    const t = await abrirTrilha(), { p } = t;
     await p.waitForSelector('#tb-aud tbody tr');
     const q0 = await col(p, '#tb-aud', 0);
     await p.locator('#tb-aud th', { hasText:'Quando' }).click();
@@ -88,6 +89,8 @@ try{
     confere('datas ordenam pelo tempo (e não pelo texto)', ms(q1).every((v, i, a) => i === 0 || a[i - 1] <= v) && q1.length === q0.length, q1.slice(0, 4));
     await p.locator('#tb-aud th', { hasText:'Quando' }).focus(); await p.keyboard.press('Enter');
     confere('o teclado também ordena (Enter no cabeçalho)', ms(await col(p, '#tb-aud', 0)).every((v, i, a) => i === 0 || a[i - 1] >= v));
+    await p.locator('#tb-aud th', { hasText:'Quando' }).click();
+    confere('três vezes: volta à ordem de origem (a tabela sem ordem própria)', JSON.stringify(await col(p, '#tb-aud', 0)) === JSON.stringify(q0) && await p.locator('#tb-aud th', { hasText:'Quando' }).getAttribute('aria-sort') === 'none');
     await fim(t);
   }
   {
@@ -100,7 +103,7 @@ try{
   console.log('Barra de topo do celular');
   {
     const t = await abrir('#/equipe/quadro', { celular:true }), { p } = t;
-    await p.waitForSelector('#tb-membros tbody tr');
+    await p.waitForSelector(PES + ' tbody tr');
     const topo = () => p.evaluate(() => Math.round(document.getElementById('topo-m').getBoundingClientRect().bottom));
     confere('aparece no topo', await topo() > 40);
     await p.evaluate(() => { document.body.style.minHeight = '3000px'; });

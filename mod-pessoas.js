@@ -135,6 +135,77 @@ const pesOndeHtml = (m, vazio = '') => { const o = pesOnde(m); return o ? `<span
 const PES_ESTADO = { 'Ativo':['aprovado', 'Ativo'], 'Em pausa / avaliação':['espera', 'Em pausa'], 'Sob demanda':['aberto', 'Sob demanda'], 'Desligado':['cancelado', 'Desligado'], 'Egresso':['cancelado', 'Egresso'] };
 const pesEstado = m => { const [k, t] = PES_ESTADO[m.status] || ['rascunho', m.status || 'Sem situação']; return UI.estado(k, t); };
 
+/* ---------- as peças que as telas do espaço dividem ---------- */
+/* um formulário numa janela. enviar(form, botao) devolve false para ficar aberta */
+function pesForma({ titulo, guia, guiaHtml, corpoHtml, botao = 'Salvar', classe = 'solid', tamanho, antesHtml = '', enviar }){
+  const d = NRO.janela(`<h3>${esc(titulo)}</h3>${guiaHtml || guia ? `<p>${guiaHtml || esc(guia)}</p>` : ''}<form class="pes-forma" novalidate>${corpoHtml}
+    <div class="n-acoes">${antesHtml}<button type="button" class="btn" data-fecha="">Cancelar</button><button class="btn ${classe}">${esc(botao)}</button></div></form>`, { tamanho });
+  const f = d.querySelector('form');
+  f.onsubmit = async ev => { ev.preventDefault(); if (await enviar(f, f.querySelector('.n-acoes .btn:last-child')) !== false) d.close(); };
+  return d;
+}
+const pesDobra = (titulo, n, corpo) => `<details class="n-superficie pes-dobra"><summary><h2>${esc(titulo)}</h2><span class="n-n">${n}</span>${UI.ic('baixo', 'p')}</summary>${corpo}</details>`;
+const PES_JORNADA = { entrada:['Chegada', 'pessoa-mais', 'cortex'], mudanca:['Mudança', 'recalcular', 'ion'], saida:['Saída', 'sair', 'ritmo'] };
+/* o quadro de um sistema, no tom do tipo dele */
+const PES_TIPO = { sistema:['sistema', 'nexo'], repositorio:['codigo', 'iris'], pasta:['pasta', 'glia'], local:['local', 'ritmo'], documento:['documento', 'glia'], conta:['conta', 'nexo'] };
+const pesQuadro = i => { const [ic, tom] = PES_TIPO[i?.tipo] || PES_TIPO.sistema; return UI.quadro(window.NRO_ICONES?.[i?.icone] ? i.icone : ic, { tom }); };
+
+/* ---------- o que um grupo dá ----------
+   Os acessos dos perfis ligados a ele, o papel no portal e o quadro. Quem
+   está num grupo está nos de cima, então vale a conta toda de grupos.
+   Os perfis são lidos uma vez; sem permissão, a lista vem nula e a tela
+   mostra só o papel e os quadros. */
+function pesPerfis(forcar){
+  if (!pes.perfis || forcar) pes.perfis = pesRpc('perfis_lista').then(r => r.ok ? (r.perfis || []).filter(f => f.ativo !== false) : null);
+  return pes.perfis;
+}
+function pesDaoOs(grupos, perfis){
+  const nomes = gruposEfetivos({ grupos }), d = new Map();
+  (perfis || []).filter(f => f.grupo && nomes.has(f.grupo.nome)).forEach(f => f.itens.forEach(x => d.set(`a${x.item.id}`, { tipo:'acesso', item:x.item, nome:x.item.nome, detalhe:[x.nivel_nome, x.dias && `por ${x.dias} dias`].filter(Boolean).join(', '), por:f.grupo.nome, perfil:f.nome })));
+  nomes.forEach(n => { const g = grupoPorNome(n), p = g && papelDoGrupo(g.id);
+    if (p) d.set(`p${p}`, { tipo:'papel', nome:PAPEIS[p] || p, detalhe:'papel no portal', por:n });
+    if (g && g.quadro !== false) d.set(`q${g.id}`, { tipo:'quadro', nome:`Quadro de ${n}`, detalhe:'cria e move atividades', por:n }); });
+  return d;
+}
+function pesEfeito(antes, depois, perfis){
+  const a = pesDaoOs(antes, perfis), b = pesDaoOs(depois, perfis);
+  return { ganha:[...b].filter(([k]) => !a.has(k)).map(([, v]) => v), perde:[...a].filter(([k]) => !b.has(k)).map(([, v]) => v) };
+}
+const PES_DA = { acesso:x => pesQuadro(x.item), papel:() => UI.quadro('escudo', { tom:'nexo' }), quadro:() => UI.quadro('atividades', { tom:'cortex' }) };
+const pesDaLinha = x => `<li>${PES_DA[x.tipo](x)}<span><b>${esc(x.nome)}</b>${x.detalhe ? `<small>${esc(x.detalhe)}</small>` : ''}</span></li>`;
+function pesEfeitoHtml({ ganha, perde }, vazio = ''){
+  const lado = (t, l, c) => l.length ? `<div class="${c}"><h4>${t}</h4><ul class="pes-da">${l.map(pesDaLinha).join('')}</ul></div>` : '';
+  return ganha.length || perde.length ? `<div class="pes-efeito">${lado('Passa a ter', ganha, 'mais')}${lado('Deixa de ter', perde, 'menos')}</div>${perde.some(x => x.tipo === 'acesso') ? '<p class="n-ajuda">O que veio por pedido próprio continua.</p>' : ''}` : vazio && `<p class="pes-fraco">${esc(vazio)}</p>`;
+}
+/* uma árvore pelo teclado: setas andam, direita abre, esquerda fecha ou sobe */
+function pesTeclas(ev, alternar){
+  const el = ev.target.closest('.org-p'); if (!el || !['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  ev.preventDefault();
+  const l = [...ev.currentTarget.querySelectorAll('.org-p')], i = l.indexOf(el), abre = el.previousElementSibling, aberto = abre?.getAttribute('aria-expanded');
+  if (ev.key === 'ArrowRight'){ if (aberto === 'false') return alternar(el.dataset.ramo); if (aberto === 'true') l[i + 1]?.focus(); return; }
+  if (ev.key === 'ArrowLeft'){ if (aberto === 'true') return alternar(el.dataset.ramo); el.closest('ul').closest('li')?.querySelector('.org-p')?.focus(); return; }
+  (ev.key === 'Home' ? l[0] : ev.key === 'End' ? l.at(-1) : l[i + (ev.key === 'ArrowDown' ? 1 : -1)])?.focus();
+}
+/* depois de mexer em quem está onde, a memória e o menu acompanham o banco */
+async function pesReler(){
+  const r = await sb.from('membros').select('registro,grupos');
+  (r.data || []).forEach(x => { const m = pesMembro(x.registro); if (m) m.grupos = x.grupos; });
+  if (typeof desenharMenu === 'function') desenharMenu();
+}
+/* o convite aparece uma vez só: o portal não guarda o link */
+function pesConvidar(reg, depois){
+  const m = pesMembro(reg); if (!m) return;
+  pesForma({ titulo:`Convidar ${primeiroNome(m.nome)} para o portal`, guia:'O link vale por sete dias, só funciona com este e-mail e já entra ligado à ficha.', botao:'Criar o convite',
+    corpoHtml:UI.campo({ id:'pes-cv', rotulo:'E-mail', tipo:'email', valor:m.email_nro || m.email_pessoal || '', extra:{ autocomplete:'off' } }),
+    enviar:async (f, bt) => {
+      const email = f.querySelector('#pes-cv').value.trim(); if (!/^[^@\s]+@[^@\s]+\.\w+$/.test(email)){ UI.erroNoCampo('pes-cv', 'Escreva um e-mail completo.'); return false; }
+      const r = await pesFazer(bt, 'convite_criar', { p:{ registro:reg, email } }, { campos:{ email:'pes-cv', registro:'pes-cv' } }); if (!r.ok) return false;
+      const d = NRO.janela(`<h3>Convite de ${esc(m.nome)}</h3><p>Mande este link para ${esc(email)}. Ele aparece só agora. ${esc(maiuscula(UI.prazo(r.vence_em)))}.</p><div class="n-miolo pes-link"><code>${esc(r.link)}</code></div>
+        <div class="n-acoes"><button type="button" class="btn" data-fecha="">Fechar</button><button type="button" class="btn solid">${UI.ic('copiar')}Copiar o link</button></div>`);
+      d.querySelector('.btn.solid').onclick = () => copiar(r.link); if (depois) d.addEventListener('close', depois, { once:true });
+    } });
+}
+
 /* ============================================================
    O DIRETÓRIO
    Uma superfície só, com a busca e os filtros; a mesma lista em linhas
@@ -150,7 +221,7 @@ async function pagePesDiretorio(){
     + (gere ? UI.secoes([['equipe', 'Na equipe', '#/pessoas', pesEquipe().length], ['fora', 'Fora da equipe', '#/pessoas?quem=fora', (state.membros || []).filter(m => !pesNaEquipe(m)).length]], pes.quem, 'Quem mostrar') : '')
     + `${pes.quem === 'fora' ? '' : `<div id="pes-topo" class="n-widgets pes-topo">${pesTopo()}</div>`}${pesTabela(q)}${can() ? '<div id="pes-ocorr"></div>' : ''}`;
   pesPorCartoes();
-  if (pes.deFicha){ pes.deFicha = false; const y = pes.rola; requestAnimationFrame(() => window.scrollTo({ top:y, behavior:'instant' })); }
+  if (pes.deFicha){ const y = pes.rola; pes.deFicha = false; pes.rola = 0; requestAnimationFrame(() => window.scrollTo({ top:y, behavior:'instant' })); }
   await pesAgora(); if (!pesAqui(vez)) return;
   $('#pes-guia').textContent = pesGuia(); if ($('#pes-topo')) $('#pes-topo').innerHTML = pesTopo(); pesRelistar();
   if (can()) pesDeQuemCuida(vez);
@@ -214,7 +285,7 @@ function pesPorCartoes(){
   const l = pes.modo === 'cartoes' ? NRO.tabela('pessoas').visiveis() : [];
   el.classList.toggle('em-cartoes', !!l.length);
   c.innerHTML = l.map(m => `<li class="pes-cartao${pesNaEquipe(m) ? '' : ' saiu'}">${pesRetrato(m, 'g')}<div><a class="n-cobre" href="${pesHref(m)}">${esc(m.nome)}</a><small>${esc(m.cargo || 'Sem cargo')}</small></div>
-    <p>${esc(m.departamento || 'Sem departamento')}${pesTrainee(m)}</p><div class="pes-cartao-pe">${pesOndeHtml(m) || (m.status === 'Ativo' ? '<span class="pes-fraco">Sem check-in hoje</span>' : pesEstado(m))}</div></li>`).join('');
+    <p>${esc(m.departamento || 'Sem departamento')}${pesTrainee(m)}</p><div class="pes-cartao-pe">${pesOndeHtml(m) || (m.status === 'Ativo' ? m.gestor_registro && pesMembro(m.gestor_registro) ? `<span class="pes-fraco">Responde a ${esc(pesCurto(pesMembro(m.gestor_registro)))}</span>` : '' : pesEstado(m))}</div></li>`).join('');
 }
 /* clicar abre ao lado; Ctrl, Shift e o botão do meio seguem para a ficha */
 document.addEventListener('click', ev => {

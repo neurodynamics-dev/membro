@@ -63,48 +63,23 @@ const fotoDe = (m) => m && (m.foto_url || (m.registro != null ? FOTOS_BASE + m.r
 const LOCAIS_PORTARIA = ['PORTARIA PRINCIPAL (HALL)','PORTARIA DO GALPÃO DA MECÂNICA'];
 
 /* ============================================================
-   A GALERIA — #/admin/relatorios
+   A LISTA — #/admin/relatorios
+   O que cada um faz, para quem é e em que formato sai.
    ============================================================ */
 function pageRelatorios(){
-  const tiles = [];
-  const t = (i,tt,td,fn) => tiles.push([i,tt,td,fn]);
-  if (podeVerFicha()){
-    t('door','Lista para a portaria','Autorização de entrada na Escola de Engenharia, com espaço para assinatura e envio à SLOG.','modalPortaria()');
-    t('clip','Lista de assinatura em evento','Presença dos ativos para imprimir, com nome do evento e data.','modalAssinatura()');
-  }
-  t('mail','Lista de e-mails','E-mails por grupo e status.','modalEmails()');
-  if (podeSelecao())
-    t('flag','E-mails dos candidatos','Candidatos do processo seletivo, por status.','modalEmailsCandidatos()');
-  /* o Full mailer ganhou tela própria (v30), com envio programado e as
-     pílulas de conhecimento: o tile leva até lá */
-  t('mailer','Full mailer','E-mail no padrão NeuroDynamics, com a cor da área que assina. Abre em E-mails.',"location.hash='#/admin/emails'");
-  /* Estes dois expõem o quadro inteiro — quem tem acesso a quê e a
-     exportação geral. Ficam com podeVerFicha() (admin, pessoal, liderança): a Comissão de Seleção precisa
-     dos e-mails dos candidatos, não do efetivo. */
-  if (podeVerFicha()){
-    t('key','Lista de autorizados','Quem tem acesso ativo a um sistema, local ou documento, em PDF.','modalAutorizados()');
-    t('down','Quadro completo','Exportação geral do quadro em Excel ou PDF, com filtros.','modalQuadro()');
-  }
-
-  $('#sec-relatorios').innerHTML = `
-    <p class="sub" style="margin-bottom:18px">Tudo daqui sai para imprimir ou colar em e-mail:
-      por isso continua em superfície clara, e não no escuro da tela.</p>
-    <div class="gal">${tiles.map(([i,tt,td,fn]) =>
-      `<button class="tile" onclick="${fn}"><span class="sq">${icRel(i)}</span>
-        <span class="tt">${tt}</span><span class="td">${td}</span></button>`).join('')}</div>`;
+  /* portaria, assinatura, autorizados e o quadro mostram a equipe inteira: ficam com
+     podeVerFicha() (admin, pessoal, liderança). O Comitê de Seleção precisa dos e-mails dos candidatos. */
+  const ve = podeVerFicha(), l = [
+    ['Para imprimir', [ve && ['porta', 'Lista para a portaria', 'Quem pode entrar na Escola de Engenharia, com espaço para assinatura e envio à SLOG.', 'PDF', 'modalPortaria()'],
+      ve && ['assinatura', 'Lista de assinatura em evento', 'Os ativos da equipe, com o nome do evento e a data.', 'PDF', 'modalAssinatura()'],
+      ve && ['chave', 'Lista de autorizados', 'Quem tem acesso ativo a um sistema, local ou documento.', 'PDF', 'modalAutorizados()']]],
+    ['Para copiar ou enviar', [['email', 'Lista de e-mails', 'Os e-mails da equipe, por grupo e situação.', 'Texto', 'modalEmails()'],
+      podeSelecao() && ['selecao', 'E-mails dos candidatos', 'Quem se inscreveu no processo seletivo, por fase.', 'Texto', 'modalEmailsCandidatos()'],
+      ['megafone', 'Full mailer', 'Um e-mail no padrão da NeuroDynamics, com a cor da área que assina.', 'E-mail', '#/admin/emails']]],
+    ['Para trabalhar na planilha', [ve && ['tabela', 'Quadro completo', 'Todas as fichas, com filtros. É o arquivo que Importar planilha lê de volta.', 'Excel ou PDF', 'modalQuadro()']]]];
+  $('#sec-relatorios').innerHTML = l.map(([titulo, itens]) => { const v = itens.filter(Boolean); return !v.length ? '' : UI.secao({ titulo, corpoHtml:UI.lista(v.map(([icone, nome, texto, sai, faz]) => UI.item({ [faz[0] === '#' ? 'href' : 'onclick']:faz, iconeHtml:UI.quadro(icone), titulo:nome, detalhe:texto, quebra:true, classe:'rel-item', fimHtml:`<span class="adp-fraco">${sai}</span>` }))) }); }).join('')
+    + '<p class="n-ajuda">Tudo o que sai daqui é claro, também no tema escuro: é para imprimir ou para um e-mail.</p>';
 }
-
-const ICONES_REL = {
-  door:'<path d="M4 21h16M6 21V4.5h9V21M15 8h3.5V21"/><circle cx="12.3" cy="12.8" r=".7"/>',
-  clip:'<rect x="6" y="4.5" width="12" height="16.5" rx="2"/><path d="M9.5 4.5a2.5 2.5 0 0 1 5 0M9.5 11h5M9.5 15h5"/>',
-  mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.8 7.5-5.8"/>',
-  flag:'<path d="M6 21V4.5"/><path d="M6 5c4-2.2 7 2 11 .2V13c-4 1.8-7-2.4-11-.2"/>',
-  mailer:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="m4.5 7 7.5 5.4L19.5 7"/><path d="M7 15.5h5"/>',
-  key:'<circle cx="8.5" cy="14.5" r="4.5"/><path d="M12 11.5 20 4M17 6.5l2.5 2.5M14.5 9l2 2"/>',
-  down:'<path d="M12 4v11M6.5 10.5 12 16l5.5-5.5M5 20h14"/>'
-};
-const icRel = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-  stroke-linecap="round" stroke-linejoin="round">${ICONES_REL[n]||''}</svg>`;
 
 function grupoCheckboxes(idPrefix, selecionados){
   const gs = gruposDaEquipe();

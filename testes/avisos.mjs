@@ -121,7 +121,11 @@ for (const tema of ['escuro', 'claro']){
   await p.evaluate(() => location.hash = '#/admin/avisos'); await p.waitForSelector('#av-form .lay-opcoes', { timeout:8000 });
   console.log('\nEditor');
   confere('doze layouts e doze cores (mais "Do layout")', await p.locator('.lay-opcoes .lay').count() === 12 && await p.locator('.fam-opcoes .fam-bt').count() === 13);
-  await p.click('#av-lista .item:has-text("membros ativos")'); await p.waitForTimeout(300);
+  /* 3.0.0: a lista usa a linha da biblioteca (.n-item, era .item) e diz qual aviso está aberto */
+  const linha = p.locator('#av-lista .n-item', { hasText:'membros ativos' });
+  confere('a lista traz os doze avisos, na ordem em que o banco devolve (a mesma do rodízio)', JSON.stringify(await p.locator('#av-lista .n-item b').allTextContents().then(l => l.map(x => x.replace(/\s+/g, ' ').trim()))) === JSON.stringify(AVISOS.map(a => a.titulo.replace(/\*/g, ''))), await p.locator('#av-lista .n-item b').allTextContents());
+  await linha.click(); await p.waitForTimeout(300);
+  confere('o aviso escolhido abre no formulário e fica marcado na lista', await p.inputValue('#a-titulo') === 'membros ativos' && await linha.getAttribute('aria-current') === 'true' && await p.locator('#av-lista [aria-current]').count() === 1);
   confere('número: pede o Valor e esconde a data', await p.locator('#a-valor-wrap').isVisible() && !(await p.locator('#a-devento-wrap').isVisible()));
   await p.click('.lay[data-lay="evento"]');
   confere('evento: pede a data e esconde o Valor', !(await p.locator('#a-valor-wrap').isVisible()) && await p.locator('#a-devento-wrap').isVisible());

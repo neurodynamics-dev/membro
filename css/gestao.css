@@ -1,74 +1,48 @@
+/* ============ GESTÃO: Painel, Configurações e Relatórios ============ */
+@layer telas{
+/* o título de cada pergunta fica entre um grupo de blocos e o próximo */
+#adp>section{margin-top:var(--e5)}#adp>section:first-child{margin-top:0}
+#adp h3{font:var(--peso-titulo,500) var(--t-4)/1.3 var(--f-titulo);text-wrap:balance}
+.adp-frase{margin:0 0 var(--e4);font-size:var(--t-base);color:var(--tinta-2);line-height:1.5;text-wrap:pretty}
+.adp-fraco{color:var(--tinta-3)}
+.adp-tarde{color:var(--erro);font-weight:500}
+/* título em cima, detalhe embaixo, numa célula */
+.adp-tit{display:grid;gap:1px;min-width:0}
+.adp-tit b{font-weight:500;overflow-wrap:anywhere}.adp-tit small{font-size:var(--t-nota);color:var(--tinta-3);overflow-wrap:anywhere}
+.adp-com{display:inline-flex;align-items:center;gap:var(--e2);min-width:0}
+.adp-com .n-gente{flex:none}
+.adp-passo{display:block;margin-top:2px}
+.adp-andou{display:flex;align-items:center;gap:var(--e3);margin-top:var(--e2);font-size:var(--t-nota);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.adp-andou>:first-child{flex:1;min-width:0;max-width:220px;margin:0}
+/* no bloco estreito, um nome sim, outro não: os dez não cabem */
+#adp-tempo .n-g-xl span:nth-last-child(even){display:none}
+.adp-luz{position:relative}
+.adp-luz>n-pintura{--pintura-texto:2}
+.adp-luz .adp-frase{margin-top:var(--e2)}
+.adp-luz .n-widget-corpo>:last-child{margin-top:auto}
+
+/* Configurações: os grupos em duas colunas, sem buraco entre um e outro */
+.adm-config{columns:2;column-gap:var(--vao)}
+.adm-config>*{break-inside:avoid;margin:0 0 var(--vao)}
+.rel-item .n-item-fim,.rel-item .fim{white-space:nowrap}
+@media (max-width:900px){.adm-config{columns:1}}
+@media (max-width:640px){#adp>section{margin-top:var(--e4)}#adp .n-g-x span:nth-last-child(even){visibility:hidden}#adp .n-g-x span{overflow:visible;white-space:nowrap}}
+}
+
+/* Peças que nasceram aqui e que telas de outros espaços ainda usam. Saem quando
+   cada uma passar para a biblioteca. Ficam em `antigo` para não vencer o CSS delas. */
 @layer antigo{
-/* ============ PLANO DE GESTÃO ============
-   O vocabulário que os módulos de gestão usam e que a casca ainda não
-   tinha. Tudo sobre os tokens da marca — no SOMA claro estas peças eram
-   cinza sobre branco, com sombra; aqui a elevação é borda e vidro, e a
-   ação é Synapse. */
-
-/* estados: o ponto colorido dentro da .pill */
-.pill .dt-ok{background:var(--ok)}     .pill.p-ok{color:var(--ok);border-color:rgba(var(--ok-rgb),.35)}
-.pill .dt-warn{background:var(--warn)} .pill.p-warn{color:var(--warn);border-color:rgba(var(--warn-rgb),.35)}
-.pill .dt-bad{background:var(--bad)}   .pill.p-bad{color:var(--bad);border-color:rgba(var(--bad-rgb),.35)}
-.pill .dt-info{background:var(--info)} .pill.p-info{color:var(--info);border-color:rgba(var(--info-rgb),.35)}
-.pill .dt-gray{background:var(--dim)}
-
-/* botão de ícone — ações discretas no topo da página e nas linhas */
-.icon-btn{width:36px;height:36px;border-radius:var(--raio);border:1px solid var(--line2);
-  display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--muted);
-  background:rgba(var(--tom),.03);transition:color .15s,border-color .15s,background .15s}
-.icon-btn:hover{color:var(--ink);border-color:var(--dim);background:rgba(var(--tom),.07)}
-.icon-btn.primary{background:var(--syn);border-color:var(--syn-borda);color:var(--deep)}
-.icon-btn.primary:hover{color:var(--deep);box-shadow:none}
-.icon-btn.perigo{color:var(--bad);border-color:rgba(var(--bad-rgb),.35)}
-.icon-btn.perigo:hover{background:rgba(var(--bad-rgb),.1);color:var(--bad)}
-.icon-btn.sm{width:30px;height:30px;border-radius:var(--raio)}
-.icon-btn .ic{width:17px;height:17px}
-.icon-btn.sm .ic{width:15px;height:15px}
-.icon-btn.gira .ic{transform:rotate(90deg)}
-
-/* formulário em grade, para as fichas */
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
-.form-grid .fld.full{grid-column:1/-1}
-@media (max-width:700px){.form-grid{grid-template-columns:1fr}}
-.check{display:flex;align-items:center;gap:9px;font-size:var(--t-menor);color:var(--muted);cursor:pointer;
-  text-transform:none;letter-spacing:0;font-weight:400}
-.check input{width:auto}
-
-/* utilitárias que o código portado usa */
-.small{font-size:var(--t-nota)} .muted{color:var(--muted)} .dim{color:var(--dim)}
-.chip.herdado{border-style:dashed;color:var(--dim)}
-.ficha-grupos{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
-dd.ficha-grupos{margin-top:2px}
-
-/* linha do tempo das ocorrências */
+/* linha do tempo (Treinamentos) */
 .timeline{display:flex;flex-direction:column;gap:2px;position:relative;padding-left:20px}
-.timeline::before{content:'';position:absolute;left:4px;top:8px;bottom:8px;width:1px;background:var(--line2)}
+.timeline::before{content:'';position:absolute;left:4px;top:8px;bottom:8px;width:1px;background:var(--linha-2)}
 .tl-item{position:relative;padding:11px 0}
-.tl-item::before{content:'';position:absolute;left:-20px;top:16px;width:9px;height:9px;border-radius:50%;
-  background:var(--painel-dot,var(--bg));border:2px solid var(--syn)}
-.tl-item .dt{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim);}
-.tl-item .tp{font-family:var(--fd);font-weight:500;font-size:var(--t-menor);margin-top:3px}
-.tl-item .tp a{color:var(--ion);text-decoration:underline}
-.tl-item .ds{font-size:var(--t-menor);color:var(--muted);margin-top:3px;line-height:1.55;white-space:pre-wrap}
-.tl-item .rp{font-size:var(--t-nota);color:var(--dim);margin-top:5px}
-.tl-item .rp a{color:var(--bad);text-decoration:underline}
-
-/* acessos: grupos e linhas */
-.acc-group{margin-bottom:20px}
-.acc-group h4{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);
-  color:var(--dim);margin-bottom:8px;font-weight:500}
-.acc-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-.acc-row .nm{font-size:var(--t-menor);font-weight:500;flex:1;min-width:140px}
-.acc-row .mt{font-size:var(--t-nota);color:var(--dim);font-family:var(--fm)}
-@media (max-width:620px){.acc-row{flex-wrap:wrap;gap:7px}.acc-row .nm{min-width:100%}}
-
-/* avaliações */
-.aval-card{border:1px solid var(--line);border-radius:var(--raio);padding:16px 18px;margin-bottom:12px;
-  background:rgba(var(--tom),.02)}
+.tl-item::before{content:'';position:absolute;left:-20px;top:16px;width:9px;height:9px;border-radius:50%;background:var(--superficie);border:2px solid var(--acento)}
+.tl-item .dt{font-weight:500;font-size:var(--t-nota);color:var(--tinta-3)}.tl-item .tp{font-weight:500;font-size:var(--t-menor);margin-top:3px}
+.tl-item .ds{font-size:var(--t-menor);color:var(--tinta-2);margin-top:3px;line-height:1.55;white-space:pre-wrap}
+/* linha de acesso (Arquivo) e avaliação (Seleção) */
+.acc-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linha)}
+.acc-row .nm{font-size:var(--t-menor);font-weight:500;flex:1;min-width:140px}.acc-row .mt{font-size:var(--t-nota);color:var(--tinta-3)}
+.aval-card{border-radius:var(--raio-m);padding:16px 18px;margin-bottom:12px;background:var(--miolo)}
 .aval-card .hd{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.score{display:inline-flex;align-items:center;gap:6px;font-family:var(--fm);font-size:var(--t-nota);
-  color:var(--muted);margin-left:12px}
-.light{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--dim)}
-.lt-ok{background:var(--ok)} .lt-bad{background:var(--bad)}
-.lt-off{background:transparent;border:1px solid var(--line2)}
+@media (max-width:620px){.acc-row{flex-wrap:wrap;gap:7px}.acc-row .nm{min-width:100%}}
 }

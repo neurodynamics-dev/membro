@@ -1,7 +1,7 @@
 /* 2.23.0: os trabalhos em Projetos (a lista, a ficha, o quadro, os
    documentos, a importação da ficha .docx), a alocação por arrasto, os
-   convidados, as habilidades na ficha do membro, Arquivos em pastas e a
-   Auditoria com um título só. Sem banco: stub-supabase.js mais o
+   convidados, as habilidades na ficha do membro, Arquivos em pastas e o
+   Registro (era Auditoria) com um título só. Sem banco: stub-supabase.js mais o
    complemento stub-trabalhos.js. */
 import { chromium } from 'playwright';
 import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -221,17 +221,16 @@ try{
   console.log('A ficha e o organograma');
   {
     const t = await abrir('#/equipe/60'), { p } = t;
-    await p.waitForSelector('.nav1 button:has-text("Projetos e trabalhos")');
-    await p.click('.nav1 button:has-text("Projetos e trabalhos")');
+    await p.click('nav[aria-label="Ficha"] a[href$="/trabalho"]');
     await p.waitForSelector('.ficha-trb');
     confere('a ficha mostra os trabalhos da pessoa', /Projeto Calima/.test(await p.locator('.ficha-trb').innerText()));
     confere('e as habilidades', /Firmware[\s\S]*Processamento de sinais/.test(await p.locator('.trb-hab').innerText()));
     await ir(p, '#/equipe');
     await p.waitForSelector('#org-q');
     await p.evaluate(() => focarOrg(11));
-    await p.waitForSelector('.org-focus .pt-chips');
+    await p.waitForSelector('.org-foco .pt-chips');
     confere('o organograma mostra os projetos e trabalhos da pessoa em foco',
-      await p.locator('.org-focus .pt-chips a[href="#/projetos/NEBULA"]').count() === 1 && await p.locator('.org-focus .pt-chips a[href="#/projetos/TRB-5"]').count() === 1);
+      await p.locator('.org-foco .pt-chips a[href="#/projetos/NEBULA"]').count() === 1 && await p.locator('.org-foco .pt-chips a[href="#/projetos/TRB-5"]').count() === 1);
     await ir(p, '#/projetos/NEBULA');
     await p.waitForSelector('.pj-cols');
     confere('o projeto lista os trabalhos ligados a ele', await p.locator('a.pj-membro[href="#/projetos/TRB-5"]').count() === 1);
@@ -275,11 +274,13 @@ try{
     await fechar(t);
   }
 
-  console.log('Auditoria');
+  console.log('Registro (era Auditoria)');
   {
+    /* 3.0.0: a trilha virou Acessos › Registro; o endereço antigo leva até lá, e a tela continua com um título só */
     const t = await abrir('#/admin/auditoria'), { p } = t;
-    await p.waitForSelector('#tb-aud table');
-    confere('um título só', await p.locator('#main h1').count() === 1 && (await p.locator('#main h1').innerText()) === 'Auditoria');
+    await p.waitForFunction(() => location.hash === '#/acessos/registro');
+    await p.locator('#main h1', { hasText:'Registro' }).waitFor();
+    confere('um título só', await p.locator('#main h1').count() === 1 && (await p.locator('#main h1').innerText()).trim() === 'Registro');
     await fechar(t);
   }
 

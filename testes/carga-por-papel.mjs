@@ -15,8 +15,10 @@ function confere(nome, ok, detalhe){
   console.log(`${ok ? '  ok ' : 'FALHA'}  ${nome}${ok || detalhe === undefined ? '' : '  → ' + JSON.stringify(detalhe)}`);
   if (!ok) falhas++;
 }
-/* papel: [vê Gestão, vê Seleção, abre a auditoria, abre Relatórios] */
-const PAPEIS = { admin:[true, true, true, true], pessoal:[true, true, true, true], lideranca:[true, true, false, true], selecao:[true, true, false, false], leitura:[false, false, false, false] };
+/* papel: [vê Gestão, vê Seleção, lê a trilha das fichas (era a Auditoria), abre Relatórios]
+   O Comitê de Seleção abre Relatórios pelo endereço, com o que PAINEIS lhe dá: os e-mails dos candidatos e o Full mailer
+   (relatorios-por-papel.mjs confere o que some para ele). */
+const PAPEIS = { admin:[true, true, true, true], pessoal:[true, true, true, true], lideranca:[true, true, false, true], selecao:[true, true, false, true], leitura:[false, false, false, false] };
 for (const [papel, [gestao, selecao, auditoria, relatorios]] of Object.entries(PAPEIS).filter(([k]) => !process.argv[2] || k === process.argv[2])){
   console.log('\n' + papel);
   const p = await nav.newPage();
@@ -33,8 +35,13 @@ for (const [papel, [gestao, selecao, auditoria, relatorios]] of Object.entries(P
   confere(`o menu ${gestao ? 'oferece' : 'não oferece'} a Administração`, hrefs.includes('#/admin') === gestao, hrefs);
   confere(`${selecao ? 'e' : 'nem'} a Seleção`, hrefs.includes('#/selecao') === selecao, hrefs);
   confere('o quadro de pessoal antigo leva ao diretório', await ir('#/quadro') === '#/pessoas');
-  confere('o organograma antigo leva ao novo, e abre', await ir('#/organizacao') === '#/pessoas/organograma' && await p.locator('.org-focus').count() > 0);
-  for (const [nome, h, pode, modulo] of [['a auditoria', '#/auditoria', auditoria, 'admin'], ['a seleção', '#/selecao', selecao, 'selecao'], ['os relatórios', '#/admin/relatorios', relatorios, null]]){
+  confere('o organograma antigo leva ao novo, e abre', await ir('#/organizacao') === '#/pessoas/organograma' && await p.locator('.org-foco').count() > 0);
+  /* 3.0.0: a Auditoria virou Acessos › Registro, que abre para todos com o que é de cada um; a trilha das fichas, que era a tela antiga, só para admin e Depto. de Pessoal */
+  confere('a auditoria antiga leva ao Registro', await ir('#/auditoria', 1000) === '#/acessos/registro');
+  confere(`e ${auditoria ? 'oferece' : 'não oferece'} a trilha das fichas`, (await p.locator('#acs-rg button', { hasText:/^Fichas$/ }).count() === 1) === auditoria);
+  await ir('#/acessos/registro?ver=fichas', 1000);
+  confere(auditoria ? 'e abre pelo endereço' : 'nem abre pelo endereço', /Cada campo mudado nas fichas/.test(await p.innerText('#main')) === auditoria);
+  for (const [nome, h, pode, modulo] of [['a seleção', '#/selecao', selecao, 'selecao'], ['os relatórios', '#/admin/relatorios', relatorios, null]]){
     const antes = modulos.length, f = await ir(h, 1000), abriu = f !== '#/' && !/Início/.test(await p.evaluate(() => document.querySelector('#lt-nav [aria-current="page"] .rot')?.textContent || ''))
       && !/[Ss]em permissão|não abre/.test(await p.innerText('#main'));
     confere(`${pode ? 'abre' : 'não abre'} ${nome} pedindo pelo endereço`, abriu === pode, { f, tela:(await p.innerText('#main')).slice(0, 80) });

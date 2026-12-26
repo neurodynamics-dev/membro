@@ -1,7 +1,7 @@
 /* Os e-mails da equipe (v30): o Full mailer em tela inteira, o envio
    programado e as pílulas de conhecimento.
    Confere, com asserção (sai com código 1 se algo falhar):
-     Escrever    — o tile de Relatórios leva à tela (não a uma janela); a
+     Escrever    — a linha de Relatórios leva à tela (não a uma janela); a
                    prévia usa o nome de quem escreve; as redes vêm de Studio
                    › Configurações › Contas (link salvo, ou montado pelo
                    usuário) e saem ao desmarcar; o botão para uma tela do
@@ -65,9 +65,9 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
 {
   console.log('\nEscrever');
   const { ctx, p, erros } = await abrir({ hash:'#/admin/relatorios' });
-  await p.waitForSelector('#sec-relatorios .tile');
-  await p.click('button:has-text("Full mailer")'); await p.waitForTimeout(1200);
-  confere('o tile de Relatórios leva à tela inteira, não a uma janela',
+  /* 3.0.0: Relatórios é uma lista, e o que leva a outra tela é um link */
+  await p.click('#sec-relatorios a.n-item:has-text("Full mailer")'); await p.waitForTimeout(1200);
+  confere('a linha de Relatórios leva à tela inteira, não a uma janela',
     await p.evaluate(() => location.hash) === '#/admin/emails' && await p.locator('.ml-tela').count() === 1
     && await p.locator('#modal.open').count() === 0);
   confere('as seções: Escrever, Comunidade, Programados e Pílulas',

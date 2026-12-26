@@ -36,19 +36,19 @@
     email_nro:n2(nome.split(' ')[0]) + '@neurodynamics.dev', data_ingresso:'2025-03-10', foto_url:null, ...x }); };
   gente(12, 'Fábio Lins', 'Pesquisador', 'Pesquisa', ['Sinais'], 11);
   gente(13, 'Helena Vaz', 'Coordenadora de comunicação', 'Comunicação', ['Comunicação', 'NRO_MANAGERS'], 4, { data_ingresso:'2023-08-01' });
-  gente(14, 'Otávio Reis', 'Engenheiro de software', 'Engenharia', ['Órtese'], 17);
-  gente(15, 'Marina Couto', 'Designer', 'Comunicação', ['Comunicação'], 13);
+  gente(14, 'Otávio Reis', 'Engenheiro de software', 'Engenharia', ['Órtese'], 17, { data_ingresso:dia(-310) });
+  gente(15, 'Marina Couto', 'Designer', 'Comunicação', ['Comunicação'], 13, { data_ingresso:dia(-228) });
   gente(16, 'Tomás Arantes', 'Pesquisador', 'Pesquisa', ['Sinais', 'NRO_PROJECT_NEBULA'], 11);
   gente(18, 'Paula Siqueira', 'Relações institucionais', 'Relações', ['NRO_RELAC'], 4);
   gente(19, 'Vitor Nunes', 'Engenheiro eletricista', 'Engenharia', ['Órtese'], 17);
-  gente(20, 'Joana Barros', 'Analista de projetos', 'PMO', ['NRO_PMO'], 22);
+  gente(20, 'Joana Barros', 'Analista de projetos', 'PMO', ['NRO_PMO'], 22, { data_ingresso:dia(-226) });
   gente(21, 'Gabi Rocha', 'Analista de pessoal', 'Pessoal', ['Depto de Pessoal'], 4);
   gente(22, 'Iara Souza', 'Analista de projetos', 'PMO', ['NRO_PMO'], 4);
   gente(24, 'Samuel Teles', 'Analista de pessoal', 'Pessoal', ['Depto de Pessoal'], 21);
   gente(25, 'Luna Cardoso', 'Redatora', 'Comunicação', ['Comunicação'], 13);
-  gente(26, 'Henrique Sales', 'Pesquisador', 'Pesquisa', ['Sinais'], 11);
+  gente(26, 'Henrique Sales', 'Pesquisador', 'Pesquisa', ['Sinais'], 11, { data_ingresso:dia(-105) });
   gente(27, 'Nina Fontes', 'Desenvolvedora', 'Engenharia', ['Firmware'], 17);
-  gente(28, 'Igor Bastos', 'Técnico de bancada', 'Engenharia', ['Órtese'], 17);
+  gente(28, 'Igor Bastos', 'Técnico de bancada', 'Engenharia', ['Órtese'], 17, { data_ingresso:dia(-103) });
   gente(31, 'Elisa Nogueira', 'Trainee de firmware', 'Engenharia', ['Firmware'], 11, { data_ingresso:dia(-20) });
   gente(32, 'Rafael Moura', 'Trainee', 'Pesquisa', ['Sinais', 'NRO_TRAINEE'], 11, { data_ingresso:dia(-3) });
   gente(33, 'Renata Prates', 'Engenheira de hardware', 'Engenharia', ['Órtese'], 17);
@@ -275,7 +275,21 @@
   ac(26, 'nebula-firmware', 'leitura', 90, 'Comparar o ruído dos dois eletrodos.', 9); ac(16, 'ortese-controle', 'leitura', 60, 'Reaproveitar o filtro do controle no artigo.', 6);
   ac(31, 'github', 'leitura', 90, 'Começar o meu primeiro projeto.', 5, { dados:{ nao_sei:true, descricao:'É o código da touca, o Bruno falou dele na reunião.' } });
   { const y = ac(33, 'ortese-controle', 'escrita', 120, 'Mexer no driver do motor.', 74); Object.assign(aberta(y), { estado:'aguarda_resposta', vence_em:null }); y.estado = 'aguarda_resposta'; ev(y, 'pediu_info', 4, 'Em qual ramo? A versão 2 está congelada até a apresentação.', ha(50)); }
+  /* dois meses e meio de pedidos já encerrados, para o Painel ter o que contar. Pessoas e sistemas diferentes dos pedidos abertos de cima.
+     [quem pediu, o serviço ou o sistema, abriu há quantos dias, durou quantas horas, como acabou] */
+  [[14, 'github', 68, 30, 'concluido'], [18, 'reuniao_1_1', 67, 70, 'concluido'], [20, 'outro', 65, 120, 'concluido'], [15, 'canva', 63, 5, 'concluido'], [19, 'afastamento', 61, 96, 'concluido'], [14, 'servidor-calculo', 60, 52, 'recusado'],
+   [26, 'canva', 58, 9, 'concluido'], [18, 'site', 56, 49, 'concluido'], [20, 'reuniao_1_1', 54, 47, 'concluido'], [15, 'figma', 53, 28, 'concluido'], [19, 'github', 51, 74, 'concluido'], [28, 'outro', 49, 168, 'cancelado'],
+   [14, 'afastamento', 47, 102, 'concluido'], [26, 'figma', 46, 25, 'concluido'], [20, 'site', 44, 31, 'concluido'], [18, 'instagram', 43, 60, 'recusado'], [15, 'nuvem', 41, 80, 'concluido'], [19, 'reuniao_1_1', 39, 50, 'concluido'],
+   [26, 'github', 38, 27, 'concluido'], [14, 'canva', 36, 4, 'concluido'], [28, 'afastamento', 35, 118, 'concluido'], [20, 'drive-projetos', 33, 22, 'concluido'], [15, 'outro', 32, 144, 'concluido'], [18, 'figma', 30, 26, 'concluido'],
+   [19, 'drive-projetos', 27, 48, 'concluido'], [26, 'reuniao_1_1', 25, 72, 'concluido'], [14, 'site', 23, 20, 'concluido'], [28, 'canva', 21, 6, 'concluido'], [20, 'afastamento', 19, 97, 'concluido'], [15, 'github', 17, 46, 'concluido'],
+   [18, 'outro', 15, 126, 'concluido'], [19, 'canva', 13, 8, 'concluido'], [26, 'site', 11, 29, 'concluido'], [14, 'figma', 9, 24, 'concluido'], [28, 'reuniao_1_1', 8, 53, 'concluido'], [20, 'github', 6, 44, 'concluido']]
+    .forEach(([de, o, d, h, estado], k) => { const i = item(o), t0 = ha(d * 24), t1 = ha(d * 24 - h), n = String(k + 1).padStart(4, '0');
+      T.push({ id:'s-' + (k + 1), protocolo:'SOL26-' + n, servico:i ? 'acesso' : o, item:i ? o : null, nivel:i?.niveis[0]?.chave || null, dias:i ? 90 : null, motivo:null, dados:{}, de, para:de, criado_em:t0, estado, concluida_em:t1, atendente:null, eventos:[], fluxo:null, acesso:null, refaz:null, antigo:false, cobrado:0, comprovante:null,
+        etapas:[{ chave:'pessoal', nome:'Depto. de Pessoal', regra:'um', sla_horas:48, ordem:1, l:[24], estado:{ concluido:'aprovada', recusado:'recusada' }[estado] || 'pulada', nota:estado === 'recusado' ? 'Não há vaga neste mês.' : null, decidida_por:estado === 'cancelado' ? null : 24, decidida_em:estado === 'cancelado' ? null : t1, aberta_em:t0, vence_em:null }] }); });
   T.sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+
+  /* a tabela que a RLS deixa a gestão ler: as mesmas linhas, com os nomes de coluna do banco */
+  D.acessos_concedidos.push(...A.map(a => ({ id:a.id, registro:a.registro, item_id:item(a.item).id, nivel:a.nivel, origem:a.origem || 'direto', situacao:a.situacao, ativo:a.situacao === 'ativo', concedido_em:String(a.desde || '').slice(0, 10) || null, vence_em:a.vence_em, motivo_fim:a.motivo_fim || null, responsavel:null })));
 
   /* ---------- a conferência, as jornadas, as contas e os agentes ---------- */
   const REV = [{ id:'rv-1', nome:'Conferência de janeiro', estado:'aberta', automatica:false, aberta_por:4, aberta_em:ha(170), prazo:dia(5), linhas:A.filter(a => a.situacao === 'ativo' && ['restrito', 'critico'].includes(item(a.item).sensibilidade)).map(a => ({ acesso_id:a.id, revisores:cuidadores(item(a.item), a.registro), decisao:null, nota:null, decidido_por:null, decidido_em:null })) },

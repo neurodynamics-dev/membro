@@ -215,8 +215,8 @@ console.log('\nA foto enviada pelo portal');
   confere('a foto aparece no menu, o modal fecha e o aviso some', depois.menu && !depois.aviso && depois.fechado, depois);
 
   await ir(p, '#/equipe/11', 1200);
-  confere('na ficha de outra pessoa, admin tem a câmera', await p.locator('.ficha-foto .foto-bt').count() === 1);
-  await p.click('.ficha-foto .foto-bt'); await p.waitForTimeout(300);
+  confere('na ficha de outra pessoa, admin tem a câmera', await p.locator('.fic-foto .fic-camera').count() === 1);
+  await p.click('.fic-foto .fic-camera'); await p.waitForTimeout(300);
   confere('e ela abre o envio da foto dessa pessoa', /Bruno Tavares/.test(await texto(p, '#modal h3')), await texto(p, '#modal h3'));
   await p.click('#modal .btn.ghost:text("Cancelar")');
   confere('sem erro de página', !erros.length, erros);
@@ -225,10 +225,13 @@ console.log('\nA foto enviada pelo portal');
 {
   const { ctx, p, erros } = await abrir({ stub: stubDe('leitura'), hash:'#/equipe/11' });
   await p.waitForTimeout(700);
-  confere('leitura: a ficha é da gestão, e o endereço volta ao organograma', await hash(p) === '#/equipe', await hash(p));
-  confere('no organograma, a câmera no próprio cartão', await p.locator('.org-focus .ficha-foto .foto-bt').count() === 1);
+  /* na 3.0.0 a ficha de um colega abre para todos, só com o que a equipe já via no organograma */
+  confere('leitura: a ficha de um colega abre sem o que é da gestão, e sem a câmera', await hash(p) === '#/pessoas/11' && await p.locator('.fic-camera').count() === 0
+    && !/Dados pessoais|Ocorrências|Avaliações/.test(await p.locator('nav[aria-label="Ficha"]').allTextContents().then(l => l.join())), await hash(p));
+  await ir(p, '#/pessoas/organograma', 900);
+  confere('no organograma, a câmera no próprio cartão', await p.locator('.org-foco .fic-foto .fic-camera').count() === 1);
   await p.evaluate(() => focarOrg(11)); await p.waitForTimeout(300);
-  confere('e não no cartão de outra pessoa', await p.locator('.org-focus .ficha-foto .foto-bt').count() === 0);
+  confere('e não no cartão de outra pessoa', await p.locator('.org-foco .fic-foto .fic-camera').count() === 0);
   confere('e a foto está em Sua conta, no rodapé', await p.isVisible('#ft-foto'));
   confere('sem erro de página', !erros.length, erros);
   await ctx.close();

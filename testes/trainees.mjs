@@ -104,15 +104,15 @@ try{
   {
     const stub = troca(stubAdmin, "cargo:'Pesquisador'", "cargo:'Trainee'");
     const t = await abrir('#/equipe/quadro', stub), { p } = t;
-    await p.waitForSelector('#tb-membros tbody tr');
-    const bruno = p.locator('#tb-membros tr', { hasText:'Bruno Tavares' });
-    confere('chip Trainee no quadro', await bruno.locator('.chip', { hasText:'Trainee' }).count() === 1);
-    await p.click('#q-fb .fb-btn:has-text("Trainees")'); await p.click('#q-fb [role=option][data-v="sim"]');
-    const nomes = await p.locator('#tb-membros tbody td.nome').allInnerTexts();
+    await p.waitForSelector('[data-n-tab="pessoas"] tbody tr');
+    const bruno = p.locator('[data-n-tab="pessoas"] tr', { hasText:'Bruno Tavares' });
+    confere('chip Trainee no quadro', await bruno.locator('.pes-trainee', { hasText:'Trainee' }).count() === 1);
+    await p.selectOption('[data-n-tab="pessoas"] [data-n-filtro="situacao"]', 'trainee'); await p.waitForTimeout(200);
+    const nomes = await p.locator('[data-n-tab="pessoas"] tbody .c-nome').allInnerTexts();
     confere('filtro Trainees deixa só o trainee', nomes.length === 1 && nomes[0].includes('Bruno Tavares'), nomes);
     await p.evaluate(() => { location.hash = '#/equipe/11'; });
-    await p.waitForSelector('.cab-meta .chip');
-    confere('chip Trainee na ficha', (await p.locator('.cab-meta').innerText()).includes('Trainee'));
+    await p.waitForSelector('#ficha-body');
+    confere('Trainee na ficha', await p.locator('#main .pes-trainee').count() === 1);
     await fechar(t);
   }
 }catch(e){ console.error(e); falhas++; }

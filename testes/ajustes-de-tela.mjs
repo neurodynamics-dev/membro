@@ -61,11 +61,10 @@ out.redeCaindo = {
 };
 await p.evaluate(() => window.__comentarFalha = null);
 
-/* (4) Full mailer: desde a 30.0 é tela inteira, não janela. O tile de
-   Relatórios leva até ela, e o rascunho sobrevive a trocar de seção. */
+/* (4) Full mailer: desde a 30.0 é tela inteira, não janela. A linha de
+   Relatórios (3.0.0: era um tile) leva até ela, e o rascunho sobrevive a trocar de seção. */
 await p.evaluate(() => location.hash = '#/admin/relatorios');
-await p.waitForSelector('.tile', { timeout:9000 });
-await p.click('button:has-text("Full mailer")');
+await p.click('#sec-relatorios a.n-item:has-text("Full mailer")', { timeout:9000 });
 await p.waitForSelector('.ml-tela', { timeout:9000 });
 out.mailer = await p.evaluate(() => ({ hash: location.hash, janela: !!document.querySelector('#modal.open'),
   largura: Math.round(document.querySelector('.ml-tela').getBoundingClientRect().width) }));
