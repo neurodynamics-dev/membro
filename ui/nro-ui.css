@@ -35,6 +35,8 @@
   --ion:#5BBFB0; --neuron:#5AA65E; --glia:#8AA894; --retina:#3456E3; --nexo:#5A4ED4; --dendrito:#A78BFA;
   --lumen:#FFD91A; --ritmo:#FF9B5E; --impulso:#FF4F61; --plexo:#FF70A6; --iris:#D676EB;
 
+  /* o que a pintura usa quando ninguém em volta diz a família: claro, médio, primário, escuro e a vizinha */
+  --p1:var(--cortex-claro); --p2:var(--cortex-medio); --p3:#2FA08F; --p4:var(--cortex-escuro); --p5:var(--ion);
   /* os quatro tons de cada família, como no manual: claro, médio, primário (acima) e escuro */
   --cortex-claro:#E3EFEC; --cortex-medio:#A9CCC4; --cortex-escuro:#00352F;
   --ion-claro:#D9F7F2; --ion-medio:#93E8DB; --ion-escuro:#0B4F48;
@@ -173,18 +175,18 @@
 /* ---------- o tom de um assunto ----------
    Uma família por assunto, a mesma em todo o sistema: quem vê a cor já sabe
    do que se trata. tf é o fundo, tt o que se escreve nele, tc a marca cheia. */
-.tom-cortex{--tf:var(--cortex-claro);--tt:var(--cortex-escuro);--tc:var(--axon)}
-.tom-ion{--tf:var(--ion-claro);--tt:var(--ion-escuro);--tc:var(--ion)}
-.tom-neuron{--tf:var(--neuron-claro);--tt:var(--neuron-escuro);--tc:var(--neuron)}
-.tom-glia{--tf:var(--glia-claro);--tt:var(--glia-escuro);--tc:var(--glia)}
-.tom-retina{--tf:var(--retina-claro);--tt:var(--retina-escuro);--tc:var(--retina)}
-.tom-nexo{--tf:var(--nexo-claro);--tt:var(--nexo-escuro);--tc:var(--nexo)}
-.tom-dendrito{--tf:var(--dendrito-claro);--tt:var(--dendrito-escuro);--tc:var(--dendrito)}
-.tom-lumen{--tf:var(--lumen-claro);--tt:var(--lumen-escuro);--tc:var(--lumen)}
-.tom-ritmo{--tf:var(--ritmo-claro);--tt:var(--ritmo-escuro);--tc:var(--ritmo)}
-.tom-impulso{--tf:var(--impulso-claro);--tt:var(--impulso-escuro);--tc:var(--impulso)}
-.tom-plexo{--tf:var(--plexo-claro);--tt:var(--plexo-escuro);--tc:var(--plexo)}
-.tom-iris{--tf:var(--iris-claro);--tt:var(--iris-escuro);--tc:var(--iris)}
+.tom-cortex{--tf:var(--cortex-claro);--tt:var(--cortex-escuro);--tc:var(--axon);--p1:var(--cortex-claro);--p2:var(--cortex-medio);--p3:#2FA08F;--p4:var(--cortex-escuro);--p5:var(--ion)}
+.tom-ion{--tf:var(--ion-claro);--tt:var(--ion-escuro);--tc:var(--ion);--p1:var(--ion-claro);--p2:var(--ion-medio);--p3:var(--ion);--p4:var(--ion-escuro);--p5:var(--retina)}
+.tom-neuron{--tf:var(--neuron-claro);--tt:var(--neuron-escuro);--tc:var(--neuron);--p1:var(--neuron-claro);--p2:var(--neuron-medio);--p3:var(--neuron);--p4:var(--neuron-escuro);--p5:var(--lumen)}
+.tom-glia{--tf:var(--glia-claro);--tt:var(--glia-escuro);--tc:var(--glia);--p1:var(--glia-claro);--p2:var(--glia-medio);--p3:var(--glia);--p4:var(--glia-escuro);--p5:var(--neuron)}
+.tom-retina{--tf:var(--retina-claro);--tt:var(--retina-escuro);--tc:var(--retina);--p1:var(--retina-claro);--p2:var(--retina-medio);--p3:var(--retina);--p4:var(--retina-escuro);--p5:var(--dendrito)}
+.tom-nexo{--tf:var(--nexo-claro);--tt:var(--nexo-escuro);--tc:var(--nexo);--p1:var(--nexo-claro);--p2:var(--nexo-medio);--p3:var(--nexo);--p4:var(--nexo-escuro);--p5:var(--iris)}
+.tom-dendrito{--tf:var(--dendrito-claro);--tt:var(--dendrito-escuro);--tc:var(--dendrito);--p1:var(--dendrito-claro);--p2:var(--dendrito-medio);--p3:var(--dendrito);--p4:var(--dendrito-escuro);--p5:var(--plexo)}
+.tom-lumen{--tf:var(--lumen-claro);--tt:var(--lumen-escuro);--tc:var(--lumen);--p1:var(--lumen-claro);--p2:var(--lumen-medio);--p3:var(--lumen);--p4:var(--lumen-escuro);--p5:var(--ritmo)}
+.tom-ritmo{--tf:var(--ritmo-claro);--tt:var(--ritmo-escuro);--tc:var(--ritmo);--p1:var(--ritmo-claro);--p2:var(--ritmo-medio);--p3:var(--ritmo);--p4:var(--ritmo-escuro);--p5:var(--plexo)}
+.tom-impulso{--tf:var(--impulso-claro);--tt:var(--impulso-escuro);--tc:var(--impulso);--p1:var(--impulso-claro);--p2:var(--impulso-medio);--p3:var(--impulso);--p4:var(--impulso-escuro);--p5:var(--ritmo)}
+.tom-plexo{--tf:var(--plexo-claro);--tt:var(--plexo-escuro);--tc:var(--plexo);--p1:var(--plexo-claro);--p2:var(--plexo-medio);--p3:var(--plexo);--p4:var(--plexo-escuro);--p5:var(--iris)}
+.tom-iris{--tf:var(--iris-claro);--tt:var(--iris-escuro);--tc:var(--iris);--p1:var(--iris-claro);--p2:var(--iris-medio);--p3:var(--iris);--p4:var(--iris-escuro);--p5:var(--nexo)}
 :root[data-tema="escuro"] .tom-cortex,.noite .tom-cortex{--tf:color-mix(in srgb,var(--cortex-escuro) 72%,var(--superficie));--tt:var(--cortex-medio);--tc:var(--cortex-medio)}
 :root[data-tema="escuro"] .tom-ion,.noite .tom-ion{--tf:color-mix(in srgb,var(--ion-escuro) 72%,var(--superficie));--tt:var(--ion-medio)}
 :root[data-tema="escuro"] .tom-neuron,.noite .tom-neuron{--tf:color-mix(in srgb,var(--neuron-escuro) 72%,var(--superficie));--tt:var(--neuron-medio)}
@@ -429,7 +431,7 @@ span.chip{min-height:0;padding:2px 8px;border-color:var(--linha)}
 /* a luz: a única área de cor da tela */
 .luz{position:relative;isolation:isolate;overflow:hidden;border-radius:var(--raio-g);padding:var(--dentro);color:var(--tinta);min-width:0;
   background:radial-gradient(90% 120% at 100% 0%,#1F8074 0%,rgba(31,128,116,0) 62%),radial-gradient(90% 110% at 0% 100%,var(--cortex) 0%,rgba(0,53,47,0) 75%),var(--axon)} /* auditar: ok, a luz da casa: Cortex, Axon e Íon, uma por tela */
-.luz::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,255,255,.5) .9px,transparent 1.3px) 0 0/9px 9px;-webkit-mask-image:radial-gradient(60% 80% at 92% 8%,#000,transparent);mask-image:radial-gradient(60% 80% at 92% 8%,#000,transparent);opacity:.5;pointer-events:none} /* auditar: ok, o meio-tom da luz */
+.luz:not(:has(>n-pintura))::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,255,255,.5) .9px,transparent 1.3px) 0 0/9px 9px;-webkit-mask-image:radial-gradient(60% 80% at 92% 8%,#000,transparent);mask-image:radial-gradient(60% 80% at 92% 8%,#000,transparent);opacity:.5;pointer-events:none} /* auditar: ok, o meio-tom da luz */
 
 /* ---------- lista de linhas ---------- */
 .n-lista{display:flex;flex-direction:column}
@@ -824,7 +826,7 @@ button.n-marca:hover{background:var(--toque-2)}
 .n-trilho nav{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 10px 20px 14px;scrollbar-width:none}
 .n-bloco+.n-bloco{margin-top:16px}
 .n-bloco-nome{display:flex;align-items:center;min-height:26px;padding:0 12px;font-size:var(--t-nota);color:var(--tinta-3)}
-.n-espaco{position:relative;display:flex;align-items:center;gap:11px;width:100%;min-height:38px;padding:0 12px;border-radius:var(--raio-m);color:var(--tinta-2);font-size:var(--t-base);font-weight:450;transition:background var(--rapido),color var(--rapido)}
+.n-espaco{position:relative;display:flex;align-items:center;gap:11px;width:100%;min-height:38px;padding:7px 12px;line-height:1.3;border-radius:var(--raio-m);color:var(--tinta-2);font-size:var(--t-base);font-weight:450;transition:background var(--rapido),color var(--rapido)}
 .n-espaco svg{width:20px;height:20px;flex:none}
 .n-espaco:hover{background:var(--toque);color:var(--tinta)}
 .n-espaco[aria-current],.n-espaco.aberto{color:var(--tinta)}
@@ -1023,6 +1025,11 @@ button.n-marca:hover{background:var(--toque-2)}
 @media (hover:none){.n-mz .n-mz-op{opacity:1}}
 .luz .n-mz-op{color:var(--tinta-2)}
 .luz>header .n-quadro{background:rgba(255,255,255,.16);color:#fff}
+/* nos blocos claros a pintura nasce da própria superfície: só o que é luz tem cor */
+.n-mz:not(.luz) .n-mz-arte n-pintura{--p1:var(--superficie);--no:var(--superficie);background:none}
+/* as fitas ocupam o que sobra do bloco, sem passar por trás de texto nenhum */
+.n-mz-arte{position:relative;flex:1;min-height:72px;margin:var(--e2) calc(var(--dentro)*-1) calc(var(--dentro)*-1);border-radius:0 0 var(--raio-g) var(--raio-g);pointer-events:none}
+.n-mz:has(>.n-mz-arte)>.n-mz-pe{margin-top:0}
 /* o número do bloco */
 .n-mz-n{display:flex;align-items:baseline;gap:8px;font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:36px;line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .n-mz-n small{font-family:var(--f-texto);font-weight:400;font-size:var(--t-base);letter-spacing:0;color:var(--tinta-2);line-height:1.3}
@@ -1045,33 +1052,18 @@ button.n-marca:hover{background:var(--toque-2)}
 .n-mz-l .erro{color:var(--erro)}
 .n-mz-zero{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0;padding:2px 4px;font-size:var(--t-menor);color:var(--tinta-3)}.n-mz-zero svg{width:15px;height:15px;color:var(--ok)}
 @media (max-width:1180px){.n-mosaico>.n-mz{grid-column:span 6!important;grid-row:auto!important}.n-mosaico>.n-mz.g{grid-column:1/-1!important}.n-mosaico>.n-mz:last-of-type:nth-of-type(even){grid-column:1/-1!important}}
-@media (max-width:560px){.n-mosaico>.n-mz{min-height:138px;padding:14px}.n-mosaico>.n-mz.m,.n-mosaico>.n-mz.l{grid-column:1/-1!important}.n-mosaico>.n-mz.impar{grid-column:1/-1!important}.n-mz.p .n-mz-op{display:none}.n-mz.p>header h2 a{white-space:normal}.n-mz.p>header .n-quadro{display:none}
+@media (max-width:560px){.n-mosaico>.n-mz{min-height:138px;padding:14px;--dentro:14px}.n-mosaico>.n-mz.m,.n-mosaico>.n-mz.l{grid-column:1/-1!important}.n-mosaico>.n-mz.impar{grid-column:1/-1!important}.n-mz.p .n-mz-op{display:none}.n-mz.p>header h2 a{white-space:normal}.n-mz.p>header .n-quadro{display:none}
   .n-mz-l>li{padding:9px 10px}.n-mz-l small{white-space:normal}.n-mz-n{font-size:32px}.n-mz.p .n-mz-n{flex-wrap:wrap;gap:0 6px}}
 }
 
-/* ---------- ONDA (UI.onda) e ANEL (UI.anel, UI.relogio) ---------- */
+/* ---------- ONDA (UI.onda), ANEL (UI.anel, UI.relogio), PONTOS (UI.pontos) e DIAS (UI.proximosDias) ---------- */
 @layer blocos{
 :has(>.n-onda:not(.faixa)){position:relative;isolation:isolate;overflow:hidden}
-.n-onda{--o1:var(--tf,var(--miolo));--o2:color-mix(in srgb,var(--tc,var(--acento)) 16%,var(--tf,var(--miolo)));--or:color-mix(in srgb,var(--tc,var(--acento)) 62%,transparent);--oe:var(--or);--og:transparent;
-  position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
-/* o corpo anda; a frente é a borda direita dele */
-.n-onda-m{position:absolute;inset:0;transform:translateX(calc(var(--v) - 100% + 12px))}
-.n-onda-c{position:absolute;inset:0 119px 0 -40px;background:linear-gradient(90deg,var(--o1),var(--o2))} /* auditar: ok, a frente de onda da casa */
-.n-onda svg{position:absolute;top:0;right:0;width:120px;height:200%;display:block;overflow:visible}
-.n-onda path{fill:none;vector-effect:non-scaling-stroke}
-.n-onda-f .c{fill:var(--o2)}
-.n-onda-f .r{stroke:var(--or);stroke-width:1.5}
-.n-onda-f .g1{stroke:var(--og);stroke-width:7;opacity:.3}.n-onda-f .g2{stroke:var(--og);stroke-width:20;opacity:.13}
-.n-onda-e path{stroke:var(--oe);stroke-width:1}
-.luz .n-onda{--o1:#00473F;--o2:#0A6B60;--or:#C9FFF4;--oe:#93E8DB;--og:#5FD9C6} /* auditar: ok, Cortex e Axon acesos, só na área de cor */
-/* a faixa: a conta em cima, a frente embaixo */
+.n-onda{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+/* a faixa: a conta em cima, o véu embaixo */
 .n-onda-f0{margin-top:var(--e3)}.n-onda-f0 p{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.35}
 .n-onda-f0 b{font-weight:500;color:var(--tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
-.n-onda.faixa{position:relative;z-index:0;height:40px;border-radius:var(--raio);background:var(--miolo)}
-.n-onda.faixa svg{width:72px}.n-onda.faixa .n-onda-c{right:71px}.n-onda.faixa .n-onda-m{transform:translateX(calc(var(--v) - 100% + 7px))}
-.luz .n-onda.faixa{background:rgba(0,37,32,.5)}
-.n-onda.viva .n-onda-f{animation:n-onda 22s linear infinite}.n-onda.viva .n-onda-e{animation:n-onda 34s linear infinite reverse}
-@keyframes n-onda{to{transform:translateY(-50%)}}
+.n-onda.faixa{position:relative;z-index:0;height:42px;border-radius:var(--raio)}
 /* o anel */
 .n-anel{position:relative;flex:none;width:var(--anel,116px);aspect-ratio:1;display:grid;place-items:center;text-align:center}
 .n-anel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -1079,12 +1071,41 @@ button.n-marca:hover{background:var(--toque-2)}
 .n-anel>div small{display:block;margin-top:2px;font-family:var(--f-texto);font-size:var(--t-nota);letter-spacing:0;color:var(--tinta-2)}
 .n-anel .rs path{stroke:var(--risca);stroke-width:.7;opacity:.55}.n-anel .rs .f{stroke:var(--tinta-3);opacity:.9;stroke-width:.9}
 .n-anel .t{fill:none;stroke:var(--toque-2);stroke-width:3}
-.n-anel .a{fill:none;stroke:var(--tc,var(--acento));stroke-width:4.6;stroke-linecap:round}
-.n-anel .a.ido{opacity:.34}.n-anel .a.vivo{stroke:var(--destaque-linha,var(--acento))}
-.n-anel .h{fill:var(--superficie-ponta,var(--tinta));stroke:var(--superficie);stroke-width:1.1}.n-anel .h2{fill:var(--tc,var(--acento));opacity:.22}
-.luz .n-anel{--destaque-linha:var(--synapse)}.luz .n-anel .a{stroke:#93E8DB}.luz .n-anel .a.vivo{stroke:var(--synapse)}.luz .n-anel .h{stroke:none;fill:#fff}.luz .n-anel .h2{fill:#93E8DB;opacity:.4}
-@media (prefers-reduced-motion:reduce){.n-onda svg{animation:none!important}}
-@media (forced-colors:active){.n-onda{display:none}}
+.n-anel .a{fill:none;stroke:var(--tc,var(--acento));stroke-width:4.6;opacity:var(--k,1)}.n-anel .a.ini{stroke-linecap:round}
+.n-anel .a.ido{opacity:calc(var(--k,1)*.34)}.n-anel .a.vivo{stroke:var(--destaque-linha,var(--acento))}
+.n-anel .h{fill:var(--superficie-ponta,var(--tinta));stroke:var(--superficie);stroke-width:1.1}.n-anel .h2{fill:var(--tc,var(--acento));opacity:.30}.n-anel .h3{fill:var(--tc,var(--acento));opacity:.12}
+.luz .n-anel{--destaque-linha:var(--synapse)}.luz .n-anel .a{stroke:#93E8DB}.luz .n-anel .a.vivo{stroke:var(--synapse)}.luz .n-anel .h{stroke:none;fill:#fff}.luz .n-anel :is(.h2,.h3){fill:#93E8DB}
+/* cada ponto é uma coisa */
+.n-pontos{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end}
+.n-pontos span{display:grid;grid-template-rows:repeat(3,12px);grid-auto-flow:column;grid-auto-columns:12px;gap:5px}
+.n-pontos i{border-radius:4px;background:var(--tc,var(--acento))}
+.n-pontos .vazado i{background:none;box-shadow:inset 0 0 0 1.5px var(--tc,var(--neutro))}
+.n-pontos-vale{display:block;margin-top:4px;color:var(--tinta-3)}
+/* os próximos dias */
+.n-dias{display:flex;align-items:flex-end;gap:4px;height:34px}
+.n-dias i{flex:1;max-width:22px;height:42%;border-radius:3px;background:var(--toque-2)}
+.n-dias .hoje{height:62%;box-shadow:0 0 0 1.5px var(--superficie),0 0 0 3px var(--linha-campo)}
+.n-dias .on{height:78%;background:var(--tc,var(--acento))}.n-dias .on.mais{height:100%}
+.n-dias .tarde{height:100%;background:var(--erro);margin-right:3px}
+}
+
+/* ---------- PINTURA (UI.pintura) ---------- */
+@layer blocos{
+:has(>n-pintura){position:relative;isolation:isolate;overflow:hidden}
+.noite{color:var(--tinta)}
+n-pintura{--no:color-mix(in srgb,var(--p4) 46%,#020605);--su:var(--superficie);--pintura-noite:0;
+  position:absolute;inset:0;z-index:-1;display:block;border-radius:inherit;overflow:hidden;pointer-events:none;
+  background:linear-gradient(100deg,var(--p1),var(--p2))} /* auditar: ok, a pintura da casa sem WebGL: só tons da família */
+:root[data-tema="escuro"] n-pintura:not([dia]),n-pintura[noite],:is(.luz,.noite) n-pintura{--pintura-noite:1;background:linear-gradient(100deg,var(--no),var(--p4))} /* auditar: ok, o mesmo, no escuro */
+/* o céu de cada hora, com as cores da casa */
+n-pintura[hora="dia"]{--p1:var(--ion-claro);--p2:var(--ion-medio);--p3:color-mix(in srgb,var(--ion) 74%,var(--retina))}
+n-pintura[hora="aurora"]{--p1:var(--ritmo-claro);--p2:var(--dendrito-medio);--p3:color-mix(in srgb,var(--retina) 58%,var(--dendrito-medio))}
+n-pintura[hora="poente"]{--p1:var(--ritmo-claro);--p2:var(--ritmo-medio);--p3:color-mix(in srgb,var(--dendrito) 52%,var(--plexo-medio))}
+n-pintura[hora="noite"]{--p1:var(--ion-medio);--p2:var(--ion);--p3:var(--retina);--no:color-mix(in srgb,var(--retina-escuro) 34%,#020605)}
+n-pintura canvas{display:block;width:100%;height:100%;opacity:0}
+n-pintura.pronta canvas{opacity:1}
+@media (forced-colors:active){n-pintura{display:none}}
+@media print{n-pintura{display:none}}
 }
 
 /* Quadro: etapas lado a lado, em faixas ou em lista. O uso está em quadro.js.
@@ -1265,6 +1286,7 @@ button.n-marca:hover{background:var(--toque-2)}
    celular cada linha vira um item de lista. */
 @layer blocos{
 .n-tab{min-width:0}
+.n-tab-lote{display:contents}   /* a barra do lote gruda embaixo enquanto a tabela passa */
 .n-tab-barra .n-busca{flex:1 1 240px;max-width:360px}
 .n-tab-meio>.n-tabela{table-layout:auto}
 .n-tab .n-tabela thead th{position:sticky;top:var(--alto,0px);z-index:5}
@@ -1352,7 +1374,7 @@ button.n-marca:hover{background:var(--toque-2)}
 }
 
 /* ---------- pessoas por sistemas ---------- */
-.n-cruza{max-height:min(76dvh,860px);overflow:auto;padding:8px var(--dentro) 0;background:var(--superficie);border-radius:var(--raio-g);scrollbar-width:thin}
+.n-cruza{position:relative;max-height:min(76dvh,860px);overflow:auto;padding:8px var(--dentro) 0;background:var(--superficie);border-radius:var(--raio-g);scrollbar-width:thin}
 .n-cruza:focus-visible{outline-offset:2px}
 /* dentro de uma superfície ela não tem a sua, e vai até a borda da de fora */
 :is(.n-superficie,.n-widget,.n-secao:not(.solta)) .n-cruza{background:none;border-radius:0;padding:0;margin-right:calc(var(--dentro)*-1)}

@@ -1,6 +1,7 @@
 /* Acessos: o que tenho, os sistemas, a matriz, as contas, os agentes, as
    revisões e o registro. O resto vem da biblioteca. */
 @layer telas{
+#main>.n-tab:not(:last-child){margin-bottom:var(--vao)}
 /* o que se usa em todas as telas do espaço */
 .acs-fraco{color:var(--tinta-3)}
 .acs-logo{color:var(--atencao);font-weight:500}
@@ -68,6 +69,8 @@
 .acs-legenda li{display:inline-flex;align-items:center;gap:8px}
 .acs-legenda i{width:14px;height:14px;min-height:0;margin:0;padding:0}
 .acs-legenda i.grupo{background:var(--toque-2)}
+.n-tab-lote{display:contents}   /* a barra do lote gruda embaixo enquanto a tabela passa */
+.n-cruza{position:relative}   /* os textos só para leitor de tela rolam com a matriz, não com a página */
 .n-cruza thead a:hover,.n-cruza tbody th a:hover span:last-child{text-decoration:underline;text-underline-offset:.2em}
 
 /* criar e editar um sistema */
@@ -79,7 +82,11 @@
   .acs-nivel{grid-template-columns:26px minmax(0,1fr) auto;padding-bottom:10px;border-bottom:1px solid var(--linha)}.acs-nivel>input:nth-of-type(2){grid-column:2/-1;grid-row:2}}
 #ed-falta:empty{display:none}
 @media (max-width:760px){#acs-ed .n-decisao{justify-content:flex-end}}
-.n-secao>.fld:last-child,.acs-dois:last-child .fld,.acs-form+.n-ajuda{margin-bottom:0}
+.n-secao>.fld:last-child,.acs-dois:last-child>.fld:last-child,.acs-form+.n-ajuda{margin-bottom:0}
+@media (min-width:701px){.acs-dois:last-child>.fld{margin-bottom:0}.acs-dois:last-child>.fld:nth-last-child(n+3){margin-bottom:var(--e5)}}
+/* no celular os atos da ficha cabem numa linha, e a seta sozinha sai */
+@media (min-width:380px) and (max-width:560px){.n-cab-acoes:has(>[onclick^="acsFichaMenu"]){flex-wrap:nowrap}.n-cab-acoes:has(>[onclick^="acsFichaMenu"])>.btn{padding-inline:10px}.n-cab-acoes:has(>[onclick^="acsFichaMenu"])>.btn svg{display:none}}
+@media (max-width:640px){.acs-rv .n-seta,.acs-rv .n-item-fim:not(:has(.n-n)){display:none}}
 #acs-mat-gs{padding:4px 0 var(--e3)}
 .acs-grupos{gap:7px;padding-right:11px;cursor:pointer}
 .acs-grupos b{font-weight:500;color:var(--tinta)}

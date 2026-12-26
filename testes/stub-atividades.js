@@ -22,4 +22,17 @@
   novo('DEP', 2, 'Conferir as horas de dezembro', 'a_fazer', 4, { prazo:dia(-2), prioridade:'alta', espelhos:[1], espelhos_ordem:{ 1:2500 } });
   D.atividades_carga = D.membros.filter(m => m.status !== 'Desligado').map(m => { const l = D.atividades_quadro.filter(a => !a.arquivada && a.status !== 'concluida' && (a.responsavel === m.registro || a.pessoas.includes(m.registro)));
     return { registro:m.registro, nome:m.nome, abertas:l.length, fazendo:l.filter(a => a.status === 'fazendo').length, atrasadas:l.filter(a => a.atrasada).length, sinalizadas:l.filter(a => a.sinalizada).length, horas_abertas:l.reduce((n, a) => n + (a.estimativa_h || 0), 0) }; });
+  /* o pedido que abriu o DEP-1: a decisão é a do domínio (stub-acessos.js), e o cartão passa a contar como ficou */
+  const T = window.__dominio?.pedidos; if (!T) return;
+  const m = JSON.parse(JSON.stringify(T.find(q => q.estado === 'em_aprovacao' && q.etapas.length === 1)));
+  Object.assign(m, { id:'s1', protocolo:'SOL26-0001', de:17, para:17, motivo:'Montagem da bancada <b>nova</b>' }); m.etapas[0].l = [4]; T.push(m);
+  const criar = window.supabase.createClient;
+  window.supabase.createClient = function(){
+    const k = criar.apply(this, arguments), rpc = k.rpc;
+    k.rpc = async function(nome){ const r = await rpc.apply(this, arguments);
+      if (nome === 'atividade_origem_detalhe' && r.data?.protocolo === 'SOL26-0001'){ const e = m.etapas[0];
+        if (m.estado === 'recusado') Object.assign(r.data, { status:'recusada', resposta:e.nota, respondido_por:'Ana Figueiredo', respondido_em:e.decidida_em });
+        else if (m.estado !== 'em_aprovacao') Object.assign(r.data, { status:'aprovada', respondido_por:'Ana Figueiredo', respondido_em:e.decidida_em }); }
+      return r; };
+    return k; };
 })();

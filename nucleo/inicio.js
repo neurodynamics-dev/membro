@@ -90,10 +90,11 @@ const linhaMz = (i, k) => { const decide = i.acao?.tipo === 'decidir';
 /* o corpo de um bloco que é uma lista da Caixa, nos quatro tamanhos */
 /* quanto já andou: feitas nos últimos sete dias, sobre elas mais o que falta */
 const faixaFeita = (feito, falta, um, mais, viva) => feito && falta ? UI.onda(feito / (feito + falta), { faixa:true, viva, texto:`${feito} ${feito === 1 ? um : mais} em 7 dias`, fim:`${feito} de ${feito + falta}` }) : '';
-function corpoDaCaixa(l, un, unG, faixa = () => ''){
+function corpoDaCaixa(l, un, unG, faixa, desenho){
+  faixa ||= () => '';
   return f => { const t = tiposDe(l), p = l[0];
     if (f === 'g') return `${numeroMz(l.length, l.length === 1 ? unG[0] : unG[1], atrasoDe(l))}${t.length > 1 ? UI.tipos(t) : ''}${faixa(true)}<ul class="n-mz-l">${l.slice(0, 3).map(linhaMz).join('')}</ul>`;
-    return `${numeroMz(l.length, t.length === 1 ? t[0][1] : l.length === 1 ? un[0] : un[1], atrasoDe(l))}${f !== 'p' && t.length > 1 ? UI.tipos(t) : ''}${peMz(p.titulo, [p.detalhe, quandoDe(p)].filter(Boolean).join(', '), p.atrasado && l.length === 1)}`; };
+    return `${numeroMz(l.length, t.length === 1 ? t[0][1] : l.length === 1 ? un[0] : un[1], atrasoDe(l))}${f !== 'p' && t.length > 1 ? UI.tipos(t) : ''}${desenho ? `<div class="mz-desenho">${desenho(l)}</div>` : ''}${peMz(p.titulo, [p.detalhe, quandoDe(p)].filter(Boolean).join(', '), p.atrasado && l.length === 1)}`; };
 }
 function blocosDoInicio(){
   const cx = state.caixa || [], so = (...ts) => cx.filter(i => ts.includes(i.tipo)), hoje = hojeISO();
@@ -108,15 +109,16 @@ function blocosDoInicio(){
   const um = (n, a, b) => n === 1 ? a : b;
   return [
     { id:'aprovar', titulo:'Para aprovar', icone:'carimbo', href:'#/caixa', n:aprovar.length, zero:'aprovações', peso:pesoDe(55, aprovar), corpo:corpoDaCaixa(aprovar, ['decisão', 'decisões'], ['decisão espera por você', 'decisões esperam por você'], viva => faixaFeita(inicio.decididos, aprovar.length, 'resolvida', 'resolvidas', viva)), tom:'cortex' },
-    { id:'responder', titulo:'Sua resposta', icone:'conversa', href:so('responder').length ? '#/caixa/fazer' : '#/agenda', n:responder.length, zero:'respostas', peso:pesoDe(so('responder').length ? 58 : 36, responder), corpo:corpoDaCaixa(responder, ['resposta', 'respostas'], ['resposta sua faz algo andar', 'respostas suas fazem algo andar']) },
-    { id:'liberar', titulo:'Acessos para cuidar', icone:'acessos', href:'#/caixa/fazer', n:liberar.length, zero:can() ? 'acessos' : null, peso:pesoDe(52, liberar), corpo:corpoDaCaixa(liberar, ['pendência', 'pendências'], ['acesso depende de você', 'acessos dependem de você']) },
+    { id:'responder', titulo:'Sua resposta', icone:'conversa', href:so('responder').length ? '#/caixa/fazer' : '#/agenda', n:responder.length, zero:'respostas', tom:'ion', arte:['fitas', { semente:4 }], peso:pesoDe(so('responder').length ? 58 : 36, responder), corpo:corpoDaCaixa(responder, ['resposta', 'respostas'], ['resposta sua faz algo andar', 'respostas suas fazem algo andar']) },
+    { id:'liberar', titulo:'Acessos para cuidar', icone:'acessos', href:'#/caixa/fazer', n:liberar.length, zero:can() ? 'acessos' : null, tom:'nexo', arte:['fitas', { semente:2 }], peso:pesoDe(52, liberar), corpo:corpoDaCaixa(liberar, ['pendência', 'pendências'], ['acesso depende de você', 'acessos dependem de você']) },
     { id:'tarefas', titulo:'Suas tarefas', icone:'atividades', href:'#/atividades', n:tf.length, zero:'tarefas', peso:pesoDe(34, tf), corpo:f => corpoTarefas(f, tf), tom:'retina' },
-    { id:'cuidados', titulo:'Prazos e cuidados', icone:'relogio', href:'#/caixa/fazer', n:cuidados.length, zero:'prazos', peso:pesoDe(38, cuidados), corpo:corpoDaCaixa(cuidados, ['item', 'itens'], ['coisa sua para pôr em dia', 'coisas suas para pôr em dia']) },
+    { id:'cuidados', titulo:'Prazos e cuidados', icone:'relogio', href:'#/caixa/fazer', n:cuidados.length, zero:'prazos', peso:pesoDe(38, cuidados), corpo:corpoDaCaixa(cuidados, ['item', 'itens'], ['coisa sua para pôr em dia', 'coisas suas para pôr em dia'], null, l => UI.proximosDias(l.map(i => i.vence_em))), tom:'ritmo' },
     fila && { id:'fila', titulo:'Pedidos da equipe', icone:'atendimento', href:'#/pedidos/atendimento', n:(fila.decidir || 0) + (fila.conceder || 0) + (fila.outros || 0), zero:'pedidos da equipe', peso:26 + (fila.atrasados ? 14 : 0), corpo:f => corpoFila(f, fila) },
     { id:'pedidos', titulo:'Seus pedidos', icone:'pedidos', href:'#/pedidos', n:ped.length, zero:'pedidos', peso:20 + Math.min(ped.length, 9), corpo:f => corpoPedidos(f, ped) },
-    { id:'agenda', titulo:`${maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long' }).replace('-feira', ''))}, ${UI.dataCurta(new Date())}`, icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda', tom:'ion', corpo:corpoAgenda }
+    { id:'agenda', titulo:`${maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long' }).replace('-feira', ''))}, ${UI.dataCurta(new Date())}`, icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda' + (ceuAgora() === 'noite' ? ' noite' : ''), tom:'ion', arte:['ceu', { hora:horaAgora() }], corpo:corpoAgenda }
   ].filter(Boolean);
 }
+const horaAgora = () => minutosAgora() / 60, ceuAgora = () => { const h = horaAgora(); return h < 5 || h >= 19 ? 'noite' : 'dia'; };
 const chaveFixo = () => 'nd.inicio.fixo.' + (state.perfil?.registro || 'conta');
 function desenharPendencias(){
   const el = $('#sec-pend'); if (!el) return;
@@ -158,7 +160,7 @@ function corpoPedidos(f, l){
 function corpoFila(f, c){
   const n = (c.decidir || 0) + (c.conceder || 0) + (c.outros || 0), h = '#/pedidos/atendimento';
   const t = [[c.decidir, 'com você', h, 'cortex'], [c.conceder, 'para liberar', h, 'nexo'], [c.outros, 'com outra pessoa', h, 'glia']];
-  return `${numeroMz(n, n === 1 ? 'aberto' : 'abertos', c.atrasados ? `<span class="erro">${c.atrasados} fora do prazo</span>` : '')}<div class="n-mz-pe mz-tarefa">${UI.partes([[c.decidir, '', 'com você'], [c.conceder, 'info', 'para liberar'], [c.outros, 'fraco', 'com outra pessoa']])}${f === 'p' ? `<span>${esc(c.decidir ? `${c.decidir} com você` : 'Nenhum com você')}</span>` : UI.tipos(t)}</div>`;
+  return `${numeroMz(n, n === 1 ? 'aberto' : 'abertos', c.atrasados ? `<span class="erro">${c.atrasados} fora do prazo</span>` : '')}<div class="n-mz-pe mz-tarefa">${UI.pontos([[c.decidir, 'com você', 'cortex'], [c.conceder, 'para liberar', 'nexo'], [c.outros, 'com outra pessoa', 'glia', true]])}${f === 'p' ? `<span>${esc(c.decidir ? `${c.decidir} com você` : 'Nenhum com você')}</span>` : UI.tipos(t)}</div>`;
 }
 /* a agenda sobe quando o próximo compromisso se aproxima, e desce num dia livre */
 function pesoAgenda(){
@@ -194,35 +196,28 @@ function corpoAgenda(f){
    barra de progresso, n o número à direita, caixa o destaque do placar */
 const VIDRO_FORMAS = {
   placar:   ['caixa caixa caixa', 'c l:30 a:40 n', 'c l:40 a:32 n', 'c l:25 a:26 n', 'c l:35 a:18 n'],
-  tarefas:  ['p1 d:62 n', 'p2 d:45 n', 'p1 d:70 n', 'p2 d:52 n'],
-  recentes: ['q d:55', 'q d:40', 'q d:65']
+  tarefas:  ['p1 d:62 n', 'p2 d:45 n', 'p1 d:70 n', 'p2 d:52 n']
 };
 function cardVidro(id, titulo, forma){
   const linha = l => `<span>${l.split(' ').map(t => { const [k, w] = t.split(':');
     return `<i class="${k}"${w ? ` style="--w:${w}%"` : ''}></i>`; }).join('')}</span>`;
-  return `<div class="card ini-vidro" id="${id}">
-    <div class="head"><h3>${esc(titulo)}</h3></div>
+  return `<section class="n-widget w6 ini-vidro" id="${id}"><header><h2>${esc(titulo)}</h2></header>
     <div class="vidro-forma" aria-hidden="true">${VIDRO_FORMAS[forma].map(linha).join('')}</div>
-    <div class="vidro"><span class="selo">${ic('cadeado')}<b>Só para quem está na equipe</b></span></div></div>`;
+    <div class="vidro"><span class="selo">${UI.ic('cadeado')}<b>Só para quem está na equipe</b></span></div></section>`;
 }
 function pageHomeRestrito(){
-  const spin = '<div class="carregando" style="padding:26px 0"><span class="spin"></span></div>';
+  const nome = primeiroNome(state.perfil.nome), w = (id, titulo, tam, extra = '') => `<section class="n-widget ${tam}" id="${id}"><header><h2>${titulo}</h2>${extra}</header>${UI.esqueleto(3)}</section>`;
   $('#main').innerHTML = `
-    <section id="sec-board"><div class="carregando"><span class="spin"></span></div></section>
-    <section id="sec-pend"><div class="pend-faixa"><a class="pend-i" id="pend-restrito" href="#/servicos/aproveitamento">${ic('capelo')}
-      <span class="tx"><b>Sua conta está no modo restrito</b>
-      <span class="ds">Quem saiu da equipe pede aqui o aproveitamento de AACC e acompanha os avisos, o calendário e as publicações</span></span>
-      <span class="go">Aproveitamento de AACC →</span></a></div></section>
-    <div class="ini-grid">
-      <div class="ini-main">
-        <div class="card" id="card-semana">${spin}</div>
-        <div class="ini-duo">${cardVidro('card-placar', 'Placar do LABBIO', 'placar')}${cardVidro('card-tarefas', 'Suas tarefas', 'tarefas')}</div>
-      </div>
-      <aside class="ini-lado" aria-label="Atalhos">
-        <div class="card" id="card-feed"><div class="head"><h3>Últimas publicações</h3><a href="#/servicos/feed">feed completo →</a></div>${spin}</div>
-        <div class="card" id="card-links"><div class="head"><h3>Links úteis</h3></div>${spin}</div>
-        ${cardVidro('card-recentes', 'Abertos por último', 'recentes')}
-      </aside>
+    ${UI.cab({ titulo:`${saudacao()}${nome ? ', ' + nome : ''}`, guia:'Sua conta está no modo restrito, o de quem já saiu da equipe.' })}
+    <section id="sec-board" aria-label="Quadro de avisos" hidden></section>
+    <div class="n-widgets">
+      <section class="n-widget luz w7 ini-restrito" id="sec-pend"><header>${UI.quadro('certificado', { classe:'p' })}<h2>Aproveitamento de AACC</h2></header>
+        <p>Peça o aproveitamento das suas horas na equipe como atividade complementar e acompanhe a resposta na mesma página.</p>
+        <a class="btn solid" id="pend-restrito" href="#/servicos/aproveitamento" aria-describedby="ini-restrito-modo">Abrir o aproveitamento</a><span class="sr" id="ini-restrito-modo">Disponível no modo restrito</span></section>
+      ${w('card-links', 'Links úteis', 'w5')}
+      ${w('card-semana', 'Esta semana', 'w12')}
+      ${w('card-feed', 'Publicações', 'w12', '<a href="#/servicos/feed">Ver todas</a>')}
+      ${cardVidro('card-placar', 'No LABBIO', 'placar')}${cardVidro('card-tarefas', 'Suas tarefas', 'tarefas')}
     </div>`;
   carregarBoard();
   carregarSemana(0);
@@ -471,48 +466,50 @@ function slideAviso(a){
   const tag = `<span class="sl-tag">${AVISO_LAYOUTS[L].tag}</span>`;
   const cls = `sl-base sl-${L}${fam}${L === 'hero' || L === 'festas' ? ' ilha-escura' : ''}`;
   const titulo = (conteudo) => `<h2>${conteudo}</h2>`;
+  /* cada modelo tem a sua luz: a meta enche, a contagem amanhece, o destaque é seda */
+  const luz = (cena, op) => UI.pintura(cena, { vivo:true, noite:escura, semente:1 + (String(a.id || a.titulo).length * 7 + String(a.titulo || '').length * 3) % 23 / 4, ...op });
   if (L === 'evento'){
     const q = avisoMes(a);
     const quando = q ? `<div class="quando"><div class="d">${q.d}</div><div class="m">${q.m}</div><div class="a">${q.a}</div></div>` : '';
-    return `<div class="${cls}">${quando}<div class="txt">${tag}${titulo(avisoTitulo(a.titulo))}${corpo}${link}</div></div>`;
+    return `<div class="${cls}">${luz('seda')}${quando}<div class="txt">${tag}${titulo(avisoTitulo(a.titulo))}${corpo}${link}</div></div>`;
   }
   if (L === 'contagem'){
     const n = avisoDiasAte(a);
     const num = n == null ? '?' : n > 0 ? String(n) : n === 0 ? 'Hoje' : 'Passou';
     const un = n == null ? 'sem data' : n === 1 ? 'dia' : n > 1 ? 'dias' : '';
-    /* um mês em riscos: cada dia que falta é um risco aceso */
-    const dial = n > 0 ? UI.anel({ riscos:30, cheio:5, arcos:[[0, Math.min(1, n / 30), 'on']], centroHtml:`${n}<small>${un}</small>` }) : '';
-    return `<div class="${cls}${dial ? ' tem-anel' : ''}">${dial}<div class="w-num">${num}${un ? `<small>${un}</small>` : ''}</div>
+    /* o halo sobe no último mês: no dia, está inteiro */
+    return `<div class="${cls}">${luz('horizonte', { v:n == null ? .2 : n <= 0 ? 1 : Math.max(.12, 1 - n / 30) })}<div class="w-num">${num}${un ? `<small>${un}</small>` : ''}</div>
       <div class="txt">${tag}${titulo(avisoTitulo(a.titulo))}${corpo}${link}</div></div>`;
   }
   if (L === 'numero'){
-    return `<div class="${cls}"><div class="w-num">${esc(a.valor || '0')}</div>
+    return `<div class="${cls}">${luz('fitas')}<div class="w-num">${esc(a.valor || '0')}</div>
       <div class="txt">${tag}${titulo(avisoTitulo(a.titulo))}${corpo}${link}</div></div>`;
   }
   if (L === 'progresso'){
     const v = Math.max(0, Math.min(100, parseFloat(String(a.valor || '0').replace(',', '.')) || 0));
-    return `<div class="${cls}" style="--sl-v:${v}%">${UI.onda(v / 100).replace('n-onda', v < 48 ? 'baixa n-onda' : 'n-onda')}${tag}<div class="w-num">${String(Math.round(v))}<small>%</small></div>
+    /* o texto fica de um lado só da frente; o número vai para o escuro enquanto cabe */
+    return `<div class="${cls} ${v < 48 ? 'baixa' : v <= 78 ? 'media' : 'alta'}" style="--sl-v:${v}%;--sl-n:${v}">${luz('veu', { v:v / 100 })}${tag}<div class="w-num">${String(Math.round(v))}<small>%</small></div>
       <div class="progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"><div class="fill" style="width:${v}%"></div></div>
       ${titulo(avisoTitulo(a.titulo))}${corpo}${link}</div>`;
   }
   if (L === 'lista'){
     const itens = String(a.corpo || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 6);
-    return `<div class="${cls}">${tag}${titulo(avisoTitulo(a.titulo))}
+    return `<div class="${cls}">${luz('fitas')}${tag}${titulo(avisoTitulo(a.titulo))}
       ${itens.length ? `<ul class="sl-itens">${itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}${link}</div>`;
   }
   if (L === 'citacao'){
     const frase = a.corpo || a.titulo || '';
-    return `<div class="${cls}">${tag}<blockquote>${esc(frase)}</blockquote>${a.corpo && a.titulo ? `<cite>${esc(a.titulo)}</cite>` : ''}${link}</div>`;
+    return `<div class="${cls}">${luz('ceu')}${tag}<blockquote>${esc(frase)}</blockquote>${a.corpo && a.titulo ? `<cite>${esc(a.titulo)}</cite>` : ''}${link}</div>`;
   }
   if (L === 'festas'){
-    return `<div class="${cls}"><div class="txt">${tag}${titulo(avisoTitulo(a.titulo, true))}${corpo}${link}</div>${avisoArteFestas()}</div>`;
+    return `<div class="${cls}">${luz('horizonte', { v:.2 })}<div class="txt">${tag}${titulo(avisoTitulo(a.titulo, true))}${corpo}${link}</div>${avisoArteFestas()}</div>`;
   }
   if (L === 'hero'){
-    return `<div class="${cls}"><div class="blob b1"></div><div class="blob b2"></div>
+    return `<div class="${cls}">${luz('seda')}
       <div class="txt">${tag}${titulo(avisoTitulo(a.titulo, true))}${corpo}${link}</div></div>`;
   }
   const h = L === 'conquista' ? `<b>${avisoTitulo(a.titulo)}</b>` : avisoTitulo(a.titulo);
-  return `<div class="${cls}">${tag}${titulo(h)}${corpo}${link}</div>`;
+  return `<div class="${cls}">${luz(L === 'conquista' || L === 'destaque' ? 'seda' : 'fitas')}${tag}${titulo(h)}${corpo}${link}</div>`;
 }
 async function carregarBoard(){
   /* no modo restrito, os avisos vieram com inicio_restrito() */
@@ -551,7 +548,7 @@ function desenharBoard(){
 function mostrarSlide(ix){
   const n = state.avisos.length; if(!n) return;
   state.board.ix = ((ix % n) + n) % n;
-  document.querySelectorAll('#board .slide').forEach(s => { const on = Number(s.dataset.ix) === state.board.ix; s.classList.toggle('on', on); s.inert = !on; });
+  document.querySelectorAll('#board .slide').forEach(s => { const on = Number(s.dataset.ix) === state.board.ix; const chega = on && !s.classList.contains('on'); s.classList.toggle('on', on); s.inert = !on; if (chega) s.querySelector('n-pintura[cena="veu"]')?.encher?.(); });
   document.querySelectorAll('[data-dot]').forEach(d => { const on = Number(d.dataset.dot) === state.board.ix; d.classList.toggle('on', on); on ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current'); });
 }
 const boardParado = () => { try { return localStorage.getItem('nd.avisos.parado') === '1'; } catch(e){ return false; } };
@@ -559,6 +556,7 @@ function iniciarBoard(){
   pararBoard();
   const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches, b = $('#board-pausa'), parado = boardParado();
   if (b){ b.hidden = quieto; b.innerHTML = UI.ic(parado ? 'reproduzir' : 'pausar'); b.setAttribute('aria-label', parado ? 'Passar os avisos sozinho' : 'Parar os avisos'); }
+  NRO.pinturas?.parar(parado);
   if (state.avisos.length < 2 || quieto || parado) return;
   state.board.timer = setInterval(()=>{ if(!document.hidden) mostrarSlide(state.board.ix+1); }, 8000);
 }
@@ -636,7 +634,7 @@ function desenharSemana(){
     + (i.dia ? '' : ', ' + minHHMM(i.hi));
   el.innerHTML = `<header class="ini-sem-topo">
       <h2>${inicio.semana === 0 ? 'Esta semana' : tituloSemana(dias[0], dias[6])}</h2>
-      <span class="ini-sem-res">${nEv} ${nEv === 1 ? 'evento' : 'eventos'}${nEnt ? `, ${nEnt} ${nEnt === 1 ? 'entrevista' : 'entrevistas'}` : ''}${
+      <span class="ini-sem-res">${nEv ? `${nEv} ${nEv === 1 ? 'evento' : 'eventos'}` : 'Nenhum evento'}${nEnt ? `, ${nEnt} ${nEnt === 1 ? 'entrevista' : 'entrevistas'}` : ''}${
         nOutros ? `, ${nOutros} ${nOutros === 1 ? 'prazo' : 'prazos'}` : ''}</span>
       <span class="ini-sem-nav">
         ${inicio.semana ? '<button class="btn ghost mini" onclick="carregarSemana(0)">Hoje</button>' : ''}

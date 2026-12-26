@@ -2,20 +2,20 @@
 /* ============ O QUADRO DE AVISOS ============
    Uma barra no alto do Início: um aviso por vez, todos da mesma altura, na
    cor da família do aviso. O mesmo desenho serve à prévia do editor. */
-#sec-board{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:6px;margin:0 0 var(--vao);border-radius:var(--raio-g);background:var(--superficie)}
+#sec-board{position:relative;margin:0 0 var(--vao)}
 #sec-board[hidden]{display:none}
-#sec-board>:is(.board:only-child,.aviso-box){grid-column:1/-1}
-.board{display:grid;min-width:0;border-radius:var(--raio-m);overflow:hidden}
+.board{display:grid;min-width:0;border-radius:var(--raio-g);overflow:hidden}
 .board .slide{grid-area:1/1;display:grid;min-width:0;opacity:0;visibility:hidden;transition:opacity var(--lento),visibility 0s var(--lento)}
 .board .slide.on{opacity:1;visibility:visible;transition:opacity var(--lento)}
-.board-ctl{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:8px 6px 14px 8px}
-.board-arrows{display:flex;order:-1}
-.board-dots{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;max-width:126px}
+/* os comandos moram num canto da própria faixa, sobre um fundo que os deixa legíveis em qualquer cor */
+.board-ctl{position:absolute;right:10px;bottom:10px;z-index:2;display:flex;align-items:center;gap:6px;height:30px;padding:0 3px 0 9px;border-radius:var(--raio);background:color-mix(in srgb,var(--superficie) 84%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.board-arrows{display:flex}.board-arrows .n-bic{width:26px;height:26px;min-height:26px}
+.board-dots{display:flex;align-items:center;flex-wrap:wrap}
 .board-dots button{display:grid;place-items:center;width:15px;height:24px}
 .board-dots button::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--linha-campo);opacity:.55}
 .board-dots .on::before{width:14px;border-radius:4px;background:var(--acento);opacity:1}
 /* o aviso: a marca à esquerda, o texto, o que fazer à direita */
-.sl-base{position:relative;isolation:isolate;min-width:0;min-height:104px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:0 24px;padding:14px 20px 16px;background:var(--tf);color:var(--tinta)}
+.sl-base{position:relative;isolation:isolate;min-width:0;min-height:148px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:0 24px;padding:16px 24px 18px;background:var(--tf);color:var(--tinta)}
 .sl-base:has(>.txt){grid-template-columns:auto minmax(0,1fr);align-items:center}
 .sl-base>.txt{grid-column:2;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 24px;min-width:0}
 .sl-base>.txt:first-child{grid-column:1/-1}
@@ -25,16 +25,14 @@
 .sl-base h2{font-family:var(--f-titulo);font-size:var(--t-3);font-weight:500;letter-spacing:-.025em;line-height:1.2;margin:1px 0 0;text-wrap:balance}
 .sl-base h2 b{font-weight:inherit}
 .sl-base p{margin:3px 0 0;color:var(--tinta-2);max-width:78ch;line-height:1.45}
-/* os escuros: o campo de cor da família, com a luz no canto e os pontos */
-:is(.sl-hero,.sl-destaque,.sl-festas){--c0:var(--fam-dark,var(--cortex-escuro));--c1:var(--fam-primary,var(--axon));--tinta:#fff;--tinta-2:rgba(255,255,255,.86);--tt:rgba(255,255,255,.86);--marca:#fff;--marca-tx:var(--cortex);
-  background-color:var(--void);background-image:radial-gradient(70% 220% at 100% 0,color-mix(in srgb,var(--c1) 82%,transparent),transparent 72%),linear-gradient(var(--c0),var(--c0))} /* auditar: ok, o campo de cor da marca */
-:is(.sl-hero,.sl-destaque,.sl-festas)::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,255,255,.5) .9px,transparent 1.3px) 0 0/9px 9px;-webkit-mask-image:linear-gradient(100deg,transparent 45%,#000);mask-image:linear-gradient(100deg,transparent 45%,#000);opacity:.5} /* auditar: ok, o meio-tom da marca */
+/* os escuros: seda ou noite na cor da família, e o texto em branco nos dois temas */
+:is(.sl-hero,.sl-destaque,.sl-festas){--tinta:#fff;--tinta-2:rgba(255,255,255,.88);--tt:rgba(255,255,255,.88);--marca:#fff;--marca-tx:var(--cortex);background-color:var(--p4)}
 .sl-hero h2,.sl-festas h2{font-size:var(--t-2);font-weight:450;letter-spacing:-.035em}
 :is(.sl-hero,.sl-festas) h2 em{font-style:normal;color:var(--synapse)}
-.sl-hero .blob{display:none}.sl-base.sl-hero{grid-template-columns:minmax(0,1fr)}.sl-base.sl-hero>.txt{grid-column:1}
+.sl-base.sl-hero{grid-template-columns:minmax(0,1fr)}.sl-base.sl-hero>.txt{grid-column:1}
 .sl-destaque .btn.solid,.sl-hero .btn.solid,.sl-festas .btn.solid{--b-fundo:#fff;--b-tx:var(--cortex)}
 /* número, contagem, data */
-.w-num{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:46px;line-height:1;letter-spacing:-.05em;color:var(--tt);font-variant-numeric:tabular-nums;white-space:nowrap}
+.w-num{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:60px;line-height:1;letter-spacing:-.05em;color:var(--tt);font-variant-numeric:tabular-nums;white-space:nowrap}
 .w-num small{font-family:var(--f-texto);font-size:var(--t-base);font-weight:400;letter-spacing:0;color:var(--tinta-2);margin-left:6px}
 .sl-base .quando{display:grid;justify-items:center;min-width:64px;padding:8px 10px 9px;border-radius:var(--raio);background:var(--superficie);line-height:1.15}
 .sl-base .quando .d{font-family:var(--f-titulo);font-size:var(--t-2);letter-spacing:-.04em;color:var(--tt);line-height:1}
@@ -42,12 +40,15 @@
 .sl-progresso{grid-template-columns:auto minmax(0,1fr) auto}
 .sl-progresso .w-num{grid-column:1;grid-row:1/span 4;align-self:center}.sl-progresso :is(.sl-tag,h2,p,.progresso){grid-column:2}.sl-progresso .acts{grid-column:3}
 /* a meta enche a própria faixa; a barra fica para o leitor de tela */
-.sl-progresso{background:var(--superficie)}
-/* com pouca coisa cheia, o texto começa depois da frente */
-@media (min-width:761px){.sl-progresso:has(>.baixa){padding-left:calc(var(--sl-v) + 36px)}}
+.sl-progresso{background:var(--p4)}
+@media (min-width:761px){
+  .sl-progresso.media{grid-template-columns:minmax(0,1fr) auto auto}
+  .sl-progresso.media :is(.sl-tag,h2,p){grid-column:1;max-width:calc((100% + 48px)*.01*var(--sl-n) - 72px)}
+  .sl-progresso.media .acts{grid-column:2}.sl-progresso.media .w-num{grid-column:3;color:#fff}.sl-progresso.media .w-num small{color:rgba(255,255,255,.86)}
+  /* com pouca coisa cheia, o texto começa depois da frente, no escuro */
+  .sl-progresso.baixa{--tinta:#fff;--tinta-2:rgba(255,255,255,.88);--tt:#fff;padding-left:calc(var(--sl-v) + 48px)}
+}
 .sl-progresso .progresso{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.sl-contagem .n-anel{--anel:92px;margin:-8px 0}
-.tem-anel .w-num{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* lista e citação */
 .sl-itens{display:flex;flex-wrap:wrap;gap:2px 22px;margin-top:5px;color:var(--tinta-2)}
 .sl-itens li{display:flex;align-items:baseline;gap:8px;line-height:1.5}
@@ -56,8 +57,8 @@
 .sl-citacao cite{font-style:normal;font-size:var(--t-menor);color:var(--tinta-2);margin-top:3px}
 /* boas festas: a árvore de neurônios */
 .sl-base.sl-festas{grid-template-columns:minmax(0,1fr) auto}.sl-base.sl-festas>.txt{grid-column:1;grid-row:1}
-.sl-festas>.festas-arte{grid-column:2;grid-row:1}
-.festas-arte{width:128px;height:120px;margin:-6px 10px -8px 0;overflow:visible}
+.sl-festas>.festas-arte{position:absolute;left:76%;bottom:20%;z-index:0;transform:translateX(-50%)}
+.festas-arte{width:112px;height:104px;overflow:visible}
 .festas-arte .rede line{stroke:rgba(255,255,255,.26);stroke-width:1.2}
 .festas-arte .rede line.sinal{stroke:var(--synapse);stroke-width:2;stroke-linecap:round;stroke-dasharray:6 120;stroke-dashoffset:126;
   animation:festas-sinal 3s linear var(--d) infinite}
@@ -75,16 +76,18 @@
 @keyframes festas-neve{0%{transform:translate(var(--x),-10px);opacity:0}10%{opacity:1}100%{transform:translate(calc(var(--x) + 14px),310px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.festas-arte *{animation:none!important}.festas-arte .floco{display:none}.festas-arte .no{opacity:1}}
 @media (max-width:760px){
-  #sec-board{grid-template-columns:minmax(0,1fr)}
-  .board-ctl{flex-direction:row;padding:2px 4px 2px 8px}.board-arrows{order:0}.board-dots{max-width:none;justify-content:flex-start}
+  .board-ctl{position:static;height:44px;padding:0 2px 0 6px;justify-content:space-between;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.board-arrows .n-bic{width:44px;height:44px}.board-dots button{height:32px}
   .sl-base{gap:0 16px;padding:14px 16px 16px}
   .sl-base,.sl-base>.txt{grid-template-columns:minmax(0,1fr)}.sl-base:has(>.txt){grid-template-columns:auto minmax(0,1fr)}.sl-base:has(>.txt:first-child){grid-template-columns:minmax(0,1fr)}
   .sl-base .acts{grid-column:1;grid-row:auto;margin-top:10px;justify-self:start}
   .sl-progresso{grid-template-columns:auto minmax(0,1fr)}.sl-progresso .acts{grid-column:2}
-  /* no estreito, a onda corre embaixo do texto */
-  .sl-base.sl-progresso{padding-bottom:58px}.sl-progresso>.n-onda{inset:auto 0 0;height:42px;border-radius:0;background:var(--miolo)}.sl-progresso>.n-onda svg{width:72px}.sl-progresso>.n-onda .n-onda-c{right:71px}
+  /* no estreito, a luz fica embaixo do texto e se desfaz para cima */
+  .sl-base:not(.sl-progresso){padding-bottom:78px}
+  .sl-base:not(.sl-progresso)>n-pintura{inset:auto 0 0;height:104px;border-radius:0;-webkit-mask-image:linear-gradient(transparent,#000 62%);mask-image:linear-gradient(transparent,#000 62%)}
+  :is(.sl-hero,.sl-destaque,.sl-festas){background:color-mix(in srgb,var(--p4) 60%,#020605)}
+  .sl-base.sl-progresso{padding-bottom:66px;background:var(--superficie)}.sl-progresso>n-pintura{inset:auto 0 0;height:50px;border-radius:0}
   .sl-hero h2,.sl-festas h2{font-size:var(--t-3)}
-  .sl-base.sl-festas{grid-template-columns:minmax(0,1fr) auto}.festas-arte{width:76px;height:88px;margin:0}
+  .sl-base.sl-festas{grid-template-columns:minmax(0,1fr)}.sl-festas>.festas-arte{left:62%;bottom:24px;width:74px;height:70px}
 }
 /* o editor: layouts e cores à escolha, prévia igual ao quadro */
 .board-prev{margin-bottom:14px}
@@ -102,7 +105,5 @@
 .fam-bt i{width:9px;height:9px;border-radius:2px;background:var(--fam-primary,var(--dim));display:block}
 .fam-bt:hover{color:var(--ink);border-color:var(--dim)}
 .fam-bt.on{color:var(--ink);border-color:var(--ink);background:rgba(var(--tom),.09)}
-.board-ctl{flex-wrap:wrap}
-.board-dots{flex-wrap:wrap}
 @media (max-width:640px){.board-dots button{width:14px}}
 }

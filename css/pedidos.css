@@ -66,6 +66,7 @@
 .dec-barra:not(.n-decisao){position:sticky;bottom:calc(var(--dentro)*-1);z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:8px var(--e3);margin:var(--e5) calc(var(--dentro)*-1) calc(var(--dentro)*-1);padding:14px var(--dentro);background:var(--superficie);border-top:1px solid var(--linha);border-radius:0 0 var(--raio-g) var(--raio-g)}
 .dec-barra[hidden]{display:none!important}
 .dec-barra:not(.n-decisao)>p{flex:1 1 120px;font-size:var(--t-menor);color:var(--tinta-3)}
+.dec-barra>.dec-erro{flex:1 0 100%;padding:10px 14px;border-radius:var(--raio);background:var(--erro-fundo);color:var(--tinta);font-size:var(--t-menor);line-height:1.45}
 .dec-barra .dir{margin-left:auto}
 .dec-barra.escrevendo{display:block}
 .dec-escreve{width:100%}

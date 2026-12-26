@@ -120,7 +120,7 @@ console.log('\nAberto (admin, 1440 px)');
     ['acessos', '#/acessos', 'Meus acessos'], ['servicos/cofre', '#/acessos/cofre', 'Cofre de senhas'],
     ['arquivos', '#/arquivos', 'Arquivos'], ['informacoes', '#/arquivos', 'Arquivos'], ['patrimonio', '#/patrimonio', 'Patrimônio'], ['recursos', '#/biblioteca', 'Biblioteca'], ['brand', '#/marca', 'Marca'], ['assinatura', '#/marca/assinatura', 'Marca'],
     ['projetos', '#/projetos', 'Carteira'], ['projetos/NEBULA', '#/projetos/NEBULA', 'Carteira'], ['projetos/trabalhos', '#/projetos/trabalhos', 'Trabalhos'], ['okrs/OE1', '#/projetos/objetivos/OE1', 'Objetivos'],
-    ['admin', '#/admin', 'Painel'], ['admin/contas', '#/admin/contas', 'Painel'], ['auditoria', '#/admin/auditoria', 'Painel'], ['admin/relatorios', '#/admin/relatorios', 'Relatórios'], ['selecao/candidatos', '#/selecao/candidatos', 'Seleção'],
+    ['admin', '#/admin', 'Painel'], ['admin/contas', '#/acessos/contas', 'Contas'], ['auditoria', '#/acessos/registro', 'Registro'], ['admin/relatorios', '#/admin/relatorios', 'Relatórios'], ['selecao/candidatos', '#/selecao/candidatos', 'Seleção'],
     ['servicos/newsletter', '#/servicos/newsletter', 'Comunicação'], ['servicos/reporte', '#/servicos/reporte', 'Reporte semanal']]){
     await ir(p, '#/' + h);
     const a = await aceso(p), o = await onde(p), ab = await abertos(p);

@@ -116,7 +116,7 @@ async function pedNovo(chave, itemChave){
   if (!state.perfil.registro){ $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:s.nome }) + UI.nota('atencao', 'A sua conta ainda não está ligada a uma ficha, e o pedido precisa dela. Fale com o Depto. de Pessoal.'); return; }
   const refaz = pedParam('refaz'), antes = refaz ? await PEDIDO.chamar('pedido_ver', { p_protocolo:refaz }) : null, de = antes?.ok ? antes.data.pedido : null;
   ped.novo = { s, refaz:de ? refaz : null, de, dados:{ ...(de?.dados || {}) }, motivo:de?.motivo || '', nivel:de?.nivel || null, dias:de?.dias || null, passo:null, para:null, previa:null };
-  if (s.chave === 'outro' && pedParam('texto')) ped.novo.dados.titulo = pedParam('texto').slice(0, 120);
+  if (s.chave === 'outro' && pedParam('texto')) Object.assign(ped.novo.dados, { titulo:pedParam('texto').slice(0, 120) }, pedParam('descricao') && { descricao:pedParam('descricao').slice(0, 2000) });
   return s.chave === 'acesso' ? pedAcesso(itemChave) : pedServico();
 }
 
@@ -202,7 +202,7 @@ function pedContinuar(){
 
 /* a prévia do banco: quem decide, em quanto tempo, e o que acontece depois */
 async function pedPrevia(){
-  const N = ped.novo, lado = $('#ped-lado'), vez = N.vez = (N.vez || 0) + 1; if (!lado) return;
+  const N = ped.novo, lado = $('#ped-lado'), vez = N.vez = (N.vez || 0) + 1; if (!lado || (N.aberto && !N.filhos?.length)) return;
   if (!lado.innerHTML) lado.innerHTML = UI.secao({ titulo:'O caminho deste pedido', corpoHtml:UI.esqueleto(3) });
   const r = await PEDIDO.chamar('pedido_previa', { p:{ servico:N.s.chave, item_id:N.item?.id || null, nivel:N.nivel, dias:N.dias, para_registro:N.para } });
   if (N !== ped.novo || vez !== N.vez || !$('#ped-lado')) return;

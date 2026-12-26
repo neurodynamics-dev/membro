@@ -182,9 +182,9 @@ function recPainelHTML(r, { modal } = {}){
         ${r.dispensa_disponivel ? `<button type="button" class="n-bic rec-fechar" onclick="recDepois()" aria-label="Fazer depois" data-dica="Fazer depois">${UI.ic('fechar')}</button>` : ''}</div>`
       : UI.cab({ titulo, guia, id: 'rec-tit', voltar: obrigacaoBloqueia() ? null : ['Conta', '#/conta'] })}
     ${r.bloqueia ? UI.nota('atencao', 'Para continuar usando o SOMA, conclua os passos abaixo.') : ''}
-    <div class="rec-anda"><div class="rec-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${passos.length}" aria-valuenow="${feitos}"
+    ${termo ? `<div class="rec-anda"><div class="rec-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${passos.length}" aria-valuenow="${feitos}"
       aria-label="${feitos} de ${passos.length} passos feitos">${passos.map(x => `<span class="${x.feito ? 'feito' : x.atual ? 'atual' : ''}"></span>`).join('')}</div>
-      <p>${esc(r.titulo || 'Recadastro')}: ${feitos} de ${passos.length} ${passos.length === 1 ? 'passo feito' : 'passos feitos'}</p></div>
+      <p>${esc(r.titulo || 'Recadastro')}: ${feitos} de ${passos.length} passos feitos</p></div>` : ''}
     <div class="rec-passos n${passos.length}">${passos.map(x => `
       <section class="rec-passo${x.feito ? ' feito' : ''}${x.atual ? ' atual' : ''}${x.bloq && !x.feito ? ' bloq' : ''}" aria-current="${x.atual ? 'step' : 'false'}">
         <header>${UI.quadro(x.ic)}<span class="rec-n">Passo ${x.n}</span>${x.feito ? UI.estado('aprovado', 'Feito') : ''}</header>

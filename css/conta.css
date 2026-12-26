@@ -41,17 +41,19 @@
 .cta-rot{display:none;font-size:var(--t-menor);color:var(--tinta-3)}
 .cta-email{min-width:0}
 @media (max-width:760px){
-  .cta-canal{grid-template-columns:auto minmax(0,1fr);gap:8px var(--e4);padding:14px 0}
+  .cta-canal{grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px var(--e4);padding:14px 0}
   .cta-canal-n{grid-column:1/-1}
   .cta-canal-t{display:none}
   .cta-canal-t+.cta-canal{padding-top:0}
   .cta-rot{display:block;margin-bottom:4px}
   .cta-toque{display:block;min-width:84px}
+  .cta-toque .n-chave{margin-top:12px}
 }
 
 /* aparência: as escolhas e, ao lado, um pedaço do portal */
 .cta-ap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .cta-ap>.n-superficie .fld{margin-bottom:var(--e5)}
+.cta-ap .cta-anim{margin-bottom:var(--e5)}.cta-ap .cta-anim .fld{margin-bottom:6px}
 .cta-amostra{position:sticky;top:calc(var(--alto) + 4px);display:flex;flex-direction:column;gap:var(--vao)}
 .cta-amostra>*{margin:0}
 .cta-am-t{font-size:var(--t-3);font-weight:450;letter-spacing:-.03em;margin-bottom:6px}

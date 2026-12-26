@@ -29,19 +29,19 @@ try{
     const t = await abrir('#/servicos/biometria'), { p } = t;
     await p.waitForSelector('.etapas');
     confere('as três etapas', (await p.locator('.etapas li').allInnerTexts()).length === 3);
-    await p.fill('#bio-just', 'curta'); await p.locator('#bio-tempo .chip').first().click(); await p.click('#bio-continuar');
+    await p.fill('#bio-just', 'curta'); await p.locator('#bio-tempo .n-escolha').first().click(); await p.click('#bio-continuar');
     confere('justificativa curta bloqueia', (await p.locator('#bio-erro').innerText()).includes('pelo menos 10')
       && (await rpcs(p, 'labbio_pedido_criar')).length === 0);
     await p.fill('#bio-just', 'Projeto da órtese na bancada'); await p.click('#bio-continuar');
     await p.waitForFunction(() => location.hash === '#/servicos/biometria/dados');
     const c = (await rpcs(p, 'labbio_pedido_criar')).at(-1).p;
     confere('abre o pedido com justificativa e tempo', c.p_justificativa === 'Projeto da órtese na bancada' && c.p_tempo === '1 semana', c);
-    confere('a etapa Dados mostra os campos', (await p.locator('.spec').innerText()).includes('52998224725'));
+    confere('a etapa Dados mostra os campos', (await p.locator('.bio-passo .n-pares').innerText()).includes('52998224725'));
     await fechar(t);
   }
   {
     const t = await abrir('#/servicos/biometria/dados', { bio:{ semDados:true } }), { p } = t;
-    await p.waitForSelector('a[href="#/servicos/dados?de=biometria"]');
+    await p.waitForSelector('a[href="#/conta/dados?de=biometria"]');
     confere('sem dados conferidos, leva a Meus dados com o retorno', true);
     await fechar(t);
   }
@@ -51,7 +51,7 @@ try{
     const t = await abrir('#/servicos/biometria', { nav:com, bio:{ etapa:'rascunho' } }), { p } = t;
     /* a verificação do rosto (2.19.2) tem teste próprio, em biometria-rosto.mjs; aqui ela não carrega, e a câmera segue sem ela */
     await p.route('**/vendor/mediapipe/**', r => r.abort());
-    await p.waitForSelector('#bio-just'); await p.locator('#bio-tempo .chip').first().click();
+    await p.waitForSelector('#bio-just'); await p.locator('#bio-tempo .n-escolha').first().click();
     await p.evaluate(() => { location.hash = '#/servicos/biometria/foto'; });
     await p.waitForFunction(() => { const b = document.querySelector('#bio-tirar'); return b && !b.disabled; });
     await p.waitForFunction(() => document.querySelector('#bio-video')?.videoWidth > 0);
@@ -91,22 +91,19 @@ try{
   }
   {
     const t = await abrir('#/servicos/biometria', { bio:{ temAcesso:true } }), { p } = t;
-    await p.waitForSelector('.tpl-e');
-    confere('quem já tem acesso', (await p.locator('.tpl-e').innerText()).includes('Você já tem acesso biométrico ao LABBIO.'));
+    await p.waitForSelector('.n-feito');
+    confere('quem já tem acesso', (await p.locator('.n-feito').innerText()).includes('Você já tem acesso biométrico ao LABBIO') && await p.locator('.etapas').count() === 0);
     await fechar(t);
   }
   {
-    /* 2.19.2: a solicitação de acesso começa pela escolha do tipo; a biometria do LABBIO vai para o pedido próprio */
-    const t = await abrir('#/servicos/acesso'), { p } = t;
-    await p.waitForSelector('.srv-escolha');
-    confere('primeiro, o tipo de acesso: o comum e o biométrico do LABBIO', await p.locator('.srv-escolha a[href="#/servicos/acesso/geral"]').count() === 1
-      && await p.locator('.srv-escolha a[href="#/servicos/biometria"]').count() === 1);
-    await p.click('.srv-escolha a[href="#/servicos/acesso/geral"]');
-    await p.waitForSelector('#f-item');
-    const ops = await p.evaluate(() => [...document.querySelectorAll('#f-item option')].map(o => o.value));
-    const bioId = await p.evaluate(() => state.itensAcesso.find(i => i.chave === 'labbio_biometria').id);
-    confere('o formulário comum não oferece a biometria (ela tem pedido próprio)', ops.length > 1 && !ops.includes(bioId), ops);
-    confere('e volta para os tipos de acesso', await p.locator('.form-card a.voltar[href="#/servicos/acesso"]').count() === 1);
+    /* 3.0: a escolha do tipo de acesso (.srv-escolha) virou a lista de Pedidos. A regra é a mesma: a biometria do LABBIO tem
+       pedido próprio, e o formulário comum de acesso não a oferece, nem por um endereço antigo */
+    const t = await abrir('#/pedidos'), { p } = t;
+    await p.waitForSelector('#main a[href="#/servicos/biometria"]');
+    confere('a lista de Pedidos leva ao pedido próprio da biometria', await p.locator('#main a[href="#/servicos/biometria"]').count() >= 1);
+    await p.evaluate(() => { location.hash = '#/pedidos/novo/acesso/' + state.itensAcesso.find(i => i.chave === 'labbio_biometria').id; });
+    await p.waitForSelector('#bio-just');
+    confere('pedir a biometria pelo formulário comum cai no pedido próprio', await p.evaluate(() => location.hash) === '#/servicos/biometria');
     await fechar(t);
   }
 
@@ -118,9 +115,9 @@ try{
     await p.waitForSelector('#bio-pessoal-foto img');
     confere('a foto por link assinado', (await p.evaluate(() => (window.__baixados || []).some(b => b.bucket === 'biometria'))));
     await p.getByRole('button', { name:'Devolver para correção' }).click();
-    await p.locator('#modal').getByRole('button', { name:'Devolver para correção' }).click();
+    await p.locator('#bio-motivo-f').getByRole('button', { name:'Devolver para correção' }).click();
     confere('devolver sem motivo não chama', (await rpcs(p, 'labbio_pedido_pessoal')).length === 0);
-    await p.fill('#bio-motivo', 'Foto escura'); await p.locator('#modal').getByRole('button', { name:'Devolver para correção' }).click();
+    await p.fill('#bio-motivo', 'Foto escura'); await p.locator('#bio-motivo-f').getByRole('button', { name:'Devolver para correção' }).click();
     await p.waitForFunction(() => (window.__rpcs || []).some(x => x.nome === 'labbio_pedido_pessoal'));
     const u = (await rpcs(p, 'labbio_pedido_pessoal')).at(-1).p;
     confere('devolver com motivo', u.p_acao === 'devolver' && u.p_motivo === 'Foto escura', u);

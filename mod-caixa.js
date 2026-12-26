@@ -290,7 +290,8 @@ function cxAvisos(){
     : `<section class="n-superficie" id="cx-avisos" tabindex="-1"><div class="n-barra">${UI.recorte([['todos', 'Todos'], ['novos', 'Não lidos']], cxM.filtro, 'cxFiltro', 'Mostrar avisos')}
         <span class="cx-av-acoes">${novos ? '<button type="button" class="btn mini" id="cx-marcar" onclick="NRO.ocupado(this, marcarTudoLido)">Marcar tudo como lido</button>' : ''}${lidos ? '<button type="button" class="btn mini" id="cx-limpar" onclick="NRO.ocupado(this, limparLidas)">Apagar os lidos</button>' : ''}</span>
         <a class="n-bic" href="#/conta/avisos" aria-label="Escolher como receber" data-dica="Escolher como receber">${UI.ic('ajustes')}</a></div>
-        ${dias.length ? dias.map(([d, x]) => `<h3 class="cx-dia">${d}</h3>${UI.lista(x.map(linha))}`).join('') : UI.vazio({ titulo:'Nenhum aviso novo', texto:'Os que você já leu continuam em Todos.' })}</section>`);
+        ${dias.length ? dias.map(([d, x]) => `<h3 class="cx-dia">${d}</h3>${UI.lista(x.map(linha))}`).join('') : UI.vazio({ titulo:'Nenhum aviso novo', texto:'Os que você já leu continuam em Todos.' })}
+        <p class="n-ajuda cx-regra">Um aviso lido se apaga sozinho 30 dias depois.</p></section>`);
   if (foco) $('#cx-avisos')?.focus({ preventScroll:true });
 }
 function cxFiltro(v){ cxM.filtro = v; cxAvisos(); document.querySelector('#cx-avisos .n-recorte [aria-pressed="true"]')?.focus(); }

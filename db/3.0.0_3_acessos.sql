@@ -62,6 +62,10 @@ alter table public.acessos_concedidos add column if not exists aviso_fim_em   ti
 alter table public.acessos_concedidos add column if not exists prov           jsonb not null default '{}'::jsonb;
 
 -- o que já existe: ativo ou revogado. Nível e prazo ficam em branco, porque ninguém os escreveu.
+-- Quem já saiu e ainda consta como ativo: ninguém disse que o acesso foi tirado de verdade, então falta tirar.
+update public.acessos_concedidos a set situacao = 'retirando', ativo = false, fim = 'revogado', motivo_fim = 'Saiu da equipe', encerrado_em = now(), retirar_ate = public.horas_uteis(now(), 24)
+  from public.membros m, public.itens_de_acesso i
+ where a.situacao is null and a.ativo and m.registro = a.registro and m.status in ('Desligado', 'Egresso') and i.id = a.item_id and i.chave is distinct from 'labbio_biometria';
 update public.acessos_concedidos set situacao = case when ativo then 'ativo' else 'revogado' end where situacao is null;
 update public.acessos_concedidos set origem = 'direto' where origem is null;
 do $$
@@ -256,14 +260,16 @@ end $$;
 -- A última tarefa foi marcada (ou a automação respondeu): passa a valer.
 create or replace function public.acesso_concluir(p_id uuid, p_nota text default null)
 returns public.acessos_concedidos language plpgsql volatile security definer set search_path = public as $$
-declare a acessos_concedidos; s portal_solicitacoes; v_reg integer := public.portal_registro_atual(); v_nome text; v_era jsonb;
+declare a acessos_concedidos; s portal_solicitacoes; v_reg integer := public.portal_registro_atual(); v_por integer; v_nome text; v_era jsonb;
 begin
   select * into a from acessos_concedidos where id = p_id for update;
   v_era := jsonb_build_object('nivel', a.nivel, 'situacao', a.situacao);
   select * into s from portal_solicitacoes where id = coalesce((a.mudanca ->> 'solicitacao_id')::uuid, case when a.situacao = 'preparando' then a.solicitacao_id end) and status = 'aprovada' for update;
+  -- quem marcou a última tarefa; na provisão automática, quem decidiu o pedido
+  v_por := coalesce(v_reg, (select decidida_por from solicitacao_etapas where solicitacao_id = s.id and decidida_por is not null order by decidida_em desc, ordem desc limit 1));
   update acessos_concedidos set situacao = 'ativo', nivel = coalesce(a.mudanca ->> 'nivel', nivel), dias = coalesce((a.mudanca ->> 'dias')::integer, dias),
          vence_em = coalesce((a.mudanca ->> 'vence_em')::timestamptz, vence_em), origem = coalesce(a.mudanca ->> 'origem', origem), solicitacao_id = coalesce(s.id, solicitacao_id),
-         concedido_em = current_date, revogado_em = null, concedido_por = v_reg, responsavel = coalesce(public.membro_nome(v_reg), 'SOMA'), mudanca = null,
+         concedido_em = current_date, revogado_em = null, concedido_por = v_por, responsavel = coalesce(public.membro_nome(v_por), 'SOMA'), mudanca = null,
          tarefas = public.tarefas_marcar(tarefas, (select jsonb_agg(true) from jsonb_array_elements(coalesce(tarefas, '[]'::jsonb)))), aviso_7_em = null, aviso_fim_em = null
    where id = p_id returning * into a;
   v_nome := public.sistema_nome(a.item_id);
@@ -576,9 +582,33 @@ end $$;
 -- ============================================================
 -- Renovação pedida a tempo segura o acesso comum por até 5 dias; o
 -- crítico fecha na hora marcada.
+-- Os avisos, em dia útil: sete dias antes, e no último dia útil. O dia vem
+-- de fora para o teste não depender do dia em que roda.
+create or replace function public.acessos_avisar(p_hoje date)
+returns integer language plpgsql volatile security definer set search_path = public as $$
+declare r record; v_av integer := 0; v_ate date; v_ult date;
+begin
+  if extract(isodow from p_hoje) > 5 then return 0; end if;
+  for r in select a2.id, a2.registro, a2.vence_em, a2.item_id, a2.aviso_7_em, a2.aviso_fim_em from acessos_concedidos a2
+            where a2.situacao = 'ativo' and a2.vence_em between now() and now() + interval '7 days' and (a2.aviso_7_em is null or a2.aviso_fim_em is null)
+              and public.acesso_renovacao(a2.registro, a2.item_id) is null loop
+    v_ate := (r.vence_em at time zone 'America/Sao_Paulo')::date;
+    v_ult := v_ate - greatest(extract(isodow from v_ate)::integer - 5, 0);
+    if r.aviso_fim_em is null and p_hoje >= v_ult then
+      update acessos_concedidos set aviso_fim_em = now(), aviso_7_em = coalesce(aviso_7_em, now()) where id = r.id;
+      perform public.notificar(array[r.registro], 'pessoal_acesso', 'Último dia: ' || public.sistema_nome(r.item_id), 'O seu acesso vale até ' || public.data_por_extenso(v_ate) || '. Renove agora se ainda precisa.', '#/acessos');
+      v_av := v_av + 1;
+    elsif r.aviso_7_em is null then
+      update acessos_concedidos set aviso_7_em = now() where id = r.id;
+      perform public.notificar(array[r.registro], 'pessoal_acesso', 'Vence logo: ' || public.sistema_nome(r.item_id), 'O seu acesso vale até ' || public.data_por_extenso(v_ate) || '. Se ainda precisa, peça a renovação.', '#/acessos');
+      v_av := v_av + 1;
+    end if;
+  end loop;
+  return v_av;
+end $$;
 create or replace function public.acessos_vencer()
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare r record; v_n integer := 0; v_av integer := 0; v_hoje date := (now() at time zone 'America/Sao_Paulo')::date; v_ate date; a acessos_concedidos; v_util boolean := extract(isodow from v_hoje) < 6; v_ult date;
+declare r record; v_n integer := 0; v_av integer; v_hoje date := (now() at time zone 'America/Sao_Paulo')::date; a acessos_concedidos;
 begin
   for r in select a2.id, a2.registro, a2.vence_em, a2.item_id, i.sensibilidade, i.chave, public.acesso_renovacao(a2.registro, a2.item_id) as ren
              from acessos_concedidos a2 join itens_de_acesso i on i.id = a2.item_id where a2.situacao in ('ativo', 'suspenso') and a2.vence_em < now() for update of a2 skip locked loop
@@ -590,24 +620,7 @@ begin
       perform public.notificar(public.sistema_liberam(r.item_id, r.registro), 'pessoal_acesso', 'Falta tirar: ' || public.sistema_nome(r.item_id), 'O acesso de ' || public.membro_nome(r.registro) || ' venceu.', '#/acessos/sistemas/' || r.chave); end if;
     v_n := v_n + 1;
   end loop;
-  -- avisos em dia útil: sete dias antes, e no último dia útil
-  if v_util then
-    for r in select a2.id, a2.registro, a2.vence_em, a2.item_id, a2.aviso_7_em, a2.aviso_fim_em from acessos_concedidos a2
-              where a2.situacao = 'ativo' and a2.vence_em between now() and now() + interval '7 days' and (a2.aviso_7_em is null or a2.aviso_fim_em is null)
-                and public.acesso_renovacao(a2.registro, a2.item_id) is null loop
-      v_ate := (r.vence_em at time zone 'America/Sao_Paulo')::date;
-      v_ult := v_ate - greatest(extract(isodow from v_ate)::integer - 5, 0);
-      if r.aviso_fim_em is null and v_hoje >= v_ult then
-        update acessos_concedidos set aviso_fim_em = now(), aviso_7_em = coalesce(aviso_7_em, now()) where id = r.id;
-        perform public.notificar(array[r.registro], 'pessoal_acesso', 'Último dia: ' || public.sistema_nome(r.item_id), 'O seu acesso vale até ' || public.data_por_extenso(v_ate) || '. Renove agora se ainda precisa.', '#/acessos');
-        v_av := v_av + 1;
-      elsif r.aviso_7_em is null then
-        update acessos_concedidos set aviso_7_em = now() where id = r.id;
-        perform public.notificar(array[r.registro], 'pessoal_acesso', 'Vence logo: ' || public.sistema_nome(r.item_id), 'O seu acesso vale até ' || public.data_por_extenso(v_ate) || '. Se ainda precisa, peça a renovação.', '#/acessos');
-        v_av := v_av + 1;
-      end if;
-    end loop;
-  end if;
+  v_av := public.acessos_avisar(v_hoje);
   return jsonb_build_object('status', 'ok', 'vencidos', v_n, 'avisados', v_av);
 end $$;
 
@@ -718,6 +731,25 @@ end $$;
 drop trigger if exists membro_so_gente on public.membros;
 create trigger membro_so_gente before update on public.membros for each row execute function public.membro_so_gente();
 
+-- O que os perfis da pessoa dão e alguém precisa liberar (o automático é
+-- calculado; crítico, só por pedido).
+create or replace function public.perfil_abrir(p_reg integer)
+returns integer language plpgsql volatile security definer set search_path = public as $$
+declare r record; n integer := 0; v_nome text := public.membro_nome(p_reg);
+begin
+  for r in select distinct on (i.id) i.id, i.chave, pi.nivel, pi.dias from perfil_itens pi join itens_de_acesso i on i.id = pi.item_id
+            where pi.perfil_id = any(public.perfis_de(p_reg)) and coalesce(i.ativo, true) and i.sensibilidade <> 'critico' and i.chave is distinct from 'labbio_biometria' and not public.item_automatico(i)
+              and not exists (select 1 from acessos_concedidos a where a.registro = p_reg and a.item_id = i.id and a.situacao in ('preparando', 'ativo', 'suspenso'))
+              and public.acesso_renovacao(p_reg, i.id) is null
+            order by i.id, public.nivel_ordem(i.niveis, pi.nivel) desc nulls last loop
+    perform public.acesso_abrir(p_reg, r.id, r.nivel, r.dias, 'perfil');
+    perform public.registrar_ato('acesso', 'abriu', format('%s vai entrar em %s pelo perfil do grupo', v_nome, public.sistema_nome(r.id)), p_reg, r.id);
+    perform public.notificar(public.sistema_liberam(r.id, p_reg), 'pessoal_acesso', 'Falta liberar: ' || public.sistema_nome(r.id), 'Para ' || v_nome || ', pelo perfil do grupo.', '#/acessos/sistemas/' || r.chave);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
 -- A ficha mudou (tela de grupos, projeto, ficha, importação, dispensa…).
 create or replace function public.membro_acessos()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -733,6 +765,8 @@ begin
       perform public.pedido_desfazer(r.id, 'A pessoa saiu da equipe.');
     end loop;
     perform public.pedidos_reatribuir(null, new.registro);
+    perform public.conta_desligar(new.registro);            -- sessões, avisos no aparelho, link da agenda, agentes
+    perform public.saida_acompanhar(new.registro, new.status);  -- e o que precisa passar adiante
     return null;
   end if;
   if not v_esta then return null; end if;
@@ -749,16 +783,7 @@ begin
     perform public.acesso_encerrar(r.id, 'revogado', 'Mudou de grupo');
     perform public.registrar_ato('acesso', 'revogou', format('%s deixa de usar %s: mudou de grupo', new.nome, public.sistema_nome(r.item_id)), new.registro, r.item_id, null, jsonb_build_object('acesso_id', r.id));
   end loop;
-  -- o que o perfil novo dá e alguém precisa liberar (o automático é calculado; crítico, só por pedido)
-  for r in select distinct on (i.id) i.id, pi.nivel, pi.dias from perfil_itens pi join itens_de_acesso i on i.id = pi.item_id
-            where pi.perfil_id = any(v_perfis) and coalesce(i.ativo, true) and i.sensibilidade <> 'critico' and i.chave is distinct from 'labbio_biometria' and not public.item_automatico(i)
-              and not exists (select 1 from acessos_concedidos a where a.registro = new.registro and a.item_id = i.id and a.situacao in ('preparando', 'ativo', 'suspenso'))
-              and not exists (select 1 from portal_solicitacoes s where s.item_id = i.id and coalesce(s.para_registro, s.registro) = new.registro and s.servico is not null and s.status in ('aberta', 'em_analise', 'aprovada'))
-            order by i.id, public.nivel_ordem(i.niveis, pi.nivel) desc nulls last loop
-    perform public.acesso_abrir(new.registro, r.id, r.nivel, r.dias, 'perfil');
-    perform public.registrar_ato('acesso', 'abriu', format('%s vai entrar em %s pelo perfil do grupo', new.nome, public.sistema_nome(r.id)), new.registro, r.id);
-    perform public.notificar(public.sistema_liberam(r.id, new.registro), 'pessoal_acesso', 'Falta liberar: ' || public.sistema_nome(r.id), 'Para ' || new.nome || ', pelo perfil do grupo.', '#/acessos/sistemas/' || (select chave from itens_de_acesso where id = r.id));
-  end loop;
+  perform public.perfil_abrir(new.registro);
   -- o que a pessoa pediu por conta própria: os donos conferem em 7 dias
   if v_perdeu <> '{}' and coalesce(current_setting('soma.grupo_pelo_acesso', true), '') <> '1' then
     perform public.revisao_automatica(new.registro, v_perdeu); end if;
@@ -776,7 +801,7 @@ begin
   foreach f in array array['grupo_da_papel(integer)', 'item_automatico(public.itens_de_acesso)', 'grupo_nomes(integer)', 'perfis_de(integer)', 'pelo_grupo_todos(integer,uuid)', 'pelo_grupo(integer)', 'origem_nome(text)',
     'acesso_renovacao(integer,uuid)', 'acesso_linha(public.acessos_concedidos,public.itens_de_acesso,boolean,integer,boolean,boolean)', 'acesso_json(public.acessos_concedidos)', 'pelo_grupo_json(integer)',
     'acesso_tarefas(public.itens_de_acesso,integer,boolean)', 'acesso_no_grupo(integer,integer,boolean)', 'acesso_abrir(integer,uuid,text,integer,text,uuid)', 'acesso_concluir(uuid,text)',
-    'acesso_encerrar(uuid,text,text,boolean)', 'acessos_de(integer)', 'acesso_retirado(uuid,text)', 'acessos_vencer()', 'acesso_sincronizar()', 'acesso_anotar()', 'labbio_revogacao_fecha()', 'membro_so_gente()', 'membro_acessos()'] loop
+    'acesso_encerrar(uuid,text,text,boolean)', 'acessos_de(integer)', 'acesso_retirado(uuid,text)', 'acessos_vencer()', 'acessos_avisar(date)', 'acesso_sincronizar()', 'acesso_anotar()', 'labbio_revogacao_fecha()', 'membro_so_gente()', 'membro_acessos()', 'perfil_abrir(integer)'] loop
     execute format('revoke execute on function public.%s from public, anon, authenticated', f);
   end loop;
   -- as que o gatilho da tabela chama rodam como quem escreve: precisam do grant, e não dizem nada além de sim ou não

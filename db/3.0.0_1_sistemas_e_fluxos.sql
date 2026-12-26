@@ -409,6 +409,28 @@ drop trigger if exists sistema_completar on public.itens_de_acesso;
 create trigger sistema_completar before insert or update on public.itens_de_acesso
   for each row execute function public.sistema_completar();
 
+-- O catálogo antigo segue gravando nome, categoria, ordem e ativo direto
+-- na tabela. Dono, sensibilidade, caminho, níveis e provisão, não: mudar
+-- um sistema crítico para aberto por ali pularia as aprovações. NÃO é
+-- security definer: current_user diz se a escrita veio direto da API.
+create or replace function public.sistema_guardar()
+returns trigger language plpgsql set search_path = public as $$
+declare v_novo jsonb; v_velho jsonb; k text[] := array['chave', 'dono_registro', 'dono_grupo_id', 'sensibilidade', 'fluxo_id', 'niveis', 'provisao', 'provisao_cfg', 'prazo_padrao_dias', 'prazo_maximo_dias', 'pai_id', 'url', 'instrucoes', 'apelidos'];
+begin
+  if current_user not in ('anon', 'authenticated') then return case when tg_op = 'DELETE' then old else new end; end if;
+  if public.conector_atual() is not null then raise exception using errcode = '42501', message = 'so_no_portal: um conector não muda o catálogo.'; end if;
+  if tg_op = 'DELETE' then
+    if exists (select 1 from public.acessos_concedidos where item_id = old.id) then raise exception using errcode = '42501', message = 'Este sistema tem histórico de acessos: desative em vez de apagar.'; end if;
+    return old; end if;
+  select coalesce(jsonb_object_agg(e.key, e.value), '{}') into v_novo from jsonb_each(to_jsonb(new)) e where e.key = any(k);
+  if tg_op = 'UPDATE' then select coalesce(jsonb_object_agg(e.key, e.value), '{}') into v_velho from jsonb_each(to_jsonb(old)) e where e.key = any(k);
+  else v_velho := '{"chave":null,"dono_registro":null,"dono_grupo_id":null,"sensibilidade":"interno","fluxo_id":null,"niveis":[],"provisao":"manual","provisao_cfg":{},"prazo_padrao_dias":null,"prazo_maximo_dias":null,"pai_id":null,"url":null,"instrucoes":null,"apelidos":[]}'::jsonb; end if;
+  if v_novo is distinct from v_velho then raise exception using errcode = '42501', message = 'Dono, níveis, prazo e caminho de um sistema só mudam em Acessos.'; end if;
+  return new;
+end $$;
+drop trigger if exists aa_sistema_guardar on public.itens_de_acesso;   -- "aa": antes do que completa a chave e os níveis
+create trigger aa_sistema_guardar before insert or update or delete on public.itens_de_acesso for each row execute function public.sistema_guardar();
+
 -- o que já está no catálogo ganha chave, tipo e níveis (um a um: a chave olha as anteriores)
 do $$
 declare r record;
@@ -800,7 +822,7 @@ declare f text;
 begin
   -- as peças: só as outras funções chamam
   foreach f in array array['pessoa_json(integer)', 'pessoas_json(integer[])', 'membro_nome(integer)', 'grupo_ativos(integer)',
-    'papel_ativos(text)', 'so_acrescentar()', 'registrar_ato(text,text,text,integer,uuid,uuid,jsonb)', 'sistema_completar()',
+    'papel_ativos(text)', 'so_acrescentar()', 'sistema_guardar()', 'registrar_ato(text,text,text,integer,uuid,uuid,jsonb)', 'sistema_completar()',
     'sistema_donos(uuid)', 'sistema_gere(uuid)', 'sistema_json(public.itens_de_acesso)', 'sistema_breve(public.itens_de_acesso)', 'sistema_nome(uuid)',
     'sistema_passos(public.itens_de_acesso,text)',
     'fluxo_problema(jsonb)', 'servico_posso_pedir(public.servicos_catalogo)', 'acesso_barrado(boolean,boolean)',

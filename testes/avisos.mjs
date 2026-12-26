@@ -61,7 +61,8 @@ for (const tema of ['escuro', 'claro']){
     mostrarSlide(0); return { quadro:[...new Set(out.quadro)], slides:[...out.slides] }; });
   confere('a altura do quadro é a mesma em todos os avisos', alturas.quadro.length === 1, alturas);
   confere('e todos os avisos têm essa altura (o maior define)', alturas.slides.length === 1 && alturas.slides[0] === alturas.quadro[0], alturas);
-  confere('hero: *palavra* vira Synapse, com as manchas da marca e o botão', /<em>novo<\/em>/.test(html.hero) && /class="blob b1"/.test(html.hero) && /btn solid/.test(html.hero));
+  /* 3.0: as manchas viraram a pintura da biblioteca (n-pintura), que é só enfeite: o leitor de tela não a lê */
+  confere('hero: *palavra* vira Synapse, com a pintura da marca e o botão', /<em>novo<\/em>/.test(html.hero) && /<n-pintura [^>]*aria-hidden="true"/.test(html.hero) && /btn solid/.test(html.hero));
   confere('contagem: cinco dias, na família Ion', /<div class="w-num">5<small>dias<\/small>/.test(html.contagem) && /f-ion/.test(html.contagem));
   confere('número: o valor grande e a família Lumen', /<div class="w-num">42<\/div>/.test(html.numero) && /f-lumen/.test(html.numero));
   confere('progresso: 72% na barra, com papel de progressbar', /aria-valuenow="72"/.test(html.progresso) && /width:72%/.test(html.progresso));
@@ -72,13 +73,23 @@ for (const tema of ['escuro', 'claro']){
   confere('o texto do aviso nunca vira HTML, e *negrito* fora do hero perde os asteriscos',
     (await p.evaluate(() => window.__xss)) === undefined && !/<img src=x/.test(html.padrao) && !/\*/.test(html.padrao) && !/<b>corpo/.test(html.padrao));
   if (tema === 'claro'){
-    const fundo = await p.evaluate(() => { const e = document.querySelector('#board .sl-hero'); const c = getComputedStyle(e);
-      const m = c.backgroundColor.match(/\d+/g).map(Number); return { m, cor: getComputedStyle(e).color }; });
-    confere('no claro, o hero continua escuro', fundo.m[0] < 40 && fundo.m[1] < 40, fundo);
+    /* 3.0: o fundo é o verde da marca com a pintura por cima, então se mede o que está pintado atrás
+       do texto: o ponto mais claro ainda dá ao branco o contraste de 4,5 */
+    await p.evaluate(() => mostrarSlide(0)); await p.waitForTimeout(900);
+    const caixa = await p.evaluate(() => { const t = document.querySelector('#board .slide.on .sl-hero h2'), r = document.createRange(); r.selectNodeContents(t); const c = r.getBoundingClientRect(); t.closest('.txt').style.visibility = 'hidden'; return { x:c.x, y:c.y, width:c.width, height:c.height }; });
+    await p.waitForTimeout(600);   /* o texto some aos poucos: antes disso a foto mediria o branco das letras */
+    const foto = (await p.screenshot({ clip:caixa })).toString('base64');
+    const fundo = await p.evaluate(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
+      const c = Object.assign(document.createElement('canvas'), { width:i.width, height:i.height }), x = c.getContext('2d'); x.drawImage(i, 0, 0);
+      const d = x.getImageData(0, 0, i.width, i.height).data, l = v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; let max = 0;
+      for (let k = 0; k < d.length; k += 4) max = Math.max(max, .2126 * l(d[k]) + .7152 * l(d[k + 1]) + .0722 * l(d[k + 2]));
+      document.querySelector('#board .slide.on .sl-hero .txt').style.visibility = '';
+      return { contraste:+(1.05 / (max + .05)).toFixed(2), cor:getComputedStyle(document.querySelector('#board .sl-hero')).color, px:d.length / 4 }; }, foto);
+    confere('no claro, o hero continua escuro atrás do texto branco', fundo.px > 1000 && fundo.contraste >= 4.5 && fundo.cor === 'rgb(255, 255, 255)', fundo); console.log('       contraste no ponto mais claro:', fundo.contraste);
   }
-  await p.screenshot({ path:`avisos-${tema}-rodizio.png`, clip:{ x:0, y:0, width:1280, height:700 } });
+  if (process.env.CAPTURAS) await p.screenshot({ path:`${process.env.CAPTURAS}/avisos-${tema}-rodizio.png`, clip:{ x:0, y:0, width:1280, height:700 } });
   await p.evaluate(() => mostrarSlide(4)); await p.waitForTimeout(700);
-  await p.locator('#board').screenshot({ path:`avisos-${tema}-contagem.png` });
+  if (process.env.CAPTURAS) await p.locator('#board').screenshot({ path:`${process.env.CAPTURAS}/avisos-${tema}-contagem.png` });
   /* 2.19.2: só rodízio; o botão Rodízio/Grade saiu */
   confere('sem o botão Rodízio/Grade', await p.locator('.board-modo').count() === 0 && await p.locator('#board.grade').count() === 0);
   confere('sem erro de página', erros.length === 0, erros);
@@ -126,7 +137,7 @@ for (const tema of ['escuro', 'claro']){
   await p.click('#a-salvar'); await p.waitForTimeout(400);
   const w = await p.evaluate(() => (window.__escritas || []).filter(e => e.tabela === 'portal_avisos' && e.op === 'update').pop());
   confere('salvar grava layout, família e valor', w && w.dados.layout === 'progresso' && w.dados.familia === 'ion' && w.dados.valor === '88', w);
-  await p.screenshot({ path:'avisos-editor.png', fullPage:true });
+  if (process.env.CAPTURAS) await p.screenshot({ path:`${process.env.CAPTURAS}/avisos-editor.png`, fullPage:true });
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }

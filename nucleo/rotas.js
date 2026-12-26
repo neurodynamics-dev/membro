@@ -74,12 +74,12 @@ const LEVA = [
   [/^servicos\/(acesso|afastamento|reuniao_1_1|desligamento|outro|ouvidoria)(\/|$)/, 'pedidos/novo/$1$2'],
   [/^servicos\/(dados|recadastro|termo)(\/|$)/, 'conta/$1$2'], [/^conta\/aparelhos$/, 'conta/seguranca'],
   [/^equipe\/quadro$/, 'pessoas'], [/^equipe\/(\d+)$/, 'pessoas/$1'],
+  [/^admin\/grupos(\/|$)/, 'pessoas/grupos$1'], [/^admin\/onboarding$/, 'pessoas/entrada/trilha'],
   [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1'], [/^admin\/acessos(\/|$)/, 'acessos/sistemas$1'], [/^admin\/contas$/, 'acessos/contas'],
   [/^(admin\/)?auditoria$/, 'acessos/registro']
 ];
 const ABRE = [
-  [/^pessoas\/organograma$/, 'equipe'], [/^pessoas\/presenca$/, 'equipe/presenca'], [/^pessoas\/publicacoes$/, 'servicos/feed'],
-  [/^pessoas\/(\d+)$/, 'equipe/$1'], [/^conta\/(dados|recadastro|termo)(\/|$)/, 'servicos/$1$2'],
+  [/^pessoas\/publicacoes$/, 'servicos/feed'], [/^conta\/(dados|recadastro|termo)(\/|$)/, 'servicos/$1$2'],
   [/^projetos\/objetivos(\/|$)/, 'okrs$1']
 ];
 const trocar = (tabela, c) => { for (const [de, para] of tabela) if (de.test(c)) return c.replace(de, para).replace(/\/$/, ''); return null; };

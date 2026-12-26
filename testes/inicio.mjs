@@ -52,7 +52,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   const { ctx, p, erros } = await abrir({ hash:'#/' });
   confere('sem aviso, o quadro de avisos não ocupa espaço', await p.evaluate(() => document.getElementById('sec-board').getClientRects().length === 0));
   const d = await p.evaluate(() => { const el = document.querySelector('#mz-agenda'); const rel = document.createElement('div'); rel.innerHTML = corpoAgenda('g');
-    return { n:eventosDeHoje().length, tit:el?.querySelector('h2').innerText, caminho:el?.querySelector('h2 a').getAttribute('href'), dia:rel.innerText || rel.textContent, riscos:rel.querySelectorAll('.n-dia a').length, arcos:el?.querySelectorAll('.n-anel .a, .n-dia a').length }; });
+    return { n:eventosDeHoje().length, tit:el?.querySelector('h2').innerText, caminho:el?.querySelector('h2 a').getAttribute('href'), dia:rel.innerText || rel.textContent, riscos:rel.querySelectorAll('.n-dia a').length, arcos:el?.querySelectorAll('.n-anel .a.ini, .n-dia a').length }; });
   confere('o dia: a data, o caminho para a agenda e cada compromisso no desenho', d.n === 2 && d.tit?.includes(String(new Date().getDate())) && d.caminho === '#/agenda/dia' && d.arcos === 2, d);
   confere('grande, o dia diz quantos compromissos há e dá um caminho para cada um', /2 compromissos/.test(d.dia) && d.riscos === 2, d);
   confere('a semana: sete dias, com hoje marcado', await p.locator('#card-semana .ini-dia').count() === 7

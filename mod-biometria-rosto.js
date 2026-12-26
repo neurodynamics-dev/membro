@@ -10,11 +10,11 @@
    uma garantia: o Pessoal e o LABBIO ainda analisam o pedido.
    O envio de arquivo não passa por aqui (é sem verificação).
 
-   Depende de mod-biometria.js (bio, bioParar) e da casca ($, esc).
+   Depende de mod-biometria.js (bio, bioParar) e da casca (UI, $, esc).
    Para testes: window.__bioDetector = { detect(canvas) } no lugar do modelo.
    ============================================================ */
 
-/* o oval guia (soma.css .bio-guia, inset 10% 22%) e os limites de cada conferência */
+/* o oval guia (css/biometria.css .bio-guia, inset 10% 22%) e os limites de cada conferência */
 const BIO_LIM = {
   larguraMin: 0.28, larguraMax: 0.58,   // largura do rosto, em partes do quadrado
   desvioX: 0.10, desvioY: 0.12,         // quanto o centro do rosto pode sair do centro
@@ -114,9 +114,7 @@ function bioAvaliar(cv, rostos){
 }
 
 /* a lista na tela */
-const BIO_ICO = { true: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.75l6 6 9-13.5"/></svg>',
-  false: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  null: '<span class="bio-ponto" aria-hidden="true"></span>' };
+const BIO_ICO = { true: UI.ic('visto'), false: UI.ic('fechar'), null: '<span class="bio-ponto" aria-hidden="true"></span>' };
 function bioChecklistHTML(){
   return `<ul class="bio-checks" id="bio-checks" aria-label="Verificação da foto">${BIO_ITENS.map(([k, rot]) =>
     `<li data-k="${k}" class="pend"><span class="bio-ico">${BIO_ICO.null}</span><span class="tx"><b>${esc(rot)}</b><span class="bio-msg"></span></span></li>`).join('')}</ul>`;

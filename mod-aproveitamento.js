@@ -26,7 +26,7 @@
    pessoal (aproveitamento/index.html), e a folha de aprovação, que a
    tela põe no lugar da folha reservada do relatório na hora de baixar.
 
-   Rotas (Serviços é da casca; ela desce este módulo e chama):
+   Rotas (nucleo/servicos.js desce este módulo e chama):
      #/servicos/aproveitamento             o meu pedido
      #/servicos/aproveitamento/aprovar     os que esperam a minha decisão
      #/servicos/aproveitamento/todos       os que posso ver
@@ -36,28 +36,22 @@
 
    Precisa da migração db/2.20.0_aproveitamento.sql.
 
-   Depende da casca para: sb, $, esc, norm, state, can, toast, abreModal,
-   fechaModal, fmtD, fmtDT, ic, confirma, falha, motivoRPC, carregarLib,
-   registrarBusca, precisaDocNRO, grupoPorId, dica, navNivel1.
+   Desenha com a biblioteca (UI e NRO). Depende da casca para: sb, $, esc,
+   norm, state, toast, fmtD, falha, motivoRPC, carregarLib, registrarBusca,
+   precisaDocNRO, hojeISO. Vale também no modo restrito (quem saiu da equipe).
    ============================================================ */
 
-const aac = { meu:null, lista:null, atual:null, cfg:null, pdf:null, sel:null, ficha:false };
+const aac = { meu:null, lista:null, atual:null, cfg:null, pdf:null, sel:null, ficha:false, abertos:new Set() };
 
 /* local, como o jsPDF e o pdf-lib do termo (2.19.1): nada de CDN de terceiros */
 const AAC_CDN_PDFLIB = 'vendor/pdf-lib-1.17.1.min.js';
 const AAC_CDN_JSZIP  = 'vendor/jszip-3.10.1.min.js';
 const AAC_EXEMPLO    = 'https://brand.neurodynamics.dev/assets/exemplo-relatorio-aacc.pdf';
 
-const AAC_STATUS = {
-  preparacao: { l:'Em preparação',   dt:'dt-gray', p:'' },
-  analise:    { l:'Em análise',      dt:'dt-warn', p:'p-warn' },
-  devolvido:  { l:'Devolvido',       dt:'dt-bad',  p:'p-bad' },
-  professor:  { l:'Com o professor', dt:'dt-info', p:'' },
-  concluido:  { l:'Aprovado',        dt:'dt-ok',   p:'p-ok' },
-  cancelado:  { l:'Cancelado',       dt:'dt-gray', p:'' }
-};
-const aacPill = st => { const s = AAC_STATUS[st] || { l:st, dt:'dt-gray', p:'' };
-  return `<span class="pill ${s.p}"><span class="dt ${s.dt}"></span>${s.l}</span>`; };
+/* a marca de UI.estado e a palavra */
+const AAC_STATUS = { preparacao:['rascunho', 'Em preparação'], analise:['espera', 'Em análise'], devolvido:['recusado', 'Devolvido'],
+  professor:['andamento2', 'Com o professor'], concluido:['aprovado', 'Aprovado'], cancelado:['cancelado', 'Cancelado'] };
+const aacEstado = st => UI.estado(...(AAC_STATUS[st] || ['aberto', st]));
 
 /* O que a resolução permite pela participação na equipe, e o OUT, para
    quem é de curso fora da Escola de Engenharia. É o catálogo do template
@@ -164,13 +158,17 @@ const aacMotivo = (data, error, padrao) => {
   return AAC_MOTIVO[data?.status] || motivoRPC(data, null, padrao);
 };
 
-const aacTopo = (titulo, lead, acoes, olho) => `<div class="topo-gestao"><div class="tx">
-  <span class="eyebrow">${esc(olho || 'Serviços › Aproveitamento de AACC')}</span><h1>${titulo}</h1>
-  ${lead ? `<p class="lead">${lead}</p>` : ''}</div>${acoes ? `<div class="acoes">${acoes}</div>` : ''}</div>`;
-const aacCarregando = t => `<div class="carregando"><span class="spin"></span> ${t || 'Carregando…'}</div>`;
-const aacFaltaBanco = erro => `${aacTopo('Aproveitamento de AACC', '')}<div class="aviso-box err"><b>Isto ainda não está no banco.</b>
-  ${esc(erro?.message || '')}<br><span class="small">Falta aplicar a migração <code>db/2.20.0_aproveitamento.sql</code>.</span></div>`;
-const aacMesAno = iso => { if (!/^\d{4}-\d{2}/.test(String(iso || ''))) return '—';
+/* quem está no modo restrito não tem Pedidos: volta ao Início */
+const AAC_TITULO = 'Aproveitamento de AACC', aacVoltar = () => state.restrito ? ['Início', '#/'] : ['Pedidos', '#/pedidos'], AAC_VOLTAR = [AAC_TITULO, '#/servicos/aproveitamento'];
+const aacEspera = (titulo = AAC_TITULO, voltar = aacVoltar()) => { $('#main').innerHTML = UI.cab({ voltar, titulo }) + UI.esqueleto(4); };
+function aacSemLeitura(erro){
+  const falta = /PGRST20[25]|42883|42P01/.test(erro?.code || '') || /could not find|does not exist/i.test(erro?.message || '');
+  $('#main').innerHTML = UI.cab({ voltar:aacVoltar(), titulo:AAC_TITULO }) + UI.nota('erro', falta
+    ? '<b>Esta parte espera uma atualização do banco.</b> Avise o administrador: falta aplicar db/2.20.0_aproveitamento.sql.'
+    : `<b>Não consegui ler agora.</b> ${esc(erro?.message || '')} Confira a conexão e tente de novo.<div class="n-acoes"><button type="button" class="btn ghost" onclick="location.reload()">Tentar de novo</button></div>`);
+}
+const aacN = (n, um, muitos) => `${n} ${Number(n) === 1 ? um : muitos}`;
+const aacMesAno = iso => { if (!/^\d{4}-\d{2}/.test(String(iso || ''))) return 'sem data';
   const [a, m] = String(iso).split('-'); return `${['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m - 1]}/${a}`; };
 const aacGere = () => ['admin', 'pessoal'].includes(state.perfil?.papel);
 const aacVirgula = n => String(n == null ? '' : n).replace('.', ',');
@@ -183,16 +181,11 @@ async function pageAproveitamento(sub2){
   if (s === 'aprovar' || s === 'todos') return aacLista(s);
   return aacMeu();
 }
-function aacNav(atual){
-  const m = aac.meu || {};
-  const pend = (aac.lista || []).filter(p => p.posso_decidir).length;
-  const it = [['meu', 'Meu pedido', '#/servicos/aproveitamento']];
-  if (m.aprovador || m.gere || aacGere()){
-    it.push(['aprovar', 'Para aprovar', '#/servicos/aproveitamento/aprovar', pend ? ` <span class="n sua">${pend}</span>` : '']);
-    it.push(['todos', 'Todos', '#/servicos/aproveitamento/todos']);
-  }
-  if (aacGere()) it.push(['config', `${ic('engrenagem')} Configurações`, '#/servicos/aproveitamento/config']);
-  return it.length > 1 ? navNivel1(it, atual, 'Aproveitamento de AACC') : '';
+function aacSecoes(atual){
+  const m = aac.meu || {}, aprova = m.aprovador || m.gere || aacGere();
+  return aprova ? UI.secoes([['meu', 'Meu pedido', '#/servicos/aproveitamento'],
+    ['aprovar', 'Para aprovar', '#/servicos/aproveitamento/aprovar', (aac.lista || []).filter(p => p.posso_decidir).length],
+    ['todos', 'Todos', '#/servicos/aproveitamento/todos'], aacGere() && ['config', 'Configurações', '#/servicos/aproveitamento/config']], atual, AAC_TITULO) : '';
 }
 async function aacCarregarLista(){
   const { data, error } = await sb.rpc('aacc_lista');
@@ -204,17 +197,14 @@ async function aacCarregarLista(){
    O MEU PEDIDO: os quatro passos
    ============================================================ */
 async function aacMeu(){
-  $('#main').innerHTML = aacCarregando('Lendo a sua ficha…');
+  const aqui = location.hash; if (!$('#aac-p1')) aacEspera();
   const [m] = await Promise.all([sb.rpc('aacc_meu'), aacCarregarLista()]);
-  if (m.error){ $('#main').innerHTML = aacFaltaBanco(m.error); return; }
+  if (location.hash !== aqui) return;
+  if (m.error) return aacSemLeitura(m.error);
   aac.meu = m.data || {};
-  if (aac.meu.status === 'sem_registro'){
-    $('#main').innerHTML = `${aacTopo('Aproveitamento de AACC', '')}${aacNav('meu')}
-      <div class="aviso-box warn">${esc(MOTIVO_RPC.sem_registro)}</div>`;
-    return;
-  }
   if (aac.meu.status !== 'ok'){
-    $('#main').innerHTML = `${aacTopo('Aproveitamento de AACC', '')}<div class="aviso-box err">${esc(aacMotivo(aac.meu, null, 'Não foi possível ler a ficha'))}</div>`;
+    $('#main').innerHTML = UI.cab({ voltar:aacVoltar(), titulo:AAC_TITULO }) + aacSecoes('meu') + UI.nota(aac.meu.status === 'sem_registro' ? 'atencao' : 'erro',
+      esc(aac.meu.status === 'sem_registro' ? MOTIVO_RPC.sem_registro : aacMotivo(aac.meu, null, 'Não foi possível ler a ficha')));
     return;
   }
   /* o cancelado vai para os anteriores: a pessoa pode abrir outro */
@@ -225,7 +215,7 @@ async function aacMeu(){
   }
   const p = aac.meu.pedido;
   aac.sel = aacSelecaoDe(p);
-  aac.pdf = null;
+  aac.pdf = null; aac.abertos.clear();
   aacMeuDesenhar();
 }
 /* o enquadramento na tela: o do pedido, ou a sugestão (EQC, com VPC de alternativa) */
@@ -237,68 +227,59 @@ function aacSelecaoDe(p){
 }
 const aacConta = () => (aac.meu.semestres || []).filter(s => s.situacao === 'conta');
 
+/* onde o pedido está, dos cinco passos */
+const aacAgora = (p, bl) => bl.length ? 0 : !p || aac.editandoEnq ? 1 : p.status === 'preparacao' ? (aac.pdf ? 3 : 2) : p.status === 'devolvido' ? 3 : 4;
 function aacMeuDesenhar(){
-  const m = aac.meu, d = m.membro || {}, p = m.pedido, bl = m.bloqueios || [];
-  const st = p?.status;
-  const andando = ['analise', 'professor', 'concluido'].includes(st);
-  const pode = !p || ['preparacao', 'devolvido'].includes(st);
+  const m = aac.meu, d = m.membro || {}, p = m.pedido, bl = m.bloqueios || [], st = p?.status;
+  const andando = ['analise', 'professor', 'concluido'].includes(st), pode = !p || ['preparacao', 'devolvido'].includes(st);
   const passo1 = bl.length === 0, passo2 = !!p && !!p.pedido?.principal;
-  const lead = `Resolução nº 02/2019 da Congregação da Escola de Engenharia. ${dica('Confira a ficha, escolha o enquadramento, baixe o template e escreva o relatório no Overleaf. O PDF final passa pela aprovação de uma pessoa de cada etapa da equipe e do professor orientador; aprovado, sai com a folha de aprovação, autenticável em auth.neurodynamics.dev, para entregar ao Colegiado do curso.')}`;
-  $('#main').innerHTML = `${aacTopo('Aproveitamento de AACC', lead, p ? `<a class="btn ghost" href="#/servicos/aproveitamento/${esc(p.codigo)}">${esc(p.codigo)}</a>` : '')}
-    ${aacNav('meu')}
-    ${p ? aacFaixaPedido(p) : ''}
-    ${aacTrilha(d, p, bl)}
-    <div class="aac-passos">
-      ${aacPasso(1, 'A ficha e os dados acadêmicos', passo1 ? 'feito' : 'atual', aacPassoFicha(d, bl, pode))}
-      ${aacPasso(2, 'O enquadramento', !passo1 ? 'trava' : passo2 && !aac.editandoEnq ? 'feito' : 'atual', aacPassoEnquadramento(pode && passo1))}
-      ${aacPasso(3, 'O relatório', !passo2 ? 'trava' : andando ? 'feito' : 'atual', aacPassoRelatorio(p, passo2))}
-      ${aacPasso(4, 'O envio do PDF', !passo2 ? 'trava' : andando ? 'feito' : 'atual', aacPassoEnvio(p, passo2 && pode))}
+  const ped = p?.pedido || {}, enq = ped.principal === 'OUT' ? (ped.outro || 'Outro enquadramento') : AAC_CATALOGO[ped.principal]?.nome || '';
+  $('#main').innerHTML = `${UI.cab({ voltar:aacVoltar(), titulo:AAC_TITULO, guia:'A sua participação na equipe como atividade complementar do curso, pela Resolução 02/2019 da Escola de Engenharia.' })}
+    ${aacSecoes('meu')}
+    <div class="n-objeto"><div class="dec-col">
+      ${aacOnde(d, p, bl)}
+      ${aacPasso(1, 'A ficha e os dados acadêmicos', passo1 ? 'feito' : 'atual', () => aacPassoFicha(d, bl, pode), [d.curso, d.matricula].filter(Boolean).join(', ') || 'Completa')}
+      ${aacPasso(2, 'O enquadramento', !passo1 ? 'trava' : passo2 && !aac.editandoEnq ? 'feito' : 'atual', () => aacPassoEnquadramento(pode && passo1), `${ped.principal || ''}, ${enq}`)}
+      ${aacPasso(3, 'O relatório', !passo2 ? 'trava' : andando ? 'feito' : 'atual', () => aacPassoRelatorio(p, passo2), `Template do ${p?.codigo || ''}`)}
+      ${aacPasso(4, 'O envio do PDF', !passo2 ? 'trava' : andando ? 'feito' : 'atual', () => aacPassoEnvio(p, passo2 && pode), p?.versao ? `Versão ${p.versao}, enviada ${UI.quando(p.enviado_em)}` : '')}
     </div>
-    ${(m.anteriores || []).length ? `<div class="tre-sec" style="margin-top:26px"><h2>Pedidos anteriores <span class="n">${m.anteriores.length}</span></h2>
-      <div class="evx-lista">${m.anteriores.map(x => `<a class="evx-card" href="#/servicos/aproveitamento/${esc(x.codigo)}">
-        <span class="evx-tx"><span class="tt">${esc(x.codigo)}</span>
-          <span class="mt">${x.concluido_em ? 'Aprovado em ' + fmtD(x.concluido_em) : ''}${x.emitido ? `, folha ${esc(x.emitido)}` : ''}</span></span>
-        <span class="evx-lado">${aacPill(x.status)}</span></a>`).join('')}</div></div>` : ''}`;
+    <aside class="n-lateral">
+      ${UI.secao({ titulo:'Como funciona', corpoHtml:`<ul class="dec-fatos">
+        <li>${UI.ic('formulario', 'p')}<span>Confira a ficha e escolha o enquadramento.</span></li>
+        <li>${UI.ic('baixar', 'p')}<span>Baixe o template e escreva o relatório no Overleaf.</span></li>
+        <li>${UI.ic('visto', 'p')}<span>O PDF final passa por uma pessoa de cada etapa da equipe e pelo professor orientador.</span></li>
+        <li>${UI.ic('certificado', 'p')}<span>Aprovado, ele sai com a folha de aprovação, que se confere em auth.neurodynamics.dev, para entregar ao Colegiado.</span></li></ul>` })}
+      ${(m.anteriores || []).length ? UI.secao({ titulo:'Pedidos anteriores', corpoHtml:UI.lista(m.anteriores.map(x => UI.item({ href:'#/servicos/aproveitamento/' + x.codigo, quebra:true, titulo:x.codigo,
+        detalhe:x.concluido_em ? `Aprovado ${UI.quando(x.concluido_em)}` : '', fimHtml:aacEstado(x.status) }))) }) : ''}
+      ${p ? `<div class="n-acoes">${st === 'concluido' ? `<button type="button" class="btn ghost" onclick="aacPedeMotivo('reabrir','${esc(p.id)}')">Reabrir o pedido</button>`
+        : ['preparacao', 'devolvido', 'analise', 'professor'].includes(st) ? `<button type="button" class="btn perigo" onclick="aacPedeMotivo('cancelar','${esc(p.id)}')">Cancelar o pedido</button>` : ''}</div>` : ''}
+    </aside></div>`;
   aacLigarEnvio();
 }
-function aacPasso(n, titulo, estado, corpo){
-  return `<section class="card aac-passo ${estado}" id="aac-p${n}"><header><h2>${titulo}</h2>
-    ${estado === 'feito' ? `<span class="small aac-ok">${ic('check')} feito</span>` : ''}</header>
-    <div class="aac-corpo">${corpo}</div></section>`;
+/* feito vira uma linha, com o que ficou; o que falta é hachurado; o de agora
+   ocupa a superfície */
+function aacPasso(n, titulo, estado, corpo, resumo){
+  const aberto = estado === 'atual' || aac.abertos.has(n);
+  if (estado === 'trava') return `<section class="n-superficie ped-espera aac-passo trava" id="aac-p${n}"><span>${esc(titulo)}</span></section>`;
+  if (!aberto) return `<section class="n-superficie ped-dito aac-passo feito" id="aac-p${n}"><span>${esc(titulo)}</span><b>${esc(resumo)}</b><button type="button" class="btn ghost" aria-label="Ver ${esc(titulo.toLowerCase())}" onclick="aac.abertos.add(${n});aacMeuDesenhar()">Ver</button></section>`;
+  return `<section class="n-superficie aac-passo ${estado}" id="aac-p${n}"><div class="n-sup-topo"><h2>${esc(titulo)}</h2>${estado === 'feito' ? `<button type="button" onclick="aac.abertos.delete(${n});aacMeuDesenhar()">Recolher</button>` : ''}</div>
+    <div class="aac-corpo">${corpo()}</div></section>`;
 }
-/* O contador dos passos: o mesmo do Arquivos (arq-etapas), com o que
-   falta ou o que foi feito embaixo de cada um. */
-function aacTrilha(d, p, bl){
-  const st = p?.status, ped = p?.pedido || {};
-  const falta = (d.faltam || []).length;
-  const agora = bl.length ? 0 : !p || aac.editandoEnq ? 1 : ['preparacao'].includes(st) ? (aac.pdf ? 3 : 2)
-    : st === 'devolvido' ? 3 : 4;
-  const cor = st === 'concluido' ? 'ok' : st === 'devolvido' || st === 'cancelado' ? 'bad' : agora === 4 ? 'warn' : '';
-  const sub = [
-    bl.length ? (falta ? `${falta === 1 ? 'falta um campo' : `faltam ${falta} campos`}` : 'falta um dado da equipe') : 'completa',
-    p && ped.principal ? esc(ped.principal === 'OUT' ? (ped.outro || 'outro enquadramento') : ped.principal) : 'a escolher',
-    p ? `template do ${esc(p.codigo)}` : 'depois do enquadramento',
-    p?.versao ? `versão ${p.versao}${p.enviado_em ? ', ' + fmtD(p.enviado_em) : ''}` : 'PDF final, sem pendência',
-    st === 'analise' ? `etapa ${p.etapa} de ${p.n_etapas}` : st === 'professor' ? 'com o professor orientador'
-      : st === 'concluido' ? `aprovado${p.concluido_em ? ' em ' + fmtD(p.concluido_em) : ''}` : st === 'devolvido' ? 'devolvido para ajuste'
-      : st === 'cancelado' ? 'cancelado' : 'equipe e professor orientador'
-  ];
-  return `<div class="arq-etapas aac-trilha" role="list" aria-label="Passos do pedido">${['Ficha', 'Enquadramento', 'Relatório', 'Envio', 'Aprovação']
-    .map((nome, i) => `<div role="listitem" class="arq-etapa${i < agora || (st === 'concluido' && i === 4) ? ' feita' : ''}${i === agora ? ' agora ' + cor : ''}"
-      ${i === agora ? 'aria-current="step"' : ''}>${nome}<span class="sub">${sub[i]}</span></div>`).join('')}</div>`;
-}
-/* a faixa do alto: onde o pedido está */
-function aacFaixaPedido(p){
-  const etapa = p.status === 'analise' ? `, na etapa ${esc(p.etapa_rotulo || p.etapa)} (${p.etapa} de ${p.n_etapas})`
-    : p.status === 'professor' ? `, com ${esc(p.prof_titulo || '')} ${esc(p.prof_nome || '')}` : '';
-  const conc = p.status === 'concluido';
-  return `<div class="aac-faixa ${p.status}">
-    <div class="tx"><b>${esc(p.codigo)}</b> ${aacPill(p.status)} <span class="small">${esc(p.documento || '')}${p.versao ? `, versão ${p.versao}` : ''}${etapa}</span>
-      ${p.status === 'devolvido' && p.motivo ? `<span class="aac-motivo">${esc(p.motivo)}</span>` : ''}
-      ${conc ? `<span class="small">Nota ${esc(aacVirgula(p.nota))} de 100. Folha de aprovação <b>${esc(p.emitido || '')}</b>. Entregue o PDF final ao Colegiado do curso.</span>` : ''}</div>
-    <div class="acts">${conc ? `<button class="btn solid" onclick="aacBaixarFinal('${esc(p.id)}')">${ic('down')} PDF final</button>
-      <button class="btn ghost" onclick="aacModalMotivo('reabrir','${esc(p.id)}')">Reabrir ${dica('Se o Colegiado apontar algo no relatório: a folha atual é revogada, e o relatório corrigido passa pelas aprovações outra vez.')}</button>`
-      : ['preparacao', 'devolvido', 'analise', 'professor'].includes(p.status) ? `<button class="btn ghost" onclick="aacModalMotivo('cancelar','${esc(p.id)}')">Cancelar o pedido</button>` : ''}</div></div>`;
+/* a área de cor: o que falta fazer, e os cinco passos */
+function aacOnde(d, p, bl){
+  const st = p?.status, ped = p?.pedido || {}, falta = (d.faltam || []).length, agora = aacAgora(p, bl), prof = `${p?.prof_titulo || ''} ${p?.prof_nome || 'professor orientador'}`.trim();
+  const [h, tx] = st === 'concluido' ? [`Aprovado, nota ${aacVirgula(p.nota)} de 100`, 'Entregue o PDF final ao Colegiado do curso.']
+    : st === 'analise' ? ['Em análise', `Com ${p.etapa_rotulo || 'a equipe'}, etapa ${p.etapa} de ${p.n_etapas}.`] : st === 'professor' ? ['Com o professor', `${prof} recebeu o link por e-mail.`]
+    : st === 'devolvido' ? ['Devolvido para ajuste', p.motivo || ''] : [
+      ['Complete a ficha', falta ? (falta === 1 ? 'Falta um campo.' : `Faltam ${falta} campos.`) : 'Falta um dado da equipe.'], ['Escolha o enquadramento', 'É ele que define os créditos.'],
+      ['Escreva o relatório', 'O template já sai com os seus dados.'], ['Envie o PDF', 'Compilado em modo final, sem pendência.']][agora] || ['', ''];
+  const sub = [bl.length ? (falta ? aacN(falta, 'campo falta', 'campos faltam') : 'Falta um dado da equipe') : 'Completa',
+    p && ped.principal ? (ped.principal === 'OUT' ? (ped.outro || 'Outro enquadramento') : ped.principal) : 'A escolher', p ? 'Template pronto' : 'Depois do enquadramento',
+    p?.versao ? `Versão ${p.versao}, ${UI.dataCurta(p.enviado_em)}` : 'O PDF final',
+    st === 'analise' ? `Etapa ${p.etapa} de ${p.n_etapas}` : st === 'professor' ? 'Com o professor' : st === 'concluido' ? UI.dataCurta(p.concluido_em) : st === 'devolvido' ? 'Recomeça da primeira etapa' : 'Equipe e professor'];
+  return `<section class="n-superficie luz dec-agora aac-onde"><div class="dec-agora-tx"><div><h2>${esc(h)}</h2>${tx ? `<p>${esc(tx)}</p>` : ''}${p ? `<p class="aac-cod">Pedido <a class="ir" href="#/servicos/aproveitamento/${esc(p.codigo)}">${esc(p.codigo)}</a>${p.emitido ? `, folha de aprovação <span class="n-cod">${esc(p.emitido)}</span>` : ''}</p>` : ''}</div>
+      ${st === 'concluido' ? `<div class="n-acoes"><button type="button" class="btn solid" onclick="aacBaixarFinal('${esc(p.id)}')">Baixar o PDF final</button></div>` : ''}</div>
+    ${UI.caminho(['Ficha', 'Enquadramento', 'Relatório', 'Envio', 'Aprovação'].map((nome, i) => ({ nome, texto:sub[i], situacao:i < agora || st === 'concluido' ? 'feito' : i === agora ? 'agora' : 'falta' })), 'Passos do pedido')}</section>`;
 }
 
 /* ---------------- 1. a ficha ---------------- */
@@ -310,80 +291,66 @@ function aacPassoFicha(d, bl, pode){
   const avisos = [];
   if (bl.includes('entrada')) avisos.push('A data de entrada na equipe não está na ficha.');
   if (bl.includes('saida')) avisos.push('A data de saída da equipe não está na ficha.');
-  return `<dl class="dcl-dados aac-dados">
-      <div><dt>Curso</dt><dd>${esc(d.curso || '—')}</dd></div>
-      <div><dt>Matrícula</dt><dd>${esc(d.matricula || '—')}</dd></div>
-      <div><dt>Ingresso no curso</dt><dd>${esc(d.ingresso || d.periodo_ingresso || '—')}</dd></div>
-      <div><dt>Situação</dt><dd>${eg ? aacPron(d.pronomes, 'Egresso', 'Egressa', 'Egresse') : 'Membro ativo'}</dd></div>
-      <div><dt>Entrada na equipe</dt><dd>${d.inicio ? fmtD(d.inicio) : '—'}</dd></div>
-      <div><dt>${eg ? 'Saída da equipe' : 'Cargo'}</dt><dd>${eg ? (d.fim ? fmtD(d.fim) : '—') : esc(d.cargo || '—')}</dd></div>
-    </dl>
-    ${avisos.length ? `<div class="aviso-box warn" style="margin-top:12px">${avisos.map(esc).join(' ')} A entrada e a saída são registradas pelo Depto. de Pessoal.
-      <button class="btn ghost mini" style="margin-left:6px" onclick="aacPedirCorrecao()">Pedir a correção</button></div>` : ''}
-    ${mostrar.length ? `<div class="aac-ficha">${falta.length && !aac.ficha ? `<p class="small" style="color:var(--warn-tx);margin-bottom:8px">
-        ${falta.length === 1 ? 'Falta um campo' : `Faltam ${falta.length} campos`} do recadastro.</p>` : ''}
-      <div class="aac-campos">${mostrar.map(c => aacCampo(c, valor(c.k) || '')).join('')}</div>
-      <div class="acts"><button class="btn solid" id="aac-ficha-btn" onclick="aacSalvarFicha()">Salvar a ficha</button></div></div>`
-    : `<div class="acts" style="margin-top:10px"><span class="small aac-ok">${ic('check')} Recadastro completo.</span>
-        ${pode ? `<button class="btn ghost mini" onclick="aac.ficha=true;aacMeuDesenhar()">Editar a ficha</button>` : ''}</div>`}`;
+  return `${UI.pares([['Curso', esc(d.curso || 'Não informado')], ['Matrícula', esc(d.matricula || 'Não informada')], ['Ingresso no curso', esc(d.ingresso || d.periodo_ingresso || 'Não informado')],
+      ['Situação', eg ? aacPron(d.pronomes, 'Egresso', 'Egressa', 'Egresse') : 'Membro ativo'], ['Entrada na equipe', d.inicio ? UI.dataCurta(d.inicio) : 'Não informada'],
+      eg ? ['Saída da equipe', d.fim ? UI.dataCurta(d.fim) : 'Não informada'] : ['Cargo', esc(d.cargo || '')]])}
+    ${avisos.length ? UI.nota('atencao', `${avisos.map(esc).join(' ')} Quem registra a entrada e a saída é o Depto. de Pessoal.<div class="n-acoes"><button type="button" class="btn ghost" onclick="aacPedirCorrecao()">Pedir a correção</button></div>`) : ''}
+    ${mostrar.length ? `<div class="aac-ficha">${falta.length && !aac.ficha ? `<p class="aac-falta">${falta.length === 1 ? 'Falta um campo' : `Faltam ${falta.length} campos`} do recadastro.</p>` : ''}
+      <div class="dupla aac-campos">${mostrar.map(c => aacCampo(c, valor(c.k) || '')).join('')}</div>
+      <div class="n-acoes"><button type="button" class="btn solid" id="aac-ficha-btn" onclick="aacSalvarFicha()">Salvar a ficha</button></div></div>`
+    : pode ? `<div class="n-acoes"><button type="button" class="btn ghost" onclick="aac.ficha=true;aacMeuDesenhar()">Editar a ficha</button></div>` : ''}`;
 }
 /* um campo da ficha: o curso vem da lista (ou "Outro curso", escrito);
    os pronomes, de um seletor */
 function aacCampo(c, v){
-  const rot = `<label for="aac-f-${c.k}">${esc(c.l)}</label>`;
+  const id = 'aac-f-' + c.k;
   if (c.curso){
     const outro = !!v && !AAC_CURSO_LISTA.includes(v);
-    return `<div class="fld"><label for="aac-f-curso-sel">${esc(c.l)} ${dica('O curso escolhe as competências das Diretrizes Curriculares Nacionais que o relatório mostra. Curso fora da lista usa as competências gerais.')}</label>
-      <select id="aac-f-curso-sel" onchange="const o=this.value==='__outro';$('#aac-f-curso').hidden=!o;if(!o)$('#aac-f-curso').value=this.value">
+    return UI.campo({ id:'aac-f-curso', rotulo:c.l, ajuda:'O curso escolhe as competências que o relatório mostra. Fora da lista, valem as gerais.', controleHtml:`
+      <select id="aac-f-curso-sel" aria-label="Curso" onchange="const o=this.value==='__outro';$('#aac-f-curso').hidden=!o;if(!o)$('#aac-f-curso').value=this.value;else $('#aac-f-curso').focus()">
         <option value="">Escolha o curso</option>
         ${AAC_CURSOS.map(([u, l]) => `<optgroup label="${esc(u)}">${l.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>`).join('')}
         <option value="__outro" ${outro ? 'selected' : ''}>Outro curso</option></select>
-      <input id="aac-f-curso" data-k="curso" value="${esc(v)}" placeholder="O nome do curso, como no registro acadêmico" ${outro ? '' : 'hidden'} style="margin-top:6px"></div>`;
+      <input id="aac-f-curso" class="aac-outro-curso" data-k="curso" aria-describedby="aac-f-curso-aj aac-f-curso-er" value="${esc(v)}" placeholder="O nome do curso, como no registro acadêmico" ${outro ? '' : 'hidden'}>` });
   }
-  if (c.opcoes) return `<div class="fld">${rot}<select id="aac-f-${c.k}" data-k="${c.k}"><option value="">Escolha</option>
-      ${c.opcoes.map(([k, l]) => `<option value="${k}" ${k === String(v).toLowerCase() ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
-  return `<div class="fld${c.full ? ' full' : ''}">${rot}
-    <input id="aac-f-${c.k}" data-k="${c.k}" type="${c.t || 'text'}" value="${esc(v)}"${c.ph ? ` placeholder="${esc(c.ph)}"` : ''}${c.lista ? ` list="aac-l-${c.k}"` : ''}>
-    ${c.lista ? `<datalist id="aac-l-${c.k}">${c.lista.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}</div>`;
+  if (c.opcoes) return UI.campo({ id, rotulo:c.l, opcoes:[['', 'Escolha'], ...c.opcoes], valor:String(v).toLowerCase(), extra:{ 'data-k':c.k } });
+  const campo = UI.campo({ id, rotulo:c.l, tipo:c.t || 'text', valor:v, exemplo:c.ph, extra:{ 'data-k':c.k, ...(c.lista ? { list:'aac-l-' + c.k } : {}) } });
+  return (c.full ? `<div class="full">${campo}</div>` : campo) + (c.lista ? `<datalist id="aac-l-${c.k}">${c.lista.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : '');
 }
 async function aacSalvarFicha(){
   const o = {};
   document.querySelectorAll('.aac-campos [data-k]').forEach(i => { o[i.dataset.k] = i.value.trim(); });
-  const b = $('#aac-ficha-btn'); if (b) b.disabled = true;
-  const { data, error } = await sb.rpc('aacc_perfil_salvar', { p: o });
-  if (b) b.disabled = false;
-  if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível salvar a ficha'), true);
-  toast('Ficha salva.');
-  aac.ficha = false;
-  aacMeu();
+  AAC_CAMPOS.forEach(c => UI.erroNoCampo('aac-f-' + c.k, ''));
+  await NRO.ocupado($('#aac-ficha-btn'), async () => {
+    const { data, error } = await sb.rpc('aacc_perfil_salvar', { p: o });
+    if (error || data?.status !== 'ok'){
+      const diz = aacMotivo(data, error, 'Não foi possível salvar a ficha');
+      return data?.campo && $('#aac-f-' + data.campo) ? UI.erroNoCampo('aac-f-' + data.campo, diz) : toast(diz, true);
+    }
+    toast('Ficha salva.');
+    aac.ficha = false;
+    await aacMeu();
+  });
 }
+const aacCorrecaoTexto = d => `A minha ficha está com entrada ${d.inicio ? fmtD(d.inicio) : 'em branco'}${d.situacao === 'egresso' ? ` e saída ${d.fim ? fmtD(d.fim) : 'em branco'}` : ''}. O certo é: `;
 function aacPedirCorrecao(){
   const d = aac.meu?.membro || {};
   if (state.restrito) return aacCorrecaoRestrita(d);
-  location.hash = '#/servicos/outro';
-  setTimeout(() => {
-    const t = $('#f-titulo'), x = $('#f-desc');
-    if (t) t.value = 'Correção da entrada ou da saída na ficha';
-    if (x) x.value = `Para o pedido de aproveitamento de AACC: a minha ficha está com entrada ${d.inicio ? fmtD(d.inicio) : 'em branco'}`
-      + `${d.situacao === 'egresso' ? ` e saída ${d.fim ? fmtD(d.fim) : 'em branco'}` : ''}. O certo é: `;
-  }, 400);
+  location.hash = '#/pedidos/novo/outro?texto=' + encodeURIComponent('Correção da entrada ou da saída na ficha') + '&descricao=' + encodeURIComponent('Para o pedido de aproveitamento de AACC. ' + aacCorrecaoTexto(d));
 }
 /* no modo restrito (2.22.0) a solicitação "outro" não abre: a mesma
    solicitação, com protocolo e card no quadro do Pessoal, sai por aqui */
 function aacCorrecaoRestrita(d){
-  abreModal(`<h3>Pedir a correção da ficha</h3>
-    <p class="sub" style="margin-bottom:14px">A entrada e a saída da equipe são registradas pelo Depto. de Pessoal. O pedido vai para a fila dele, com protocolo.</p>
-    <div class="fld"><label for="aac-cor">O que corrigir</label><textarea id="aac-cor" rows="4">${esc(`A minha ficha está com entrada ${d.inicio ? fmtD(d.inicio) : 'em branco'}`
-      + `${d.situacao === 'egresso' ? ` e saída ${d.fim ? fmtD(d.fim) : 'em branco'}` : ''}. O certo é: `)}</textarea></div>
-    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Voltar</button>
-      <button class="btn solid" onclick="aacCorrecaoEnviar()">Enviar o pedido</button></div>`);
-}
-async function aacCorrecaoEnviar(){
-  const { data, error } = await sb.rpc('aacc_pedir_correcao', { p_texto: $('#aac-cor')?.value || '' });
-  if (data?.status === 'ja_pedido') return toast(`Já há um pedido de correção aberto, o ${data.protocolo}.`, true);
-  if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível enviar o pedido'), true);
-  fechaModal();
-  toast(`Pedido ${data.protocolo} enviado ao Depto. de Pessoal.`);
+  const j = NRO.janela(`<h3>Pedir a correção da ficha</h3><p>Quem registra a entrada e a saída é o Depto. de Pessoal. O pedido vai para a fila dele, com protocolo.</p>
+    ${UI.campo({ id:'aac-cor', rotulo:'O que corrigir', linhas:4, valor:aacCorrecaoTexto(d) })}
+    <div class="n-acoes"><button type="button" class="btn" data-fecha="">Cancelar</button><button type="button" class="btn solid" id="aac-cor-bt">Enviar o pedido</button></div>`);
+  j.querySelector('#aac-cor-bt').onclick = e => NRO.ocupado(e.currentTarget, async () => {
+    const { data, error } = await sb.rpc('aacc_pedir_correcao', { p_texto: j.querySelector('#aac-cor').value || '' });
+    if (data?.status === 'ja_pedido') return UI.erroNoCampo('aac-cor', `Já há um pedido de correção aberto, o ${data.protocolo}.`);
+    if (error || data?.status !== 'ok') return UI.erroNoCampo('aac-cor', aacMotivo(data, error, 'Não foi possível enviar o pedido'));
+    j.close();
+    toast(`Pedido ${data.protocolo} enviado ao Depto. de Pessoal.`);
+  });
 }
 
 /* ---------------- 2. o enquadramento ---------------- */
@@ -394,40 +361,30 @@ function aacEstimativa(k){
   const n = c.sem === 'siex' ? s.siex.length : aacConta().length;
   return `${n * c.cred} ${n * c.cred === 1 ? 'crédito' : 'créditos'}`;
 }
+/* os semestres: os que contam, cheios; os outros, hachurados, com o porquê */
+const AAC_SEM = { conta:'conta', parcial:'menos de 4 meses', antes:'antes do ingresso' };
+const aacSemestres = l => `<ul class="aac-sems">${l.map(x => `<li class="aac-sem ${esc(x.situacao)}"><b>${esc(x.rotulo)}</b><span>${aacN(x.meses, 'mês', 'meses')}, ${esc(AAC_SEM[x.situacao] || x.situacao)}</span></li>`).join('')}</ul>`;
 function aacPassoEnquadramento(pode){
-  const sem = aac.meu.semestres || [], s = aac.sel, conta = aacConta();
+  const sem = aac.meu.semestres || [], s = aac.sel, conta = aacConta(), off = pode ? '' : ' disabled';
   const usa = k => s.principal === k || s.alternativas.includes(k);
-  const sit = { conta:'conta', parcial:'menos de 4 meses', antes:'antes do ingresso' };
-  const chipsSem = (campo) => `<div class="aac-chips">${conta.map(x => `<label class="aac-chip">
-      <input type="checkbox" ${s[campo].includes(x.rotulo) ? 'checked' : ''} ${pode ? '' : 'disabled'}
-        onchange="aacMarcarSem('${campo}','${esc(x.rotulo)}',this.checked)"><span>${esc(x.rotulo)}</span></label>`).join('')}</div>`;
-  return `<div class="aac-sems">${sem.length ? sem.map(x => `<span class="aac-sem ${x.situacao}" title="${x.meses} ${x.meses === 1 ? 'mês' : 'meses'} de participação">
-        <b>${esc(x.rotulo)}</b><i>${x.meses} ${x.meses === 1 ? 'mês' : 'meses'}, ${sit[x.situacao] || x.situacao}</i></span>`).join('')
-      : '<span class="small muted">Nenhum semestre: falta a entrada na equipe.</span>'}
-      ${dica('Conta o semestre com ao menos quatro meses de participação, sem os afastamentos, e posterior ao ingresso no curso (art. 5º).')}</div>
-    <p class="small muted" style="margin:8px 0 14px">${conta.length} ${conta.length === 1 ? 'semestre letivo conta' : 'semestres letivos contam'}.</p>
-    <div class="aac-cat">${Object.entries(AAC_CATALOGO).map(([k, c]) => `<div class="aac-op${s.principal === k ? ' pri' : usa(k) ? ' alt' : ''}${c.fora ? ' fora' : ''}">
-        <div class="aac-cab"><span class="cod">${k}</span><b>${esc(c.nome)}</b></div>
-        <span class="small">${c.fora ? 'Curso fora da Escola de Engenharia' : esc(c.disp)}. ${esc(c.regra)}. ${dica(c.quando)}</span>
-        <span class="est">${aacEstimativa(k)}</span>
-        <div class="esc">
-          <label><input type="radio" name="aac-pri" value="${k}" ${s.principal === k ? 'checked' : ''} ${pode ? '' : 'disabled'} onchange="aacPrincipal('${k}')"> Principal</label>
-          ${c.fora ? '' : `<label><input type="checkbox" ${s.alternativas.includes(k) ? 'checked' : ''} ${pode && s.principal !== k && s.principal !== 'OUT' ? '' : 'disabled'} onchange="aacAlternativa('${k}',this.checked)"> Alternativa</label>`}
-        </div>
-        ${c.sem && usa(k) ? `<div class="aac-semop"><span class="small">Semestres com registro no SIEX</span>${chipsSem(c.sem)}</div>` : ''}
+  return `${sem.length ? aacSemestres(sem) : UI.nota('atencao', 'Nenhum semestre: falta a entrada na equipe.')}
+    <p class="n-ajuda aac-regra">${aacN(conta.length, 'semestre letivo conta', 'semestres letivos contam')}. Conta o semestre com ao menos quatro meses de participação, sem os afastamentos, depois do ingresso no curso (art. 5º).</p>
+    <div class="aac-cat">${Object.entries(AAC_CATALOGO).map(([k, c]) => `<div class="aac-op${s.principal === k ? ' pri' : usa(k) ? ' alt' : ''}">
+        <div class="aac-cab"><b>${esc(c.nome)}</b><span class="n-cod cod">${k}</span></div>
+        <p class="est">${aacEstimativa(k)}</p>
+        <p class="aac-diz">${esc(c.regra)}. ${c.fora ? '' : `Resolução, ${esc(c.disp)}. `}${esc(c.quando)}</p>
+        <div class="esc"><label><input type="radio" name="aac-pri" value="${k}" ${s.principal === k ? 'checked' : ''}${off} onchange="aacPrincipal('${k}')"> Principal</label>
+          ${c.fora ? '' : `<label><input type="checkbox" ${s.alternativas.includes(k) ? 'checked' : ''}${pode && s.principal !== k && s.principal !== 'OUT' ? '' : ' disabled'} onchange="aacAlternativa('${k}',this.checked)"> Alternativa</label>`}</div>
+        ${c.sem && usa(k) ? `<div class="aac-siex"><p class="n-rot">Semestres com registro no SIEX</p>${pode ? UI.escolhas({ nome:'aac-siex', varias:true, rotulo:'Semestres com registro no SIEX', valor:s[c.sem], itens:conta.map(x => [x.rotulo, x.rotulo]), aoMudar:`aacMarcarSem('${c.sem}',this.value,this.checked)` })
+          : `<p>${(s[c.sem] || []).map(esc).join(', ') || 'Nenhum'}</p>`}<p class="n-erro" id="aac-siex-er"></p></div>` : ''}
       </div>`).join('')}</div>
-    ${s.principal === 'OUT' ? `<div class="aac-out">
-      <div class="fld full"><label for="aac-outro">Enquadramento, como a norma do Colegiado o nomeia</label>
-        <input id="aac-outro" value="${esc(s.outro)}" maxlength="200" ${pode ? '' : 'disabled'} placeholder="Atividade complementar de extensão" oninput="aac.sel.outro=this.value"></div>
-      <div class="fld full"><label for="aac-norma">Norma do Colegiado</label>
-        <input id="aac-norma" value="${esc(s.norma)}" maxlength="200" ${pode ? '' : 'disabled'} placeholder="Resolução nº 05/2020, do Colegiado do Curso de Fisioterapia" oninput="aac.sel.norma=this.value"></div>
-      <div class="fld"><label for="aac-ncurta">Forma curta <span class="opc">(opcional)</span></label>
-        <input id="aac-ncurta" value="${esc(s.normacurta)}" maxlength="80" ${pode ? '' : 'disabled'} placeholder="Resolução nº 05/2020" oninput="aac.sel.normacurta=this.value"></div></div>` : ''}
-    <p class="small muted" style="margin-top:10px">${aacSugestao()} ${dica(AAC_ITENS, 'As atividades que contam à parte')}</p>
-    <div class="fld" style="max-width:560px;margin-top:12px"><label for="aac-col">Colegiado do curso <span class="opc">(opcional)</span></label>
-      <input id="aac-col" value="${esc(s.colegiado)}" ${pode ? '' : 'disabled'} placeholder="Colegiado do Curso de Graduação em Engenharia Elétrica"
-        oninput="aac.sel.colegiado=this.value"></div>
-    ${pode ? `<div class="acts"><button class="btn solid" id="aac-enq-btn" onclick="aacSalvarEnquadramento()">${aac.meu.pedido ? 'Atualizar o enquadramento' : 'Guardar e criar o pedido'}</button></div>` : ''}`;
+    ${s.principal === 'OUT' ? `<div class="dupla aac-out"><div class="full">${UI.campo({ id:'aac-outro', rotulo:'Enquadramento, como a norma do Colegiado o nomeia', valor:s.outro, exemplo:'Atividade complementar de extensão', extra:{ maxlength:200, oninput:'aac.sel.outro=this.value', ...(pode ? {} : { disabled:'' }) } })}</div>
+      ${UI.campo({ id:'aac-norma', rotulo:'Norma do Colegiado', valor:s.norma, exemplo:'Resolução nº 05/2020, do Colegiado do Curso de Fisioterapia', extra:{ maxlength:200, oninput:'aac.sel.norma=this.value', ...(pode ? {} : { disabled:'' }) } })}
+      ${UI.campo({ id:'aac-ncurta', rotulo:'Forma curta', opcional:true, valor:s.normacurta, exemplo:'Resolução nº 05/2020', extra:{ maxlength:80, oninput:'aac.sel.normacurta=this.value', ...(pode ? {} : { disabled:'' }) } })}</div>` : ''}
+    <p class="aac-sugere">${esc(aacSugestao())}</p>
+    <details class="aac-mais"><summary>As atividades que contam à parte</summary><p>${esc(AAC_ITENS)}</p></details>
+    ${UI.campo({ id:'aac-col', rotulo:'Colegiado do curso', opcional:true, valor:s.colegiado, exemplo:'Colegiado do Curso de Graduação em Engenharia Elétrica', extra:{ oninput:'aac.sel.colegiado=this.value', ...(pode ? {} : { disabled:'' }) } })}
+    ${pode ? `<div class="n-acoes"><button type="button" class="btn solid" id="aac-enq-btn" onclick="aacSalvarEnquadramento()">${aac.meu.pedido ? 'Atualizar o enquadramento' : 'Guardar e criar o pedido'}</button></div>` : ''}`;
 }
 function aacSugestao(){
   const s = aac.sel, n = aacConta().length;
@@ -452,38 +409,39 @@ function aacMarcarSem(campo, rot, on){
 }
 function aacRedesenharEnquadramento(){
   const el = $('#aac-p2 .aac-corpo'); if (!el) return;
+  const foco = document.activeElement?.closest?.('#aac-p2') ? [document.activeElement.name, document.activeElement.value, [...el.querySelectorAll('input')].indexOf(document.activeElement)] : null;
   const p = aac.meu.pedido, pode = (!p || ['preparacao', 'devolvido'].includes(p.status)) && !(aac.meu.bloqueios || []).length;
   el.innerHTML = aacPassoEnquadramento(pode);
+  /* a tela foi refeita: o teclado continua de onde estava */
+  if (foco) (foco[0] ? el.querySelector(`input[name="${foco[0]}"][value="${CSS.escape(foco[1])}"]`) : el.querySelectorAll('input')[foco[2]])?.focus({ preventScroll:true });
 }
 async function aacSalvarEnquadramento(){
   const s = aac.sel;
   const usa = k => s.principal === k || s.alternativas.includes(k);
   const out = s.principal === 'OUT';
-  if (out && !s.outro.trim()) return toast(AAC_CAMPO_MSG.outro, true);
-  if (out && !s.norma.trim()) return toast(AAC_CAMPO_MSG.norma, true);
+  if (out && !UI.erroNoCampo('aac-outro', s.outro.trim() ? '' : AAC_CAMPO_MSG.outro)) return;
+  if (out && !UI.erroNoCampo('aac-norma', s.norma.trim() ? '' : AAC_CAMPO_MSG.norma)) return;
   const p = { principal:s.principal, alternativas: out ? [] : s.alternativas, colegiado:s.colegiado || '',
               siex: usa('EXT') ? s.siex : [],
               ...(out ? { outro:s.outro.trim(), norma:s.norma.trim(), normacurta:s.normacurta.trim() } : {}) };
-  const b = $('#aac-enq-btn'); if (b) b.disabled = true;
-  const { data, error } = await sb.rpc('aacc_preparar', { p });
-  if (b) b.disabled = false;
-  if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível guardar o enquadramento'), true);
-  toast(aac.meu.pedido ? 'Enquadramento atualizado. Baixe o soma.tex de novo.' : `Pedido ${data.pedido?.codigo || ''} criado.`);
-  aac.editandoEnq = false;
-  aacMeu();
+  await NRO.ocupado($('#aac-enq-btn'), async () => {
+    const { data, error } = await sb.rpc('aacc_preparar', { p });
+    if (error || data?.status !== 'ok'){
+      const diz = aacMotivo(data, error, 'Não foi possível guardar o enquadramento'), er = data?.campo === 'siex' && $('#aac-siex-er');
+      return er ? er.textContent = diz : toast(diz, true);
+    }
+    toast(aac.meu.pedido ? 'Enquadramento atualizado. Baixe o soma.tex de novo.' : `Pedido ${data.pedido?.codigo || ''} criado.`);
+    aac.editandoEnq = false;
+    await aacMeu();
+  });
 }
 
 /* ---------------- 3. o relatório ---------------- */
-function aacPassoRelatorio(p, pronto){
-  if (!pronto) return '<p class="small muted">Guarde o enquadramento para baixar o template do seu pedido.</p>';
-  return `<p class="small" style="margin-bottom:12px">O ZIP traz o template e o <b>soma.tex</b> do ${esc(p.codigo)}, com o que o SOMA sabe de você.
-      ${dica('No Overleaf: Novo projeto, Carregar projeto, o ZIP. Escreva uma atividade por arquivo, a partir dos modelos do tipo certo, e troque "rascunho" por "final" quando terminar. O soma.tex não se edita: corrija no SOMA e baixe só ele de novo.')}</p>
-    <div class="acts aac-baixar">
-      <button class="btn solid" id="aac-zip-btn" onclick="aacBaixarZip()">${ic('down')} Baixar o template (ZIP)</button>
-      <button class="btn ghost" onclick="aacBaixarSoma()">${ic('down')} Só o soma.tex</button>
-      <a class="btn ghost" href="${AAC_EXEMPLO}" target="_blank" rel="noopener">${ic('externo')} O exemplo</a>
-      <a class="btn ghost" href="https://www.overleaf.com/project" target="_blank" rel="noopener">${ic('externo')} Overleaf</a>
-    </div>`;
+function aacPassoRelatorio(p){
+  return `<p class="aac-diz">O ZIP traz o template e o arquivo <b>soma.tex</b> do ${esc(p.codigo)}, com o que o SOMA sabe de você. No Overleaf, crie um projeto a partir do ZIP, escreva uma atividade por arquivo e troque "rascunho" por "final" quando terminar.</p>
+    <div class="n-acoes aac-baixar"><button type="button" class="btn solid" id="aac-zip-btn" onclick="aacBaixarZip()">${UI.ic('baixar', 'p')}Baixar o template</button>
+      <button type="button" class="btn ghost" onclick="aacBaixarSoma()">Só o soma.tex</button></div>
+    <p class="n-ajuda">O soma.tex não se edita: corrija no SOMA e baixe só ele de novo. <a href="${AAC_EXEMPLO}" target="_blank" rel="noopener">Ver o exemplo</a> ou <a href="https://www.overleaf.com/project" target="_blank" rel="noopener">abrir o Overleaf</a>.</p>`;
 }
 /* o texto que o LaTeX aceita sem surpresa */
 const aacTex = v => String(v == null ? '' : v).replace(/[\\{}$&#^_%~]/g, c => ({ '\\':'\\textbackslash{}', '{':'\\{', '}':'\\}', '$':'\\$',
@@ -544,8 +502,7 @@ function aacBaixarSoma(){
   if (!aac.meu?.pedido) return;
   aacBaixarBlob(new Blob([aacSomaTex()], { type:'application/x-tex' }), 'soma.tex');
 }
-async function aacBaixarZip(){
-  const b = $('#aac-zip-btn'); if (b){ b.disabled = true; b.innerHTML = `<span class="spin"></span> Montando o ZIP…`; }
+const aacBaixarZip = () => NRO.ocupado($('#aac-zip-btn'), async () => {
   try{
     if (!window.JSZip) await carregarLib(AAC_CDN_JSZIP);
     const url = aac.meu.config?.template_url;
@@ -556,21 +513,18 @@ async function aacBaixarZip(){
     aacBaixarBlob(blob, `${aac.meu.pedido.codigo} relatorio-aacc.zip`);
     window.__aacZip = Object.keys(zip.files);
   }catch(e){ falha(e, 'Não foi possível montar o ZIP'); }
-  finally{ const x = $('#aac-zip-btn'); if (x){ x.disabled = false; x.innerHTML = `${ic('down')} Baixar o template (ZIP)`; } }
-}
+});
 
 /* ---------------- 4. o envio ---------------- */
 function aacPassoEnvio(p, pode){
-  if (!p) return '<p class="small muted">O envio abre depois do enquadramento.</p>';
-  if (!pode) return `<p class="small muted">${p.status === 'concluido' ? 'Relatório aprovado.' : p.status === 'cancelado' ? 'Pedido cancelado.'
-    : `Versão ${p.versao} enviada em ${fmtD(p.enviado_em)}.`} <a href="#/servicos/aproveitamento/${esc(p.codigo)}">Acompanhar</a></p>`;
+  if (!pode) return `<p class="aac-diz">${p.status === 'concluido' ? 'Relatório aprovado.' : p.status === 'cancelado' ? 'Pedido cancelado.'
+    : `Versão ${p.versao}, enviada ${esc(UI.quando(p.enviado_em))}.`}</p><div class="n-acoes"><a class="btn ghost" href="#/servicos/aproveitamento/${esc(p.codigo)}">Acompanhar o ${esc(p.codigo)}</a></div>`;
   const v = aac.pdf;
-  return `<p class="small" style="margin-bottom:10px">O PDF compilado em modo final, sem pendência.
-      ${dica('A tela confere os metadados que o template grava no PDF: que é o relatório deste pedido, em modo final, sem pendência, com o enquadramento guardado e com a folha reservada ao SOMA. A folha de aprovação entra no lugar dela depois das aprovações.')}</p>
-    <label class="aac-arq" for="aac-pdf">${ic('subir')}<span>${v ? esc(v.nome) : 'Escolher o PDF'}</span>
+  return `<p class="aac-diz">O PDF compilado em modo final, sem pendência. A tela confere se é o relatório deste pedido, com o enquadramento guardado e a página que vai virar a folha de aprovação.</p>
+    <label class="aac-arq" for="aac-pdf">${UI.ic('subir')}<span>${v ? esc(v.nome) : 'Escolher o PDF'}</span>
       <input type="file" id="aac-pdf" accept="application/pdf,.pdf"></label>
-    ${v ? `<ul class="aac-checks">${v.checks.map(c => `<li class="${c.ok ? 'ok' : 'bad'}">${ic(c.ok ? 'check' : 'info')} ${esc(c.t)}</li>`).join('')}</ul>
-      <div class="acts"><button class="btn solid" id="aac-env-btn" ${v.ok ? '' : 'disabled'} onclick="aacEnviar()">${ic('enviar')} Enviar para aprovação</button></div>` : ''}`;
+    ${v ? `<ul class="aac-checks" aria-live="polite">${v.checks.map(c => `<li class="${c.ok ? 'ok' : 'bad'}">${UI.ic(c.ok ? 'visto' : 'alerta', 'p')}<span>${esc(c.t)}</span></li>`).join('')}</ul>
+      <div class="n-acoes"><button type="button" class="btn solid" id="aac-env-btn" ${v.ok ? '' : 'disabled'} onclick="aacEnviar()">Enviar para aprovação</button></div>` : ''}`;
 }
 function aacLigarEnvio(){
   const i = $('#aac-pdf'); if (!i) return;
@@ -611,45 +565,39 @@ async function aacLerPdf(f){
 }
 async function aacEnviar(){
   const p = aac.meu.pedido, v = aac.pdf; if (!v?.ok) return;
-  const b = $('#aac-env-btn'); if (b){ b.disabled = true; b.innerHTML = '<span class="spin"></span> Enviando…'; }
-  try{
-    const caminho = `${p.registro}/${p.id}/v${(p.versao || 0) + 1}-${v.sha.slice(0, 8)}.pdf`;
-    const up = await sb.storage.from('aproveitamento').upload(caminho, v.arquivo, { contentType:'application/pdf', upsert:false });
-    if (up.error && !/exist/i.test(up.error.message || '')) throw up.error;
-    const { data, error } = await sb.rpc('aacc_enviar', { p: { id:p.id, caminho, sha256:v.sha, paginas:v.paginas, bytes:v.bytes.length, keywords:v.keywords } });
-    if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível enviar'), true);
-    toast(data.avisados ? `Enviado. ${data.avisados === 1 ? 'Uma pessoa da primeira etapa foi avisada' : `${data.avisados} pessoas da primeira etapa foram avisadas`}.`
-      : 'Enviado, mas a primeira etapa não tem ninguém para avisar. Informe o Depto. de Pessoal.', !data.avisados);
-    aac.pdf = null;
-    location.hash = `#/servicos/aproveitamento/${p.codigo}`;
-  }catch(e){ falha(e, 'Não foi possível enviar'); }
-  finally{ const x = $('#aac-env-btn'); if (x){ x.disabled = false; x.innerHTML = `${ic('enviar')} Enviar para aprovação`; } }
+  await NRO.ocupado($('#aac-env-btn'), async () => {
+    try{
+      const caminho = `${p.registro}/${p.id}/v${(p.versao || 0) + 1}-${v.sha.slice(0, 8)}.pdf`;
+      const up = await sb.storage.from('aproveitamento').upload(caminho, v.arquivo, { contentType:'application/pdf', upsert:false });
+      if (up.error && !/exist/i.test(up.error.message || '')) throw up.error;
+      const { data, error } = await sb.rpc('aacc_enviar', { p: { id:p.id, caminho, sha256:v.sha, paginas:v.paginas, bytes:v.bytes.length, keywords:v.keywords } });
+      if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível enviar'), true);
+      toast(data.avisados ? `Enviado. ${data.avisados === 1 ? 'Uma pessoa da primeira etapa foi avisada' : `${data.avisados} pessoas da primeira etapa foram avisadas`}.`
+        : 'Enviado, mas a primeira etapa não tem ninguém para avisar. Informe o Depto. de Pessoal.', !data.avisados);
+      aac.pdf = null;
+      location.hash = `#/servicos/aproveitamento/${p.codigo}`;
+    }catch(e){ falha(e, 'Não foi possível enviar'); }
+  });
 }
 
 /* ============================================================
    AS LISTAS: para aprovar e todos
    ============================================================ */
 async function aacLista(filtro){
-  $('#main').innerHTML = aacCarregando();
+  const aqui = location.hash; aacEspera();
   const [ok, m] = await Promise.all([aacCarregarLista(), aac.meu ? Promise.resolve({ data:aac.meu }) : sb.rpc('aacc_meu')]);
-  if (!ok){ const { error } = await sb.rpc('aacc_lista'); $('#main').innerHTML = aacFaltaBanco(error); return; }
+  if (location.hash !== aqui) return;
+  if (!ok){ const { error } = await sb.rpc('aacc_lista'); return aacSemLeitura(error); }
   aac.meu = m.data || aac.meu || {};
   const l = filtro === 'aprovar' ? aac.lista.filter(p => p.posso_decidir) : aac.lista.filter(p => p.versao > 0 || !p.meu);
-  $('#main').innerHTML = `${aacTopo('Aproveitamento de AACC', '')}${aacNav(filtro)}
-    ${l.length ? `<div class="evx-lista">${l.map(aacCartao).join('')}</div>`
-      : `<div class="vazio"><div class="glyph">${filtro === 'aprovar' ? '✓' : '·'}</div>
-          <h3>${filtro === 'aprovar' ? 'Nenhum pedido aguardando a sua decisão.' : 'Nenhum pedido enviado.'}</h3></div>`}`;
+  $('#main').innerHTML = `${UI.cab({ voltar:aacVoltar(), titulo:AAC_TITULO, guia:filtro === 'aprovar' ? 'Relatórios que esperam a sua decisão.' : 'Os pedidos que você pode ver.' })}${aacSecoes(filtro)}
+    ${l.length ? `<section class="n-superficie">${UI.lista(l.map(aacLinha))}</section>`
+      : UI.vazio(filtro === 'aprovar' ? { titulo:'Nada para aprovar', texto:'Quando um relatório chegar à etapa do seu grupo, ele aparece aqui e na sua Caixa.' } : { titulo:'Nenhum pedido enviado', texto:'Os pedidos aparecem aqui depois do primeiro envio.' })}`;
 }
-function aacCartao(p){
-  const onde = p.status === 'analise' ? `etapa ${p.etapa} de ${p.n_etapas}, ${p.etapa_rotulo || ''}`
-    : p.status === 'professor' ? `com ${p.prof_titulo || ''} ${p.prof_nome || ''}` : p.status === 'concluido' ? `nota ${aacVirgula(p.nota)}` : '';
-  return `<a class="evx-card" href="#/servicos/aproveitamento/${esc(p.codigo)}">
-    <span class="evx-tx"><span class="cod">${esc(p.codigo)} ${esc(p.documento || '')}</span>
-      <span class="tt">${esc(p.nome)}</span>
-      <span class="mt">${esc(AAC_CATALOGO[p.pedido?.principal]?.nome || p.pedido?.principal || '')}${p.versao ? `, versão ${p.versao}` : ''}${p.enviado_em ? `, enviado em ${fmtD(p.enviado_em)}` : ''}</span></span>
-    <span class="evx-lado">${aacPill(p.status)}${onde ? `<span class="small">${esc(onde)}</span>` : ''}
-      ${p.posso_decidir ? '<span class="tag-mini evx-sua">espera você</span>' : ''}</span></a>`;
-}
+const aacLinha = p => UI.item({ href:'#/servicos/aproveitamento/' + p.codigo, quebra:true, classe:'aac-linha', iconeHtml:UI.retrato(aacQuem(p.nome, p.registro)), titulo:p.nome,
+  detalhe:`${p.codigo}, ${AAC_CATALOGO[p.pedido?.principal]?.nome || p.pedido?.principal || 'sem enquadramento'}${p.versao ? `, versão ${p.versao}` : ''}${p.enviado_em ? `, enviado ${UI.quando(p.enviado_em)}` : ''}`,
+  fimHtml:`<span>${esc(p.status === 'analise' ? `Etapa ${p.etapa} de ${p.n_etapas}, ${p.etapa_rotulo || ''}` : p.status === 'professor' ? `${p.prof_titulo || ''} ${p.prof_nome || ''}` : p.status === 'concluido' ? `Nota ${aacVirgula(p.nota)}` : '')}</span>${p.posso_decidir ? UI.estado('espera', 'Espera você') : aacEstado(p.status)}` });
+const aacQuem = (nome, registro) => state.membros.find(m => registro != null ? m.registro === registro : m.nome === nome) || { nome };
 
 /* ============================================================
    UM PEDIDO
@@ -658,91 +606,64 @@ const AAC_ACAO = { criou:'criou o pedido', preparou:'mudou o enquadramento', env
   devolveu:'devolveu', indicou:'indicou o professor orientador', reenviou:'mandou o link ao professor de novo', abriu:'abriu o link',
   concluiu:'aprovou como professor orientador', reabriu:'reabriu', cancelou:'cancelou' };
 async function aacPagina(codigo){
-  $('#main').innerHTML = aacCarregando('Abrindo o pedido…');
+  const aqui = location.hash; aacEspera(codigo, AAC_VOLTAR);
   const { data, error } = await sb.rpc('aacc_ler', { p_codigo: codigo });
-  if (error){ $('#main').innerHTML = aacFaltaBanco(error); return; }
+  if (location.hash !== aqui) return;
+  if (error) return aacSemLeitura(error);
   if (data?.status !== 'ok'){
-    $('#main').innerHTML = `<div class="vazio" style="margin-top:40px"><div class="glyph">?</div><h3>Nenhum pedido ${esc(codigo)} para você.</h3>
-      <a class="btn ghost" href="#/servicos/aproveitamento">Aproveitamento de AACC</a></div>`;
+    $('#main').innerHTML = UI.cab({ voltar:AAC_VOLTAR, titulo:codigo }) + UI.vazio({ titulo:`Nenhum pedido ${codigo} para você`, texto:'O código pode estar errado, ou o pedido é de outra pessoa.', acaoHtml:'<a class="btn ghost" href="#/servicos/aproveitamento">Ver o meu pedido</a>' });
     return;
   }
   aac.atual = data;
   aacDesenharPagina();
 }
+/* o caminho: uma pessoa de cada etapa, e o professor no fim */
+function aacCaminho(r){
+  const p = r.pedido, dec = (r.decisoes || []).filter(x => x.versao === p.versao), prof = p.prof_nome ? { nome:p.prof_nome } : null;
+  return UI.caminho([...(r.etapas || []).map(e => {
+    const a = dec.find(x => x.etapa === e.etapa && x.decisao === 'aprovada'), atual = p.status === 'analise' && p.etapa === e.etapa;
+    return { nome:e.rotulo, situacao:a ? 'feito' : atual ? 'agora' : 'falta', pessoa:a ? aacQuem(a.nome, a.registro) : null, texto:a ? UI.quando(a.criado_em) : e.grupo || 'Sem grupo' };
+  }), { nome:aacProfessora(p.prof_titulo) ? 'Professora' : 'Professor', situacao:p.status === 'concluido' ? 'feito' : p.status === 'professor' ? 'agora' : 'falta', pessoa:prof,
+    texto:p.status === 'concluido' ? UI.quando(p.concluido_em) : p.status === 'professor' ? (p.prof_visto_em ? 'Já abriu o link' : 'Ainda não abriu') : prof ? '' : 'Indicado na última etapa' }], 'Etapas da aprovação');
+}
+const aacHistoria = h => { const c = String(h.detalhe || '').replace(/\s*·\s*/g, ', '), curto = /^versão|^\d/i.test(c) && c.length < 40;
+  return { autor:aacQuem(h.nome || 'SOMA', h.registro), textoHtml:`<b>${esc(h.nome || 'O SOMA')}</b> ${esc(AAC_ACAO[h.acao] || h.acao)}${curto ? `, ${esc(c.charAt(0).toLowerCase() + c.slice(1))}` : ''}`, quando:h.criado_em, fala:curto ? '' : c }; };
 function aacDesenharPagina(){
-  const r = aac.atual, p = r.pedido, pode = r.pode || {}, dd = p.dados || {}, d = dd.membro || {}, ped = p.pedido || {};
-  const meta = p.pdf_meta || {};
-  const decVersao = (r.decisoes || []).filter(x => x.versao === p.versao);
-  const etapas = (r.etapas || []).map(e => {
-    const a = decVersao.find(x => x.etapa === e.etapa && x.decisao === 'aprovada');
-    const atual = p.status === 'analise' && p.etapa === e.etapa;
-    return `<li class="${a ? 'ok' : atual ? 'atual' : ''}"><span class="n">${e.etapa}</span><div><b>${esc(e.rotulo)}</b>
-      <span class="small dim">${esc(e.grupo || 'sem grupo')}</span>
-      ${a ? `<span class="small">${ic('check')} ${esc(a.nome)}, ${fmtDT(a.criado_em)}${a.parecer ? `<i>${esc(a.parecer)}</i>` : ''}</span>`
-        : atual ? '<span class="small" style="color:var(--warn-tx)">aguardando</span>' : ''}</div></li>`;
-  }).join('');
-  const nE = (r.etapas || []).length;
-  const prof = ['professor', 'concluido'].includes(p.status) || p.prof_nome;
-  const acoes = [
-    pode.decidir ? `<button class="btn solid" onclick="aacModalDecidir('aprovar')">${ic('check')} Aprovar</button>
-      <button class="btn ghost" onclick="aacModalDecidir('devolver')">Devolver</button>` : '',
-    pode.baixar_final ? `<button class="btn solid" onclick="aacBaixarFinal('${esc(p.id)}')">${ic('down')} PDF final</button>` : ''
-  ].join('');
-  $('#main').innerHTML = `
-    <a class="tre-voltar" href="#/servicos/aproveitamento${pode.enviar || p.registro === state.perfil?.registro ? '' : '/todos'}" style="margin-top:22px">${ic('back')} Aproveitamento de AACC</a>
-    ${aacTopo(`${esc(p.codigo)} ${esc(p.nome)}`, '', acoes, p.documento ? `Relatório ${p.documento}` : 'Aproveitamento de AACC')}
-    <div class="evx-selos">${aacPill(p.status)}${p.versao > 1 ? `<span class="pill"><span class="dt dt-gray"></span>versão ${p.versao}</span>` : ''}
-      ${p.status === 'analise' ? `<span class="pill"><span class="dt dt-warn"></span>etapa ${p.etapa} de ${nE}</span>` : ''}</div>
-    ${p.status === 'devolvido' && p.motivo ? `<div class="aviso-box warn"><b>Devolvido.</b> ${esc(p.motivo)}${pode.enviar ? ` <a href="#/servicos/aproveitamento">Enviar de novo</a>` : ''}</div>` : ''}
-    ${p.status === 'cancelado' ? `<div class="aviso-box err">Cancelado: ${esc(p.motivo || '')}</div>` : ''}
-    ${p.status === 'concluido' ? `<div class="evx-minha"><span>${ic('selo')}</span><div><b>Aprovado pelo professor orientador, nota ${esc(aacVirgula(p.nota))} de 100</b>
-      <span class="small">Folha de aprovação <b>${esc(p.emitido || '')}</b>, conferível em auth.neurodynamics.dev. O PDF final é o relatório com a folha no lugar da página ${p.folha}.</span></div>
-      <button class="btn ghost" onclick="aacBaixarFolha('${esc(p.id)}')">Só a folha</button></div>` : ''}
-    <div class="evx-cols">
-      <div class="evx-main">
-        <div class="card"><dl class="dcl-dados evx-dados aac-dados">
-          <div><dt>Nome</dt><dd>${esc(p.nome)}</dd></div>
-          <div><dt>Curso</dt><dd>${esc(d.curso || '—')}${d.ingresso ? `, ingresso em ${esc(d.ingresso)}` : ''}</dd></div>
-          <div><dt>Matrícula</dt><dd>${esc(d.matricula || '—')}</dd></div>
-          <div><dt>Na equipe</dt><dd>${d.inicio ? `${aacMesAno(d.inicio)} a ${d.situacao === 'egresso' ? aacMesAno(d.fim) : 'hoje'}` : '—'}${d.situacao === 'egresso' ? ` (${aacPron(d.pronomes, 'egresso', 'egressa', 'egresse')})` : ''}</dd></div>
-          <div class="full"><dt>Enquadramento</dt><dd>${esc(ped.principal || '')} ${esc(ped.principal === 'OUT' ? (ped.outro || '') : AAC_CATALOGO[ped.principal]?.nome || '')}${ped.principal === 'OUT' && ped.norma
-            ? `, nos termos da ${esc(ped.norma)}` : ''}${(ped.alternativas || []).length
-            ? `; alternativas: ${(ped.alternativas || []).map(esc).join(', ')}` : ''}${(ped.siex || []).length ? `; SIEX em ${ped.siex.map(esc).join(', ')}` : ''}</dd></div>
-          ${ped.colegiado ? `<div class="full"><dt>Colegiado</dt><dd>${esc(ped.colegiado)}</dd></div>` : ''}
-          <div class="full"><dt>Semestres letivos</dt><dd>${(p.semestres || []).map(s => `<span class="aac-sem mini ${s.situacao}"><b>${esc(s.rotulo)}</b><i>${s.meses} m</i></span>`).join(' ') || '—'}</dd></div>
-          ${p.versao ? `<div><dt>Créditos declarados</dt><dd>${esc(meta.creditos || '—')}${meta.itens && meta.itens !== '0' ? ` (${esc(meta.itens)} à parte)` : ''}</dd></div>
-          <div><dt>Relatório</dt><dd>versão ${p.versao}, ${p.pdf_paginas} páginas, ${fmtD(p.enviado_em)}
-            <button class="btn ghost mini" style="margin-left:6px" onclick="aacAbrirPdf()">${ic('eye')} Abrir</button></dd></div>` : ''}
-        </dl></div>
-        ${prof ? `<div class="card aac-prof" style="margin-top:16px"><h3>${ic('capelo')} ${aacProfessora(p.prof_titulo) ? 'Professora orientadora' : 'Professor orientador'}</h3>
-          <p><b>${esc(p.prof_titulo || '')} ${esc(p.prof_nome || '')}</b> <span class="small dim">${esc(p.prof_email || '')}</span></p>
-          ${p.prof_departamento || p.prof_unidade ? `<p class="small">${esc([p.prof_departamento, p.prof_unidade].filter(Boolean).join(', '))}</p>` : ''}
-          <p class="small muted">${p.prof_indicado_nome ? `Indicado por ${esc(p.prof_indicado_nome)} em ${fmtDT(p.prof_indicado_em)}. ` : ''}${p.status === 'professor'
-            ? `Link válido até ${fmtD(p.prof_expira)}. ${p.prof_visto_em ? `Aberto em ${fmtDT(p.prof_visto_em)}.` : 'Ainda não aberto.'}` : ''}</p>
-          ${p.status === 'concluido' && Array.isArray(p.barema) ? `<table class="tabela aac-barema"><thead><tr><th>Critério</th><th>Peso</th><th>Nota</th><th>Pontos</th></tr></thead>
-            <tbody>${p.barema.map(b => `<tr><td>${esc(b.nome)}</td><td>${b.peso}</td><td>${aacVirgula(b.nota)}</td><td>${aacVirgula(b.pontos)}</td></tr>`).join('')}
-            <tr class="tot"><td>Nota final</td><td>100</td><td></td><td>${aacVirgula(p.nota)}</td></tr></tbody></table>
-            ${p.parecer_prof ? `<p class="small" style="margin-top:8px"><i>${esc(p.parecer_prof)}</i></p>` : ''}` : ''}
-          ${pode.trocar_professor ? `<div class="acts"><button class="btn ghost mini" onclick="aacModalProfessor()">${ic('mail')} Trocar o professor ou mandar o link de novo</button></div>` : ''}
-        </div>` : ''}
-      </div>
-      <aside class="evx-lado-col">
-        <div class="card evx-aprov aac-etapas"><h3>${ic('shield')} Aprovação</h3>
-          <p class="small muted">Uma pessoa de cada etapa, nunca a mesma em duas, e depois o professor orientador. ${dica('Qualquer etapa pode devolver o pedido, com o motivo. O envio seguinte recomeça da primeira etapa.')}</p>
-          <ol>${etapas}<li class="${p.status === 'concluido' ? 'ok' : p.status === 'professor' ? 'atual' : ''}"><span class="n">${nE + 1}</span><div><b>Professor orientador</b>
-            ${p.status === 'concluido' ? `<span class="small">${ic('check')} ${esc(p.prof_titulo || '')} ${esc(p.prof_nome || '')}</span>`
-              : p.status === 'professor' ? '<span class="small" style="color:var(--warn-tx)">aguardando</span>' : '<span class="small dim">indicado na última etapa</span>'}</div></li></ol>
-          ${pode.decidir ? `<div class="acts" style="margin-top:12px"><button class="btn solid mini" onclick="aacModalDecidir('aprovar')">${ic('check')} Aprovar</button>
-            <button class="btn ghost mini" onclick="aacModalDecidir('devolver')">Devolver</button></div>` : ''}
-          ${pode.reabrir || pode.cancelar ? `<div class="acts" style="margin-top:12px">
-            ${pode.reabrir ? `<button class="btn ghost mini" onclick="aacModalMotivo('reabrir','${esc(p.id)}')">Reabrir</button>` : ''}
-            ${pode.cancelar ? `<button class="btn ghost mini" onclick="aacModalMotivo('cancelar','${esc(p.id)}')">Cancelar o pedido</button>` : ''}</div>` : ''}
-        </div>
-        <div class="card evx-hist"><h3>${ic('relogio')} Histórico</h3>
-          <ol>${(r.historico || []).slice().reverse().map(h => `<li><span class="qd">${fmtDT(h.criado_em)}</span>
-            <b>${esc(h.nome || '')}</b> ${esc(AAC_ACAO[h.acao] || h.acao)}${h.detalhe ? `<span class="small" style="display:block">${esc(h.detalhe)}</span>` : ''}</li>`).join('')}</ol></div>
-      </aside>
-    </div>`;
+  const r = aac.atual, p = r.pedido, pode = r.pode || {}, d = (p.dados || {}).membro || {}, ped = p.pedido || {}, meta = p.pdf_meta || {};
+  const nE = (r.etapas || []).length, prof = ['professor', 'concluido'].includes(p.status) || p.prof_nome, minha = pode.enviar || p.registro === state.perfil?.registro;
+  const pareceres = (r.decisoes || []).filter(x => x.versao === p.versao && x.decisao === 'aprovada' && x.parecer);
+  const [h, tx] = pode.decidir ? ['Espera a sua decisão', `Etapa ${p.etapa} de ${nE}, ${esc(p.etapa_rotulo || '')}.`] : {
+    preparacao:['Em preparação', 'O relatório ainda não foi enviado.'], analise:['Em análise', `Etapa ${p.etapa} de ${nE}, ${esc(p.etapa_rotulo || '')}.`],
+    professor:[`Com ${aacProfessora(p.prof_titulo) ? 'a professora' : 'o professor'}`, `O link vale até ${UI.dataCurta(p.prof_expira)}.`],
+    devolvido:['Devolvido para ajuste', esc(p.motivo || '')], cancelado:['Cancelado', esc(p.motivo || '')],
+    concluido:[`Aprovado, nota ${esc(aacVirgula(p.nota))} de 100`, `Folha de aprovação <span class="n-cod">${esc(p.emitido || '')}</span>, no lugar da página ${p.folha}.`] }[p.status] || [p.status, ''];
+  const bts = [pode.baixar_final ? `<button type="button" class="btn solid" onclick="aacBaixarFinal('${esc(p.id)}')">Baixar o PDF final</button>` : '',
+    p.status === 'concluido' ? `<button type="button" class="btn ghost" onclick="aacBaixarFolha('${esc(p.id)}')">Só a folha</button>` : '',
+    p.status === 'devolvido' && pode.enviar ? '<a class="btn solid" href="#/servicos/aproveitamento">Enviar de novo</a>' : ''].join('');
+  $('#main').innerHTML = `${UI.cab({ voltar:minha ? AAC_VOLTAR : [AAC_TITULO, '#/servicos/aproveitamento/todos'], titulo:p.nome, meta:[AAC_TITULO, `<span class="n-cod">${esc(p.codigo)}</span>`, p.versao > 1 ? `versão ${p.versao}` : ''].filter(Boolean) })}
+    <div class="n-objeto"><div class="dec-col">
+      <section class="n-superficie dec-agora aac-agora ${p.status === 'cancelado' ? '' : 'luz'}"><div class="dec-agora-tx"><div><h2>${h}</h2>${tx ? `<p>${tx}</p>` : ''}</div>${bts ? `<div class="n-acoes">${bts}</div>` : ''}</div>${aacCaminho(r)}</section>
+      ${UI.secao({ titulo:'O pedido', id:'aac-dados', corpoHtml:UI.pares([['Curso', esc(d.curso || '') + (d.ingresso ? `, ingresso em ${esc(d.ingresso)}` : '')], ['Matrícula', esc(d.matricula || '')],
+        ['Na equipe', d.inicio ? `${aacMesAno(d.inicio)} a ${d.situacao === 'egresso' ? `${aacMesAno(d.fim)} (${aacPron(d.pronomes, 'egresso', 'egressa', 'egresse')})` : 'hoje'}` : ''],
+        ['Enquadramento', `${esc(ped.principal === 'OUT' ? (ped.outro || '') : AAC_CATALOGO[ped.principal]?.nome || '')}${ped.principal ? ` (${esc(ped.principal)})` : ''}${ped.principal === 'OUT' && ped.norma ? `, nos termos da ${esc(ped.norma)}` : ''}`],
+        ['Alternativas', (ped.alternativas || []).map(esc).join(', ')], ['Semestres no SIEX', (ped.siex || []).map(esc).join(', ')], ['Colegiado', esc(ped.colegiado || '')],
+        ['Semestres letivos', (p.semestres || []).length ? aacSemestres(p.semestres) : ''],
+        p.versao && ['Créditos declarados', `${esc(meta.creditos || 'Sem conta')}${meta.itens && meta.itens !== '0' ? `, com ${esc(meta.itens)} à parte` : ''}`],
+        p.versao && ['Relatório', `Versão ${p.versao}, ${p.pdf_paginas} páginas, ${esc(UI.quando(p.enviado_em))}<br><button type="button" class="btn ghost mini aac-abre" onclick="aacAbrirPdf()">Abrir o PDF</button>`]]) })}
+      ${pareceres.length ? UI.secao({ titulo:'O que a equipe escreveu', corpoHtml:UI.lista(pareceres.map(x => UI.item({ quebra:true, iconeHtml:UI.retrato(aacQuem(x.nome, x.registro)), titulo:x.nome, detalhe:x.parecer }))) }) : ''}
+      ${prof ? UI.secao({ titulo:aacProfessora(p.prof_titulo) ? 'Professora orientadora' : 'Professor orientador', id:'aac-prof', corpoHtml:`${UI.pares([['Nome', esc(`${p.prof_titulo || ''} ${p.prof_nome || ''}`.trim())], ['E-mail', esc(p.prof_email || '')],
+          ['Departamento', esc([p.prof_departamento, p.prof_unidade].filter(Boolean).join(', '))], ['Indicação', p.prof_indicado_nome ? `${esc(p.prof_indicado_nome)}, ${esc(UI.quando(p.prof_indicado_em))}` : ''],
+          p.status === 'professor' && ['Link', p.prof_visto_em ? `Aberto ${esc(UI.quando(p.prof_visto_em))}` : 'Ainda não aberto']])}
+        ${p.status === 'concluido' && Array.isArray(p.barema) ? `<div class="aac-rola"><table class="aac-barema"><thead><tr><th scope="col">Critério</th><th scope="col">Peso</th><th scope="col">Nota</th><th scope="col">Pontos</th></tr></thead>
+          <tbody>${p.barema.map(b => `<tr><th scope="row">${esc(b.nome)}</th><td>${b.peso}</td><td>${aacVirgula(b.nota)}</td><td>${aacVirgula(b.pontos)}</td></tr>`).join('')}
+          <tr class="tot"><th scope="row">Nota final</th><td>100</td><td></td><td>${aacVirgula(p.nota)}</td></tr></tbody></table></div>${p.parecer_prof ? `<p class="n-miolo aac-fala">${esc(p.parecer_prof)}</p>` : ''}` : ''}
+        ${pode.trocar_professor ? '<div class="n-acoes"><button type="button" class="btn ghost" onclick="aacFolhaProfessor()">Trocar ou mandar o link de novo</button></div>' : ''}` }) : ''}
+      ${pode.decidir ? `<div class="n-decisao" id="aac-decidir"><p>${pode.indicar ? 'É a última etapa da equipe: você indica o professor.' : 'Aprovado, segue para a próxima etapa.'}</p><div class="n-acoes dir"><button type="button" class="btn ghost" onclick="aacDevolver()">Devolver</button><button type="button" class="btn confirma" onclick="aacAprovar()">Aprovar</button></div></div>` : ''}
+    </div>
+    <aside class="n-lateral">
+      ${UI.secao({ titulo:'O que aconteceu', id:'aac-hist', corpoHtml:UI.tempo((r.historico || []).map(aacHistoria)) })}
+      ${pode.reabrir || pode.cancelar ? `<div class="n-acoes">${pode.reabrir ? `<button type="button" class="btn ghost" onclick="aacPedeMotivo('reabrir','${esc(p.id)}')">Reabrir o pedido</button>` : ''}${pode.cancelar ? `<button type="button" class="btn perigo" onclick="aacPedeMotivo('cancelar','${esc(p.id)}')">Cancelar o pedido</button>` : ''}</div>` : ''}
+    </aside></div>`;
 }
 async function aacAbrirPdf(){
   const p = aac.atual?.pedido; if (!p?.pdf_caminho) return;
@@ -757,30 +678,18 @@ async function aacAbrirPdf(){
    ordinal feminino, como a norma culta as escreve */
 const AAC_TITULOS = ['Prof. Dr.', 'Prof.ª Dr.ª', 'Prof. Me.', 'Prof.ª Ma.', 'Prof.', 'Prof.ª'];
 const aacProfessora = t => /^prof(a\b|\.?ª|essora)/i.test(String(t || '').trim());
-const aacCamposProfessor = (pr = {}) => {
-  const dom = aac.atual?.config?.dominio_professor || 'ufmg.br';
-  return `<div class="aac-prof-f">
-    <div class="fld"><label for="aac-pt">Título</label><select id="aac-pt">${AAC_TITULOS.map(t => `<option ${t === pr.titulo ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    <div class="fld"><label for="aac-pn">Nome completo</label><input id="aac-pn" value="${esc(pr.nome || '')}" placeholder="Henrique Resende Martins"></div>
-    <div class="fld full"><label for="aac-pe">E-mail institucional</label><input id="aac-pe" type="email" value="${esc(pr.email || '')}" placeholder="nome@${esc(dom)}"></div>
-    <div class="fld full"><label for="aac-pd">Departamento</label><input id="aac-pd" value="${esc(pr.departamento || '')}" maxlength="160" placeholder="Departamento de Engenharia Elétrica"></div>
-    <div class="fld full"><label for="aac-pu">Unidade acadêmica</label><input id="aac-pu" value="${esc(pr.unidade || '')}" maxlength="160" list="aac-l-unidades" placeholder="Escola de Engenharia">
-      <datalist id="aac-l-unidades">${AAC_UNIDADES.map(u => `<option value="${esc(u)}">`).join('')}</datalist></div></div>`;
-};
-function aacModalDecidir(dec){
-  const r = aac.atual, p = r.pedido, indicar = dec === 'aprovar' && r.pode?.indicar;
-  abreModal(`<h3>${dec === 'aprovar' ? 'Aprovar' : 'Devolver'} ${esc(p.codigo)}</h3>
-    <p class="sub" style="margin-bottom:14px">${dec === 'devolver' ? 'O pedido volta para quem pediu, com o motivo; o envio seguinte recomeça da primeira etapa.'
-      : indicar ? `Última etapa da equipe. Indique o professor orientador: ele recebe por e-mail um link pessoal, válido por ${r.config?.prazo_professor_dias || 30} dias, para avaliar pelo barema e aprovar.`
-      : `Etapa ${esc(p.etapa_rotulo || p.etapa)}. Aprovado, o pedido segue para a próxima.`}</p>
-    ${indicar ? aacCamposProfessor() : ''}
-    <div class="fld"><label for="aac-par">${dec === 'aprovar' ? 'Parecer <span class="opc">(opcional)</span>' : 'Motivo'}</label>
-      <textarea id="aac-par" rows="3" maxlength="1200" placeholder="${dec === 'aprovar' ? 'Conferido com os registros do SOMA.' : 'A memória de cálculo das horas não fecha com os apontamentos.'}"></textarea></div>
-    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" id="aac-dbtn" onclick="aacDecidir('${dec}')">${dec === 'aprovar' ? (indicar ? 'Aprovar e mandar ao professor' : 'Aprovar') : 'Devolver'}</button></div>`);
-}
+const aacCamposProfessor = (pr = {}) => `<div class="dupla">
+    ${UI.campo({ id:'aac-pt', rotulo:'Título', opcoes:AAC_TITULOS, valor:pr.titulo || AAC_TITULOS[0] })}
+    ${UI.campo({ id:'aac-pn', rotulo:'Nome completo', valor:pr.nome, exemplo:'Henrique Exemplo Martins' })}
+    <div class="full">${UI.campo({ id:'aac-pe', rotulo:'E-mail institucional', tipo:'email', valor:pr.email, exemplo:`nome@${aac.atual?.config?.dominio_professor || 'ufmg.br'}` })}</div>
+    <div class="full">${UI.campo({ id:'aac-pd', rotulo:'Departamento', valor:pr.departamento, exemplo:'Departamento de Engenharia Elétrica', extra:{ maxlength:160 } })}</div>
+    <div class="full">${UI.campo({ id:'aac-pu', rotulo:'Unidade acadêmica', valor:pr.unidade, exemplo:'Escola de Engenharia', extra:{ maxlength:160, list:'aac-l-unidades' } })}</div>
+    <datalist id="aac-l-unidades">${AAC_UNIDADES.map(u => `<option value="${esc(u)}">`).join('')}</datalist></div>`;
 const aacProfessorLido = () => ({ titulo: $('#aac-pt')?.value || '', nome: ($('#aac-pn')?.value || '').trim(), email: ($('#aac-pe')?.value || '').trim(),
   departamento: ($('#aac-pd')?.value || '').trim(), unidade: ($('#aac-pu')?.value || '').trim() });
+/* o que o banco devolve sobre o professor: o campo certo, ou um recado */
+const AAC_PROF_CAMPO = { professor_nome:'aac-pn', professor_departamento:'aac-pd', professor_unidade:'aac-pu', professor_email:'aac-pe', professor_titulo:'aac-pt' };
+const aacErroProfessor = (data, error, padrao) => { const id = data?.status === 'dominio' ? 'aac-pe' : AAC_PROF_CAMPO[data?.campo], diz = aacMotivo(data, error, padrao); id ? UI.erroNoCampo(id, diz) : toast(diz, true); };
 /* o link do PDF para o professor: assinado aqui, com validade de um
    pouco mais que o prazo dele (o banco confere que é o desta versão) */
 async function aacLinkPdf(p){
@@ -789,62 +698,61 @@ async function aacLinkPdf(p){
   if (error || !data?.signedUrl) throw new Error(error?.message || 'sem link');
   return data.signedUrl;
 }
-async function aacDecidir(dec){
-  const r = aac.atual, p = r.pedido, par = $('#aac-par')?.value.trim() || '';
-  if (dec === 'devolver' && !par) return toast('Informe o motivo.', true);
-  const corpo = { id:p.id, decisao:dec, parecer:par };
-  const b = $('#aac-dbtn'); if (b) b.disabled = true;
-  try{
-    if (dec === 'aprovar' && r.pode?.indicar){
-      corpo.professor = aacProfessorLido();
-      if (corpo.professor.nome.length < 5) return toast(AAC_CAMPO_MSG.professor_nome, true);
-      if (corpo.professor.departamento.length < 3) return toast(AAC_CAMPO_MSG.professor_departamento, true);
-      if (corpo.professor.unidade.length < 3) return toast(AAC_CAMPO_MSG.professor_unidade, true);
-      corpo.pdf_url = await aacLinkPdf(p);
-    }
-    const { data, error } = await sb.rpc('aacc_decidir', { p: corpo });
-    if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível registrar a decisão'), true);
-    fechaModal();
-    toast(data.situacao === 'professor' ? 'Aprovado. O professor orientador recebe o link por e-mail.'
-      : data.situacao === 'analise' ? `Aprovado. O pedido seguiu para a etapa ${data.etapa}.` : 'Devolvido.');
-    aacPagina(p.codigo);
-  }catch(e){ falha(e, 'Não foi possível registrar a decisão'); }
-  finally{ if (b) b.disabled = false; }
-}
-function aacModalProfessor(){
+/* devolver e aprovar numa etapa do meio são uma pergunta; a última etapa
+   indica o professor, e aí é uma folha */
+async function aacDevolver(){
   const p = aac.atual.pedido;
-  abreModal(`<h3>Professor orientador do ${esc(p.codigo)}</h3>
-    <p class="sub" style="margin-bottom:14px">Um link novo segue por e-mail; o anterior deixa de valer.</p>
-    ${aacCamposProfessor({ titulo:p.prof_titulo, nome:p.prof_nome, email:p.prof_email, departamento:p.prof_departamento, unidade:p.prof_unidade })}
-    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" id="aac-pbtn" onclick="aacTrocarProfessor()">Mandar o link</button></div>`);
+  const r = await NRO.perguntar({ titulo:`Devolver ${p.codigo}?`, texto:'O pedido volta para quem pediu, com o motivo. O envio seguinte recomeça da primeira etapa.', botao:'Devolver', campoTexto:'Motivo', obrigatorio:true });
+  if (r) aacDecidir({ id:p.id, decisao:'devolver', parecer:r.texto });
 }
-async function aacTrocarProfessor(){
-  const p = aac.atual.pedido, b = $('#aac-pbtn'); if (b) b.disabled = true;
-  try{
-    const { data, error } = await sb.rpc('aacc_professor_trocar', { p: { id:p.id, professor:aacProfessorLido(), pdf_url: await aacLinkPdf(p) } });
-    if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível mandar o link'), true);
-    fechaModal(); toast('Link enviado ao professor.'); aacPagina(p.codigo);
-  }catch(e){ falha(e, 'Não foi possível mandar o link'); }
-  finally{ if (b) b.disabled = false; }
+async function aacAprovar(){
+  const r = aac.atual, p = r.pedido;
+  if (!r.pode?.indicar){
+    const x = await NRO.perguntar({ titulo:`Aprovar ${p.codigo}?`, texto:`Etapa ${p.etapa_rotulo || p.etapa}. Aprovado, o pedido segue para a próxima.`, botao:'Aprovar', confirma:true, campoTexto:'Parecer' });
+    return x && aacDecidir({ id:p.id, decisao:'aprovar', parecer:x.texto || '' });
+  }
+  const f = NRO.folha({ titulo:`Aprovar ${p.codigo}`, subtitulo:`É a última etapa da equipe. O professor recebe por e-mail um link pessoal, válido por ${r.config?.prazo_professor_dias || 30} dias, para avaliar pelo barema e aprovar.`,
+    corpoHtml:aacCamposProfessor() + UI.campo({ id:'aac-par', rotulo:'Parecer', opcional:true, linhas:3, extra:{ maxlength:1200 } }),
+    peHtml:'<button type="button" class="btn" data-fecha="">Cancelar</button><button type="button" class="btn confirma" id="aac-dbtn">Aprovar e mandar ao professor</button>' });
+  f.querySelector('#aac-dbtn').onclick = e => NRO.ocupado(e.currentTarget, async () => {
+    const professor = aacProfessorLido(); Object.values(AAC_PROF_CAMPO).forEach(id => UI.erroNoCampo(id, ''));
+    if (professor.nome.length < 5) return UI.erroNoCampo('aac-pn', AAC_CAMPO_MSG.professor_nome);
+    if (professor.departamento.length < 3) return UI.erroNoCampo('aac-pd', AAC_CAMPO_MSG.professor_departamento);
+    if (professor.unidade.length < 3) return UI.erroNoCampo('aac-pu', AAC_CAMPO_MSG.professor_unidade);
+    try{ if (await aacDecidir({ id:p.id, decisao:'aprovar', parecer:$('#aac-par').value.trim(), professor, pdf_url:await aacLinkPdf(p) }, true)) f.close(); }
+    catch(err){ falha(err, 'Não foi possível registrar a decisão'); }
+  });
 }
-function aacModalMotivo(acao, id){
-  abreModal(`<h3>${acao === 'reabrir' ? 'Reabrir o pedido' : 'Cancelar o pedido'}</h3>
-    <p class="sub" style="margin-bottom:14px">${acao === 'reabrir'
-      ? 'A folha de aprovação atual é revogada (a validação passa a mostrar a revogação), e o relatório corrigido passa pelas aprovações outra vez.'
-      : 'O pedido é encerrado sem aprovação. Um pedido novo pode ser aberto depois.'}</p>
-    <div class="fld"><label for="aac-mot">Motivo</label><textarea id="aac-mot" rows="3" placeholder="${acao === 'reabrir'
-      ? 'O Colegiado pediu a declaração de vínculo no anexo.' : 'Vou pedir no próximo semestre.'}"></textarea></div>
-    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Voltar</button>
-      <button class="btn ${acao === 'cancelar' ? 'perigo' : 'solid'}" onclick="aacMotivoConfirma('${acao}','${esc(id)}')">${acao === 'reabrir' ? 'Reabrir' : 'Cancelar o pedido'}</button></div>`);
+async function aacDecidir(corpo, naFolha){
+  const { data, error } = await sb.rpc('aacc_decidir', { p: corpo });
+  if (error || data?.status !== 'ok'){ naFolha ? aacErroProfessor(data, error, 'Não foi possível registrar a decisão') : toast(aacMotivo(data, error, 'Não foi possível registrar a decisão'), true); return false; }
+  toast(data.situacao === 'professor' ? 'Aprovado. O professor orientador recebe o link por e-mail.'
+    : data.situacao === 'analise' ? `Aprovado. O pedido seguiu para a etapa ${data.etapa}.` : 'Devolvido para quem pediu.');
+  aacPagina(aac.atual.pedido.codigo);
+  return true;
 }
-async function aacMotivoConfirma(acao, id){
-  const mot = $('#aac-mot')?.value.trim();
-  if (!mot) return toast('Informe o motivo.', true);
-  const { data, error } = await sb.rpc(acao === 'reabrir' ? 'aacc_reabrir' : 'aacc_cancelar', { p_id:id, p_motivo:mot });
-  if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, acao === 'reabrir' ? 'Não foi possível reabrir' : 'Não foi possível cancelar'), true);
-  fechaModal();
-  toast(acao === 'reabrir' ? 'Pedido reaberto. Corrija o relatório e envie de novo.' : 'Pedido cancelado.');
+function aacFolhaProfessor(){
+  const p = aac.atual.pedido;
+  const f = NRO.folha({ titulo:'Professor orientador', subtitulo:'Um link novo segue por e-mail, e o anterior deixa de valer.',
+    corpoHtml:aacCamposProfessor({ titulo:p.prof_titulo, nome:p.prof_nome, email:p.prof_email, departamento:p.prof_departamento, unidade:p.prof_unidade }),
+    peHtml:'<button type="button" class="btn" data-fecha="">Cancelar</button><button type="button" class="btn solid" id="aac-pbtn">Mandar o link</button>' });
+  f.querySelector('#aac-pbtn').onclick = e => NRO.ocupado(e.currentTarget, async () => {
+    try{
+      const { data, error } = await sb.rpc('aacc_professor_trocar', { p: { id:p.id, professor:aacProfessorLido(), pdf_url: await aacLinkPdf(p) } });
+      if (error || data?.status !== 'ok') return aacErroProfessor(data, error, 'Não foi possível mandar o link');
+      f.close(); toast('Link enviado ao professor.'); aacPagina(p.codigo);
+    }catch(err){ falha(err, 'Não foi possível mandar o link'); }
+  });
+}
+async function aacPedeMotivo(acao, id){
+  const reabrir = acao === 'reabrir';
+  const r = await NRO.perguntar({ titulo:reabrir ? 'Reabrir o pedido?' : 'Cancelar o pedido?', texto:reabrir
+      ? 'A folha de aprovação atual é revogada, e quem conferir o código vê isso. O relatório corrigido passa pelas aprovações outra vez.'
+      : 'O pedido é encerrado sem aprovação. Você pode abrir outro depois.', botao:reabrir ? 'Reabrir' : 'Cancelar o pedido', cancelar:'Voltar', perigo:!reabrir, campoTexto:'Motivo', obrigatorio:true });
+  if (!r) return;
+  const { data, error } = await sb.rpc(reabrir ? 'aacc_reabrir' : 'aacc_cancelar', { p_id:id, p_motivo:r.texto });
+  if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, reabrir ? 'Não foi possível reabrir' : 'Não foi possível cancelar'), true);
+  toast(reabrir ? 'Pedido reaberto. Corrija o relatório e envie de novo.' : 'Pedido cancelado.');
   if (aac.atual?.pedido?.id === id && location.hash.includes('/AAC-')) aacPagina(aac.atual.pedido.codigo); else aacMeu();
 }
 
@@ -918,48 +826,46 @@ async function aacMontarFinal(relBytes, folhaBytes, f, link){
    AS CONFIGURAÇÕES: as etapas e o professor
    ============================================================ */
 async function aacConfig(){
-  $('#main').innerHTML = aacCarregando();
+  const aqui = location.hash; aacEspera();
   const [c] = await Promise.all([sb.from('aacc_config').select('*').maybeSingle(), aac.meu ? null : sb.rpc('aacc_meu').then(r => { aac.meu = r.data || {}; })]);
-  if (c.error){ $('#main').innerHTML = aacFaltaBanco(c.error); return; }
+  if (location.hash !== aqui) return;
+  if (c.error) return aacSemLeitura(c.error);
   aac.cfg = c.data || {};
   aac.cfgEtapas = (aac.cfg.grupos || []).map((g, i) => ({ grupo_id:g, rotulo:(aac.cfg.rotulos || [])[i] || '' }));
   aacConfigDesenhar();
 }
+/* mexer nas etapas refaz só a lista delas: o que está escrito embaixo fica */
+function aacEtapasDesenhar(){
+  const gs = [...(state.grupos || [])].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR')), l = aac.cfgEtapas;
+  $('#aac-etapas').innerHTML = `<ol class="aac-etapas-l">${l.map((e, i) => `<li class="aac-etapa-l"><span class="n">${i + 1}</span>
+      <select aria-label="Grupo da etapa ${i + 1}" onchange="aac.cfgEtapas[${i}].grupo_id=Number(this.value)||null"><option value="">Escolha o grupo</option>${gs.map(g => `<option value="${g.id}" ${g.id === e.grupo_id ? 'selected' : ''}>${esc(g.nome)}</option>`).join('')}</select>
+      <input aria-label="Nome da etapa ${i + 1} na folha" value="${esc(e.rotulo)}" placeholder="Nome na folha" oninput="aac.cfgEtapas[${i}].rotulo=this.value">
+      <button type="button" class="n-bic" aria-label="Tirar a etapa ${i + 1}" onclick="aac.cfgEtapas.splice(${i},1);aacEtapasDesenhar()">${UI.ic('fechar')}</button></li>`).join('')}</ol>
+    ${l.length < 5 ? `<button type="button" class="btn ghost" onclick="aac.cfgEtapas.push({grupo_id:null,rotulo:''});aacEtapasDesenhar()">${UI.ic('mais', 'p')}Acrescentar uma etapa</button>` : ''}`;
+}
 function aacConfigDesenhar(){
-  const c = aac.cfg, gs = [...(state.grupos || [])].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
-  $('#main').innerHTML = `${aacTopo('Aproveitamento de AACC', '')}${aacNav('config')}
-    <div class="evx-cfg">
-      <div class="card"><h3>Etapas da aprovação</h3>
-        <p class="small muted" style="margin-bottom:12px">Uma pessoa de cada grupo, nesta ordem. A última indica o professor orientador.
-          ${dica('O nome de cada etapa é o que a folha de aprovação imprime. Quem está num grupo abaixo do escolhido também decide. Etapa sem grupo trava o pedido nela.')}</p>
-        <div id="aac-etapas">${aac.cfgEtapas.map((e, i) => `<div class="aac-etapa-l">
-          <span class="n">${i + 1}</span>
-          <select data-i="${i}" onchange="aac.cfgEtapas[${i}].grupo_id=Number(this.value)||null"><option value="">Escolha o grupo</option>${gs.map(g =>
-            `<option value="${g.id}" ${g.id === e.grupo_id ? 'selected' : ''}>${esc(g.nome)}</option>`).join('')}</select>
-          <input value="${esc(e.rotulo)}" placeholder="Nome na folha" oninput="aac.cfgEtapas[${i}].rotulo=this.value">
-          <button class="icon-btn sm" title="Tirar a etapa" aria-label="Tirar a etapa ${i + 1}" onclick="aac.cfgEtapas.splice(${i},1);aacConfigDesenhar()">${ic('trash')}</button></div>`).join('')}</div>
-        ${aac.cfgEtapas.length < 5 ? `<button class="btn ghost mini" style="margin-top:10px" onclick="aac.cfgEtapas.push({grupo_id:null,rotulo:''});aacConfigDesenhar()">${ic('plus')} Etapa</button>` : ''}
-      </div>
-      <div class="card"><h3>Professor orientador</h3>
-        <div class="fld"><label for="aac-dom">Domínio do e-mail</label><input id="aac-dom" value="${esc(c.dominio_professor || '')}" placeholder="ufmg.br"></div>
-        <div class="fld"><label for="aac-prazo">Validade do link (dias)</label><input id="aac-prazo" type="number" min="3" max="120" value="${esc(c.prazo_professor_dias || 30)}"></div>
-        <div class="fld"><label for="aac-tpl">Template (ZIP)</label><input id="aac-tpl" value="${esc(c.template_url || '')}"></div>
-        <p class="small muted">Nota mínima ${esc(c.nota_minima || 60)} (art. 3º, II). Barema: ${(c.barema || []).map(b => `${esc(b.nome)} (${b.peso})`).join(', ')}.
-          ${dica('O barema é o mesmo do template (nro/avaliacao.tex). Mudar um exige mudar o outro.')}</p>
-      </div>
-    </div>
-    <div class="acts" style="margin-top:16px"><button class="btn solid" id="aac-cfg-btn" onclick="aacConfigSalvar()">Salvar</button></div>`;
+  const c = aac.cfg;
+  $('#main').innerHTML = `${UI.cab({ voltar:aacVoltar(), titulo:AAC_TITULO, guia:'Por quem o relatório passa e o que o professor recebe.' })}${aacSecoes('config')}
+    <div class="dec-col evx-cfg">
+      ${UI.secao({ titulo:'Etapas da aprovação', corpoHtml:`<p class="n-ajuda aac-regra">Uma pessoa de cada grupo, nesta ordem, nunca a mesma em duas. A última indica o professor. Quem está num grupo abaixo do escolhido também decide, e o nome da etapa sai impresso na folha.</p><div id="aac-etapas"></div><p class="n-erro" id="aac-etapas-er"></p>` })}
+      ${UI.secao({ titulo:'Professor orientador', corpoHtml:`${UI.campo({ id:'aac-dom', rotulo:'Domínio do e-mail', valor:c.dominio_professor, exemplo:'ufmg.br' })}
+        ${UI.campo({ id:'aac-prazo', rotulo:'Validade do link, em dias', tipo:'number', valor:c.prazo_professor_dias || 30, extra:{ min:3, max:120 } })}
+        ${UI.campo({ id:'aac-tpl', rotulo:'Endereço do template (ZIP)', valor:c.template_url })}
+        <p class="n-ajuda aac-regra">Nota mínima ${esc(c.nota_minima || 60)} (art. 3º, II). Barema, o mesmo do template: ${(c.barema || []).map(b => `${esc(b.nome)} (${b.peso})`).join(', ')}.</p>` })}
+      <div class="n-superficie"><div class="n-acoes"><button type="button" class="btn solid" id="aac-cfg-btn" onclick="aacConfigSalvar()">Salvar</button></div></div>
+    </div>`;
+  aacEtapasDesenhar();
 }
 async function aacConfigSalvar(){
-  const et = aac.cfgEtapas;
-  if (!et.length || et.some(e => !e.grupo_id)) return toast('Escolha o grupo de cada etapa.', true);
-  const b = $('#aac-cfg-btn'); if (b) b.disabled = true;
-  const { data, error } = await sb.rpc('aacc_config_salvar', { p: { etapas:et.map(e => ({ grupo_id:e.grupo_id, rotulo:e.rotulo.trim() })),
-    dominio_professor: $('#aac-dom').value.trim(), prazo_professor_dias: Number($('#aac-prazo').value) || 30, template_url: $('#aac-tpl').value.trim() } });
-  if (b) b.disabled = false;
-  if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível salvar'), true);
-  toast('Configurações salvas.');
-  aacConfig();
+  const et = aac.cfgEtapas, er = $('#aac-etapas-er'); er.textContent = '';
+  if (!et.length || et.some(e => !e.grupo_id)) return er.textContent = et.length ? 'Escolha o grupo de cada etapa.' : 'Acrescente ao menos uma etapa.';
+  await NRO.ocupado($('#aac-cfg-btn'), async () => {
+    const { data, error } = await sb.rpc('aacc_config_salvar', { p: { etapas:et.map(e => ({ grupo_id:e.grupo_id, rotulo:e.rotulo.trim() })),
+      dominio_professor: $('#aac-dom').value.trim(), prazo_professor_dias: Number($('#aac-prazo').value) || 30, template_url: $('#aac-tpl').value.trim() } });
+    if (error || data?.status !== 'ok') return toast(aacMotivo(data, error, 'Não foi possível salvar'), true);
+    toast('Configurações salvas.');
+    aacConfig();
+  });
 }
 
 /* a busca: os pedidos que a pessoa vê */
@@ -969,7 +875,7 @@ registrarBusca({
   buscar: termo => {
     const t = norm(termo);
     return (aac.lista || []).filter(p => norm(p.codigo).includes(t) || norm(p.nome).includes(t)).slice(0, 8)
-      .map(p => ({ titulo: `${p.codigo} ${p.nome}`, sub: (AAC_STATUS[p.status] || {}).l || p.status,
+      .map(p => ({ ic:'capelo', titulo: `${p.codigo} ${p.nome}`, sub: (AAC_STATUS[p.status] || [])[1] || p.status,
                    href: '#/servicos/aproveitamento/' + p.codigo, peso: norm(p.codigo) === t ? 10 : 4 }));
   }
 });

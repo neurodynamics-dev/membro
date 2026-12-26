@@ -31,7 +31,7 @@
 .cof-pe{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px var(--e4)}
 .cof-sit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .cof-sit small{font-size:var(--t-menor);color:var(--tinta-3)}
-.cof-instr{grid-column:1/-1;font-size:var(--t-menor);color:var(--tinta-2);white-space:pre-line}
+.cof-instr{margin-top:6px;font-size:var(--t-menor);color:var(--tinta-2);white-space:pre-line}
 .cof-notas{max-height:300px;margin:var(--e3) 0;padding:12px 14px;overflow:auto;border-radius:var(--raio-m);background:var(--miolo);font-family:var(--f-codigo);font-size:var(--t-menor);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 @media (max-width:900px){.cof-card{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.cof-campo{grid-template-columns:minmax(0,1fr);padding:8px 6px 4px 14px}.cof-campo .lb{line-height:1.2}}
@@ -46,7 +46,8 @@
 .cof-ger-op label{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:var(--t-menor);font-weight:400;color:var(--tinta-2);cursor:pointer}
 .cof-tam input{width:130px;min-height:0!important;padding:0!important;border:0!important;accent-color:var(--acento)}
 .cof-tam b{min-width:2ch;font-variant-numeric:tabular-nums;color:var(--tinta)}
-.cof-sem-s{margin-top:4px}
+.cof-form .cof-sem-s{margin-top:6px;font-weight:400}
+:is(#cf-2fa,#cf-notas-w)>.fld:last-child{margin-bottom:0}
 
 /* cadastrar e gerir */
 .cof-form,.cof-cfg{max-width:900px}

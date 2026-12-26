@@ -1,8 +1,8 @@
 /* O aproveitamento de AACC (2.20.0), na tela.
    Confere, com asserção (sai com código 1 se algo falhar):
-     Serviços — o cartão e o item do menu; o início avisa o pedido que
+     Pedir — o catálogo leva ao aproveitamento; a Caixa avisa o pedido que
        espera a decisão de quem está logado;
-     O meu pedido — o contador dos passos (o do Arquivos), a ficha que
+     O meu pedido — os cinco passos, a ficha que
        falta (o ingresso que não é semestre volta, os pronomes, o curso
        da lista), os semestres, o painel do enquadramento (a estimativa,
        o OUT com a norma do Colegiado, a extensão que pede os semestres
@@ -122,37 +122,37 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
 {
   console.log('\nServiços, o início e o meu pedido');
   const { ctx, p, erros } = await abrir();
-  confere('o início avisa o pedido de aproveitamento que espera a decisão',
-    await p.locator('#sec-pend a.pend-i[href="#/servicos/aproveitamento/aprovar"]').count() === 1 && /Um pedido de aproveitamento aguarda/.test(await texto(p, '#sec-pend')));
-  await ir(p, '#/servicos');
-  confere('Serviços tem o cartão do aproveitamento', await p.locator('#main a.srv[href="#/servicos/aproveitamento"]').count() === 1);
-  confere('e o menu, o item', await p.locator('#lt-nav a[href="#/servicos/aproveitamento"]').count() === 1);
+  await ir(p, '#/caixa');
+  confere('a Caixa avisa o pedido de aproveitamento que espera a decisão',
+    await p.locator('#main a[href="#/servicos/aproveitamento/aprovar"]').count() >= 1 && /Um pedido de aproveitamento aguarda/.test(await texto(p, '#main')));
+  await ir(p, '#/pedidos');
+  confere('o catálogo de Pedir leva ao aproveitamento', await p.locator('#ped-cat a[href="#/servicos/aproveitamento"]').count() === 1);
   confere('a busca conhece os pedidos', await p.evaluate(() => typeof FONTES_BUSCA !== 'undefined'));
 
   await ir(p, '#/servicos/aproveitamento', 1500);
   confere('o passo 1 está aberto, e os outros travados', await p.locator('#aac-p1.atual').count() === 1 && await p.locator('#aac-p2.trava').count() === 1);
-  confere('o contador dos passos, o mesmo do Arquivos: cinco, na ficha', await p.locator('.arq-etapas.aac-trilha .arq-etapa').count() === 5
-    && /^Ficha/.test(await texto(p, '.aac-trilha .arq-etapa[aria-current="step"]')) && /faltam 3 campos/.test(await texto(p, '.aac-trilha')),
-    await texto(p, '.aac-trilha'));
+  confere('os cinco passos, na ficha', await p.locator('.aac-onde .n-caminho>li').count() === 5
+    && /^Ficha/.test(await texto(p, '.aac-onde li[aria-current="step"]')) && /3 campos faltam/.test(await texto(p, '.aac-onde')),
+    await texto(p, '.aac-onde'));
   confere('a ficha mostra só os três campos que faltam', await p.locator('.aac-campos [data-k]').count() === 3
     && await p.locator('#aac-f-periodo_ingresso').count() === 1 && await p.locator('select#aac-f-pronomes').count() === 1
     && await p.locator('#aac-f-autodeclaracao_racial').count() === 1);
-  confere('o menu acende o item', await p.locator('#lt-nav a[href="#/servicos/aproveitamento"][aria-current="page"]').count() === 1);
-  confere('as abas de quem também aprova', (await texto(p, 'nav.nav1')).includes('Para aprovar') && (await texto(p, 'nav.nav1')).includes('Configurações'));
+  confere('as abas de quem também aprova', (await texto(p, '#main .n-secoes')).includes('Para aprovar') && (await texto(p, '#main .n-secoes')).includes('Configurações'));
   await p.fill('#aac-f-periodo_ingresso', 'segundo de 2022');
   await p.selectOption('#aac-f-pronomes', 'ela');
   await p.fill('#aac-f-autodeclaracao_racial', 'Parda');
   await p.click('#aac-ficha-btn'); await p.waitForTimeout(500);
-  confere('o ingresso que não é semestre volta, com o nome do campo', /Semestre de ingresso no curso/.test(await toasts(p)), await toasts(p));
+  confere('o ingresso que não é semestre volta, com o nome do campo', /Semestre de ingresso no curso/.test(await texto(p, '#aac-f-periodo_ingresso-er')));
   await p.fill('#aac-f-periodo_ingresso', '2022/2');
   await p.click('#aac-ficha-btn'); await p.waitForTimeout(1200);
   const salvo = (await rpcs(p, 'aacc_perfil_salvar')).pop();
   confere('a ficha salva os três campos', salvo?.p?.periodo_ingresso === '2022/2' && salvo?.p?.autodeclaracao_racial === 'Parda'
     && salvo?.p?.pronomes === 'ela', salvo);
   confere('o passo 1 fica feito e o 2 abre', await p.locator('#aac-p1.feito').count() === 1 && await p.locator('#aac-p2.atual').count() === 1
-    && /^Enquadramento/.test(await texto(p, '.aac-trilha .arq-etapa[aria-current="step"]')));
+    && /^Enquadramento/.test(await texto(p, '.aac-onde li[aria-current="step"]')));
   /* o curso vem da lista: as engenharias e as cinco unidades */
-  await p.click('button:has-text("Editar a ficha")'); await p.waitForTimeout(300);
+  confere('o passo feito vira uma linha, com o que ficou', /Engenharia de Controle e Automação/.test(await texto(p, '#aac-p1.ped-dito')));
+  await p.click('#aac-p1 button:has-text("Ver")'); await p.click('button:has-text("Editar a ficha")'); await p.waitForTimeout(300);
   confere('o curso é uma lista, por unidade', await p.locator('#aac-f-curso-sel optgroup').count() === 7
     && await p.locator('#aac-f-curso-sel optgroup[label="EEFFTO"] option').count() === 3
     && await p.inputValue('#aac-f-curso-sel') === 'Engenharia de Controle e Automação' && await p.locator('#aac-f-curso[hidden]').count() === 1);
@@ -162,7 +162,7 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
   confere('e a lista o fecha de novo', await p.locator('#aac-f-curso[hidden]').count() === 1 && await p.inputValue('#aac-f-curso') === 'Engenharia Elétrica');
   await p.click('#aac-ficha-btn'); await p.waitForTimeout(1200);
   confere('a ficha salva o curso da lista', (await rpcs(p, 'aacc_perfil_salvar')).pop()?.p?.curso === 'Engenharia Elétrica');
-  confere('os semestres: três contam, um é parcial', await p.locator('.aac-sems .aac-sem.conta').count() === 3 && await p.locator('.aac-sems .aac-sem.parcial').count() === 1);
+  confere('os semestres: três contam, um é parcial', await p.locator('#aac-p2 .aac-sem.conta').count() === 3 && await p.locator('#aac-p2 .aac-sem.parcial').count() === 1);
   confere('a sugestão já vem: EQC principal, VPC alternativa', await p.locator('.aac-op.pri .cod').textContent() === 'EQC' && await p.locator('.aac-op.alt .cod').textContent() === 'VPC');
   confere('a estimativa da equipe de competição: 9 créditos', (await texto(p, '.aac-op.pri .est')) === '9 créditos', await texto(p, '.aac-op.pri .est'));
   confere('sem iniciação científica no painel', await p.locator('.aac-op .cod:text-is("IC")').count() === 0);
@@ -172,7 +172,7 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
     && await p.locator('.aac-op input[type=checkbox]:not([disabled])').count() === 0 && await p.locator('#aac-outro').count() === 1
     && await p.locator('#aac-norma').count() === 1 && (await texto(p, '.aac-op.pri .est')) === 'a definir pelo Colegiado');
   await p.click('#aac-enq-btn'); await p.waitForTimeout(400);
-  confere('sem o nome do enquadramento, não guarda', /Informe o nome do enquadramento/.test(await toasts(p)), await toasts(p));
+  confere('sem o nome do enquadramento, não guarda', /Informe o nome do enquadramento/.test(await texto(p, '#aac-outro-er')));
   await p.fill('#aac-outro', 'Atividade complementar de extensão');
   await p.fill('#aac-norma', 'Resolução nº 05/2020, do Colegiado do Curso de Fisioterapia');
   await p.fill('#aac-ncurta', 'Resolução nº 05/2020');
@@ -185,25 +185,26 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
   confere('o soma.tex do OUT troca a norma da equipe', /principal\s+= OUT,/.test(somaOut) && /outro\s+= \{Atividade complementar de extensão\},/.test(somaOut)
     && /\\equipe\{\s*norma\s+= \{Resolução nº 05\/2020, do Colegiado do Curso de Fisioterapia\},\s*normacurta = \{Resolução nº 05\/2020\},/.test(somaOut), somaOut.slice(-400));
   /* de volta à equipe de competição, com a vivência de alternativa */
+  await p.click('#aac-p2 button:has-text("Ver")'); await p.waitForTimeout(200);
   await p.locator('.aac-op:has(.cod:text-is("EQC")) input[type=radio]').check(); await p.waitForTimeout(200);
   confere('voltar ao EQC some com os campos do OUT', await p.locator('#aac-outro').count() === 0);
   await p.locator('.aac-op:has(.cod:text-is("VPC")) .esc input[type=checkbox]').check(); await p.waitForTimeout(200);
   /* a extensão como alternativa pede os semestres do SIEX */
   await p.locator('.aac-op:has(.cod:text-is("EXT")) .esc input[type=checkbox]').check(); await p.waitForTimeout(200);
-  confere('marcar a extensão mostra os semestres que contam', await p.locator('.aac-op:has(.cod:text-is("EXT")) .aac-chip').count() === 3);
+  confere('marcar a extensão mostra os semestres que contam', await p.locator('.aac-op:has(.cod:text-is("EXT")) .n-escolha').count() === 3);
   confere('e a estimativa dela começa em zero', (await texto(p, '.aac-op:has(.cod:text-is("EXT")) .est')) === '0 créditos');
   await p.click('#aac-enq-btn'); await p.waitForTimeout(500);
-  confere('sem semestre do SIEX, não guarda', /Marque os semestres com registro no SIEX/.test(await toasts(p)), await toasts(p));
-  await p.locator('.aac-op:has(.cod:text-is("EXT")) .aac-chip input').first().check(); await p.waitForTimeout(200);
+  confere('sem semestre do SIEX, não guarda', /Marque os semestres com registro no SIEX/.test(await texto(p, '#aac-siex-er')));
+  await p.locator('.aac-op:has(.cod:text-is("EXT")) .n-escolha').first().click(); await p.waitForTimeout(200);
   confere('um semestre marcado: 3 créditos', (await texto(p, '.aac-op:has(.cod:text-is("EXT")) .est')) === '3 créditos');
   await p.fill('#aac-col', 'Colegiado do Curso de Graduação em Engenharia de Controle e Automação');
   await p.click('#aac-enq-btn'); await p.waitForTimeout(1300);
   const prep = (await rpcs(p, 'aacc_preparar')).pop();
   confere('o enquadramento vai ao banco', prep?.p?.principal === 'EQC' && JSON.stringify(prep.p.alternativas) === '["EXT","VPC"]'
     && JSON.stringify(prep.p.siex) === '["2024/1"]' && /Controle e Automação/.test(prep.p.colegiado), prep);
-  confere('o pedido nasce: AAC-9', /AAC-9/.test(await texto(p, '.aac-faixa')) && /Em preparação/.test(await texto(p, '.aac-faixa')));
-  confere('o contador passa ao relatório', /^Relatório/.test(await texto(p, '.aac-trilha .arq-etapa[aria-current="step"]'))
-    && await p.locator('.aac-trilha .arq-etapa.feita').count() === 2);
+  confere('o pedido nasce: AAC-9', /AAC-9/.test(await texto(p, '.aac-onde')) && /Escreva o relatório/.test(await texto(p, '.aac-onde')));
+  confere('os passos andam até o relatório', /^Relatório/.test(await texto(p, '.aac-onde li[aria-current="step"]'))
+    && await p.locator('.aac-onde li.feito').count() === 2);
 
   /* o ZIP e o soma.tex */
   const z = await baixa(p, () => p.click('#aac-zip-btn'));
@@ -235,8 +236,8 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
   confere('o PDF sobe para a pasta da pessoa, pelo SHA-256', /^4\/00000000-0000-4000-8000-000000000009\/v1-[0-9a-f]{8}\.pdf$/.test(up?.caminho || '') && up?.op?.contentType === 'application/pdf', up);
   confere('e o envio leva o SHA-256, as páginas e as palavras-chave', /^[0-9a-f]{64}$/.test(env?.p?.sha256 || '') && env?.p?.paginas === 5
     && env?.p?.caminho === up?.caminho && /documento=NRO-PES-020-9/.test(env?.p?.keywords || ''), env);
-  confere('a tela vai para o pedido, em análise', /#\/servicos\/aproveitamento\/AAC-9$/.test(p.url()) && /Em análise/.test(await texto(p, '.evx-selos')));
-  confere('a etapa atual é a do PMO', /aguardando/.test(await texto(p, '.aac-etapas li.atual')) && /PMO/.test(await texto(p, '.aac-etapas li.atual')));
+  confere('a tela vai para o pedido, em análise', /#\/servicos\/aproveitamento\/AAC-9$/.test(p.url()) && /Em análise/.test(await texto(p, '.aac-agora')));
+  confere('a etapa atual é a do PMO', /PMO/.test(await texto(p, '.aac-agora li.agora')));
   confere('nenhum ponto médio na tela', !/·/.test(await p.evaluate(() => document.querySelector('#main').innerText)));
   confere('nenhum erro de página', erros.length === 0, erros);
   await ctx.close();
@@ -247,21 +248,21 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
   console.log('\nQuem aprova: a lista e a última etapa');
   const { ctx, p, erros } = await abrir({ hash:'#/servicos/aproveitamento/aprovar' });
   await p.waitForTimeout(800);
-  confere('a lista para aprovar traz o AAC-8, que espera a Ana', await p.locator('#main a.evx-card[href="#/servicos/aproveitamento/AAC-8"] .evx-sua').count() === 1);
-  confere('a aba conta um', (await texto(p, 'nav.nav1 .n.sua')) === '1');
+  confere('a lista para aprovar traz o AAC-8, que espera a Ana', await p.locator('#main a.aac-linha[href="#/servicos/aproveitamento/AAC-8"]:has-text("Espera você")').count() === 1);
+  confere('a aba conta um', (await texto(p, '#main .n-secoes .n')) === '1');
   await ir(p, '#/servicos/aproveitamento/AAC-8', 1300);
-  confere('a página do pedido: as duas etapas aprovadas e a terceira, a Diretoria, aguardando', await p.locator('.aac-etapas li.ok').count() === 2 && /Diretoria/.test(await texto(p, '.aac-etapas li.atual')));
-  await p.click('.topo-gestao .acoes button:has-text("Aprovar")'); await p.waitForTimeout(400);
-  confere('a última etapa pede o professor orientador', await p.locator('#aac-pn').count() === 1 && /link pessoal, válido por 30 dias/.test(await texto(p, '#modal')));
+  confere('a página do pedido: as duas etapas aprovadas e a terceira, a Diretoria, aguardando', await p.locator('.aac-agora li.feito').count() === 2 && /Diretoria/.test(await texto(p, '.aac-agora li.agora')));
+  await p.click('#aac-decidir button:has-text("Aprovar")'); await p.waitForTimeout(400);
+  confere('a última etapa pede o professor orientador', await p.locator('#aac-pn').count() === 1 && /link pessoal, válido por 30 dias/.test(await texto(p, 'dialog[open]')));
   confere('os títulos com a abreviatura certa', JSON.stringify(await p.$$eval('#aac-pt option', os => os.map(o => o.value)))
     === JSON.stringify(['Prof. Dr.', 'Prof.ª Dr.ª', 'Prof. Me.', 'Prof.ª Ma.', 'Prof.', 'Prof.ª']));
   await p.selectOption('#aac-pt', 'Prof.ª Dr.ª');
   await p.fill('#aac-pn', 'Joana Exemplo'); await p.fill('#aac-pe', 'joana@gmail.com');
   await p.click('#aac-dbtn'); await p.waitForTimeout(500);
-  confere('sem o departamento, não segue', /Informe o departamento/.test(await toasts(p)), await toasts(p));
+  confere('sem o departamento, não segue', /Informe o departamento/.test(await texto(p, '#aac-pd-er')));
   await p.fill('#aac-pd', 'Departamento de Engenharia Elétrica'); await p.fill('#aac-pu', 'Escola de Engenharia');
   await p.click('#aac-dbtn'); await p.waitForTimeout(700);
-  confere('e-mail de fora da UFMG volta', /@ufmg\.br/.test(await toasts(p)), await toasts(p));
+  confere('e-mail de fora da UFMG volta', /@ufmg\.br/.test(await texto(p, '#aac-pe-er')));
   await p.fill('#aac-pe', 'joana@dee.ufmg.br');
   await p.click('#aac-dbtn'); await p.waitForTimeout(1300);
   const d = (await rpcs(p, 'aacc_decidir')).pop();
@@ -270,8 +271,8 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
     && d?.p?.professor?.departamento === 'Departamento de Engenharia Elétrica' && d?.p?.professor?.unidade === 'Escola de Engenharia'
     && d?.p?.pdf_url?.includes('/object/sign/aproveitamento/11/00000000-0000-4000-8000-000000000008/v1-abababab.pdf'), d);
   confere('o link vale o prazo do professor e mais uma semana', ass?.exp === 37 * 86400, ass);
-  confere('o pedido vai para a professora', /Com o professor/.test(await texto(p, '.evx-selos')) && /Professora orientadora/.test(await texto(p, '.aac-prof h3'))
-    && /Joana Exemplo/.test(await texto(p, '.aac-prof')) && /Departamento de Engenharia Elétrica, Escola de Engenharia/.test(await texto(p, '.aac-prof')));
+  confere('o pedido vai para a professora', /Com a professora/.test(await texto(p, '.aac-agora')) && /Professora orientadora/.test(await texto(p, '#aac-prof h2'))
+    && /Joana Exemplo/.test(await texto(p, '#aac-prof')) && /Departamento de Engenharia Elétrica, Escola de Engenharia/.test(await texto(p, '#aac-prof')));
   confere('nenhum erro de página', erros.length === 0, erros);
   await ctx.close();
 }
@@ -281,9 +282,9 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
   console.log('\nO PDF final e a folha');
   const { ctx, p, erros } = await abrir({ hash:'#/servicos/aproveitamento/AAC-5' });
   await p.waitForTimeout(900);
-  confere('aprovado: a nota e a folha', /nota 85 de 100/.test(await texto(p, '.evx-minha')) && /FC6V-TZZ5-N9CV/.test(await texto(p, '.evx-minha')));
+  confere('aprovado: a nota e a folha', /nota 85 de 100/.test(await texto(p, '.aac-agora')) && /FC6V-TZZ5-N9CV/.test(await texto(p, '.aac-agora')));
   confere('o barema do professor na página', await p.locator('.aac-barema tbody tr').count() === 7);
-  const f = await baixa(p, () => p.click('.topo-gestao .acoes button:has-text("PDF final")'));
+  const f = await baixa(p, () => p.click('.aac-agora button:has-text("PDF final")'));
   const fin = await PDFDocument.load(readFileSync(f.caminho));
   if (process.env.AACC_GUARDAR) writeFileSync(process.env.AACC_GUARDAR, readFileSync(f.caminho));
   confere('o nome do PDF final', f.nome === 'NRO-PES-020-5 RELATÓRIO DE ATIVIDADES PARA APROVEITAMENTO DE AACC - Bruno Tavares.pdf', f.nome);

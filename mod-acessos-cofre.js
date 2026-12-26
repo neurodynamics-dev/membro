@@ -152,10 +152,10 @@ async function cofExcluir(id){
 /* ============================================================
    TODAS AS CONTAS, e os sistemas ainda sem conta
    ============================================================ */
-const cofQuemUsa = c => [...(c.grupos || []).map(id => grupoPorId(id)?.nome).filter(Boolean), 'quem tem o acesso'].join(', ');
+const cofQuemUsa = c => maiuscula([...(c.grupos || []).map(id => grupoPorId(id)?.nome).filter(Boolean), 'quem tem o acesso'].join(', '));
 function cofGestao(){
   const l = cof.lista || [], com = new Set(l.map(c => c.item_id)), sem = (state.itensAcesso || []).filter(i => i.ativo !== false && !com.has(i.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), pede = l.filter(c => COF_SIT[c.situacao]?.[2]).length;
-  $('#main').innerHTML = UI.cab({ titulo:'Cofre de senhas', guia:`${acsNumero(l.length, 'conta guardada', 'contas guardadas', true)}${pede ? `, ${pede === 1 ? 'uma com a senha para trocar' : `${pede} com a senha para trocar`}` : ''}.`, acoes:[`<button type="button" class="btn ghost" onclick="cofExportar(this)">${UI.ic('baixar')}Exportar o registro</button>`, `<a class="btn solid" href="#/acessos/cofre/nova">${UI.ic('mais')}Nova conta</a>`] }) + cofSecoes('gestao')
+  $('#main').innerHTML = UI.cab({ titulo:'Cofre de senhas', guia:`${acsNumero(l.length, 'conta guardada', 'contas guardadas', true)}${pede ? `, ${acsNumero(pede, 'com a senha para trocar', 'com a senha para trocar', true).toLowerCase()}` : ''}.`, acoes:[`<button type="button" class="btn ghost" onclick="cofExportar(this)">${UI.ic('baixar')}Exportar o registro</button>`, `<a class="btn solid" href="#/acessos/cofre/nova">${UI.ic('mais')}Nova conta</a>`] }) + cofSecoes('gestao')
     + UI.tabela({ id:'cof-todas', rotulo:'Contas no cofre', linhas:l, chave:c => c.id, conta:['conta', 'contas'], ordem:['nome', 1], nomeDe:cofNome, href:c => '#/acessos/cofre/editar/' + c.id, apagada:c => !c.ativo,
       busca:{ exemplo:'Buscar conta, usuário ou responsável', texto:c => [cofNome(c), c.usuario, cofHost(c.url), ...(c.responsaveis_nomes || [])].join(' ') },
       filtros:[{ chave:'sit', nome:'Situação', opcoes:Object.entries(COF_SIT).filter(([k]) => l.some(c => c.situacao === k)).map(([k, s]) => [k, s[1]]), valor:c => c.situacao }],

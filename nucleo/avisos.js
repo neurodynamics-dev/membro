@@ -12,7 +12,7 @@ async function carregarNotificacoes(){
     .order('criado_em', { ascending:false }).limit(100).then(r => r, e => ({ error:e || {} }));
   state.notifsErro = error || null;
   if (!error){ state.notifs = data || []; contar({ avisos: state.notifs.filter(n => !n.lida).length }); }
-  if ($('#cx-avisos') && typeof cxAvisos === 'function') cxAvisos();
+  if ($('#cx[data-sec="avisos"]') && typeof cxAvisos === 'function') cxAvisos();
 }
 function abrirSino(){ location.hash = '#/caixa/avisos'; }
 const semLimpar = e => /notificacoes_limpar/.test(e?.message || '') ? 'Falta aplicar a migração db/v32_fila_e_notificacoes.sql.' : null;

@@ -77,8 +77,8 @@ try {
   }
   {
     const t = await abrir('#/sala/99'), { p } = t;
-    await p.waitForSelector('.vazio');
-    confere('sala fora do LABBIO', (await p.locator('.vazio').innerText()).includes('não está no LABBIO')); await fim(t);
+    await p.waitForSelector('.n-vazio');
+    confere('sala fora do LABBIO', (await p.locator('.n-vazio').innerText()).includes('não está no LABBIO')); await fim(t);
   }
   {
     const t = await abrir('#/agenda/novo/2026-10-11T10:30~11:30@2'), { p } = t;

@@ -630,6 +630,8 @@ function cdFolha(a){
       if (atvEhCartao() && atividades.base){ history.replaceState(null, '', atividades.base.hash); marcarMenu(); }
     } });
     atividades.folha.classList.add('cd-folha');
+    /* o primeiro Esc sai do campo em que se escrevia; o segundo fecha */
+    atividades.folha.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && e.target.matches('textarea') && e.target.value.trim()){ e.preventDefault(); e.stopPropagation(); e.target.blur(); } });
   }
   const f = atividades.folha; f.dataset.codigo = a.codigo; f.setAttribute('aria-label', `Atividade ${a.codigo}`);
   f.querySelector('.n-folha-topo>div').innerHTML = cdTopoHTML(a);
@@ -637,7 +639,8 @@ function cdFolha(a){
   f.querySelector('.n-folha-corpo').scrollTop = 0; f.querySelector('.n-folha-pe').innerHTML = '';
 }
 /* o que estava escrito e não foi enviado volta quando o cartão reabre */
-function atvGuardaRascunho(){ const t = $('#cd-coment'), k = atividades.card?.codigo; if (t && k){ if (t.value.trim()) atividades.rascunhos[k] = t.value; else delete atividades.rascunhos[k]; } }
+/* lê da folha, e não da página: ao fechar, a folha já saiu de lá */
+function atvGuardaRascunho(){ const t = atividades.folha?.querySelector('#cd-coment'), k = atividades.card?.codigo; if (t && k){ if (t.value.trim()) atividades.rascunhos[k] = t.value; else delete atividades.rascunhos[k]; } }
 
 const cdTopoHTML = a => `<p class="cd-onde"><span class="n-cod">${esc(a.codigo)}</span><a href="#/atividades/${esc(a.grupo_prefixo)}">${esc(a.grupo)}</a></p>
   <h2 id="cd-titulo"${editoCartao(a) ? ' class="editavel" onclick="editarTitulo()"' : ''}>${esc(a.titulo)}</h2>`;

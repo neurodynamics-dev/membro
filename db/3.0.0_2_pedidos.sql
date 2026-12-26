@@ -864,7 +864,7 @@ begin
   if length(v_motivo) > 4000 or pg_column_size(v_dados) > 32768 then return jsonb_build_object('status', 'invalido', 'campo', 'motivo'); end if;
   v_campo := public.pedido_problema_dados(s.campos, v_dados);
   if v_campo is not null then return jsonb_build_object('status', 'invalido', 'campo', v_campo); end if;
-  if (select count(*) from portal_solicitacoes where registro = v_reg and criado_em > now() - interval '1 hour') >= case when public.ato_humano() then 30 else 10 end then
+  if (select count(*) from portal_solicitacoes where registro = v_reg and criado_em > now() - interval '1 hour') >= (case when public.ato_humano() then 30 else 10 end) then
     return jsonb_build_object('status', 'muitos'); end if;
   -- só se refaz um pedido que é da própria pessoa
   select protocolo into v_refaz from portal_solicitacoes where protocolo = upper(btrim(p ->> 'refaz')) and (registro = v_reg or para_registro = v_reg);
@@ -1116,7 +1116,7 @@ begin
   if not found or not public.pedido_parte(s, v_reg) then return jsonb_build_object('status', 'nao_encontrado'); end if;
   if not public.pedido_anda(s) then return jsonb_build_object('status', 'encerrado'); end if;
   if v_txt is null or length(v_txt) > 4000 then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
-  if (select count(*) from solicitacao_eventos where autor is not distinct from v_reg and tipo = 'comentou' and criado_em > now() - interval '1 hour') >= case when public.ato_humano() then 60 else 20 end then
+  if (select count(*) from solicitacao_eventos where autor is not distinct from v_reg and tipo = 'comentou' and criado_em > now() - interval '1 hour') >= (case when public.ato_humano() then 60 else 20 end) then
     return jsonb_build_object('status', 'muitos'); end if;
   perform public.pedido_evento(s.id, 'comentou', v_txt);
   perform public.notificar(array[s.registro, s.para_registro, s.atendente] || coalesce((select aprovadores from solicitacao_etapas where solicitacao_id = s.id and estado in ('aberta', 'aguarda_resposta')), '{}'),

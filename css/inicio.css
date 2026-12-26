@@ -2,12 +2,13 @@
 @layer telas{
 /* a agenda no mosaico */
 .mz-agenda .n-mz-n small a{color:inherit}.mz-agenda .n-mz-n small a:hover{text-decoration:underline;text-underline-offset:.2em}
-.mz-agenda .n-dia{margin-top:auto;padding-top:var(--e3)}
+.mz-agenda .n-dia{margin-top:auto;padding-top:34px}.mz-tarefa .n-onda-f0{margin:0 0 var(--e3)}
 .mz-relogio{display:flex;align-items:center;gap:16px;margin-top:auto}
 .mz-relogio p{min-width:0;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.4}.mz-relogio b{display:block;font-weight:500;font-size:var(--t-base);color:var(--tinta);overflow-wrap:anywhere}
 @media (max-width:560px){.n-mz:not(.impar) .mz-relogio{flex-direction:column;align-items:flex-start;gap:10px}.mz-relogio .n-anel{--anel:104px}}
 .ini-dia-pe{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:var(--e3);font-size:var(--t-menor);color:var(--tinta-2)}
-.mz-tarefa .n-partes{margin-bottom:10px}
+.mz-tarefa .n-partes{margin-bottom:10px}.mz-tarefa .n-pontos{margin-bottom:12px}
+.mz-desenho{margin-top:auto;padding-top:var(--e3)}.mz-desenho+.n-mz-pe{margin-top:0}
 /* a caixa: o verbo à direita, em tinta */
 .cx-verbo{color:var(--acento);font-weight:500}
 .cx-atraso{color:var(--erro)}
@@ -78,21 +79,18 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 .plc-l li.eu .nm{font-weight:600;color:var(--acento)}
 
 /* o modo restrito: a forma do widget, sem dado nenhum, e o motivo */
-.ini-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:var(--vao);align-items:start}
-.ini-main,.ini-lado{display:flex;flex-direction:column;min-width:0}
-.ini-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--vao)}
-@media (max-width:1100px){.ini-grid,.ini-duo{grid-template-columns:minmax(0,1fr)}}
 .ini-vidro{position:relative}
 .vidro-forma{display:flex;flex-direction:column;gap:14px;opacity:.35}
 .vidro-forma span{display:flex;align-items:center;gap:10px;min-height:24px}
 .vidro-forma i{display:block;height:8px;background:var(--linha-2);border-radius:4px}
 .vidro-forma i.l,.vidro-forma i.d,.vidro-forma i.a{width:var(--w)}.vidro-forma i.a,.vidro-forma i.n{margin-left:auto}.vidro-forma i.n{width:20px}
 .vidro-forma i.c,.vidro-forma i.q{width:24px;height:24px}.vidro-forma i.p1,.vidro-forma i.p2{width:8px}.vidro-forma i.caixa{flex:1;height:48px;background:none;border:1px solid var(--linha)}
-.ini-vidro .vidro{position:absolute;inset:48px var(--dentro) 0;display:flex;align-items:center;justify-content:center}
+.ini-vidro .vidro{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;background:color-mix(in srgb,var(--superficie) 58%,transparent);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.ini-vidro>header{position:relative;z-index:1}
+.ini-restrito{display:flex;flex-direction:column;align-items:flex-start}.ini-restrito p{max-width:56ch;margin:0 0 var(--e5);color:var(--tinta-2)}.ini-restrito .btn{margin-top:auto}
 .ini-vidro .selo{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--raio-p);background:var(--miolo);font-size:var(--t-menor)}
 .ini-vidro .selo svg{width:16px;height:16px}
 .modo-restrito :is(.so-equipe,#busca-abre,#busca-abre-m){display:none}
-.pend-faixa{background:var(--superficie);border-radius:var(--raio-g);margin-bottom:var(--vao)}
-.pend-i{display:flex;align-items:center;gap:14px;min-height:64px;padding:12px var(--dentro)}
-.pend-i svg{width:21px;height:21px;flex:none}.pend-i .tx{flex:1;display:flex;flex-direction:column}.pend-i .tx b{font-weight:500}.pend-i .ds{font-size:var(--t-menor);color:var(--tinta-3)}
+/* sem a busca no meio, a marca é que empurra a conta para a direita */
+.modo-restrito .n-topo .n-marca{margin-right:auto}
 }

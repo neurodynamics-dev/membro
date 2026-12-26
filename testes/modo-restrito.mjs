@@ -57,23 +57,23 @@ console.log('O início do modo restrito');
   confere('a casca abre, com o nome e "Modo restrito"', (await p.textContent('#u-nome')).trim() === 'Kátia Dias'
     && (await p.textContent('#u-papel')).trim() === 'Modo restrito');
   confere('o corpo da página marca o modo', await p.evaluate(() => document.body.classList.contains('modo-restrito')));
-  const menu = await p.evaluate(() => [...document.querySelectorAll('#lt-nav .lt-sec')].map(s => [s.dataset.r,
-    [...s.querySelectorAll('.lt-filho .nm')].map(x => x.textContent.trim())]));
-  confere('o menu é só Serviços, com o aproveitamento e o feed',
-    JSON.stringify(menu) === JSON.stringify([['servicos', ['Aproveitamento de AACC', 'Feed da equipe']]]), menu);
-  confere('a faixa do alto explica e leva ao aproveitamento', await visivel(p, '#pend-restrito')
+  const menu = await p.evaluate(() => [...document.querySelectorAll('#lt-nav .n-espaco')].map(a => [a.querySelector('.rot').textContent, a.getAttribute('href')]));
+  confere('o menu é só o início, o aproveitamento e as publicações',
+    JSON.stringify(menu) === JSON.stringify([['Início', '#/'], ['Aproveitamento de AACC', '#/servicos/aproveitamento'], ['Publicações', '#/servicos/feed']])
+    && await p.locator('#lt-nav .n-filhos').count() === 0, menu);
+  confere('a tela diz que o modo é restrito, e a área de cor leva ao aproveitamento', await visivel(p, '#pend-restrito')
     && (await p.getAttribute('#pend-restrito', 'href')) === '#/servicos/aproveitamento'
-    && /modo restrito/.test(await p.textContent('#pend-restrito')));
+    && /modo restrito/.test(await p.textContent('#main .n-cab, #main .cab')) && await p.locator('#sec-pend.luz #pend-restrito').count() === 1);
   confere('o quadro de avisos aparece', /Inscrições abertas para o Cybathlon/.test(await p.textContent('#sec-board')));
   const vidros = await p.evaluate(() => [...document.querySelectorAll('.ini-vidro')].map(c => [c.id,
-    c.querySelector('.head h3')?.textContent.trim(), c.querySelector('.vidro')?.textContent.trim()]));
-  confere('o vidro está sobre o placar, as tarefas e os abertos por último', JSON.stringify(vidros) === JSON.stringify([
-    ['card-placar', 'Placar do LABBIO', 'Só para quem está na equipe'], ['card-tarefas', 'Suas tarefas', 'Só para quem está na equipe'],
-    ['card-recentes', 'Abertos por último', 'Só para quem está na equipe']]), vidros);
+    c.querySelector('header h2')?.textContent.trim(), c.querySelector('.vidro')?.textContent.trim()]));
+  /* 3.0.0: "Abertos por último" saiu do início de todo mundo e mora na busca, que esta conta não tem */
+  confere('o vidro está sobre o placar e as tarefas', JSON.stringify(vidros) === JSON.stringify([
+    ['card-placar', 'No LABBIO', 'Só para quem está na equipe'], ['card-tarefas', 'Suas tarefas', 'Só para quem está na equipe']]), vidros);
   const vidro = await p.evaluate(() => { const v = document.querySelector('#card-placar .vidro'), r = v.getBoundingClientRect(),
-    c = v.closest('.card').getBoundingClientRect(), b = getComputedStyle(v);
+    c = v.closest('.n-widget').getBoundingClientRect(), b = getComputedStyle(v);
     return { cobre: r.left <= c.left + 1 && r.right >= c.right - 1 && r.bottom >= c.bottom - 1, fosco: /blur/.test(b.backdropFilter || b.webkitBackdropFilter || ''),
-      titulo: document.querySelector('#card-placar .head').getBoundingClientRect().top >= c.top }; });
+      titulo: document.querySelector('#card-placar header').getBoundingClientRect().top >= c.top && +getComputedStyle(document.querySelector('#card-placar header')).zIndex > 0 }; });
   confere('o vidro cobre o card, fosco, e o título fica legível', vidro.cobre && vidro.fosco && vidro.titulo, vidro);
   confere('embaixo do vidro, só a forma do widget (nada do banco)', await p.evaluate(() =>
     [...document.querySelectorAll('.ini-vidro')].every(c => c.querySelector('.vidro-forma[aria-hidden="true"]') && !c.querySelector('a, .avx, li'))));
@@ -95,11 +95,11 @@ console.log('O início do modo restrito');
     'eventos_ext_pendentes', 'cofre_pendencias'].some(n => ch.includes(n)), ch);
   confere('a busca não aparece', !(await visivel(p, '#busca-abre')));
   await p.keyboard.press('/'); await p.waitForTimeout(200);
-  confere('nem abre pelo teclado', await p.evaluate(() => document.getElementById('paleta').hidden));
+  confere('nem abre pelo teclado', await p.evaluate(() => !document.getElementById('paleta').open));
   confere('o sino não aparece', !(await visivel(p, '#sino')));
-  confere('o rodapé sem a Ajuda, as preferências de avisos e o Google Agenda',
+  confere('o rodapé só com a versão, e o tema continua à mão',
     await p.evaluate(() => [...document.querySelectorAll('#ft .so-equipe')].every(e => getComputedStyle(e).display === 'none'))
-    && await p.locator('#ft .so-equipe').count() === 3 && await visivel(p, '#ft-tema'));
+    && await p.locator('#ft .so-equipe').count() === 3 && await visivel(p, '#topo-tema'));
   confere('e a versão sem link para as notas', await p.evaluate(() => !document.getElementById('ft-ver').hasAttribute('href')));
   confere('a foto não se troca pelo menu', await p.evaluate(() => !document.getElementById('lt-avatar').classList.contains('lt-foto')));
 
@@ -114,7 +114,7 @@ console.log('O início do modo restrito');
   await ir(p, '#/servicos');
   confere('Serviços leva ao aproveitamento', await p.evaluate(() => location.hash) === '#/servicos/aproveitamento');
   confere('o rodapé vivo não aparece fora do início', !(await visivel(p, '#ft-vivo')));
-  if (CAPTURAS){ await ir(p, '#/', 1400); await p.screenshot({ path: join(CAPTURAS, 'restrito-escuro.png'), fullPage:true }); }
+  if (CAPTURAS){ await ir(p, '#/', 1400); await p.evaluate(() => document.documentElement.dataset.tema === 'escuro' || alternarTema()); await p.waitForTimeout(300); await p.screenshot({ path: join(CAPTURAS, 'restrito-escuro.png'), fullPage:true }); }
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }
@@ -159,7 +159,7 @@ console.log('\nNo celular e no tema claro');
   const { ctx, p, erros } = await abrir({ largura:390, altura:844 });
   const larg = await p.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   confere('o início sem rolagem horizontal', larg[0] <= larg[1], larg);
-  confere('os três vidros aparecem', await p.locator('.ini-vidro .vidro').count() === 3);
+  confere('os dois vidros aparecem', await p.locator('.ini-vidro .vidro').count() === 2);
   confere('a busca do topo do celular não aparece', !(await visivel(p, '#busca-abre-m')));
   if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, 'restrito-celular.png'), fullPage:true });
   confere('sem erro de página', erros.length === 0, erros);
@@ -168,7 +168,8 @@ console.log('\nNo celular e no tema claro');
 {
   const { ctx, p, erros } = await abrir({ tema:'claro' });
   const fundo = await p.evaluate(() => getComputedStyle(document.querySelector('#card-placar .vidro')).backgroundColor);
-  confere('no tema claro, o vidro é claro', /255, 255, 255/.test(fundo), fundo);
+  const canais = (fundo.match(/[\d.]+/g) || []).slice(0, 3).map(Number), teto = /^color\(/.test(fundo) ? 1 : 255;
+  confere('no tema claro, o vidro é claro', canais.length === 3 && canais.every(c => c / teto > .95), fundo);
   if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, 'restrito-claro.png'), fullPage:true });
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
@@ -193,9 +194,9 @@ console.log('\nA conta ativa');
   confere('não pergunta pelo modo restrito', (await rpcs(p, 'inicio_restrito')).length === 0);
   confere('nem vê vidro', await p.locator('.ini-vidro').count() === 0 && await p.locator('#pend-restrito').count() === 0);
   confere('e o início é o de sempre', await p.evaluate(() => !document.body.classList.contains('modo-restrito'))
-    && await p.locator('#card-placar .head a[href="#/equipe/presenca"]').count() === 1);
+    && await p.locator('#card-placar header a[href$="/presenca"]').count() === 1 && await p.locator('#sec-pend [data-mz]').count() > 0);
   confere('com a Agenda no calendário', await p.locator('#card-semana a[href^="#/agenda"]').count() > 0);
-  confere('o rodapé inteiro e a versão com link', await visivel(p, '#ft nav[aria-label="Ajuda"]')
+  confere('o rodapé inteiro e a versão com link', await p.evaluate(() => [...document.querySelectorAll('#ft .so-equipe')].filter(e => e.getClientRects().length).length === 3)
     && await p.evaluate(() => document.getElementById('ft-ver').getAttribute('href') === '#/versoes'));
   confere('e os links do portal nos links úteis', (await p.evaluate(() => [...document.querySelectorAll('#card-links .ini-lk b')].map(x => x.textContent.trim()))).includes('Presença'));
   confere('sem erro de página', erros.length === 0, erros);

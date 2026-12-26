@@ -1,5 +1,5 @@
 /* ============================================================
-   COFRE DE SENHAS — as senhas e os códigos das contas da equipe
+   COFRE DE SENHAS: as senhas e os códigos das contas da equipe
    Cada sistema do catálogo pode ter contas no cofre: o endereço, o
    usuário, a senha, o segredo do código de duas etapas e as notas que
    também são segredo. O segredo não desce com a lista: sai uma conta por
@@ -76,7 +76,7 @@ function cofMinhas(destaque){
   const l = (cof.lista || []).filter(c => c.ativo || c.mantem), cat = c => c.item_categoria || 'outros', cats = [...new Set(l.map(cat))].sort((a, b) => (a === 'sistema' ? -1 : b === 'sistema' ? 1 : a.localeCompare(b, 'pt')));
   const pede = l.filter(c => c.mantem && COF_SIT[c.situacao]?.[2]);
   $('#main').innerHTML = UI.cab({ titulo:'Cofre de senhas', guia:l.length ? 'As contas que a equipe divide. Cada vez que alguém vê ou copia uma senha, fica registrado.' : 'Ainda não há conta para você.', acoes:cof.gestor ? [`<a class="btn solid" href="#/acessos/cofre/nova">${UI.ic('mais')}Nova conta</a>`] : [] }) + cofSecoes('minhas')
-    + (pede.length ? `<div class="n-nota atencao" id="cof-pede"><b>${pede.length === 1 ? 'Uma senha que você mantém precisa ser trocada.' : `${pede.length} senhas que você mantém precisam ser trocadas.`}</b><div class="n-acoes">${pede.map(c => `<button type="button" class="btn ghost mini" onclick="cofTrocar('${esc(c.id)}')">${esc(cofNome(c))}</button>`).join('')}</div></div>` : '')
+    + (pede.length ? `<div class="n-nota atencao" id="cof-pede"><b>${pede.length === 1 ? 'Uma senha que você mantém precisa ser trocada.' : `${acsNumero(pede.length, '', 'senhas que você mantém precisam ser trocadas', true)}.`}</b><div class="n-acoes">${pede.map(c => `<button type="button" class="btn ghost mini" onclick="cofTrocar('${esc(c.id)}')">${esc(cofNome(c))}</button>`).join('')}</div></div>` : '')
     + (l.length ? `<section class="n-superficie cof-topo"><div class="n-barra"><div class="n-busca">${UI.ic('buscar')}<input id="cof-busca" type="search" placeholder="Buscar por nome, usuário ou endereço" aria-label="Buscar no cofre" autocomplete="off" oninput="cofFiltrar(this.value)"></div><span class="total" id="cof-n" aria-live="polite">${l.length === 1 ? 'Uma conta' : `${l.length} contas`}</span></div>
       ${cats.map(k => `<section class="cof-sec" data-cat="${esc(k)}"><h2>${esc(CAT_ACESSO[k] || (k === 'outros' ? 'Outros' : k))}</h2><div class="cof-lista">${l.filter(c => cat(c) === k).map(cofCartao).join('')}</div></section>`).join('')}
       <div id="cof-nada" hidden>${UI.vazio({ titulo:'Nenhuma conta com esse nome', texto:'Se ela existe e não aparece, peça o acesso ao sistema.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Pedir um acesso</a>` })}</div></section>`
@@ -100,14 +100,13 @@ function cofCartao(c){
   const bt = (ic, rot, faz, x = '') => `<button type="button" class="n-bic" aria-label="${rot}" data-dica="${rot}" onclick="${faz}"${x}>${UI.ic(ic)}</button>`;
   return `<article class="cof-card${c.ativo ? '' : ' off'}" id="cof-${id}" data-busca="${esc([c.item_nome, c.rotulo, c.usuario, cofHost(c.url)].filter(Boolean).join(' '))}">
     <div class="cof-hd">${UI.quadro(c.item_categoria === 'local' ? 'porta' : 'cofre', { tom:'lumen' })}<div><h3>${esc(c.item_nome)}${c.rotulo ? `<span class="rot">${esc(c.rotulo)}</span>` : ''}</h3>
-      <p class="mt">${url ? `<a class="acs-liga" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(cofHost(url))}</a>` : ''}<span>${esc(maiuscula(COF_VIA[c.via] || ''))}</span></p></div></div>
+      <p class="mt">${url ? `<a class="acs-liga" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(cofHost(url))}</a>` : ''}<span>${esc(maiuscula(COF_VIA[c.via] || ''))}</span></p>${c.instrucoes ? `<p class="cof-instr">${esc(c.instrucoes)}</p>` : ''}</div></div>
     <div class="cof-campos">
       <div class="cof-campo"><span class="lb">Usuário</span><span class="vl">${c.usuario ? `<span class="v">${esc(c.usuario)}</span>${bt('copiar', 'Copiar o usuário', `cofCopiarUsuario('${id}')`)}` : '<span class="v dim">nenhum</span>'}</span></div>
       <div class="cof-campo"><span class="lb">Senha</span><span class="vl">${c.tem_senha ? `<span class="v cof-sen" id="cofs-${id}">${COF_PONTOS}</span><span class="cof-anel" hidden><b></b></span>${bt('ver', 'Mostrar a senha', `cofVer('${id}')`, ` id="cofv-${id}"`)}${bt('copiar', 'Copiar a senha', `cofCopiar('${id}','senha')`)}` : '<span class="v dim">nenhuma no cofre</span>'}</span></div>
       ${c.tem_totp ? `<div class="cof-campo" id="cofc-${id}"><span class="lb">Código de duas etapas</span><span class="vl"><button type="button" class="btn ghost mini" onclick="cofCodigo('${id}')">Gerar o código</button></span></div>` : ''}
     </div>
     <div class="cof-pe"><span class="cof-sit">${cofEstado(c)}<small>${esc(cofPrazo(c))}</small></span><span class="n-acoes">${c.tem_notas ? `<button type="button" class="btn mini" onclick="cofNotas('${id}')">Notas secretas</button>` : ''}${c.mantem ? `<button type="button" class="btn ${COF_SIT[c.situacao]?.[2] || !c.tem_senha ? 'ghost ' : ''}mini" onclick="cofTrocar('${id}')">${c.tem_senha ? 'Trocar a senha' : 'Pôr a senha'}</button><button type="button" class="n-bic" aria-label="Mais ações de ${nome}" onclick="cofMenu(this,'${id}')">${UI.ic('opcoes')}</button>` : ''}</span></div>
-    ${c.instrucoes ? `<p class="cof-instr">${esc(c.instrucoes)}</p>` : ''}
   </article>`;
 }
 function cofMenu(bt, id){
@@ -259,6 +258,7 @@ function cofTrocar(id){
     ${cofGerador('cof-nova')}<p class="n-erro" id="cof-t-erro" role="alert"></p>
     <div class="n-acoes"><button type="button" class="btn" data-fecha="">Cancelar</button><button type="button" class="btn solid" id="cof-t-btn">Já troquei, registrar</button></div>`);
   d.querySelector('#cof-t-btn').onclick = () => cofTrocarGrava(id, d); cofNova('cof-nova');
+  d.querySelector('.cof-ger-cp button:last-child').focus();   // o primeiro passo é copiar
 }
 async function cofTrocarGrava(id, d){
   const nova = $('#cof-nova')?.value || '', err = $('#cof-t-erro'); err.textContent = ''; if (!nova) return err.textContent = 'Gere ou escreva a senha nova.';

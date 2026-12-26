@@ -41,6 +41,11 @@ const acsCuida = () => can();   /* admin e Depto. de Pessoal */
 /* as seções só aparecem para quem cuida de algo; o menu já leva a quem administra */
 const acsSecoes = (atual, gere) => !gere ? '' : UI.secoes([['catalogo', 'Catálogo', '#/acessos/sistemas'], ['matriz', 'Quem tem o quê', '#/acessos/sistemas/matriz'],
   ...(acsCuida() ? [] : [['revisoes', 'Revisões', '#/acessos/revisoes'], ['registro', 'Registro', '#/acessos/registro']])], atual, 'Sistemas');
+/* dono de sistema que não administra: as abas só aparecem para quem cuida de algum */
+async function acsGereAlgum(){
+  if (!acs.sistemas?.size){ const s = await acsRpc('sistemas_lista'); if (s.ok) acs.sistemas = new Map(s.sistemas.map(x => [x.id, x])); }
+  return [...(acs.sistemas?.values() || [])].some(s => s.gere);
+}
 
 /* ---------- falar com o banco ---------- */
 async function acsRpc(nome, args){

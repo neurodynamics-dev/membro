@@ -465,6 +465,343 @@
   raiz.NRO = Object.assign(raiz.NRO || {}, { janela, folha, perguntar, menu, recado, ocupado, tema, texto, base, temaEscolhido, aplicarTema });
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ============================================================
+   CALENDÁRIO · o que acontece quando: dia, semana, mês e lista
+
+   Um calendário só para o ecossistema: a Agenda, o Studio, a Presença, a
+   Seleção e o que mais tiver data. As quatro visões mostram os mesmos
+   compromissos com o mesmo desenho, o da semana do Início.
+
+   Uso:
+
+     const cal = NRO.calendario(el, {
+       id: 'agenda',                       // lembra o que ficou aberto
+       rotulo: 'Agenda da equipe',         // o que o leitor de tela anuncia
+       visao: 'semana', ref: '2026-12-25',
+       itens: [{ id:'e1', titulo:'Reunião geral', cor:'#2DD4BF',
+                 de:'2026-12-25', ate:'2026-12-25', hi:840, hf:900,      // minutos
+                 dia:false,                // o dia inteiro: vai para a faixa de cima
+                 pend:true, nao:false,     // espera resposta; não vou
+                 sub:'LABBIO', href:'#/agenda/evento/e1' }],
+       aoIr: (visao, ref) => {},           // Hoje, as setas, a visão e o clique num dia
+       aoAbrir: (item, botao) => {},       // sem isto, o href abre sozinho
+       aoCriar: ({ dia, ate, hi, hf, diaTodo, x, y }) => {},
+       podeMover: item => item.meu,
+       aoMover: async (item, { dia, hi, hf }) => salvou,
+     });
+
+   Opções: visoes (['dia','semana','mes','lista']), max (compromissos por dia
+   no mês), hora (altura de uma hora em px, o normal é 48), inicio (minuto em
+   que a grade abre), barraHtml (o que mais vai à direita, na barra), barra:false
+   (sem barra), solto:true (sem superfície própria), vazio (texto da lista sem
+   nada), dias (quantos a lista mostra, o normal é 14).
+
+   Devolve { itens(l), ir(visao, ref), passo(n), hoje(), periodo(), titulo(),
+   sombra(dia, hi, hf, titulo), semSombra(), foco(), mudar(op), erro(f), fim() }.
+   periodo() diz de quando a quando carregar.
+
+   No computador: clicar num espaço vazio marca uma hora ali; arrastar escolhe
+   o intervalo (no mês, os dias); arrastar um compromisso muda o dia e a hora;
+   puxar a borda de baixo muda o fim. No toque, tocar no vazio marca.
+   No teclado: na grade, as setas escolhem a hora, Shift com as setas estica e
+   Enter marca. Num compromisso, Espaço pega, as setas levam, Shift com as
+   setas muda o fim, Espaço solta, Esc devolve. No mês, as setas andam pelos dias.
+
+   NRO.calendarioMini(el, { ref, de, ate, marcas, aoEscolher }) é o mês
+   pequeno: marcas é um Set de dias com alguma coisa; devolve { ir(ref, de,
+   ate), marcar(set) }.
+   ============================================================ */
+(function (raiz) {
+  'use strict';
+  const doc = raiz.document, NRO = raiz.NRO = raiz.NRO || {}, UI = raiz.UI = raiz.UI || {};
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const ic = n => UI.ic ? UI.ic(n) : '';
+  const estreita = () => !!raiz.matchMedia?.('(max-width:760px)').matches;
+  const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'], CURTO = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const VISOES = { dia:['Dia', 'Dia anterior', 'Dia seguinte'], semana:['Semana', 'Semana anterior', 'Semana seguinte'], mes:['Mês', 'Mês anterior', 'Mês seguinte'], lista:['Lista', 'Antes', 'Depois'] };
+  const VIVOS = new WeakMap();
+  let serie = 0;
+
+  /* ---------- datas: tudo em 'AAAA-MM-DD' e minutos ---------- */
+  const z = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+  const data = s => s instanceof Date ? new Date(s.getFullYear(), s.getMonth(), s.getDate(), 12) : new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +(s.slice(8, 10) || 1), 12);
+  const soma = (s, n) => { const d = data(s); d.setDate(d.getDate() + n); return iso(d); }, hoje = () => iso(new Date());
+  const dow = s => (data(s).getDay() + 6) % 7, segunda = s => soma(s, -dow(s)), hm = m => `${z(Math.floor(m / 60) % 24)}:${z(m % 60)}`;
+  const nMes = s => +s.slice(5, 7) - 1, nDia = s => +s.slice(8, 10), maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const fila = (de, n) => Array.from({ length:n }, (_, k) => soma(de, k)), entre = (a, b) => Math.round((data(b) - data(a)) / 864e5);
+  const longa = s => `${DIAS[dow(s)]}, ${nDia(s)} de ${MESES[nMes(s)]}`;
+  const agoraMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const conta = n => n === 0 ? 'nada marcado' : n === 1 ? 'um compromisso' : `${n} compromissos`;
+
+  function periodo(t) {
+    const { visao, ref } = t;
+    if (visao === 'dia') return { de:ref, ate:ref, dias:[ref] };
+    if (visao === 'semana') { const d = fila(segunda(ref), 7); return { de:d[0], ate:d[6], dias:d }; }
+    if (visao === 'lista') { const n = t.c.dias || 14, d = fila(ref, n); return { de:ref, ate:d[n - 1], dias:d }; }
+    const p = segunda(ref.slice(0, 8) + '01'), fimMes = iso(new Date(+ref.slice(0, 4), nMes(ref) + 1, 0, 12)), n = Math.ceil((entre(p, fimMes) + 1) / 7) * 7, d = fila(p, n);
+    return { de:p, ate:d[n - 1], dias:d };
+  }
+  /* o que o título diz, inteiro e curto */
+  function titulo(t, curto) {
+    const { visao, ref } = t, p = periodo(t), m = s => curto ? MESES[nMes(s)].slice(0, 3) : MESES[nMes(s)], ano = s => curto ? '' : ' de ' + s.slice(0, 4);
+    if (visao === 'dia') return curto ? `${maiuscula(CURTO[dow(ref)])}, ${nDia(ref)} de ${m(ref)}` : maiuscula(longa(ref)) + ano(ref);
+    if (visao === 'mes') return maiuscula(MESES[nMes(ref)]) + ' de ' + ref.slice(0, 4);
+    const { de, ate } = p, lig = curto ? ' ' : ' de ';
+    if (de.slice(0, 7) === ate.slice(0, 7)) return `${nDia(de)} a ${nDia(ate)}${lig}${m(ate)}${ano(ate)}`;
+    return `${nDia(de)}${lig}${m(de)}${de.slice(0, 4) !== ate.slice(0, 4) ? ano(de) : ''} a ${nDia(ate)}${lig}${m(ate)}${ano(ate)}`;
+  }
+
+  /* ---------- os compromissos ---------- */
+  const visto = (t, i) => t.sobre.has(i.id) ? { ...i, ...t.sobre.get(i.id) } : i;
+  const itensDe = t => t.itens.map(i => visto(t, i)), noDia = (l, d) => l.filter(i => i.de <= d && (i.ate || i.de) >= d);
+  const comHora = i => !i.dia && i.hi != null && (i.ate || i.de) === i.de, largo = i => !comHora(i);
+  const ordem = (a, b) => (comHora(a) ? 1 : 0) - (comHora(b) ? 1 : 0) || a.de.localeCompare(b.de) || (a.hi || 0) - (b.hi || 0) || (b.hf || 0) - (a.hf || 0) || String(a.titulo).localeCompare(String(b.titulo), 'pt');
+  const foi = i => { const h = hoje(), a = i.ate || i.de; return a < h || (a === h && comHora(i) && (i.hf ?? i.hi) <= agoraMin()); };
+  const mexe = (t, i) => !!t.c.aoMover && (!t.c.podeMover || t.c.podeMover(i));
+  const porExtenso = i => [i.titulo, (i.ate || i.de) !== i.de ? `${longa(i.de)} a ${longa(i.ate)}` : longa(i.de), comHora(i) ? `${hm(i.hi)} a ${hm(i.hf ?? i.hi)}` : (i.ate || i.de) === i.de ? 'o dia inteiro' : '', i.sub, i.pend && 'espera a sua resposta', i.nao && 'você não vai'].filter(Boolean).join(', ');
+  const classes = (t, i) => ['n-cal-ev', i.pend && 'pend', i.nao && 'nao', foi(i) && 'foi', mexe(t, i) && 'move', i.classe].filter(Boolean).join(' ');
+  /* o href deixa abrir em outra aba; sem ele, é botão */
+  function ev(t, i, { cls = '', css = '', dentro, titulo:tt = true } = {}) {
+    const tag = i.href ? 'a' : 'button';
+    return `<${tag} ${i.href ? `href="${esc(i.href)}" draggable="false"` : 'type="button"'} class="${classes(t, i)}${cls ? ' ' + cls : ''}" data-id="${esc(i.id)}" style="${i.cor ? `--cc:${esc(i.cor)};` : ''}${css}" aria-label="${esc(porExtenso(i))}"${tt ? ` title="${esc(i.titulo)}${comHora(i) ? ', ' + hm(i.hi) + ' a ' + hm(i.hf ?? i.hi) : ''}${i.dica ? ', ' + esc(i.dica) : ''}"` : ''}>${dentro ?? `<span class="t">${esc(i.titulo)}</span>`}</${tag}>`;
+  }
+  /* faixas: o que dura mais de um dia fica na mesma linha do começo ao fim */
+  function faixas(l, dias) {
+    const a = dias[0], b = dias[dias.length - 1], usadas = [];
+    return l.filter(i => i.de <= b && (i.ate || i.de) >= a).sort((x, y) => x.de.localeCompare(y.de) || (y.ate || y.de).localeCompare(x.ate || x.de) || ordem(x, y)).map(i => {
+      const c0 = i.de < a ? 0 : entre(a, i.de), c1 = (i.ate || i.de) > b ? dias.length - 1 : entre(a, i.ate || i.de);
+      let f = usadas.findIndex(o => !o.some(([p, q]) => c0 <= q && c1 >= p)); if (f < 0) f = usadas.push([]) - 1;
+      usadas[f].push([c0, c1]); return { i, c0, c1, f, antes:i.de < a, depois:(i.ate || i.de) > b };
+    });
+  }
+  /* lado a lado quando se sobrepõem; quem tem espaço à direita ocupa */
+  function colunas(l) {
+    const postos = []; let g = [], fimG = -1;
+    const fecha = () => { const n = Math.max(...g.map(x => x.c)) + 1; g.forEach(x => { x.n = n; x.s = 1; while (x.c + x.s < n && !g.some(y => y.c === x.c + x.s && y.a < x.b && y.b > x.a)) x.s++; }); g = []; };
+    [...l].sort((a, b) => a.hi - b.hi || (b.hf ?? b.hi) - (a.hf ?? a.hi)).forEach(i => {
+      const a = i.hi, b = Math.max(i.hf ?? i.hi, i.hi + 25); if (g.length && a >= fimG) fecha();
+      const usadas = g.filter(x => x.b > a).map(x => x.c); let c = 0; while (usadas.includes(c)) c++;
+      const x = { i, a, b, c }; g.push(x); postos.push(x); fimG = Math.max(fimG, b);
+    });
+    if (g.length) fecha(); return postos;
+  }
+
+  /* ---------- o desenho ---------- */
+  function barra(t) {
+    const { c, visao } = t, v = VISOES[visao], l = c.visoes || ['dia', 'semana', 'mes', 'lista'];
+    return `<div class="n-cal-barra">
+      <button type="button" class="btn ghost" data-n-hoje>Hoje</button>
+      <span class="n-cal-passos"><button type="button" class="n-bic" data-n-passo="-1" aria-label="${v[1]}">${ic('seta-esquerda')}</button><button type="button" class="n-bic" data-n-passo="1" aria-label="${v[2]}">${ic('seta-direita')}</button></span>
+      <h2 class="n-cal-tit" aria-live="polite">${esc(titulo(t, estreita()))}</h2>
+      <div class="n-cal-dir">${l.length > 1 ? `<div class="n-recorte" role="group" aria-label="Ver por">${l.map(k => `<button type="button" data-n-visao="${k}" aria-pressed="${k === visao}">${VISOES[k][0]}</button>`).join('')}</div>` : ''}${c.barraHtml || ''}</div></div>`;
+  }
+  /* no celular, a semana em cima do dia: trocar de dia sem voltar */
+  function tira(t, l) {
+    return `<div class="n-cal-tira" role="group" aria-label="Dias da semana">${fila(segunda(t.ref), 7).map(d => { const q = noDia(l, d);
+      return `<button type="button" data-n-dia="${d}" aria-pressed="${d === t.ref}"${d === hoje() ? ' class="hoje"' : ''} aria-label="${longa(d)}, ${conta(q.length)}"><span>${CURTO[dow(d)]}</span><b>${nDia(d)}</b>${pontos(q)}</button>`; }).join('')}</div>`;
+  }
+  const pontos = q => `<span class="n-cal-pts" aria-hidden="true">${q.slice(0, 3).map(i => `<i style="${i.cor ? `--cc:${esc(i.cor)}` : ''}"></i>`).join('')}</span>`;
+
+  function grade(t, l) {
+    const { dias } = periodo(t), h = t.c.hora || 48, hj = hoje(), fx = faixas(l.filter(largo), dias), nf = Math.max(0, ...fx.map(x => x.f + 1)), teto = t.todoAberto ? nf : Math.min(nf, nf === 4 ? 4 : 3), some = fx.filter(x => x.f >= teto).length;
+    const cab = dias.map(d => `<${t.visao === 'dia' ? 'span' : 'button type="button"'} class="n-cal-dcab${d === hj ? ' hoje' : ''}" data-n-dia="${d}"${d === hj ? ' aria-current="date"' : ''} aria-label="${longa(d)}, ${conta(noDia(l, d).length)}"><span>${CURTO[dow(d)]}</span><b>${nDia(d)}</b></${t.visao === 'dia' ? 'span' : 'button'}>`).join('');
+    const horas = Array.from({ length:24 }, (_, k) => `<span style="--i:${k}">${k ? z(k) + ':00' : ''}</span>`).join('');
+    const col = d => `<div class="n-cal-col${d === hj ? ' hoje' : ''}${dow(d) > 4 ? ' fds' : ''}" data-dia="${d}">${colunas(l.filter(i => comHora(i) && i.de === d)).map(({ i, a, c, n, s }) => {
+      const dur = Math.max((i.hf ?? i.hi) - i.hi, 25), curto = dur * h / 60 < 40, hora = `<span class="h">${hm(i.hi)}${curto || dur * h / 60 < 56 && n > 1 ? '' : ' a ' + hm(i.hf ?? i.hi)}</span>`;
+      return ev(t, i, { cls:curto ? 'curto' : dur * h / 60 < 62 ? 'medio' : '', css:`--a:${a / 60};--d:${dur / 60};--c:${c};--n:${n};--s:${s}`, dentro:`${hora}<span class="t">${esc(i.titulo)}</span>${!curto && dur * h / 60 >= 72 && i.sub ? `<span class="l">${esc(i.sub)}</span>` : ''}${mexe(t, i) ? '<span class="n-cal-puxa" aria-hidden="true"></span>' : ''}` }); }).join('')}${d === hj ? `<div class="n-cal-agora" style="--i:${agoraMin() / 60}"></div>` : ''}</div>`;
+    return `${t.visao === 'dia' ? tira(t, l) : ''}<div class="n-cal-grade ${t.visao}" style="--n-cal-n:${dias.length};--n-cal-h:${h}px" tabindex="-1">
+      <div class="n-cal-topo"><div class="n-cal-cab"><span class="n-cal-canto"></span>${cab}</div>
+        ${nf || t.c.aoCriar ? `<div class="n-cal-todo"><span class="n-cal-canto">${some || t.todoAberto && nf > 3 ? `<button type="button" data-n-todo aria-expanded="${!!t.todoAberto}">${t.todoAberto ? 'menos' : `mais ${some}`}</button>` : nf ? 'dia todo' : ''}</span>
+          <div class="n-cal-todo-g" style="--n-cal-f:${Math.max(teto, 0)}">${dias.map((d, k) => `<span class="n-cal-todo-d${d === hj ? ' hoje' : ''}" data-dia="${d}" style="--c0:${k + 1}"></span>`).join('')}${fx.filter(x => x.f < teto).map(x => ev(t, x.i, { cls:`faixa${x.antes ? ' antes' : ''}${x.depois ? ' depois' : ''}`, css:`--c0:${x.c0 + 1};--c1:${x.c1 + 2};--f:${x.f + 1}` })).join('')}</div></div>` : ''}</div>
+      <div class="n-cal-corpo"><div class="n-cal-horas" aria-hidden="true">${horas}</div>
+        <div class="n-cal-cols"${t.c.aoCriar ? ` tabindex="0" role="application" aria-label="Escolher a hora: setas andam, Shift com as setas estica, Enter marca"` : ''}>${dias.map(col).join('')}</div></div></div>`;
+  }
+
+  function mes(t, l) {
+    const { dias } = periodo(t), m = t.ref.slice(0, 7), sem = dias.length / 7, max = t.c.max || (sem > 5 ? 3 : 4), hj = hoje(), mini = estreita();
+    let cels = '';
+    for (let s = 0; s < sem; s++) {
+      const w = dias.slice(s * 7, s * 7 + 7), fx = faixas(l.filter(largo), w);
+      w.forEach((d, k) => {
+        const q = noDia(l, d).sort(ordem), vagas = [];
+        if (!mini) { fx.filter(x => x.c0 <= k && x.c1 >= k).forEach(x => { vagas[x.f] = x; });
+          l.filter(i => comHora(i) && i.de === d).sort(ordem).forEach(i => { let f = 0; while (vagas[f]) f++; vagas[f] = { i }; }); }
+        const cheio = vagas.filter(Boolean).length, corte = vagas.length > max || cheio > max ? max - 1 : max, vis = Array.from({ length:Math.min(vagas.length, corte) }, (_, f) => vagas[f]), some = cheio - vis.filter(Boolean).length;
+        cels += `<div class="n-cal-cel${d.slice(0, 7) !== m ? ' fora' : ''}${d === hj ? ' hoje' : ''}${k > 4 ? ' fds' : ''}${d < hj ? ' foi' : ''}" data-dia="${d}">
+          <button type="button" class="n-cal-num" data-n-dia="${d}" tabindex="${d === t.ref ? 0 : -1}"${mini ? ` aria-pressed="${d === t.ref}"` : ''}${d === hj ? ' aria-current="date"' : ''} aria-label="${longa(d)}, ${conta(q.length)}">${nDia(d)}</button>${mini ? pontos(q) : ''}
+          ${vis.map(x => !x ? '<span class="n-cal-vago"></span>' : largo(x.i) ? (k === x.c0 ? ev(t, x.i, { cls:`faixa${x.antes ? ' antes' : ''}${x.depois ? ' depois' : ''}`, css:`--v:${x.c1 - x.c0 + 1};--g:${x.c1 - x.c0}` }) : '<span class="n-cal-vago"></span>')
+            : ev(t, x.i, { cls:'chip', dentro:`<span class="h">${hm(x.i.hi)}</span><span class="t">${esc(x.i.titulo)}</span>` })).join('')}
+          ${some > 0 ? `<button type="button" class="n-cal-mais" data-n-mais="${d}" aria-haspopup="menu">mais ${some}</button>` : ''}</div>`;
+      });
+    }
+    return `<div class="n-cal-mes" style="--n-cal-s:${sem}"><div class="n-cal-mes-cab" aria-hidden="true">${CURTO.map(d => `<span>${mini ? d[0].toUpperCase() : d}</span>`).join('')}</div><div class="n-cal-mes-g">${cels}</div></div>${mini ? `<section class="n-cal-ld solta"><h3>${maiuscula(longa(t.ref))}</h3>${linhas(t, noDia(l, t.ref), t.ref) || `<p class="n-cal-nada">Nada marcado.</p>`}</section>` : ''}`;
+  }
+
+  /* as linhas de um dia: a hora, a cor, o nome e onde */
+  const linhas = (t, q, d) => q.length ? `<ul class="n-cal-li">${[...q].sort(ordem).map(i => `<li>${ev(t, i, { titulo:false, dentro:`<span class="h">${comHora(i) ? hm(i.hi) + (i.hf ? ` a ${hm(i.hf)}` : '') : (i.ate || i.de) === i.de ? 'dia todo' : `dia ${entre(i.de, d) + 1} de ${entre(i.de, i.ate) + 1}`}</span><span class="tx"><span class="t">${esc(i.titulo)}</span>${i.sub || i.pend || i.nao ? `<span class="l">${[esc(i.sub), i.pend && 'espera a sua resposta', i.nao && 'você não vai'].filter(Boolean).join(', ')}</span>` : ''}</span>` })}</li>`).join('')}</ul>` : '';
+  function lista(t, l) {
+    const { dias } = periodo(t), hj = hoje(), com = dias.map(d => [d, noDia(l, d)]).filter(([d, q]) => q.length || d === hj);
+    if (!com.some(([, q]) => q.length)) return `<div class="n-cal-vazio">${UI.vazio ? UI.vazio(typeof t.c.vazio === 'object' ? t.c.vazio : { titulo:'Nada marcado nestes dias', texto:t.c.vazio || 'As setas mostram os dias antes e depois.' }) : 'Nada marcado nestes dias'}</div>`;
+    return `<div class="n-cal-lista">${com.map(([d, q]) => `<section class="n-cal-ld${d === hj ? ' hoje' : ''}${d < hj ? ' foi' : ''}"><h3><button type="button" data-n-dia="${d}" aria-label="${longa(d)}"><b>${nDia(d)}</b><span>${d === hj ? 'hoje' : DIAS[dow(d)]}<small>${MESES[nMes(d)]}</small></span></button></h3>${linhas(t, q, d) || '<p class="n-cal-nada">Nada marcado para hoje.</p>'}</section>`).join('')}</div>`;
+  }
+
+  function desenhar(t) {
+    const { el, c } = t, rola = el.querySelector('.n-cal-grade'), f = el.contains(doc.activeElement) ? doc.activeElement : null, chave = f && (f.dataset.id ? `[data-id="${CSS.escape(f.dataset.id)}"]` : f.matches('.n-cal-cols') ? '.n-cal-cols' : ['nHoje', 'nPasso', 'nVisao', 'nDia'].filter(k => k in f.dataset).map(k => `[data-n-${k.slice(1).toLowerCase()}="${f.dataset[k]}"]`)[0]);
+    if (rola) { t.rolagem = rola.scrollTop; t.lado = rola.scrollLeft; }
+    const l = itensDe(t).sort(ordem);
+    el.classList.add('n-cal'); el.classList.toggle('solto', !!c.solto); el.dataset.visao = t.visao; el.setAttribute('role', 'region'); el.setAttribute('aria-label', c.rotulo || 'Calendário'); el.setAttribute('aria-busy', String(!!c.carregando));
+    el.innerHTML = `${c.barra === false ? '' : barra(t)}${t.falha ? `<div class="n-cal-vazio">${UI.vazio({ titulo:'A agenda não carregou', texto:t.falha.texto || 'Confira a conexão e tente de novo.', acaoHtml:'<button type="button" class="btn ghost" data-n-refaz>Tentar de novo</button>' })}</div>`
+      : c.carregando && !t.itens.length && t.visao === 'lista' ? (UI.esqueleto ? UI.esqueleto(5) : '') : t.visao === 'mes' ? mes(t, l) : t.visao === 'lista' ? lista(t, l) : grade(t, l)}<span class="sr n-cal-voz" aria-live="assertive"></span>`;
+    const g = el.querySelector('.n-cal-grade');
+    if (g) { if (t.rolagem == null) { const hj = periodo(t).dias.includes(hoje()), p = Math.min(...l.filter(i => comHora(i) && periodo(t).dias.includes(i.de)).map(i => i.hi), 480); t.rolagem = ((c.inicio ?? Math.max(0, (hj && t.visao === 'dia' ? Math.min(Math.max(p, agoraMin() - 90), 17 * 60) : p) - 30)) / 60) * (c.hora || 48); }
+      g.scrollTop = t.rolagem;
+      if (t.visao === 'semana' && g.scrollWidth > g.clientWidth + 4) { const k = periodo(t).dias.indexOf(t.ref), cl = g.querySelectorAll('.n-cal-col')[k]; g.scrollLeft = t.lado ?? (cl ? cl.offsetLeft : 0); } }
+    if (t.fixa) desenharSombra(t, t.fixa);
+    if (chave) el.querySelector(chave)?.focus({ preventScroll:true });
+  }
+  const dizer = (t, s) => { const v = t.el.querySelector('.n-cal-voz'); if (v) v.textContent = s; };
+
+  /* ---------- a sombra: onde vai ficar ---------- */
+  function limparSombra(t) { t.el.querySelectorAll('.n-cal-sombra').forEach(x => x.remove()); t.el.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo')); }
+  function desenharSombra(t, s) {
+    limparSombra(t);
+    if (t.visao === 'mes' || s.diaTodo) { const a = s.dia, b = s.ate || s.dia; t.el.querySelectorAll('.n-cal-cel,.n-cal-todo-d').forEach(c => c.classList.toggle('alvo', c.dataset.dia >= (a < b ? a : b) && c.dataset.dia <= (a < b ? b : a))); return; }
+    const col = t.el.querySelector(`.n-cal-col[data-dia="${s.dia}"]`); if (!col) return;
+    const n = doc.createElement('div'); n.className = 'n-cal-sombra' + (s.hf - s.hi < 45 ? ' curto' : ''); n.style.cssText = `--a:${s.hi / 60};--d:${(s.hf - s.hi) / 60};${s.cor ? `--cc:${s.cor}` : ''}`;
+    n.innerHTML = `<span class="h">${hm(s.hi)} a ${hm(Math.min(s.hf, 1439))}</span>${s.titulo ? `<span class="t">${esc(s.titulo)}</span>` : ''}`; col.appendChild(n); return n;
+  }
+  const naVista = (t, n) => { const g = t.el.querySelector('.n-cal-grade'); if (!g || !n) return; const r = n.getBoundingClientRect(), q = g.getBoundingClientRect(), topo = q.top + (g.querySelector('.n-cal-topo')?.offsetHeight || 0); if (r.top < topo + 4) g.scrollTop -= topo + 12 - r.top; else if (r.bottom > q.bottom - 4) g.scrollTop += r.bottom - q.bottom + 12; if (r.left < q.left + 48) g.scrollLeft -= q.left + 56 - r.left; else if (r.right > q.right) g.scrollLeft += r.right - q.right + 8; };
+
+  /* ---------- mover: some daqui, aparece lá, e volta se não salvou ---------- */
+  async function mover(t, i, novo) {
+    const dur = entre(i.de, i.ate || i.de), igual = novo.dia === i.de && (novo.hi == null || novo.hi === i.hi && novo.hf === (i.hf ?? i.hi)); if (igual) return desenhar(t);
+    t.sobre.set(i.id, { de:novo.dia, ate:soma(novo.dia, dur), ...(novo.hi == null ? {} : { hi:novo.hi, hf:novo.hf }) }); desenhar(t);
+    let bom = false; try { bom = await t.c.aoMover(i, novo); } catch (_) { bom = false; }
+    if (bom === false) { t.sobre.delete(i.id); if (t.el.isConnected) desenhar(t); dizer(t, `${i.titulo} voltou para onde estava.`); }
+    else dizer(t, `${i.titulo}: ${longa(novo.dia)}${novo.hi == null ? '' : ', ' + hm(novo.hi)}.`);
+  }
+  const criar = (t, o) => { limparSombra(t); t.c.aoCriar?.(o); };
+
+  /* ---------- o arrastar, com o mouse ---------- */
+  const passo = m => Math.max(0, Math.min(1440, Math.round(m / 15) * 15));
+  const colEm = (t, x) => [...t.el.querySelectorAll('.n-cal-col')].find((c, k, l) => { const r = c.getBoundingClientRect(); return x < r.right || k === l.length - 1; });
+  const minEm = (col, y) => { const r = col.getBoundingClientRect(); return (y - r.top) / r.height * 1440; };
+  const celEm = (t, x, y) => doc.elementsFromPoint(x, y).find(n => n.classList?.contains('n-cal-cel') && t.el.contains(n));
+  function pegar(t, e) {
+    const no = e.target.closest('.n-cal-ev'), col = e.target.closest('.n-cal-col'), cel = e.target.closest('.n-cal-cel'); if (!col && !cel) return;
+    if (!no && e.target.closest('button,a')) return;
+    const i = no && itensDe(t).find(x => String(x.id) === no.dataset.id), m = { x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY, no, i, andou:false };
+    if (no) { if (!i || !mexe(t, i) || largo(i) && col) return; m.tipo = cel ? 'dia' : e.target.closest('.n-cal-puxa') ? 'fim' : 'mover'; if (col) m.m0 = minEm(col, e.clientY); }
+    else { if (!t.c.aoCriar) return; m.tipo = cel ? 'dias' : 'novo'; m.col = col; m.dia = (cel || col).dataset.dia; if (col) m.a = Math.floor(minEm(col, e.clientY) / 15) * 15; e.preventDefault(); doc.activeElement?.blur?.(); }
+    t.mao = m;
+  }
+  function levar(t) {
+    const m = t.mao; if (!m.andou) { if (Math.hypot(m.x - m.x0, m.y - m.y0) < 5) return; m.andou = true; t.el.classList.add('pegou'); m.no?.classList.add('na-mao'); rolar(t); }
+    if (m.tipo === 'novo') { const b = passo(minEm(m.col, m.y)); m.novo = b >= m.a ? { dia:m.dia, hi:m.a, hf:Math.max(b, m.a + 15) } : { dia:m.dia, hi:b, hf:m.a + 15 }; desenharSombra(t, m.novo); }
+    else if (m.tipo === 'mover') { const c = colEm(t, m.x), d = (m.i.hf ?? m.i.hi) - m.i.hi, a = Math.min(passo(m.i.hi + minEm(c, m.y) - m.m0), 1440 - d); m.novo = { dia:c.dataset.dia, hi:a, hf:a + d }; desenharSombra(t, { ...m.novo, titulo:m.i.titulo, cor:m.i.cor }); }
+    else if (m.tipo === 'fim') { const b = Math.max(m.i.hi + 15, passo(minEm(m.no.closest('.n-cal-col'), m.y))); m.novo = { dia:m.i.de, hi:m.i.hi, hf:b }; desenharSombra(t, { ...m.novo, titulo:m.i.titulo, cor:m.i.cor }); }
+    else { const c = celEm(t, m.x, m.y); if (!c) return; m.novo = m.tipo === 'dia' ? { dia:c.dataset.dia } : c.dataset.dia >= m.dia ? { dia:m.dia, ate:c.dataset.dia } : { dia:c.dataset.dia, ate:m.dia };
+      desenharSombra(t, m.novo); if (m.tipo === 'dia') { m.f ||= (() => { const f = m.no.cloneNode(true); f.className += ' n-cal-fantasma'; f.removeAttribute('data-id'); f.style.width = Math.min(m.no.offsetWidth, 200) + 'px'; doc.body.appendChild(f); return f; })(); m.f.style.left = m.x + 10 + 'px'; m.f.style.top = m.y + 8 + 'px'; } }
+  }
+  /* perto da borda, a grade anda sozinha */
+  function rolar(t) { const m = t.mao, g = t.el.querySelector('.n-cal-grade'); if (!m || !g || m.tecla) return; const r = g.getBoundingClientRect(), topo = r.top + (g.querySelector('.n-cal-topo')?.offsetHeight || 0), v = m.y < topo + 28 ? -(topo + 28 - m.y) / 4 : m.y > r.bottom - 28 ? (m.y - r.bottom + 28) / 4 : 0; if (v) { const y = g.scrollTop; g.scrollTop += Math.max(-14, Math.min(14, v)); if (g.scrollTop !== y) levar(t); } raiz.requestAnimationFrame(() => t.mao === m && rolar(t)); }
+  function soltar(t, vale) {
+    const m = t.mao; if (!m || m.tecla) return; t.mao = null; m.f?.remove(); m.no?.classList.remove('na-mao'); t.el.classList.remove('pegou'); limparSombra(t);
+    if (!m.andou) { if (vale && m.tipo === 'novo') { const a = Math.min(Math.floor(m.a / 30) * 30, 1380); criar(t, { dia:m.dia, hi:a, hf:a + 60, x:m.x, y:m.y }); } else if (vale && m.tipo === 'dias') criar(t, { dia:m.dia, diaTodo:false, x:m.x, y:m.y }); return; }
+    t.engole = true; setTimeout(() => { t.engole = false; }, 0);   /* o clique que vem depois de soltar não abre nada */
+    if (!vale || !m.novo) return; if (m.i) mover(t, m.i, m.novo); else criar(t, { ...m.novo, diaTodo:m.tipo === 'dias', x:m.x, y:m.y });
+  }
+
+  /* ---------- o teclado ---------- */
+  const SETA = { ArrowUp:[0, -1], ArrowDown:[0, 1], ArrowLeft:[-1, 0], ArrowRight:[1, 0] };
+  function tecla(t, e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; const alvo = e.target, s = SETA[e.key], para = () => { e.preventDefault(); e.stopPropagation(); };
+    if (t.mao && !t.mao.tecla) { if (e.key === 'Escape') { para(); soltar(t, false); } return; }
+    if (t.mao) {
+      const m = t.mao, n = m.novo;
+      if (s) { para(); if (t.visao === 'mes' || n.hi == null) n.dia = soma(n.dia, s[0] + s[1] * 7); else if (e.shiftKey) n.hf = Math.max(n.hi + 15, Math.min(1440, n.hf + 15 * s[1])); else { const d = n.hf - n.hi; n.dia = soma(n.dia, s[0]); n.hi = Math.max(0, Math.min(1440 - d, n.hi + 15 * s[1])); n.hf = n.hi + d; }
+        const p = periodo(t); if (n.dia < p.de) n.dia = p.de; if (n.dia > p.ate) n.dia = p.ate;
+        naVista(t, desenharSombra(t, { ...n, titulo:m.i.titulo, cor:m.i.cor })); dizer(t, `${longa(n.dia)}${n.hi == null || t.visao === 'mes' ? '' : `, ${hm(n.hi)} a ${hm(n.hf)}`}`); return; }
+      if (e.key === ' ' || e.key === 'Enter') { para(); t.mao = null; limparSombra(t); m.no.classList.remove('na-mao'); mover(t, m.i, t.visao === 'mes' ? { dia:n.dia } : n); return; }
+      if (e.key === 'Escape') { para(); t.mao = null; limparSombra(t); m.no.classList.remove('na-mao'); dizer(t, `${m.i.titulo} voltou para onde estava.`); }
+      return;
+    }
+    if (alvo.matches('.n-cal-ev') && e.key === ' ') { para(); const i = itensDe(t).find(x => String(x.id) === alvo.dataset.id); if (!i || !mexe(t, i) || t.visao === 'lista') { if (i) abrir(t, i, alvo); return; }
+      t.mao = { tecla:true, i, no:alvo, novo:{ dia:i.de, ...(comHora(i) ? { hi:i.hi, hf:i.hf ?? i.hi + 30 } : {}) } }; alvo.classList.add('na-mao'); dizer(t, `${i.titulo} na mão. As setas levam, Shift com as setas muda o fim, espaço solta, Esc devolve.`); return; }
+    if (alvo.matches('.n-cal-cols')) {
+      const k = t.cursor, p = periodo(t);
+      if (s) { para(); if (e.shiftKey && s[1]) k.hf = Math.max(k.hi + 15, Math.min(1440, k.hf + 30 * s[1])); else { const d = k.hf - k.hi; k.dia = soma(k.dia, s[0]); if (k.dia < p.de) k.dia = p.de; if (k.dia > p.ate) k.dia = p.ate; k.hi = Math.max(0, Math.min(1440 - d, k.hi + 30 * s[1])); k.hf = k.hi + d; } naVista(t, desenharSombra(t, k)); dizer(t, `${longa(k.dia)}, ${hm(k.hi)} a ${hm(k.hf)}`); }
+      else if (e.key === 'Enter' || e.key === ' ') { para(); const r = t.el.querySelector('.n-cal-sombra')?.getBoundingClientRect(); criar(t, { ...k, x:r ? r.left + r.width / 2 : 0, y:r ? r.top : 0 }); }
+      return;
+    }
+    if (alvo.matches('.n-cal-num') && s) { para(); const d = soma(alvo.dataset.nDia, s[0] + s[1] * 7), b = t.el.querySelector(`.n-cal-num[data-n-dia="${d}"]`); if (b) { t.el.querySelectorAll('.n-cal-num').forEach(x => { x.tabIndex = x === b ? 0 : -1; }); b.focus(); } else { t.focar = d; ir(t, 'mes', d); } }
+  }
+
+  /* ---------- os cliques ---------- */
+  function ir(t, visao, ref) { if (t.c.aoIr) return t.c.aoIr(visao, ref); mudarPara(t, visao, ref); }
+  function mudarPara(t, visao, ref) { const outra = visao !== t.visao; t.visao = visao; t.ref = typeof ref === 'string' && ref.length === 7 ? ref + '-01' : iso(data(ref)); if (outra) { t.lado = null; t.rolagem = t.el.querySelector('.n-cal-grade') ? t.el.querySelector('.n-cal-grade').scrollTop : t.rolagem; } else if (visao === 'semana') t.lado = null; t.cursor = { dia:t.ref, hi:540, hf:600 }; t.falha = null; desenhar(t); if (t.focar) { t.el.querySelector(`.n-cal-num[data-n-dia="${t.focar}"]`)?.focus(); t.focar = null; } }
+  function andar(t, n) { const r = t.ref; if (t.visao === 'mes') { const d = data(r.slice(0, 8) + '01'); d.setMonth(d.getMonth() + n); const u = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(estreita() ? 1 : Math.min(nDia(r), u)); return ir(t, 'mes', iso(d)); } ir(t, t.visao, soma(r, n * (t.visao === 'dia' ? 1 : t.visao === 'semana' ? 7 : t.c.dias || 14))); }
+  function abrir(t, i, no, e) { if (t.c.aoAbrir) { e?.preventDefault(); t.c.aoAbrir(i, no); } else if (i.href && !e) raiz.location.href = i.href; }
+  function doDia(t, d, bt) { const q = noDia(itensDe(t), d).sort(ordem); NRO.menu(bt, [{ titulo:maiuscula(longa(d)) }, ...q.map(i => ({ texto:i.titulo, detalhe:comHora(i) ? `${hm(i.hi)} a ${hm(i.hf ?? i.hi)}` : 'dia todo', ...(t.c.aoAbrir ? { fazer:() => t.c.aoAbrir(i, bt) } : { href:i.href }) })), '-', { texto:'Ver o dia', icone:'agenda', fazer:() => ir(t, 'dia', d) }]); }
+
+  function calendario(el, c) {
+    VIVOS.get(el)?.ctl.fim();
+    const ac = new AbortController(), op = { signal:ac.signal };
+    const t = { el, c:{ ...c }, itens:c.itens || [], visao:c.visao || 'semana', ref:c.ref ? iso(data(c.ref)) : hoje(), sobre:new Map(), mao:null, uid:'n-cal-' + (++serie), rolagem:null, lado:null }; t.cursor = { dia:t.ref, hi:540, hf:600 };
+    VIVOS.set(el, t);
+    let toque = false;
+    el.addEventListener('pointerdown', e => { toque = e.pointerType === 'touch'; if (e.button || t.mao || toque) return; pegar(t, e); }, op);
+    doc.addEventListener('pointermove', e => { if (t.mao && !t.mao.tecla) { t.mao.x = e.clientX; t.mao.y = e.clientY; levar(t); } }, op);
+    doc.addEventListener('pointerup', () => soltar(t, true), op); doc.addEventListener('pointercancel', () => soltar(t, false), op);
+    doc.addEventListener('keydown', e => { if (e.key === 'Escape' && t.mao && !t.mao.tecla) { e.preventDefault(); soltar(t, false); } }, { ...op, capture:true });
+    el.addEventListener('dragstart', e => { if (e.target.closest?.('.n-cal-ev')) e.preventDefault(); }, op);
+    el.addEventListener('keydown', e => tecla(t, e), op);
+    el.addEventListener('keyup', e => { if (e.key === ' ' && e.target.matches?.('button.n-cal-ev')) e.preventDefault(); }, op);
+    el.addEventListener('focusin', e => { if (e.target.matches('.n-cal-cols:focus-visible') && !t.mao) { naVista(t, desenharSombra(t, t.cursor)); } }, op);
+    el.addEventListener('focusout', e => { if (e.target.matches('.n-cal-cols') && !t.fixa) limparSombra(t); if (t.mao?.tecla && e.target === t.mao.no && e.relatedTarget) { t.mao.no.classList.remove('na-mao'); t.mao = null; limparSombra(t); } }, op);
+    el.addEventListener('click', e => {
+      if (t.engole) { t.engole = false; e.preventDefault(); e.stopPropagation(); return; }
+      const no = e.target.closest('.n-cal-ev'); if (no) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; const i = itensDe(t).find(x => String(x.id) === no.dataset.id); return i && abrir(t, i, no, e); }
+      const a = e.target.closest('button'), d = a?.dataset;
+      if (d) { if (d.nHoje != null) { t.rolagem = null; return ir(t, t.visao, hoje()); } if (d.nPasso) return andar(t, +d.nPasso); if (d.nVisao) return ir(t, d.nVisao, t.ref); if (d.nTodo != null) { t.todoAberto = !t.todoAberto; return desenhar(t); }
+        if (d.nMais) return doDia(t, d.nMais, a); if (d.nRefaz != null) return t.c.aoRefazer?.(); if (d.nDia) { if (t.visao === 'mes' && estreita()) { t.focar = d.nDia; return ir(t, 'mes', d.nDia); } return ir(t, 'dia', d.nDia); } return; }
+      if (!t.c.aoCriar) return;
+      const todo = e.target.closest('.n-cal-todo-g'); if (todo) { const k = [...todo.querySelectorAll('.n-cal-todo-d')].find(x => e.clientX < x.getBoundingClientRect().right); if (k) criar(t, { dia:k.dataset.dia, diaTodo:true, x:e.clientX, y:e.clientY }); return; }
+      const col = e.target.closest('.n-cal-col'); if (toque && col) { const m = Math.min(Math.floor(minEm(col, e.clientY) / 30) * 30, 1380); criar(t, { dia:col.dataset.dia, hi:m, hf:m + 60, x:e.clientX, y:e.clientY }); }
+      const cel = e.target.closest('.n-cal-cel'); if (toque && cel) { t.focar = cel.dataset.dia; ir(t, 'mes', cel.dataset.dia); }
+    }, op);
+    raiz.matchMedia?.('(max-width:760px)').addEventListener?.('change', () => { if (el.isConnected) desenhar(t); }, op);
+    const relogio = setInterval(() => { if (!el.isConnected) return clearInterval(relogio); const n = el.querySelector('.n-cal-agora'); if (n) n.style.setProperty('--i', agoraMin() / 60); }, 6e4);
+    const ctl = t.ctl = {
+      itens(l) { t.itens = l || []; t.sobre.clear(); t.c.carregando = false; t.falha = null; if (!t.mao) desenhar(t); return ctl; },
+      ir(v, r) { mudarPara(t, v || t.visao, r || t.ref); return ctl; }, passo:n => andar(t, n), hoje:() => { t.rolagem = null; ir(t, t.visao, hoje()); },
+      periodo() { const p = periodo(t); return t.visao === 'dia' ? { de:segunda(t.ref), ate:soma(segunda(t.ref), 6), dias:p.dias } : p; }, titulo:() => titulo(t), visao:() => t.visao, ref:() => t.ref,
+      sombra(dia, hi, hf, op2 = {}) { t.fixa = { dia, hi, hf, ...op2 }; desenharSombra(t, t.fixa); return ctl; }, semSombra() { t.fixa = null; limparSombra(t); return ctl; },
+      foco() { const f = el.contains(doc.activeElement) ? doc.activeElement : null; return f?.matches('.n-cal-num') ? f.dataset.nDia : f?.matches('.n-cal-cols') ? t.cursor.dia : t.ref; },
+      mudar(novo) { Object.assign(t.c, novo); if (novo.itens) return ctl.itens(novo.itens); desenhar(t); return ctl; }, erro(f) { t.falha = f || { texto:'' }; t.c.carregando = false; desenhar(t); return ctl; },
+      ocupado:() => !!t.mao, fim() { ac.abort(); clearInterval(relogio); t.mao?.f?.remove(); t.mao = null; if (VIVOS.get(el) === t) VIVOS.delete(el); } };
+    desenhar(t); return ctl;
+  }
+
+  /* ---------- o mês pequeno ---------- */
+  function calendarioMini(el, c) {
+    const t = { ref:iso(data(c.ref || hoje())), de:c.de, ate:c.ate, marcas:c.marcas || new Set() }, hj = hoje(); let mes0 = t.ref.slice(0, 7);
+    const pintar = () => {
+      const p = segunda(mes0 + '-01'), dias = fila(p, 42);
+      el.classList.add('n-calm');
+      el.innerHTML = `<div class="n-calm-topo"><b aria-live="polite">${maiuscula(MESES[+mes0.slice(5) - 1])} de ${mes0.slice(0, 4)}</b><span><button type="button" class="n-bic p" data-m="-1" aria-label="Mês anterior">${ic('seta-esquerda')}</button><button type="button" class="n-bic p" data-m="1" aria-label="Mês seguinte">${ic('seta-direita')}</button></span></div>
+        <div class="n-calm-g">${CURTO.map(d => `<span aria-hidden="true">${d[0].toUpperCase()}</span>`).join('')}${dias.map((d, k) => { const s = t.de && d >= t.de && d <= t.ate; return `<button type="button" data-d="${d}" class="${[d.slice(0, 7) !== mes0 && 'fora', d === hj && 'hoje', s && 'sel', s && (d === t.de || !(k % 7)) && 'a', s && (d === t.ate || k % 7 === 6) && 'b', t.marcas.has(d) && 'tem'].filter(Boolean).join(' ')}" aria-label="${longa(d)}"${d === hj ? ' aria-current="date"' : ''}${s ? ' aria-pressed="true"' : ''}>${nDia(d)}</button>`; }).join('')}</div>`;
+    };
+    el.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m) { const d = data(mes0 + '-01'); d.setMonth(d.getMonth() + +b.dataset.m); mes0 = iso(d).slice(0, 7); pintar(); el.querySelector(`[data-m="${b.dataset.m}"]`).focus(); c.aoMes?.(mes0); } else c.aoEscolher?.(b.dataset.d); };
+    el.onkeydown = e => { const s = SETA[e.key], b = e.target.closest('[data-d]'); if (!s || !b) return; e.preventDefault(); e.stopPropagation(); const d = soma(b.dataset.d, s[0] + 7 * s[1]); if (!el.querySelector(`[data-d="${d}"]`) || d.slice(0, 7) !== mes0) { mes0 = d.slice(0, 7); pintar(); } el.querySelector(`[data-d="${d}"]`).focus(); };
+    pintar();
+    const ctl = { ir(ref, de, ate) { t.ref = iso(data(ref)); t.de = de; t.ate = ate; mes0 = t.ref.slice(0, 7); pintar(); return ctl; }, marcar(s) { t.marcas = s; pintar(); return ctl; } };
+    return ctl;
+  }
+  NRO.calendario = calendario; NRO.calendarioMini = calendarioMini;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* O caminho de um pedido, com duas formas a mais que a pílula deitada:
      UI.caminho(etapas, rotulo, { dePe:true })   uma embaixo da outra
      etapa sem situacao                          a etapa em si, num fluxo que
@@ -594,6 +931,7 @@
      NRO.mosaico($('#sec-pend'), [
        { id:'aprovar', titulo:'Para aprovar', icone:'visto', href:'#/caixa', n:5, peso:97,
          corpo: t => html,           // t: 'g' (o primeiro), 'l' (largo), 'm' (metade) ou 'p' (pequeno)
+         arte:['fitas'],             // a pintura do bloco; fitas ficam no pé, livres de texto; o primeiro é sempre seda
          zero:'aprovações' },        // com n 0, entra na linha "Em dia"
      ], { rotulo:'O que espera por você', fixo:'agenda', aoFixar:id => {}, vazioHtml })
 
@@ -612,9 +950,9 @@
     return { vivos, vaos:VAOS[vivos.length] || [], zerados:blocos.filter(b => b && b.n === 0 && b.zero) };
   }
   const bloco = (b, v, i, total, fixo) => { const f = forma(v, i);
-    return `<section class="n-widget n-mz ${f}${i === 0 ? ' luz' : ''}${b.classe ? ' ' + b.classe : ''}${b.tom && i ? ' tom-' + b.tom : ''}${b.impar ? ' impar' : ''}" id="mz-${esc(b.id)}" data-mz="${esc(b.id)}" style="grid-column:span ${v}${i === 0 && total > 2 ? ';grid-row:span 2' : ''}" aria-labelledby="mz-${esc(b.id)}-t">
-      <header>${b.icone ? UI.quadro(b.icone, { classe:'p' }) : ''}<h2 id="mz-${esc(b.id)}-t">${b.href ? `<a href="${esc(b.href)}">${esc(b.titulo)}</a>` : esc(b.titulo)}</h2><button type="button" class="n-bic p n-mz-op" data-mz-op="${esc(b.id)}" aria-haspopup="menu" aria-label="Opções de ${esc(b.titulo)}">${UI.ic('opcoes')}</button></header>
-      ${b.corpo(f)}</section>`; };
+    return `<section class="n-widget n-mz ${f}${i === 0 ? ' luz' : ''}${b.classe ? ' ' + b.classe : ''}${b.tom && i ? ' tom-' + b.tom : ''}${b.impar ? ' impar' : ''}" id="mz-${esc(b.id)}" data-mz="${esc(b.id)}" style="grid-column:span ${v}${i === 0 && total > 2 ? ';grid-row:span 2' : ''}" aria-labelledby="mz-${esc(b.id)}-t">${i === 0 ? UI.pintura('seda', { noite:true, vivo:true }) : b.arte && b.arte[0] !== 'fitas' ? UI.pintura(...b.arte) : ''}
+      <header>${b.icone ? UI.quadro(b.icone, { classe:'p', tom:b.tom }) : ''}<h2 id="mz-${esc(b.id)}-t">${b.href ? `<a href="${esc(b.href)}">${esc(b.titulo)}</a>` : esc(b.titulo)}</h2><button type="button" class="n-bic p n-mz-op" data-mz-op="${esc(b.id)}" aria-haspopup="menu" aria-label="Opções de ${esc(b.titulo)}">${UI.ic('opcoes')}</button></header>
+      ${b.corpo(f)}${i && b.arte?.[0] === 'fitas' ? `<div class="n-mz-arte">${UI.pintura(...b.arte)}</div>` : ''}</section>`; };
   function mosaico(el, blocos, { rotulo = '', fixo = null, aoFixar, vazioHtml = '' } = {}) {
     if (!el) return;
     const { vivos, vaos, zerados } = arrumar(blocos, fixo);
@@ -625,16 +963,18 @@
     el._mz = { blocos, op:{ rotulo, fixo, aoFixar, vazioHtml } };
     if (el._mzHtml === html) return;
     const antes = new Map([...el.querySelectorAll('[data-mz]')].map(x => [x.dataset.mz, x.getBoundingClientRect()]));
-    const enchia = new Map([...el.querySelectorAll('[data-mz] .n-onda')].map(x => [x.closest('[data-mz]').dataset.mz, +x.dataset.v]));
+    const enchia = new Map([...el.querySelectorAll('[data-mz] .n-onda')].map(x => [x.closest('[data-mz]').dataset.mz, +x.dataset.v])), fases = new Map([...el.querySelectorAll('[data-mz] n-pintura:not(.n-onda *)')].map(x => [x.closest('[data-mz]').dataset.mz + x.getAttribute('cena'), x.fase]));
     /* o foco volta para o mesmo lugar do mesmo bloco */
     const foco = el.contains(document.activeElement) ? document.activeElement : null, dono = foco?.closest('[data-mz]'), k = dono ? [...dono.querySelectorAll('a,button')].indexOf(foco) : -1;
     el.classList.add('n-mosaico'); el.setAttribute('role', 'group'); if (rotulo) el.setAttribute('aria-label', rotulo);
     el.innerHTML = html; el._mzHtml = html;
     if (dono) { const d = el.querySelector(`[data-mz="${CSS.escape(dono.dataset.mz)}"]`), a = d?.querySelectorAll('a,button'); (a?.[Math.min(k, a.length - 1)])?.focus({ preventScroll:true }); }
+    /* redesenhar não faz a pintura pular: cada bloco segue de onde a dele estava */
+    el.querySelectorAll('[data-mz] n-pintura:not(.n-onda *)').forEach(x => { const f = fases.get(x.closest('[data-mz]').dataset.mz + x.getAttribute('cena')); if (f != null) x.fase = f; });
     if (matchMedia('(prefers-reduced-motion:reduce)').matches || document.hidden) return;
     /* a frente sai de onde estava: resolver uma coisa faz a superfície encher */
     el.querySelectorAll('[data-mz] .n-onda').forEach(x => { const de = enchia.get(x.closest('[data-mz]').dataset.mz) ?? 0, ate = +x.dataset.v; if (de === ate) return;
-      x.firstElementChild.animate([{ transform:`translateX(calc(${de * 100}% - 100% + 7px))` }, { transform:`translateX(calc(${ate * 100}% - 100% + 7px))` }], { duration:900, easing:'cubic-bezier(.2,.7,.2,1)' }); });
+      x.firstElementChild.encher?.(de); });
     if (!antes.size) return;
     el.querySelectorAll('[data-mz]').forEach(x => { const a = antes.get(x.dataset.mz), d = x.getBoundingClientRect();
       if (!a) return x.animate([{ opacity:0, transform:'scale(.97)' }, { opacity:1, transform:'none' }], { duration:260, easing:'cubic-bezier(.2,.7,.2,1)' });
@@ -653,35 +993,31 @@
 
      UI.onda(0.42)                       a superfície de quem a contém enche até 42%
      UI.onda(0.42, { faixa:true, texto:'5 resolvidas em 7 dias', fim:'5 de 12' })   uma faixa, com a conta em cima
-     viva:true                           a frente ondula devagar: uma por tela
+     viva:true                           o véu se move devagar: uma por tela
      UI.anel({ riscos:60, arcos:[[0.1, 0.25, 'on']], ponta:0.3, centroHtml, rotulo })
      UI.relogio({ eventos:[{ inicio, fim, titulo }], agora })   o dia num mostrador de 12 horas
+     UI.pontos([[4, 'com você', 'cortex'], [3, 'para liberar', 'nexo', true]])   uma fila, um ponto por pedido
+     UI.proximosDias([data, data], { dias:14 })   em quais dos próximos dias algo vence
 
    A onda é o desenho do número, não o lugar dele: a conta vai escrita no
    mesmo bloco. Só onde há proporção de verdade; contagem sem total não
-   leva onda. A superfície inteira é para quando o texto cabe de um lado
-   só da frente; com título e lista por cima, use a faixa.
+   leva onda. Quem desenha é a pintura "veu" (pintura.js).
    Posições do anel em voltas: 0 é o alto, 0,25 é a direita.
    ============================================================ */
 (raiz => {
   const { UI } = raiz, esc = UI.esc, n2 = v => Math.round(v * 100) / 100;
-  /* uma borda que se repete a cada 400: descer meia altura volta ao começo */
-  const borda = (x, a, b, fase) => Array.from({ length:41 }, (_, i) => { const y = i * 20, t = y / 400 * Math.PI * 2; return `${n2(x + a * Math.sin(t + fase) + b * Math.sin(2 * t + fase * 1.7))} ${y}`; });
-  const frente = borda(96, 13, 6, 0), linha = p => 'M' + p.join('L');
-  const ecos = [[78, 12, 6, .5, .55], [59, 11, 5, 1.05, .4], [39, 9, 5, 1.6, .28], [18, 8, 4, 2.2, .18]];
-  const svg = (classe, corpo) => `<svg class="${classe}" viewBox="0 0 120 800" preserveAspectRatio="none">${corpo}</svg>`;
-  const DESENHO = `<i class="n-onda-c"></i>${svg('n-onda-f', `<path class="c" d="M0 0L${frente.join('L')}L0 800Z"/><path class="g2" d="${linha(frente)}"/><path class="g1" d="${linha(frente)}"/><path class="r" d="${linha(frente)}"/>`)}${svg('n-onda-e', ecos.map(([x, a, b, f, o]) => `<path d="${linha(borda(x, a, b, f))}" style="opacity:${o}"/>`).join(''))}`;
   const onda = (v, { viva, faixa, texto = '', fim = '' } = {}) => { const p = Math.max(0, Math.min(1, +v || 0));
-    const o = `<div class="n-onda${viva ? ' viva' : ''}${faixa ? ' faixa' : ''}" aria-hidden="true" data-v="${n2(p)}" style="--v:${n2(p * 100)}%"><div class="n-onda-m">${DESENHO}</div></div>`;
+    const o = `<div class="n-onda${viva ? ' viva' : ''}${faixa ? ' faixa' : ''}" aria-hidden="true" data-v="${n2(p)}" style="--v:${n2(p * 100)}%">${UI.pintura('veu', { v:p, vivo:viva })}</div>`;
     return faixa ? `<div class="n-onda-f0">${texto || fim ? `<p><span>${esc(texto)}</span><b>${esc(fim)}</b></p>` : ''}${o}</div>` : o; };
 
-  /* o anel: 100 × 100, raio 42 */
+  /* o anel: 100 × 100, raio 38; cada arco nasce apagado e chega aceso */
   const ponto = (t, r) => { const a = t * Math.PI * 2 - Math.PI / 2; return [n2(50 + r * Math.cos(a)), n2(50 + r * Math.sin(a))]; };
   const arco = (de, ate, r) => { const d = Math.max(.004, Math.min(.9995, ate - de)), [x0, y0] = ponto(de, r), [x1, y1] = ponto(de + d, r); return `M${x0} ${y0}A${r} ${r} 0 ${d > .5 ? 1 : 0} 1 ${x1} ${y1}`; };
+  const rastro = (a, b, c) => { const n = Math.max(1, Math.min(22, Math.round((b - a) * 44))), k = (b - a) / n; return Array.from({ length:n }, (_, i) => `<path class="a ${c || ''}${i ? '' : ' ini'}" style="--k:${n2(n === 1 ? 1 : .22 + .78 * (i / (n - 1)))}" d="${arco(a + k * i, a + k * (i + 1) + (i < n - 1 ? .002 : 0), 38)}"/>`).join(''); };
   const anel = ({ riscos = 60, arcos = [], ponta, centroHtml = '', rotulo = '', cheio = 5 } = {}) => {
     const rs = Array.from({ length:riscos }, (_, i) => { const t = i / riscos, f = i % cheio === 0, [a, b] = ponto(t, 48), [c, d] = ponto(t, f ? 45 : 46.4); return `<path class="${f ? 'f' : ''}" d="M${a} ${b}L${c} ${d}"/>`; }).join('');
-    const h = ponta == null ? '' : (([x, y]) => `<circle class="h2" cx="${x}" cy="${y}" r="6"/><circle class="h" cx="${x}" cy="${y}" r="2.7"/>`)(ponto(ponta, 38));
-    return `<div class="n-anel"${rotulo ? ` role="img" aria-label="${esc(rotulo)}"` : ' aria-hidden="true"'}><svg viewBox="0 0 100 100"><g class="rs">${rs}</g><circle class="t" cx="50" cy="50" r="38"/>${arcos.map(([a, b, c]) => `<path class="a ${c || ''}" d="${arco(a, b, 38)}"/>`).join('')}${h}</svg>${centroHtml ? `<div>${centroHtml}</div>` : ''}</div>`;
+    const h = ponta == null ? '' : (([x, y]) => `<circle class="h3" cx="${x}" cy="${y}" r="9"/><circle class="h2" cx="${x}" cy="${y}" r="5.4"/><circle class="h" cx="${x}" cy="${y}" r="2.7"/>`)(ponto(ponta, 38));
+    return `<div class="n-anel"${rotulo ? ` role="img" aria-label="${esc(rotulo)}"` : ' aria-hidden="true"'}><svg viewBox="0 0 100 100"><g class="rs">${rs}</g><circle class="t" cx="50" cy="50" r="38"/>${arcos.map(([a, b, c]) => rastro(a, b, c)).join('')}${h}</svg>${centroHtml ? `<div>${centroHtml}</div>` : ''}</div>`;
   };
   /* o dia como relógio de ponteiro: cada compromisso ocupa o lugar que ele tem no mostrador */
   const relogio = ({ eventos = [], agora = new Date(), centroHtml = '', rotulo } = {}) => {
@@ -689,7 +1025,217 @@
     const arcos = eventos.map(e => { const i = dt(e.inicio), f = dt(e.fim), a = volta(i); return [a, a + Math.max(.012, (f - i) / 432e5), f <= ag ? 'ido' : i <= ag ? 'vivo' : 'on']; });
     return anel({ riscos:60, arcos, ponta:volta(ag), centroHtml, rotulo:rotulo ?? (eventos.length ? `Compromissos de hoje: ${eventos.map(e => `${UI.hora(e.inicio)} ${e.titulo || ''}`.trim()).join(', ')}` : 'Nenhum compromisso hoje') });
   };
-  Object.assign(UI, { onda, anel, relogio });
+
+  /* cada ponto é uma coisa: [[quantas, nome, tom, vazado]]; acima de 60, um ponto vale mais e o texto diz quanto */
+  const pontos = (l, { rotulo } = {}) => { const g = l.filter(x => x[0] > 0), tot = g.reduce((n, x) => n + x[0], 0), vale = Math.max(1, Math.ceil(tot / 60));
+    return `<div class="n-pontos" role="img" aria-label="${esc(rotulo || g.map(([n, nome]) => `${n} ${nome}`).join(', '))}">${g.map(([n, , tom, vazado]) => `<span class="${tom ? 'tom-' + tom : ''}${vazado ? ' vazado' : ''}">${'<i></i>'.repeat(Math.ceil(n / vale))}</span>`).join('')}</div>${vale > 1 ? `<small class="n-pontos-vale">Cada ponto vale ${vale}</small>` : ''}`; };
+  /* os próximos dias em riscos: aceso onde vence alguma coisa; o que passou fica à esquerda, em vermelho */
+  const proximosDias = (datas, { dias = 14, hoje = new Date(), rotulo = '' } = {}) => { const z = new Date(hoje); z.setHours(0, 0, 0, 0); const q = datas.filter(Boolean).map(d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return Math.round((x - z) / 864e5); }), tarde = q.filter(x => x < 0).length;
+    return `<div class="n-dias" role="img" aria-label="${esc(rotulo || `${q.filter(x => x >= 0 && x < dias).length} com prazo nos próximos ${dias} dias${tarde ? `, ${tarde} atrasados` : ''}`)}">${tarde ? '<i class="tarde"></i>' : ''}${Array.from({ length:dias }, (_, i) => { const n = q.filter(x => x === i).length; return `<i class="${n ? 'on' : ''}${n > 1 ? ' mais' : ''}${i ? '' : ' hoje'}"></i>`; }).join('')}</div>`; };
+  Object.assign(UI, { onda, anel, relogio, pontos, proximosDias });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ============================================================
+   PINTURA · a luz da casa atrás de um aviso ou de um widget
+
+     UI.pintura('veu',   { v:0.72 })      seda que enche até a frente: uma meta, uma proporção
+     UI.pintura('horizonte', { v:0.8 })   o halo que sobe: quanto falta para uma data
+     UI.pintura('fitas')                  fitas de luz no pé: aviso ou pendência comum
+     UI.pintura('seda')                   seda larga com meio-tom: um destaque
+     UI.pintura('ceu',   { hora:14.5 })   o céu daquela hora: a agenda; sem hora, nuvens na cor da família
+     vivo:true    move sozinha; sem isso, só com o ponteiro ou o foco no bloco
+     noite:true   a versão escura, também no tema claro
+
+   A cor vem da família em volta (.tom-*): claro, médio, primário, escuro e
+   a vizinha dela, que aparece na dispersão. A pintura ocupa quem a contém,
+   atrás do texto, e nunca carrega informação sozinha: o número vai escrito.
+
+   Um só contexto de vídeo desenha todas; cada elemento guarda a sua cópia.
+   Fica parada para quem pede menos movimento, fora da tela, na aba
+   escondida, sem placa de vídeo, com NRO.pinturas.parar(true) e para quem
+   desligou o movimento na conta (NRO.pinturas.movimento = false, guardado em
+   nd.movimento). Sem WebGL, sobra o degradê do CSS.
+   ============================================================ */
+(raiz => {
+  const { UI, NRO } = raiz, doc = raiz.document, n3 = v => Math.round(v * 1000) / 1000;
+  const horaDe = v => { const h = v * 24; return h < 5 || h >= 19 ? 'noite' : h < 7 ? 'aurora' : h < 16.5 ? 'dia' : 'poente'; };
+  UI.pintura = (cena, { v, hora, vivo, noite, semente, classe = '' } = {}) => `<n-pintura cena="${cena}"${hora == null ? '' : ` v="${n3(hora / 24)}" hora="${horaDe(hora / 24)}"`}${v == null ? '' : ` v="${n3(Math.max(0, Math.min(1, +v || 0)))}"`}${vivo ? ' vivo' : ''}${noite ? ' noite' : ''}${semente ? ` semente="${+semente}"` : ''}${classe ? ` class="${classe}"` : ''} aria-hidden="true"></n-pintura>`;
+  if (!doc || !raiz.customElements) return;
+
+  const VERTICE = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  const FRAG = `precision highp float;
+uniform vec2 r;uniform float d,t,v,s,cena,esc;uniform vec3 p1,p2,p3,p4,p5,no,su;
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,o=0.;for(int i=0;i<5;i++){o+=a*ru(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return o;}
+float estrelas(vec2 p){vec2 g=floor(p/14.),f=fract(p/14.)*14.;float e=h1(g+s);vec2 o=vec2(h1(g+7.1),h1(g+3.7))*10.+2.;return step(.80,e)*smoothstep(.5+e*.75,.1,length(f-o))*(.45+.55*sin(t*1.1+e*90.)*.5+.27);}
+vec3 luz(vec3 c,vec3 l){return 1.-(1.-c)*(1.-clamp(l,0.,1.));}
+
+/* a seda que enche: dobras atrás da frente, a linha acesa, a dispersão e o escuro que falta */
+vec3 veu(vec2 p){
+  float H=r.y,W=r.x,k=clamp(H,34.,190.),y=p.y/H,q=t*.34;
+  float ponta=smoothstep(0.,.05,v)*(1.-smoothstep(.985,1.,v));
+  float fx=v*W+k*ponta*(.26*(.5-y)*2.+.10*sin(y*2.4+q+s)+.035*sin(y*5.2-q*.8+s*2.3));
+  if(v>=.999)fx=W*1.1; 
+  float z=fx-p.x,u=clamp(1.-z/max(min(fx,W*.92),1.),0.,1.);
+  vec3 ini=mix(p1,su,.85),mei=p2,fim=p3;
+  if(esc>.5){ini=mix(no,p4,.34);mei=mix(p4,p3,.42);fim=mix(p3,p2,.45);}
+  vec3 c=mix(ini,mei,smoothstep(.18,.74,u));c=mix(c,fim,smoothstep(.62,1.,u)*.9);
+  for(int i=0;i<11;i++){
+    float f=float(i)+1.,of=k*(.09*f+.034*f*f);
+    float ex=fx-of+k*ponta*(.055+.013*f)*sin(y*(1.3+.16*f)+q*(1.+.13*f)+f*1.9+s)+k*(.24-.012*f)*(.5-y);
+    float dz=ex-p.x,b=smoothstep(-.7,.7,dz),w=k*(.13+.05*f),al=(1.-f/13.);
+    vec3 cr=mod(f,3.)<1.?mix(p5,p2,.45):mod(f,2.)<1.?mix(p1,vec3(1.),.55):mix(p3,p2,.35);
+    if(esc>.5)cr=mod(f,3.)<1.?mix(p5,p3,.5):mod(f,2.)<1.?mix(p2,p3,.35):mix(p4,p3,.35);
+    c=mix(c,cr,b*exp(-max(dz,0.)/w)*.50*al);
+    c*=1.-(1.-b)*exp(-max(-dz,0.)/(k*.05))*.10*al;
+    c=luz(c,vec3(1.)*exp(-abs(dz)*1.1)*(esc>.5?.20:.55)*al);
+  }
+  float far=max(-z,0.);
+  vec3 f=mix(no,p4,.18+.22*exp(-far/(k*1.3)));
+  f=luz(f,p3*.75*exp(-far/(k*.46)));f=luz(f,p5*.95*exp(-far/(k*.17)));f=luz(f,mix(p2,vec3(1.),.4)*.9*exp(-far/(k*.05)));
+  c=mix(f,c,smoothstep(-.6,.6,z));
+  float ln=exp(-abs(z)*1.15);c=mix(c,mix(p2,vec3(1.),.82),ln*.96);
+  float fe=exp(-pow((p.x-W*.62-(y-.5)*H*1.5)/(k*.5),2.));c=luz(c,vec3(1.)*fe*(esc>.5?.03:.07)*step(0.,z));
+  return c;}
+
+/* a curva de um planeta: a luz aparece antes da data */
+vec3 horizonte(vec2 p){
+  float H=r.y,W=r.x,R=max(W*.36,H*1.25),cx=W*(W>H*4.?.76:.62),topo=mix(H*.94,H*.20,v);
+  vec2 c0=vec2(cx,topo+R);float D=length(p-c0)-R;float lado=clamp((p.x-cx)/R*.5+.5,0.,1.);
+  vec3 ceu=esc>.5?no:mix(p1,su,.35);
+  float k=H*.62;vec3 c;
+  if(esc>.5){
+    c=mix(no,p4,.35+.25*exp(-max(D,0.)/(k*1.6)));
+    c+=vec3(1.)*estrelas(p)*smoothstep(k*.15,k*.9,D)*smoothstep(.36,.52,p.x/W);
+    c=luz(c,p3*.9*exp(-max(D,0.)/(k*.62)));c=luz(c,mix(p5,p2,lado)*.95*exp(-max(D,0.)/(k*.22)));c=luz(c,mix(p2,vec3(1.),.7)*exp(-max(D,0.)/(k*.05)));
+    float in_=max(-D,0.);vec3 b=mix(no*.55,p4,.10);b=luz(b,p3*.55*exp(-in_/(k*.05)));
+    c=mix(c,b,smoothstep(.6,-.6,D));c=mix(c,vec3(1.),exp(-abs(D)*.9)*(.75+.25*sin(t*.5+lado*4.)));
+  }else{
+    c=mix(ceu,p2,.85*exp(-max(D,0.)/(k*.95)));c=mix(c,mix(p5,p3,lado),.62*exp(-max(D,0.)/(k*.30)));c=mix(c,vec3(1.),.9*exp(-max(D,0.)/(k*.06)));
+    float in_=max(-D,0.);vec3 b=mix(p4,p3,.30*exp(-in_/(k*.5)));b=luz(b,p2*.75*exp(-in_/(k*.05)));
+    c=mix(c,b,smoothstep(.6,-.6,D));c=mix(c,vec3(1.),exp(-abs(D)*.9));
+  }
+  return c;}
+
+/* fitas de luz: lâminas translúcidas entre fios acesos */
+vec3 fitas(vec2 p){
+  float H=r.y,W=r.x,x=p.x/max(W,H*1.6),y=p.y/H,q=t*.26;
+  vec3 c=esc>.5?mix(no,p4,.30*smoothstep(0.,1.,x)*smoothstep(.1,1.,y)):mix(p1,su,.30*(1.-x));
+  float lg=smoothstep(5.,7.5,W/H);float env=smoothstep(mix(-.05,.24,lg),mix(.55,.82,lg),x);
+  for(int i=0;i<6;i++){
+    float f=float(i),yi=mix(.93,1.03,lg*(1.-env))-.115*f*env*(.55+.45*sin(q*.6+f+s))-.17*env*sin(x*(3.1+.5*f)+q*(1.+.17*f)+f*.75+s)-.10*env*sin(x*(6.3-.4*f)-q*.8+f*1.3+s);
+    float dy=(y-yi)*H,b=smoothstep(-.8,.8,dy);
+    vec3 cr=mod(f,3.)<1.?p2:mod(f,3.)<2.?mix(p3,p2,esc>.5?.1:.45):mix(p5,p2,esc>.5?.35:.62);
+    if(esc>.5){c=mix(c,mix(p4,cr,.55),b*exp(-max(dy,0.)/(H*.26))*.46);c=luz(c,cr*(.55*exp(-abs(dy)/(H*.045))+.0));c=luz(c,mix(cr,vec3(1.),.72)*exp(-abs(dy)*1.0)*(.55+.45*sin(x*5.+q*2.+f*1.4)));}
+    else{c=mix(c,cr,b*exp(-max(dy,0.)/(H*.30))*.55);c=mix(c,vec3(1.),exp(-abs(dy)*.9)*.92);c=mix(c,mix(p3,cr,.4),exp(-abs(dy-1.6)*1.1)*.34*env);}
+  }
+  return c;}
+
+/* a seda larga: um facho que atravessa em diagonal, com o meio-tom por cima */
+vec3 seda(vec2 p){
+  float H=r.y,W=r.x,L=max(H,min(W,H*2.6));vec2 u=p/L;float q=t*.13;
+  vec2 w=u+vec2(.16*sin(u.y*3.1+q+s),.13*sin(u.x*2.7-q*1.2+s));
+  float al=smoothstep(.40,.85,H/W);float m=dot(w-vec2(W/L*.74,mix(.42,.20,al)),normalize(vec2(-.42,1.)));
+  float f1=exp(-pow(m/.17,2.)),f2=exp(-pow((m+.36+.05*sin(u.x*4.+q))/.20,2.)),f3=exp(-pow((m-.40)/.24,2.));
+  float dir=smoothstep(mix(.10,.42,al),mix(.85,1.02,al),p.x/W)*mix(1.,1.-smoothstep(.14,.44,p.y/H),al);
+  vec3 c;
+  if(esc>.5){c=mix(mix(no,p4,.62),p4,dir);c=mix(c,mix(p4,p3,.62),f2*(.35+.45*dir));c=mix(c,no,f3*.55);c=mix(c,mix(p3,p5,.45),f1*(.12+.72*dir));c=mix(c,mix(p5,p2,.62),f1*f1*f1*.62*dir);}
+  else{c=mix(p1,su,.35*(1.-dir));c=mix(c,p2,f2*(.30+.55*dir));c=mix(c,mix(p5,p2,.50),f1*(.10+.72*dir));c=mix(c,vec3(1.),f1*f1*f1*f1*.55*dir);c=mix(c,mix(p3,p2,.55),f3*.45*dir);}
+  float gd=8.;vec2 g=mod(p,gd)-gd*.5;float an=.6*sin(u.x*3.+q)+.35;mat2 ro=mat2(cos(an),-sin(an),sin(an),cos(an));g=ro*g;
+  float am=clamp(f1*1.25+f2*.35,0.,1.)*dir,rd=.35+1.15*am,dt=length(vec2(max(abs(g.x)-1.5*am,0.),g.y))-rd*.62;
+  c=mix(c,vec3(1.),smoothstep(.55,-.55,dt)*am*(esc>.5?.42:.80));
+  return c;}
+
+/* o céu da hora: v é a hora sobre 24 */
+vec3 ceu(vec2 p){
+  float H=r.y,W=r.x,y=p.y/H,q=t*.035;vec2 u=p/max(H,120.);
+  float n=fbm(vec2(u.x*1.05+q+s,u.y*2.1-q*.4)),m=fbm(vec2(u.x*1.9-q*1.3+n*1.4,u.y*3.0+n*1.8+s));
+  vec3 c=mix(p3,p2,smoothstep(0.,.55,y));c=mix(c,p1,smoothstep(.40,1.,y));
+  float nu=smoothstep(.36,.78,m+.30*(y-.35));
+  c=mix(c,esc>.5?mix(p2,p1,.25):vec3(1.),nu*(esc>.5?.42:.80)*smoothstep(0.,.25,y+.12));
+  if(p5.x>=0.&&W>H*4.){float cl=smoothstep(.62,.10,p.x/W);c=mix(c,mix(p1,su,.3),cl*.72);}
+  if(esc>.5){c=mix(no,mix(p4,p3,.55),smoothstep(1.1,0.,y)*.50);c=mix(c,mix(p3,p2,.30),nu*.30*smoothstep(0.,.3,y+.15)*(W>H*4.?smoothstep(.12,.6,p.x/W):1.));}
+  c+=vec3(1.)*estrelas(p)*(1.-smoothstep(.15,.8,y))*step(.5,1.-step(.23,v)*step(v,.79));
+  return c;}
+
+void main(){vec2 p=vec2(gl_FragCoord.x,r.y*d-gl_FragCoord.y)/d;vec3 c;
+  if(cena<.5)c=veu(p);else if(cena<1.5)c=horizonte(p);else if(cena<2.5)c=fitas(p);else if(cena<3.5)c=seda(p);else c=ceu(p);
+  c+=(h1(gl_FragCoord.xy+fract(t))-.5)/170.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;
+  const CENAS = { veu:0, horizonte:1, fitas:2, seda:3, ceu:4 }, NOMES = ['p1', 'p2', 'p3', 'p4', 'p5', 'no', 'su'];
+
+  /* ---------- um pintor para todos ---------- */
+  let gl = null, tela = null, uni = null, tentou = false, forte = false, lento = 0, quadros = 0;
+  function pintor() {
+    if (tentou) return gl; tentou = true;
+    try {
+      tela = doc.createElement('canvas'); const op = { alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'low-power' };
+      gl = tela.getContext('webgl', { ...op, failIfMajorPerformanceCaveat:true }); forte = !!gl;
+      if (!gl) { tela = doc.createElement('canvas'); gl = tela.getContext('webgl', op); }
+      if (!gl) return null;
+      const nome = gl.getExtension('WEBGL_debug_renderer_info'); if (nome && /swiftshader|llvmpipe|software/i.test(gl.getParameter(nome.UNMASKED_RENDERER_WEBGL))) forte = false;
+      const peca = (tipo, fonte) => { const o = gl.createShader(tipo); gl.shaderSource(o, fonte); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
+      const pr = gl.createProgram(); gl.attachShader(pr, peca(gl.VERTEX_SHADER, VERTICE)); gl.attachShader(pr, peca(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
+      uni = Object.fromEntries(['r', 'd', 't', 'v', 's', 'cena', 'esc', ...NOMES].map(n => [n, gl.getUniformLocation(pr, n)]));
+      tela.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; });
+      tela.addEventListener('webglcontextrestored', () => { tentou = false; todas.forEach(x => x.sujar()); });
+    } catch (e) { gl = null; console.warn('pintura', e.message); }
+    return gl;
+  }
+  /* o CSS resolve a cor; aqui só vira número */
+  const regua = doc.createElement('canvas').getContext('2d', { willReadFrequently:true }), lidas = new Map();
+  const cor = txt => { if (lidas.has(txt)) return lidas.get(txt); regua.clearRect(0, 0, 1, 1); regua.fillStyle = '#000'; regua.fillStyle = txt; regua.fillRect(0, 0, 1, 1); const c = [...regua.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => x / 255); lidas.set(txt, c); return c; };
+
+  const todas = new Set(), menos = matchMedia('(prefers-reduced-motion:reduce)');
+  const prefere = () => { try { return localStorage.getItem('nd.movimento') !== '0'; } catch (e) { return true; } };
+  let parado = false, gosta = prefere(), rodando = 0, ultimo = 0, relogio = 0, forcar = false;
+  const move = () => (forte || forcar) && !parado && gosta && !menos.matches && !doc.hidden;
+  function passo(agora) {
+    rodando = 0; const dt = agora - ultimo; if (dt < 30) return girar(); ultimo = agora;
+    relogio += Math.min(dt, 60) / 1000; let alguma = false; const i = performance.now();
+    todas.forEach(x => { if (x.visivel && x.anda(agora)) { x.pintar(agora); alguma = true; } });
+    if (alguma) { lento += performance.now() - i; if (++quadros === 40) { if (lento / 40 > 9 && !forcar) forte = false; lento = quadros = 0; } girar(); }
+  }
+  const girar = () => { if (!rodando && move()) rodando = requestAnimationFrame(passo); };
+
+  class Pintura extends HTMLElement {
+    static observedAttributes = ['v', 'cena', 'noite', 'vivo'];
+    connectedCallback() {
+      this.fase ??= +(this.getAttribute('semente') || (CENAS[this.getAttribute('cena')] || 0) * 1.7 + 1.3);
+      if (!this.firstChild) { this.tela = doc.createElement('canvas'); this.append(this.tela); }
+      todas.add(this); this.visivel = false;
+      (this.ro ??= new ResizeObserver(() => this.sujar())).observe(this);
+      (this.io ??= new IntersectionObserver(l => { this.visivel = l.at(-1).isIntersecting; if (this.visivel) { if (this.nova) { this.nova = false; this.ir(+this.getAttribute('v'), 0); } else if (this.suja) this.pintar(); girar(); } }, { rootMargin:'80px' })).observe(this);
+      this.dono = this.closest('.n-widget,.slide,.luz,[data-pintura]') || this.parentElement;
+      this.dentro = e => { this.sobre = e.type === 'pointerenter' || e.type === 'focusin'; if (this.sobre) girar(); };
+      ['pointerenter', 'pointerleave', 'focusin', 'focusout'].forEach(n => this.dono.addEventListener(n, this.dentro));
+      /* o véu enche na primeira vez que aparece */
+      this.nova = this.getAttribute('cena') === 'veu';
+    }
+    disconnectedCallback() { todas.delete(this); this.ro?.disconnect(); this.io?.disconnect(); ['pointerenter', 'pointerleave', 'focusin', 'focusout'].forEach(n => this.dono?.removeEventListener(n, this.dentro)); }
+    attributeChangedCallback(n, a, b) { if (!this.tela || !this.isConnected || a === b) return; if (n === 'v' && a != null) this.ir(+b, this.valor(performance.now())); else this.sujar(); }
+    encher(de = 0) { this.nova = false; this.ir(+this.getAttribute('v'), de); }
+    ir(ate, de) { pintor(); if (!move() || de === ate) { this.curso = null; return this.sujar(); } this.curso = { de, ate, t0:performance.now(), dur:1100 }; girar(); }
+    valor(agora) { const c = this.curso, v = +(this.getAttribute('v') ?? .5); if (!c) return v; const k = Math.min(1, (agora - c.t0) / c.dur); if (k >= 1) this.curso = null; return c.de + (c.ate - c.de) * (1 - Math.pow(1 - k, 4)); }
+    anda() { return !!this.curso || this.sobre || (this.hasAttribute('vivo') && !this.closest('[inert]')); }
+    sujar() { this.suja = true; this.cores = null; if (this.visivel || this.offsetWidth) this.pintar(); }
+    pintar(agora = performance.now()) {
+      const w = this.clientWidth, h = this.clientHeight; if (!w || !h || !pintor()) return;
+      const cena = CENAS[this.getAttribute('cena')] ?? 2, d = Math.min(raiz.devicePixelRatio || 1, 2), W = Math.round(w * d), H = Math.round(h * d);
+      if (!this.cores) { const e = getComputedStyle(this); this.cores = NOMES.map(n => cor(e.getPropertyValue('--' + n).trim() || '#888')); this.esc = e.getPropertyValue('--pintura-noite').trim() === '1' ? 1 : 0; }
+      if (this.tela.width !== W || this.tela.height !== H) { this.tela.width = W; this.tela.height = H; }
+      if (tela.width < W || tela.height < H) { tela.width = Math.max(tela.width, W); tela.height = Math.max(tela.height, H); }
+      gl.viewport(0, 0, W, H); gl.uniform2f(uni.r, w, h); gl.uniform1f(uni.d, d); gl.uniform1f(uni.t, relogio + this.fase * 9); gl.uniform1f(uni.v, this.valor(agora)); gl.uniform1f(uni.s, this.fase); gl.uniform1f(uni.cena, cena); gl.uniform1f(uni.esc, this.esc);
+      NOMES.forEach((n, i) => gl.uniform3fv(uni[n], this.cores[i])); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.tela.getContext('2d').drawImage(tela, 0, tela.height - H, W, H, 0, 0, W, H); this.suja = false; this.classList.add('pronta');
+    }
+  }
+  customElements.define('n-pintura', Pintura);
+  const refazer = () => { lidas.clear(); todas.forEach(x => x.sujar()); girar(); };
+  new MutationObserver(refazer).observe(doc.documentElement, { attributes:true, attributeFilter:['data-tema'] });
+  doc.addEventListener('visibilitychange', girar); menos.addEventListener?.('change', girar);
+  NRO.pinturas = { parar:v => { parado = !!v; girar(); }, get movimento() { return gosta; }, set movimento(v) { gosta = !!v; try { v ? localStorage.removeItem('nd.movimento') : localStorage.setItem('nd.movimento', '0'); } catch (e) {} girar(); }, refazer, get parado() { return parado; }, get forte() { return forte; }, forcar:() => { pintor(); forcar = true; girar(); }, avancar:s => { relogio += s; todas.forEach(x => x.pintar()); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ============================================================
