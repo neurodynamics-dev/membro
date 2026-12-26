@@ -1,0 +1,8 @@
+/* a barra da vitrine (vitrine/barra.js): fora do portal, em cima dele, e rola junto com a página */
+@layer telas{
+.vt{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px var(--margem) 6px 20px;background:var(--cortex);color:#fff;font-size:var(--t-menor)} /* auditar: ok, texto branco sobre Cortex nos dois temas */
+.vt-frase{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vt .btn{background:rgb(255 255 255/.12);border-color:transparent;color:#fff}
+.vt .btn:hover{background:rgb(255 255 255/.22)}
+@media (max-width:600px){.vt{padding-inline:14px}.vt .btn{flex:1}.vt-frase{display:none}}
+}

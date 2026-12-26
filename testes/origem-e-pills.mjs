@@ -152,7 +152,7 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
   const marcados = await p.evaluate(() => window.__comentario?.mencionados);
   confere('comentar manda quem foi marcado', JSON.stringify(marcados) === '[11,17]', marcados);
   const mencs = await p.evaluate(() => [...document.querySelectorAll('.cd-coments .cm:last-child .cm-cp a.mencao')].map(a => [a.textContent, a.getAttribute('href')]));
-  confere('e o comentário mostra as menções destacadas, com link', JSON.stringify(mencs) === '[["@Bruno Tavares","#/equipe/11"],["@Carla Mendonça","#/equipe/17"]]', mencs);
+  confere('e o comentário mostra as menções destacadas, com link', JSON.stringify(mencs) === '[["@Bruno Tavares","#/pessoas/11"],["@Carla Mendonça","#/pessoas/17"]]', mencs);
 
   /* corrigir o próprio comentário */
   await p.click('.cd-coments .cm:last-child .cm-acs button:text("Editar")'); await p.waitForTimeout(200);
