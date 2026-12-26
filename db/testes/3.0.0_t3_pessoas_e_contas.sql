@@ -65,6 +65,10 @@ begin
   perform ok(st(como(511, 'contas_pendentes()')) = 'sem_permissao' and st(como(511, format('conta_vincular(%L)', jsonb_build_object('conta', uid(991), 'registro', 551)))) = 'sem_permissao' and st(como(511, format('conta_recusar(%L)', jsonb_build_object('conta', uid(991), 'motivo', 'Não é da equipe')))) = 'sem_permissao', 'membro comum não vê, não liga nem recusa');
   perform ok(st(como(17, format('conta_vincular(%L)', jsonb_build_object('conta', uid(991), 'registro', 511)))) = 'ja_vinculada', 'a ficha de quem já tem conta não se liga a outra');
   perform ok(st(como(17, format('conta_vincular(%L)', jsonb_build_object('conta', uid(991), 'registro', 551)))) = 'ok' and st(como(991, 'conta_situacao()')) = 'ok', 'ligada, entra');
+  insert into auth.users (id, email) values (uid(992), 'estranho@fora.test'); insert into perfis (id, email, papel) values (uid(992), 'estranho@fora.test', 'leitura') on conflict do nothing;
+  r := como(17, format('conta_recusar(%L)', jsonb_build_object('conta', uid(992), 'motivo', 'Não é da equipe')));
+  perform ok(st(r) = 'ok', 'quem não é da equipe é recusado, com motivo' || coalesce(' ' || (r ->> 'erro'), ''));
+  perform ok(st(como(992, 'caixa_minha()')) in ('sem_ficha', 'conta_bloqueada') and st(como(992, 'caixa_resolvidos(5)')) in ('sem_ficha', 'conta_bloqueada') and st(como(992, 'itens_para_pedir(''{}'')')) in ('sem_ficha', 'conta_bloqueada') and st(como(992, 'pessoa_ver(511)')) in ('sem_ficha', 'conta_bloqueada') and st(como(992, 'sistema_ver(''forja'')')) in ('sem_ficha', 'conta_bloqueada'), 'e não vê nada');
   perform ok(escreve(17, 'update perfis set papel = ''admin'' where registro = 17', 'con-1') is not null, 'conector não muda papel de conta (gatilho)');
 
   raise notice 'Bloquear conta e encerrar sessões';
@@ -123,6 +127,7 @@ begin
   r := como(17, format('jornada_ver(%L)', v_id));
   perform ok(st(r) = 'ok' and exists (select 1 from jsonb_array_elements(r #> '{jornada,passos}') y where y ->> 'chave' = 'conta' and y ->> 'feito' = 'true'), 'o passo da conta já aparece feito, porque ela já entrou');
   perform ok(st(como(531, format('jornada_ver(%L)', v_id))) = 'nao_encontrado' and st(como(531, format('jornada_passo(%L)', jsonb_build_object('id', v_id, 'passo', 'conversa')))) = 'nao_encontrado', 'outra equipe não vê nem marca');
+  perform ok(exists (select 1 from jsonb_array_elements(como(501, 'jornadas_lista()') -> 'jornadas') y where y ->> 'id' = v_id) and st(como(531, 'jornadas_lista()')) = 'ok' and not exists (select 1 from jsonb_array_elements(como(531, 'jornadas_lista()') -> 'jornadas') y where y ->> 'id' = v_id), 'na lista de quem tem passo, e só na dele');
   perform ok(st(como(501, format('jornada_passo(%L)', jsonb_build_object('id', v_id, 'passo', 'google')))) = 'sem_permissao' and st(como(501, format('jornada_passo(%L)', jsonb_build_object('id', v_id, 'passo', 'conversa', 'nota', 'Foi boa')))) = 'ok', 'o gestor marca o passo dele, não o dos outros');
   perform ok(st(como(501, format('jornada_cancelar(%L)', v_id))) = 'sem_permissao' and st(como(17, format('jornada_cancelar(%L)', v_id))) = 'ok', 'só quem cuida cancela');
 end $$;
@@ -189,3 +194,23 @@ begin
   perform ok(escreve(17, 'delete from registro_eventos') is not null and escreve(4, 'update registro_eventos set texto = ''x''') is not null and escreve(4, 'delete from solicitacao_eventos') is not null and escreve(4, 'update solicitacao_eventos set texto = ''x''') is not null, 'o registro e a linha do tempo só acrescentam: nem o admin apaga ou muda');
   begin update solicitacao_eventos set texto = 'x'; perform ok(false, 'devia recusar'); exception when others then perform ok(sqlerrm not like 'FALHOU%', 'nem o dono da tabela'); end;
 end $$;
+
+-- Se o banco não puder apagar sessões do Auth, a saída e o bloqueio não param
+do $$ begin create role t_sem_auth; exception when duplicate_object then null; end $$;
+grant usage on schema public, auth to t_sem_auth;
+grant select on public.perfis to t_sem_auth;
+grant create on schema public to t_sem_auth;
+alter function public.sessoes_apagar(uuid) owner to t_sem_auth;
+do $$
+declare r jsonb;
+begin
+  raise notice 'Sem permissão no Auth';
+  insert into auth.sessions (user_id) values (uid(531));
+  perform ok(st(como(17, format('conta_sessoes_encerrar(%L)', jsonb_build_object('conta', uid(531), 'motivo', 'Aparelho perdido')))) = 'indisponivel', 'encerrar sessões diz que não conseguiu, em vez de fingir');
+  perform ok(st(como(17, format('conta_bloquear(%L)', jsonb_build_object('conta', uid(531), 'bloquear', true, 'motivo', 'Aparelho perdido')))) = 'ok' and st(como(531, 'caixa_minha()')) = 'conta_bloqueada', 'o bloqueio vale do mesmo jeito');
+  perform ok(escreve(17, 'update membros set status = ''Desligado'' where registro = 531') is null, 'o Pessoal muda a ficha');
+  perform ok((select status from membros where registro = 531) = 'Desligado' and exists (select 1 from jornadas where registro = 531 and tipo = 'saida' and executada_em is not null), 'e a saída acontece');
+end $$;
+alter function public.sessoes_apagar(uuid) owner to postgres;
+drop owned by t_sem_auth;
+drop role t_sem_auth;

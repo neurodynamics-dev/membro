@@ -37,7 +37,7 @@ r = await rpc('pedido_ver', { p_protocolo:prot }); tem(r.pedido, [...RESUMO, 'da
 ok(r.pedido.contexto === null && r.pedido.posso.cancelar && r.pedido.posso.cobrar && !r.pedido.posso.decidir, 'quem pediu cancela e cobra, não decide, e não vê o contexto', r.pedido.posso);
 await como(26); r = await rpc('pedido_ver', { p_protocolo:prot }); ok(r.status === 'nao_encontrado', 'quem não é parte não lê', r);
 await como(11);
-r = await rpc('caixa_minha'); const item = r.itens.find(i => i.acao?.protocolo === prot); ok(item?.acao.etapa === 'gestor' && item.verbo === 'Decidir', 'o pedido chega à Caixa do gestor', item);
+r = await rpc('caixa_minha'); const item = r.itens.find(i => i.acao?.protocolo === prot); ok(item?.acao.etapa === 'gestor' && item.verbo === 'Decidir', 'o pedido chega à Caixa do gestor', item); ok(item?.servico?.chave && item.servico.nome && item.servico.icone && r.itens.every(i => 'servico' in i && (['pedido', 'responder'].includes(i.tipo) ? i.servico : true)), 'com o serviço do pedido: chave, nome e ícone', item?.servico);
 r = await rpc('pedido_ver', { p_protocolo:prot }); tem(r.pedido.contexto, ['acessos_atuais', 'perfis', 'grupos', 'gestor', 'na_equipe_desde', 'outros_do_grupo', 'usam', 'anteriores', 'conta_externa', 'filhos', 'alertas'], 'contexto de quem decide');
 r = await f('pedido_decidir', { id, etapa:'gestor', decisao:'recusar' }); ok(r.status === 'invalido' && r.campo === 'nota', 'recusar exige a nota', r);
 r = await f('pedido_decidir', { id, etapa:'gestor', decisao:'aprovar', nivel:'manutencao' }); ok(r.status === 'invalido' && r.campo === 'nivel', 'quem decide não aumenta o nível', r);

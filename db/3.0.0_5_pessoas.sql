@@ -137,7 +137,7 @@ begin
     'pedidos', case when v_va then coalesce((select jsonb_agg(public.pedido_resumo(s, v_eu, v_papel, v_hum) order by s.criado_em desc) from (
         select id from portal_solicitacoes where coalesce(para_registro, registro) = m.registro and (v_cuida or v_meu or servico = 'acesso') order by criado_em desc limit 10) x join portal_solicitacoes s on s.id = x.id), '[]'::jsonb) end,
     'jornadas', case when v_va then coalesce((select jsonb_agg(public.jornada_linha(j) order by j.criado_em desc) from jornadas j where j.registro = m.registro and public.jornada_pode(j)), '[]'::jsonb) end,
-    'posso', jsonb_build_object('ver_acessos', v_va, 'conceder', v_hum and not v_meu and (v_cuida or exists (select 1 from itens_de_acesso i where v_eu = any(public.sistema_donos(i.id)))),
+    'posso', jsonb_build_object('ver_acessos', v_va, 'conceder', v_hum and not v_meu and (v_cuida or public.sistemas_da_pessoa(v_eu) <> '{}'),
       'jornada', v_hum and v_cuida and not v_meu, 'convidar', v_hum and v_cuida and pf.id is null and public.membro_na_equipe(m.status)));
 end $$;
 

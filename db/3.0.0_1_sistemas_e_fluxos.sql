@@ -139,17 +139,21 @@ $$;
 comment on function public.eh_cuidador() is 'Quem cuida dos acessos: admin e Depto. de Pessoal. 3.0.0.';
 
 -- A pessoa, na forma única das respostas da 3.0.
+-- (plpgsql de propósito: guarda o plano entre as chamadas. Numa lista de
+-- sessenta pedidos, uma função em SQL seria planejada centenas de vezes)
 create or replace function public.pessoa_json(p_reg integer)
-returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('registro', m.registro, 'nome', m.nome, 'cargo', m.cargo, 'foto_url', m.foto_url)
-    from membros m where m.registro = p_reg
-$$;
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_reg is null then return null; end if;
+  return (select jsonb_build_object('registro', m.registro, 'nome', m.nome, 'cargo', m.cargo, 'foto_url', m.foto_url) from membros m where m.registro = p_reg);
+end $$;
 create or replace function public.pessoas_json(p_regs integer[])
-returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('registro', m.registro, 'nome', m.nome, 'cargo', m.cargo, 'foto_url', m.foto_url)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('registro', m.registro, 'nome', m.nome, 'cargo', m.cargo, 'foto_url', m.foto_url)
                             order by m.nome), '[]'::jsonb)
-    from membros m where m.registro = any(coalesce(p_regs, '{}'))
-$$;
+    from membros m where m.registro = any(coalesce(p_regs, '{}')));
+end $$;
 create or replace function public.membro_nome(p_reg integer)
 returns text language sql stable security definer set search_path = public as $$
   select nome from membros where registro = p_reg
@@ -157,21 +161,25 @@ $$;
 
 -- Quem está num grupo hoje (com os de baixo), e quem tem um papel.
 create or replace function public.grupo_ativos(p_grupo integer)
-returns integer[] language sql stable security definer set search_path = public as $$
+returns integer[] language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
   select coalesce(array_agg(m.registro order by m.registro), '{}')
     from membros m
    where p_grupo is not null and public.membro_na_equipe(m.status)
-     and m.grupos && array(select g.nome from grupos g where g.id in (select public.grupo_descendentes(p_grupo)))
-$$;
+     and m.grupos && array(select g.nome from grupos g where g.id in (select public.grupo_descendentes(p_grupo))));
+end $$;
 create or replace function public.papel_ativos(p_papel text)
-returns integer[] language sql stable security definer set search_path = public as $$
+returns integer[] language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
   select coalesce(array_agg(distinct x.registro order by x.registro), '{}') from (
     select m.registro from perfis p join membros m on m.registro = p.registro
      where p.papel = p_papel and public.membro_na_equipe(m.status)
     union
     select unnest(public.grupo_ativos(gp.grupo_id))
-      from grupo_papeis gp join grupos g on g.id = gp.grupo_id and g.ativo where gp.papel = p_papel) x
-$$;
+      from grupo_papeis gp join grupos g on g.id = gp.grupo_id and g.ativo where gp.papel = p_papel) x);
+end $$;
 
 -- O prazo de quem decide conta de segunda a sexta, no relógio de
 -- Brasília: 48 horas abertas na sexta às 10h vencem na terça às 10h.
@@ -373,9 +381,10 @@ returns integer language sql immutable parallel safe as $$
   select o::integer from jsonb_array_elements(coalesce(p_niveis, '[]'::jsonb)) with ordinality x(n, o) where x.n ->> 'chave' = p_nivel
 $$;
 create or replace function public.nivel_nome(p_niveis jsonb, p_nivel text)
-returns text language sql immutable parallel safe as $$
-  select coalesce((select x ->> 'nome' from jsonb_array_elements(coalesce(p_niveis, '[]'::jsonb)) x where x ->> 'chave' = p_nivel), p_nivel)
-$$;
+returns text language plpgsql immutable parallel safe as $$
+begin
+  return coalesce((select x ->> 'nome' from jsonb_array_elements(coalesce(p_niveis, '[]'::jsonb)) x where x ->> 'chave' = p_nivel), p_nivel);
+end $$;
 
 -- "O padrão é vencer": quando ninguém escreveu o prazo do sistema, ele
 -- vem da sensibilidade.
@@ -442,12 +451,23 @@ end $$;
 
 -- Quem cuida de um sistema: a pessoa dona e quem está no grupo dono.
 create or replace function public.sistema_donos(p_item uuid)
-returns integer[] language sql stable security definer set search_path = public as $$
+returns integer[] language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
   select coalesce((
     select array(select distinct x from unnest(
              coalesce((select array[m.registro] from membros m where m.registro = i.dono_registro and public.membro_na_equipe(m.status)), '{}')
              || public.grupo_ativos(i.dono_grupo_id)) x order by x)
-      from itens_de_acesso i where i.id = p_item), '{}')
+      from itens_de_acesso i where i.id = p_item), '{}'));
+end $$;
+-- O contrário: de quais sistemas a pessoa é dona, ela ou o grupo. A mesma
+-- regra de sistema_donos, perguntada uma vez e não sistema por sistema.
+create or replace function public.sistemas_da_pessoa(p_reg integer)
+returns uuid[] language sql stable security definer set search_path = public as $$
+  with eu as materialized (select registro, grupos from membros where registro = p_reg and public.membro_na_equipe(status)),
+    meus as materialized (select d.g from (select distinct dono_grupo_id as g from itens_de_acesso where dono_grupo_id is not null) d, eu
+                           where eu.grupos && array(select g.nome from grupos g where g.id in (select public.grupo_descendentes(d.g))))
+  select coalesce(array_agg(i.id), '{}') from itens_de_acesso i, eu where i.dono_registro = eu.registro or i.dono_grupo_id in (select g from meus)
 $$;
 -- Quem gere: os donos, mais admin e Depto. de Pessoal.
 create or replace function public.sistema_gere(p_item uuid)
@@ -457,11 +477,12 @@ $$;
 
 -- O sistema numa linha de lista, e por inteiro.
 create or replace function public.sistema_breve(i public.itens_de_acesso)
-returns jsonb language sql stable security definer set search_path = public as $$
-  select case when i.id is null then null else jsonb_build_object('id', i.id, 'chave', i.chave, 'nome', i.nome, 'tipo', i.tipo,
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  return case when i.id is null then null else jsonb_build_object('id', i.id, 'chave', i.chave, 'nome', i.nome, 'tipo', i.tipo,
     'icone', i.icone, 'sensibilidade', i.sensibilidade, 'niveis', i.niveis, 'provisao', i.provisao, 'url', i.url,
-    'pai', (select jsonb_build_object('id', x.id, 'chave', x.chave, 'nome', x.nome) from itens_de_acesso x where x.id = i.pai_id)) end
-$$;
+    'pai', (select jsonb_build_object('id', x.id, 'chave', x.chave, 'nome', x.nome) from itens_de_acesso x where x.id = i.pai_id)) end;
+end $$;
 create or replace function public.sistema_json(i public.itens_de_acesso)
 returns jsonb language sql stable security definer set search_path = public as $$
   select public.sistema_breve(i) || jsonb_build_object('categoria', i.categoria, 'descricao', i.descricao, 'apelidos', to_jsonb(i.apelidos),
@@ -823,7 +844,7 @@ begin
   -- as peças: só as outras funções chamam
   foreach f in array array['pessoa_json(integer)', 'pessoas_json(integer[])', 'membro_nome(integer)', 'grupo_ativos(integer)',
     'papel_ativos(text)', 'so_acrescentar()', 'sistema_guardar()', 'registrar_ato(text,text,text,integer,uuid,uuid,jsonb)', 'sistema_completar()',
-    'sistema_donos(uuid)', 'sistema_gere(uuid)', 'sistema_json(public.itens_de_acesso)', 'sistema_breve(public.itens_de_acesso)', 'sistema_nome(uuid)',
+    'sistema_donos(uuid)', 'sistemas_da_pessoa(integer)', 'sistema_gere(uuid)', 'sistema_json(public.itens_de_acesso)', 'sistema_breve(public.itens_de_acesso)', 'sistema_nome(uuid)',
     'sistema_passos(public.itens_de_acesso,text)',
     'fluxo_problema(jsonb)', 'servico_posso_pedir(public.servicos_catalogo)', 'acesso_barrado(boolean,boolean)',
     'sessao_segunda_etapa_em()'] loop

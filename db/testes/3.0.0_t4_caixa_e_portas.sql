@@ -60,6 +60,7 @@ begin
   alter table doc_revisoes_x rename to doc_revisoes;
 
   raise notice 'O pedido à antiga';
+  perform ok(not exists (select 1 from portal_solicitacoes where protocolo is null), 'nenhum pedido sem protocolo, nem os da biometria, que nasciam assim');
   r := como(512, 'portal_abrir_solicitacao(''{"tipo":"acesso","dados":{"item":"Drive da equipe","justificativa":"Guardar os relatórios","tempo_necessario":"6 meses"}}'')');
   perform ok(st(r) = 'ok', 'a tela antiga ainda abre' || coalesce(' ' || (r ->> 'erro'), '')); v_ant := (r ->> 'id')::uuid; v_p := r ->> 'protocolo';
   r := como(512, format('pedido_ver(%L)', v_p));
@@ -126,8 +127,14 @@ begin
   end loop;
   perform ok(a is null, 'as 35 funções de ato humano, pelo conector de um admin: ' || coalesce(a, 'todas recusam'));
 
+  a := null;
+  for x in select p.registro, p.registro in (select reporte_lideres()) as era from perfis p join membros m on m.registro = p.registro and membro_na_equipe(m.status) where p.id = uid(p.registro) loop
+    if (como(x.registro, 'reporte_sou_lider()') = 'true'::jsonb) is distinct from x.era then a := concat_ws(', ', a, x.registro::text); end if;
+  end loop;
+  perform ok(a is null and exists (select 1 from reporte_lideres()), 'quem lidera, para o reporte: a mesma resposta da função antiga' || coalesce(' ' || a, ''));
+
   raise notice 'A rotina';
-  r := rotina_acessos();
+  r := como(null, 'rotina_acessos()', null, null, 'service_role');
   perform ok(st(r) = 'ok' and r #>> '{jornadas_rotina,status}' = 'ok' and r #>> '{acessos_vencer,status}' = 'ok' and r #>> '{pedidos_escalar,status}' = 'ok', 'as três partes rodam: ' || r::text);
 end $$;
 

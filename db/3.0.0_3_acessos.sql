@@ -68,6 +68,9 @@ update public.acessos_concedidos a set situacao = 'retirando', ativo = false, fi
  where a.situacao is null and a.ativo and m.registro = a.registro and m.status in ('Desligado', 'Egresso') and i.id = a.item_id and i.chave is distinct from 'labbio_biometria';
 update public.acessos_concedidos set situacao = case when ativo then 'ativo' else 'revogado' end where situacao is null;
 update public.acessos_concedidos set origem = 'direto' where origem is null;
+-- reaplicada depois de uma volta: o que a tela antiga mudou no intervalo vale (com os gatilhos no lugar, nenhuma linha cai aqui)
+update public.acessos_concedidos set situacao = case when ativo then 'ativo' else 'revogado' end, encerrado_em = case when not coalesce(ativo, false) then coalesce(encerrado_em, now()) end
+ where coalesce(ativo, false) <> (situacao = 'ativo');
 do $$
 begin
   alter table public.acessos_concedidos drop constraint if exists acessos_concedidos_situacao_ck;
@@ -350,15 +353,15 @@ end $$;
 
 create or replace function public.sistemas_lista()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_b text := public.acesso_barrado(); v_reg integer := public.portal_registro_atual(); v_cuida boolean; r jsonb;
+declare v_b text := public.acesso_barrado(); v_reg integer := public.portal_registro_atual(); v_cuida boolean; v_meus uuid[]; r jsonb;
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
-  v_cuida := public.eh_cuidador();
+  v_cuida := public.eh_cuidador(); v_meus := public.sistemas_da_pessoa(v_reg);
   with gente as (select a.item_id, count(*) as n from acessos_concedidos a where a.situacao = 'ativo' group by 1),
        doGrupo as materialized (select g.item_id, count(*) as n from public.pelo_grupo_todos() g group by 1),
        meuGrupo as materialized (select * from public.pelo_grupo(v_reg)),
        fila as (select s.item_id, count(*) as n from portal_solicitacoes s where s.servico is not null and s.status in ('aberta', 'em_analise', 'aprovada') and s.item_id is not null group by 1),
-       sis as (select i.id, i.nome, i.ordem, v_cuida or coalesce(v_reg = any(public.sistema_donos(i.id)), false) as gere,
+       sis as (select i.id, i.nome, i.ordem, v_cuida or i.id = any(v_meus) as gere,
                       not exists (select 1 from membros m where m.registro = i.dono_registro and public.membro_na_equipe(m.status)) as sem_dono
                  from itens_de_acesso i where coalesce(i.ativo, true) or v_cuida)
   select coalesce(jsonb_agg(public.sistema_json(i) || jsonb_build_object('gere', x.gere, 'sem_dono', x.sem_dono,
@@ -410,7 +413,7 @@ declare v_b text := public.acesso_barrado(true, true); v_reg integer := public.p
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   v_cuida := public.eh_cuidador();
-  v_itens := array(select i.id from itens_de_acesso i where v_cuida or v_reg = any(public.sistema_donos(i.id)));
+  v_itens := case when v_cuida then array(select id from itens_de_acesso) else public.sistemas_da_pessoa(v_reg) end;
   if v_itens = '{}' then return jsonb_build_object('status', case when v_cuida then 'ok' else 'sem_permissao' end); end if;
   select coalesce(jsonb_agg(jsonb_build_object('registro', x.registro, 'nome', m.nome, 'item_id', i.id, 'item', public.sistema_nome(i.id), 'chave', i.chave, 'nivel', x.nivel, 'nivel_nome', public.nivel_nome(i.niveis, x.nivel),
            'situacao', x.situacao, 'origem', x.origem, 'origem_nome', x.origem_nome, 'desde', x.desde, 'vence_em', x.vence_em) order by m.nome, i.nome), '[]'::jsonb) into r

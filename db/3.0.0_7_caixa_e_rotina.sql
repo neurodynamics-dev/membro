@@ -155,6 +155,14 @@ exception when others then
   return '[]'::jsonb;
 end $$;
 
+-- A Caixa pergunta do reporte a cada visita. A 2.19.1 conferia a equipe
+-- inteira para saber de uma pessoa só; a resposta é a mesma, sem isso.
+create or replace function public.reporte_sou_lider()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.conta_ativa() and exists (select 1 from membros m where m.registro = public.portal_registro_atual() and m.status in ('Ativo', 'Em pausa / avaliação')
+     and exists (select 1 from grupo_papeis gp join grupos g on g.id = gp.grupo_id where gp.papel = 'lideranca' and g.ativo and public.esta_no_grupo(g.id, m.registro)))
+$$;
+
 -- Volátil: o reporte e o recadastro gravam ao responder (e o PostgREST só
 -- abre transação de leitura para função estável).
 create or replace function public.caixa_minha()

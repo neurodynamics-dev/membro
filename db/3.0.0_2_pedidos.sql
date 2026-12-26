@@ -156,24 +156,30 @@ returns text language sql stable set search_path = public as $$ select public.da
 -- Até quando a pessoa está fora hoje. O motivo não sai daqui: férias e
 -- afastamento são privados na agenda.
 create or replace function public.fora_ate(p_reg integer)
-returns date language sql stable security definer set search_path = public as $$
+returns date language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
   select max((a.fim at time zone 'America/Sao_Paulo')::date) from agenda_ausencias a
    where a.registro = p_reg and a.inicio <= now() and a.fim >= now()
-     and (a.tipo in ('ferias', 'afastamento') or (a.tipo = 'ausente' and coalesce(a.dia_inteiro, false)))
-$$;
+     and (a.tipo in ('ferias', 'afastamento') or (a.tipo = 'ausente' and coalesce(a.dia_inteiro, false))));
+end $$;
 -- De uma lista, quem pode decidir hoje: está na equipe, não está fora e não é parte.
 create or replace function public.quem_pode_hoje(p_regs integer[], p_menos integer[])
-returns integer[] language sql stable security definer set search_path = public as $$
+returns integer[] language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
   select coalesce(array_agg(m.registro order by m.registro), '{}') from membros m
    where m.registro = any(coalesce(p_regs, '{}')) and not m.registro = any(coalesce(p_menos, '{}'))
-     and public.membro_na_equipe(m.status) and public.fora_ate(m.registro) is null
-$$;
+     and public.membro_na_equipe(m.status) and public.fora_ate(m.registro) is null);
+end $$;
 -- A pessoa dona, se ainda está na equipe; senão, o grupo dono.
 create or replace function public.sistema_dono_da_vez(p_item uuid)
-returns integer[] language sql stable security definer set search_path = public as $$
+returns integer[] language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
   select coalesce((select array[m.registro] from itens_de_acesso i join membros m on m.registro = i.dono_registro and public.membro_na_equipe(m.status)
-                    where i.id = p_item), public.sistema_donos(p_item))
-$$;
+                    where i.id = p_item), public.sistema_donos(p_item)));
+end $$;
 
 -- Quem decide uma etapa, a partir da regra do fluxo: {aprovadores, troca,
 -- sem_gestor}. Quem pediu e quem recebe nunca entram. Se ninguém da regra
@@ -502,9 +508,11 @@ begin
   return v;
 end $$;
 create or replace function public.pedido_atendentes(s public.portal_solicitacoes)
-returns integer[] language sql stable security definer set search_path = public as $$
-  select case when s.atendente is not null then array[s.atendente] else public.sistema_liberam(s.item_id, coalesce(s.para_registro, s.registro)) end
-$$;
+returns integer[] language plpgsql stable security definer set search_path = public as $$
+begin
+  return (
+  select case when s.atendente is not null then array[s.atendente] else public.sistema_liberam(s.item_id, coalesce(s.para_registro, s.registro)) end);
+end $$;
 
 -- "Próprio": de quem pediu ou de quem vai receber.
 create or replace function public.pedido_proprio(s public.portal_solicitacoes, p_reg integer)
@@ -1317,7 +1325,7 @@ begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   v_papel := public.papel_atual(); v_cuida := v_papel in ('admin', 'pessoal'); v_dp := v_reg = any(public.papel_ativos('pessoal'));
   -- os sistemas de que cuido (uma vez, fora da consulta)
-  v_itens := array(select i.id from itens_de_acesso i where (i.dono_registro is not null or i.dono_grupo_id is not null) and v_reg = any(public.sistema_donos(i.id)));
+  v_itens := public.sistemas_da_pessoa(v_reg);
   with decido as materialized (   -- a etapa aberta espera por mim
       select e.solicitacao_id from solicitacao_etapas e where e.estado = 'aberta' and e.aprovadores @> array[v_reg] and not e.decididos @> array[v_reg]
     ), participo as materialized (   -- ou já passou por mim
@@ -1374,6 +1382,9 @@ begin
   if tg_op = 'INSERT' then
     if v_direto and public.conector_atual() is not null and new.status <> 'aberta' then
       raise exception using errcode = '42501', message = 'so_no_portal: um conector não abre pedido já decidido.'; end if;
+    -- a biometria do LABBIO grava o pedido sem protocolo, e as telas novas abrem o pedido por ele
+    if new.protocolo is null and new.numero is not null then
+      new.protocolo := 'SOL' || to_char(coalesce(new.criado_em, now()) at time zone 'America/Sao_Paulo', 'YY') || '-' || lpad(new.numero::text, 4, '0'); end if;
     return new;
   end if;
   if new.status is distinct from old.status then
@@ -1386,6 +1397,8 @@ begin
   new.atualizado_em := now();
   return new;
 end $$;
+-- os que já existem sem protocolo ganham o seu, pelo número e pelo ano em que nasceram
+update public.portal_solicitacoes set protocolo = 'SOL' || to_char(criado_em at time zone 'America/Sao_Paulo', 'YY') || '-' || lpad(numero::text, 4, '0') where protocolo is null and numero is not null;
 drop trigger if exists pedido_guardar on public.portal_solicitacoes;
 create trigger pedido_guardar before insert or update or delete on public.portal_solicitacoes for each row execute function public.pedido_guardar();
 

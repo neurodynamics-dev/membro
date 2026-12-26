@@ -49,6 +49,8 @@ O nível é uma chave (`leitura`); a lista `niveis` vem do menor para o maior po
 | `encerrado` | nada mais a fazer ali | |
 | `em_uso` | desligar algo que alguém usa | |
 | `muitos` | limite por hora | |
+| `ja_vinculada` | a ficha ou a conta já está ligada a outra | |
+| `indisponivel` | o banco não consegue fazer aquilo aqui (encerrar sessões sem permissão no Auth) | `motivo` |
 
 ## O que já existe e fica
 
@@ -87,7 +89,7 @@ O nível é uma chave (`leitura`); a lista `niveis` vem do menor para o maior po
 
 ### Caixa
 
-- `caixa_minha()` → `{status, itens:[{id, tipo, verbo, titulo, detalhe, de:pessoa|null, desde, vence_em, atrasado, href, acao:{tipo:'decidir'|'conceder', solicitacao_id, protocolo, etapa, lote}|null, peso}]}`. `tipo`: `pedido`, `responder` (falta a sua resposta), `concessao` (liberar), `retirada` (tirar do sistema de verdade), `tarefa`, `revisao_arquivo`, `revisao_acesso`, `evento`, `aacc`, `cofre`, `treinamento`, `patrimonio`, `reporte`, `recadastro`, `termo`, `jornada`, `acesso_vencendo`, `conta_pendente` (um item só, para o DP), `sistema_sem_dono` (admin).
+- `caixa_minha()` → `{status, itens:[{id, tipo, verbo, titulo, detalhe, servico:{chave,nome,icone}|null, de:pessoa|null, desde, vence_em, atrasado, href, acao:{tipo:'decidir'|'conceder', solicitacao_id, protocolo, etapa, lote}|null, peso}]}`. `tipo`: `pedido`, `responder` (falta a sua resposta), `concessao` (liberar), `retirada` (tirar do sistema de verdade), `tarefa`, `revisao_arquivo`, `revisao_acesso`, `evento`, `aacc`, `cofre`, `treinamento`, `patrimonio`, `reporte`, `recadastro`, `termo`, `jornada`, `acesso_vencendo`, `conta_pendente` (um item só, para o DP), `sistema_sem_dono` (admin). `servico` é o do pedido, em `pedido`, `responder` e na `concessao` que nasceu de um pedido; nos outros tipos, nulo. Concessão dada direto ou pelo perfil vem com `acao` nula: o `href` leva à página do sistema. Uma fonte que falhe não derruba as outras.
 - `caixa_resolvidos(p_limite)` → o mesmo formato, com `resolvido_em` e `resultado`.
 
 ### Pedidos
@@ -99,8 +101,8 @@ O nível é uma chave (`leitura`); a lista `niveis` vem do menor para o maior po
 - `pedido_ver(p_protocolo)` → `{status, pedido: resumo + {dados, campos, resposta, fluxo:{id,nome,versao}, etapas, eventos, concessao:{acesso_id, situacao, nivel, tarefas:[{texto,feito}], vence_em, pessoas, comprovante}|null, precisa_resposta:texto|null, instrucoes, refaz, cobrar_em, contexto}}`. `contexto` só vai para quem decide ou libera: `{acessos_atuais:[acesso], perfis:[{id,nome,da_este}], grupos:[nome], gestor, na_equipe_desde, outros_do_grupo:n, usam:n, anteriores:[{protocolo,titulo,estado,criado_em,nota,por}], conta_externa:{provedor,identificador,verificada}|null, filhos:[item], alertas:[texto]}`.
 - `pedidos_meus(p_estado)` → `{status, pedidos:[resumo], contagem:{todos, andamento, aguarda_resposta, encerrados}}`. `p_estado`: um estado, `andamento`, `encerrados` ou nulo.
 - `pedidos_atendimento(p {estado, atendente, servico, busca, limite})` → `{status, pedidos:[resumo], contagem:{decidir, conceder, outros, encerrados, atrasados, todos}, vejo_todos}`. `estado`: `decidir` (espera a minha decisão), `conceder` (falta liberar), `outros` (andando com outra pessoa), `encerrados`, `atrasados`, `todos`; nulo traz os três primeiros. `atendente`: registro, `eu` ou `ninguem`. Sem ser admin ou DP, só os pedidos em que a pessoa decide ou libera.
-- [P] `pedido_decidir(p {id, etapa, decisao:'aprovar'|'recusar'|'pedir_info'|'encaminhar', nota, nivel, dias, para, item_id})` → `{status, estado, proxima:{chave,nome,pessoas}|null}`. `etapa` (a chave) é obrigatória: é ela que impede duas pessoas de decidirem a mesma. Só reduz nível e prazo. Recusar e pedir informação exigem `nota`. [C] ao aprovar restrito ou crítico.
-- [P] `pedidos_decidir(p {ids, nota})` → `{status, aprovados:n, resultados:[{id, protocolo, status, estado}]}`. Só aprova, até 20, só sistemas abertos e internos.
+- [P] `pedido_decidir(p {id, etapa, decisao:'aprovar'|'recusar'|'pedir_info'|'encaminhar', nota, nivel, dias, para, item_id})` → `{status, estado, proxima:{chave,nome,pessoas}|null}`. `etapa` (a chave) é obrigatória: é ela que impede duas pessoas de decidirem a mesma. Só reduz nível e prazo. Recusar e pedir informação exigem `nota`. Encaminhar só para quem lidera pessoas, cuida do sistema, é do DP ou admin, e nunca para quem pediu ou recebe (`invalido` em `para`). Admin decide até o próprio pedido, mas em sistema crítico ninguém confirma as duas etapas. [C] ao aprovar restrito ou crítico.
+- [P] `pedidos_decidir(p {ids, nota})` → `{status, aprovados:n, resultados:[{id, protocolo, status, estado}]}`. Só aprova, até 20, só sistemas abertos e internos sem alerta (`um_por_vez` nos outros).
 - `pedido_responder(p {id, texto})`, `pedido_comentar(p {id, texto})`; [P] `pedido_cancelar(p_id)`, `pedido_cobrar(p_id)` (uma vez a cada 24 h), `pedido_assumir(p_id)`.
 - [P][C] `pedido_conceder(p {id | acesso_id, tarefas, nota, parcial})` → `{status, estado, situacao, faltam, tarefas, vence_em}`. `tarefas`: a lista inteira, na ordem (`[{texto,feito}]` ou `[true,false]`). O acesso só fica `ativo` quando a última é marcada; faltando alguma, `parcial:true` guarda o que já foi feito (sem ele, `invalido` em `tarefas`). `nota` vira o `comprovante`.
 - `fluxos_lista()` → `{status, pode_editar, fluxos:[{id, chave, nome, descricao, etapas, versao, ativo, sistemas:n, servicos:n, em_andamento:n}]}`; [P][C] `fluxo_salvar(p)`, `servico_salvar(p)`.
@@ -119,9 +121,9 @@ O nível é uma chave (`leitura`); a lista `niveis` vem do menor para o maior po
 - [P][C] `acesso_conceder(p {registro, item_id, nivel, dias, motivo})` → `{status, id, situacao, vence_em}`. Sistema crítico só por pedido (`usar_fluxo`), salvo admin.
 - [P] `acesso_revogar(p {id, motivo})` → `{status, situacao}`. Também para o titular, que **devolve** o próprio acesso: só reduz, então não pede aprovação, e o motivo é opcional. Fica no registro como `devolveu`, com `motivo_fim` "Devolvido pelo titular"; segue pela mesma retirada, avisa quem cuida do sistema e cancela a renovação ou a concessão que estivesse andando. A função lê só `id` e `motivo`: nível, prazo e pessoa não mudam por ela; [P] `acesso_retirar_feito(p {id, nota})` fecha a retirada; [P][C] `acesso_renovar(p {id, dias, motivo})` → `{status, vence_em}` para quem cuida, ou `{status:'ok', protocolo}` para o titular (vira pedido).
 - [P][C] `acessos_exportar()` → `{status, linhas:[{registro, nome, item_id, item, chave, nivel, nivel_nome, situacao, origem, origem_nome, desde, vence_em}]}`: a matriz de auditoria, uma linha por pessoa e item, com o que vem do grupo (`origem: 'grupo'`). Admin e DP recebem tudo; o dono, só os sistemas dele; os outros, `sem_permissao`. [P][C] `acessos_importar(p {motivo, linhas:[{registro, item_id, nivel}]})` → `{status, importados, recusados:[{registro, item_id, motivo}]}`.
-- `perfis_lista()` → `{status, perfis:[{id, nome, descricao, grupo:{id,nome}|null, cargo, ativo, pessoas:n, itens:[{item, nivel, nivel_nome, dias}]}]}`; [P][C] `perfil_salvar(p {id, nome, descricao, grupo_id, cargo, ativo, itens:[{item_id, nivel, dias}]})`.
-- `revisoes_lista()` → `{status, revisoes:[{id, nome, estado:'aberta'|'concluida'|'cancelada', prazo, atrasada, automatica, aberta_em, aberta_por:pessoa|null, total, feitos, minhas:n}]}`; [P] `revisao_abrir(p {nome, itens:[id], sensibilidade:[…], prazo_dias})` → `{status, id, total}`; `revisao_ver(p_id)` → `{status, revisao, itens:[{acesso_id, pessoa, item, nivel, nivel_nome, situacao, desde, vence_em, origem, revisores:[pessoa], decisao, nota, decidido_por, decidido_em, posso}]}`; [P] `revisao_decidir(p {id, itens:[{acesso_id, decisao:'manter'|'retirar', nota}]})` → `{status, feitos, total, estado}`.
-- `agentes_lista()` → `{status, agentes:[{id, nome, dono:pessoa, para_que, escopos:[texto], conector:nome|null, conector_id, situacao:'ativo'|'suspenso'|'revogado'|'vencido', ultimo_uso, vence_em, posso:{editar, suspender, reativar, revogar}}], sem_cadastro:[{conector_id, conector, pessoas:n}]}`; [P][C] `agente_salvar(p {id, nome, dono, para_que, escopos, vence_em, conector_id})`; [P] `agente_situacao(p {id, situacao, motivo})`. Suspender corta o conector na hora. Cada pessoa vê e suspende os seus; admin e DP, todos.
+- `perfis_lista()` → `{status, perfis:[{id, nome, descricao, grupo:{id,nome}|null, cargo, ativo, pessoas:n, itens:[{item, nivel, nivel_nome, dias}]}]}`; [P][C] `perfil_salvar(p {id, nome, descricao, grupo_id, cargo, ativo, itens:[{item_id, nivel, dias}]})`. Mudar um perfil não mexe em quem já está: vale para quem entra depois. A exceção é o que é automático (`grupo`, `link`), que é calculado e passa a valer para todos na hora.
+- `revisoes_lista()` → `{status, revisoes:[{id, nome, estado:'aberta'|'concluida'|'cancelada', prazo, atrasada, automatica, aberta_em, aberta_por:pessoa|null, total, feitos, minhas:n}]}`; [P] `revisao_abrir(p {nome, itens:[id], sensibilidade:[…], prazo_dias})` → `{status, id, total}`; `revisao_ver(p_id)` → `{status, revisao, itens:[{acesso_id, pessoa, item, nivel, nivel_nome, situacao, desde, vence_em, origem, revisores:[pessoa], decisao, nota, decidido_por, decidido_em, posso}]}`; [P] `revisao_decidir(p {id, itens:[{acesso_id, decisao:'manter'|'retirar', nota}]})` → `{status, feitos, total, estado}`, ou `ja_decidida` com `por` e `em` quando outra pessoa já decidiu aquele acesso.
+- `agentes_lista()` → `{status, agentes:[{id, nome, dono:pessoa, para_que, escopos:[texto], conector:nome|null, conector_id, situacao:'ativo'|'suspenso'|'revogado'|'vencido', ultimo_uso, vence_em, posso:{editar, suspender, reativar, revogar}}], sem_cadastro:[{conector_id, conector, pessoas:n}]}`; [P][C] `agente_salvar(p {id, nome, dono, para_que, escopos, vence_em, conector_id})`; [P] `agente_situacao(p {id, situacao, motivo})`. Suspender corta o conector na hora. Cada pessoa vê e suspende os seus, e isso corta só a conta dela; quando admin ou DP cortam o de outra pessoa, o conector para para todos e só eles religam. `motivo` vai no aviso ao dono.
 - `registro_buscar(p {texto, tipo, pessoa, item, agente, de, ate, antes_de, limite})` → `{status, eventos:[{id, quando, autor:pessoa|null, tipo, acao, texto, pessoa:pessoa|null, item|null, pedido, antes, depois, via_conector}], proximo}`. `agente` aceita o id do agente. `proximo` vai em `antes_de`. Quem não é admin nem DP vê só o que lhe diz respeito (e os sistemas e agentes de que cuida).
 
 **Vencimento (E13).** Vale até 23h59 do dia, fuso `America/Sao_Paulo`. Data que cai no fim de semana anda para o dia útil anterior (crítico) ou seguinte (os outros). Avisos 7 dias antes e no último dia útil. Renovação pedida a tempo segura o acesso comum por até 5 dias; o crítico fecha.
@@ -132,10 +134,10 @@ O nível é uma chave (`leitura`); a lista `niveis` vem do menor para o maior po
 
 - `diretorio(p {busca, grupo, situacao, limite, pular})` → `{status, pessoas:[pessoa + {departamento, situacao, grupos:[nome], gestor:pessoa|null, email_nro}], total, grupos:[{id, nome, n}]}`. `situacao`: `equipe` (padrão), `fora` (só admin e DP), `todos` ou um status da ficha.
 - `pessoa_ver(p_registro)` → `{status, pessoa:pessoa + {departamento, situacao, email_nro, na_equipe_desde, grupos:[{id,nome}], gestor, liderados:[pessoa], substituto:pessoa|null}, conta:{tem, conta, email, papel, bloqueada}|null, contas_externas:[{provedor, identificador, verificada}]|null, acessos|null, pelo_grupo|null, pedidos|null, jornadas|null, posso:{ver_acessos, conceder, jornada, convidar}}`.
-- `conta_externa_salvar(p {provedor, identificador, registro})`: a própria pessoa diz o usuário do GitHub; a conta do Google só admin e DP escrevem. [P] `substituto_salvar(p {registro})`.
+- [P] `conta_externa_salvar(p {provedor, identificador, registro})`: a própria pessoa diz o usuário do GitHub; a conta do Google só admin e DP escrevem. [P] `substituto_salvar(p {registro})`.
 - [P][C] `jornada_abrir(p {tipo:'entrada'|'mudanca'|'saida', registro, data, quando:'agora'|'fim_do_dia', status_final})` → `{status, id, estado}`; `jornadas_lista()` → `{status, jornadas:[{id, tipo, pessoa, data, quando, estado, total, feitos, atrasados, meus, criado_em, proximo:{chave,nome,vence_em,pessoas}|null}]}`; `jornada_ver(p_id)` → `{status, jornada: a da lista + {passos:[{chave, nome, detalhe, fase, pessoas, vence_em, atrasado, feito, feito_em, feito_por, automatico, nota, href, dados, posso}]}}`; [P] `jornada_passo(p {id, passo, feito, nota})` → `{status, estado, feitos, total}`; [P] `jornada_cancelar(p_id)`.
 
-**Saída (E14).** Agora, ou no fim do dia marcado. Encerra as sessões do portal e dos conectores, os avisos no aparelho e o link da agenda; revoga todos os acessos, inclusive o que vinha de grupo; cancela os pedidos dela; marca as senhas do cofre que conhecia; lista os bens. Sistemas, agentes, etapas e liderados ganham um passo de "passar adiante", e a jornada não conclui com algo sem dono. O aviso vai só a quem tem passo, sem o motivo.
+**Saída (E14).** Agora, ou no fim do dia marcado. Encerra as sessões do portal e dos conectores, os avisos no aparelho e o link da agenda; revoga todos os acessos, inclusive o que vinha de grupo; cancela os pedidos dela; marca as senhas do cofre que conhecia; lista os bens. Sistemas, agentes, etapas e liderados ganham um passo de "passar adiante", e a jornada não conclui com algo sem dono: marcar "sistemas", "agentes", "liderados", "revogar" ou "conta" antes da hora devolve `invalido` em `feito`, com o que falta. O aviso vai só a quem tem passo, sem o motivo. Quando a ficha muda por fora (o DP escreve Desligado na tela antiga), a saída acontece do mesmo jeito e a jornada se abre sozinha. Saída já feita não se cancela (`encerrado`); para voltar atrás, mude a ficha.
 
 ### Contas
 
@@ -165,9 +167,86 @@ A provisão tem três formas, e a tela sempre diz qual:
 
 `provisao_registrar(p {acesso_id, operacao, chave, tentativa, resultado:'feito'|'convite'|'repetir'|'manual', codigo, detalhe, referencia, tarefas:[texto], proxima_em})` → `{status:'ok'|'superada'|'nao_encontrado'|'invalido', situacao, repetido}`. `feito` ativa ou fecha a retirada; `convite` continua em `preparando` e volta em `proxima_em`; `repetir` volta em `proxima_em`; `manual` grava as tarefas e avisa quem atende. Idempotente por chave, tentativa e resultado; chave velha responde `superada`.
 
+## O que muda no que já existia
+
+- **Seis funções trocadas** (mesmo nome, mesma forma): `conta_ativa`, `portal_registro_atual` e `papeis_atuais` passam a negar conta bloqueada e conector cortado; `pessoal_solicitacao_decidir` devolve `usar_fluxo` em pedido com etapas; `tg_card_solicitacao` faz o cartão do pedido novo; `reporte_sou_lider` dá a mesma resposta sem conferir a equipe inteira (custava 40 ms por visita).
+- **Pedido da biometria sem protocolo**: a função do LABBIO gravava o pedido sem ele. A parte 2 dá protocolo aos que já existem e aos próximos.
+- **`itens_de_acesso` direto na tabela**: a tela antiga segue mudando nome, categoria, ordem e ativo; dono, sensibilidade, níveis, prazos e caminho, só por `sistema_salvar`.
+- **Acesso de quem já saiu**: se ainda consta ativo, vira `retirando` ao aplicar a parte 3. Aparece na Caixa de quem cuida do sistema.
+
+## Testes
+
+`bash db/testes/3.0.0_rodar.sh BANCO_BASE`, com o banco-base na cadeia até a 2.43.0, num PostgreSQL 16 local. Aplica as partes 1 a 7 duas vezes e roda cada arquivo numa cópia limpa: `t1` pedidos, `t2` acessos e provisão, `t3` pessoas, contas e saída, `t4` Caixa, portas antigas, RLS e a parte 8, `t5` duas pessoas ao mesmo tempo e a carga, `t6` biometria, `t7` a volta. No navegador, com o stub: `node testes/acessos-dominio.mjs`.
+
 ## Conferir antes de publicar
 
+Nada disto foi conferido em produção. Os itens com consulta são só leitura.
+
 - **Confirmação de e-mail ligada no Supabase** (Authentication, Sign In / Providers, Email, "Confirm email"). O gatilho `fn_novo_usuario`, que já está em produção, liga a conta nova à ficha pelo e-mail na hora do cadastro, antes da confirmação. Com ela desligada, quem se cadastrar com o e-mail de outra pessoa entra como ela.
-- **Ordem**: partes 1 a 7 numa janela só, com `rotina_acessos()` agendada pela parte 7; a parte 8, que fecha as portas antigas, só junto com as telas novas.
-- **Donos**: todo sistema restrito ou crítico com pessoa e grupo donos. Os sem dono aparecem na Caixa do admin.
+- **Cópia de segurança** do banco no dia, e a saída desta consulta guardada fora do banco (é o passo 3 da volta):
+
+```sql
+select pg_get_functiondef(oid) || ';' from pg_proc where pronamespace = 'public'::regnamespace
+   and proname in ('conta_ativa', 'papeis_atuais', 'portal_registro_atual', 'pessoal_solicitacao_decidir', 'tg_card_solicitacao', 'reporte_sou_lider');
+```
+
+- **Ordem**: partes 1 a 7 numa janela só, na ordem, porque o gatilho da parte 3 chama funções das partes 4, 5 e 6. A parte 8 não vai junto: só com as telas novas no ar.
+- **As funções enxergam o Auth**: os três resultados têm de ser verdadeiros. Sem o primeiro, bloquear e sair continuam negando tudo no banco, mas a sessão aberta não é encerrada, e `conta_sessoes_encerrar` responde `indisponivel`.
+
+```sql
+select has_table_privilege('postgres', 'auth.sessions', 'select, delete') as sessoes, has_table_privilege('postgres', 'auth.users', 'select') as contas,
+       exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'sessions' and column_name = 'oauth_client_id') as conector;
+```
+
+- **`pg_cron` ligado**, e a tarefa agendada depois da parte 7: `select jobname, schedule, active from cron.job where jobname = 'soma-acessos';`. Sem ele nada vence, nada escala e a saída marcada não acontece.
+- **Gente para decidir**: pelo menos dois admins com ficha e duas pessoas no DP. Sistema crítico pede duas pessoas diferentes, e a conta técnica sem ficha não confirma.
+
+```sql
+select papel, count(*) from perfis p join membros m on m.registro = p.registro and m.status in ('Ativo', 'Em pausa / avaliação') where papel in ('admin', 'pessoal') group by 1;
+select count(*) as sem_gestor from membros where status = 'Ativo' and gestor_registro is null;
+```
+
+- **O que vai aparecer na Caixa no primeiro dia**: acessos ativos de quem saiu (viram retirada) e pedidos abertos à antiga (vão ao DP).
+
+```sql
+select m.nome, i.nome from acessos_concedidos a join membros m on m.registro = a.registro join itens_de_acesso i on i.id = a.item_id where a.ativo and m.status in ('Desligado', 'Egresso');
+select count(*) from portal_solicitacoes where status in ('aberta', 'em_analise');
+```
+
+- **Donos**: todo sistema com pessoa dona, e os restritos e críticos também com grupo. Depois da parte 1 todos entram como `interno` e sem dono: classifique antes de abrir para a equipe. Os sem dono aparecem na Caixa do admin.
 - **Segunda etapa do login**: o interruptor nasce desligado. Ligue depois que admin e DP tiverem cadastrado a deles.
+- **Provisão Google e GitHub**: nenhuma função de borda existe ainda. Deixe `provisao` em `manual` até ela existir; com `google` ou `github`, as tarefas aparecem do mesmo jeito, para uma pessoa fazer.
+
+## Plano de volta
+
+As partes 1 a 7 só acrescentam: as telas antigas funcionam com elas no banco. Volte um passo por vez e pare no primeiro que resolver. O `t7` ensaia os passos 2 e 3 e depois reaplica tudo.
+
+**1. As telas.** Publique a versão anterior do site. Se a parte 8 ainda não entrou, acabou aqui.
+
+**2. As portas**, se a parte 8 entrou:
+
+```sql
+grant insert, update, delete on public.acessos_concedidos, public.portal_solicitacoes to authenticated;
+delete from public.migracoes where id = '3.0.0_8_fechar_portas';
+```
+
+**3. Os gatilhos e as funções trocadas**, só se o banco estiver recusando o que a tela antiga precisa fazer. Antes, veja quem volta a entrar (`select * from contas_bloqueadas`, `select nome, conector from agentes_ia where situacao <> 'ativo'`): sem as funções da 3.0, conta bloqueada e conector cortado voltam. Rode numa transação:
+
+```sql
+do $$
+declare x text;
+begin
+  if to_regclass('cron.job') is not null then execute 'select cron.unschedule(''soma-acessos'')'; end if;
+  foreach x in array array['acessos_concedidos.acesso_anotar', 'acessos_concedidos.acesso_saiu_da_revisao', 'acessos_concedidos.acesso_sincronizar', 'grupo_papeis.so_gente', 'itens_de_acesso.aa_sistema_guardar', 'itens_de_acesso.sistema_completar',
+    'labbio_pedidos.labbio_pedido_humano', 'labbio_revogacoes.labbio_revogacao_fecha', 'membros.membro_acessos', 'membros.membro_so_gente', 'perfis.so_gente', 'portal_solicitacoes.pedido_encerrou', 'portal_solicitacoes.pedido_guardar'] loop
+    execute format('drop trigger if exists %I on public.%I', split_part(x, '.', 2), split_part(x, '.', 1));
+  end loop;
+end $$;
+alter table public.acessos_concedidos drop constraint if exists acessos_concedidos_situacao_ck, alter column situacao drop not null, alter column origem drop not null;
+-- aqui, cole a saída que foi guardada antes de publicar
+delete from public.migracoes where id like '3.0.0\_%';
+```
+
+O que fica para olhar à mão: pedidos aprovados na 3.0 e ainda não liberados (`select protocolo, titulo from portal_solicitacoes where servico is not null and status = 'aprovada'`), que a tela antiga mostra como prontos; e o que estava `retirando`, que ela mostra como revogado sem que alguém tenha tirado de verdade.
+
+**4. Os dados.** As tabelas e colunas novas podem ficar: ninguém as lê. Não apague: guardam quem aprovou o quê. Para avançar de novo, corrija e reaplique as partes 1 a 7; o que a tela antiga gravou no intervalo ganha a situação certa. Restaurar a cópia de segurança é o último recurso, porque perde tudo o que foi escrito depois dela.

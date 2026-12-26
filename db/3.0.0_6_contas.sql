@@ -201,6 +201,9 @@ begin
   execute 'delete from auth.sessions where user_id = $1' using p_conta;
   get diagnostics n = row_count;
   return n;
+exception when insufficient_privilege then   -- a conta já não chama nada; a saída e o bloqueio não podem parar por isto
+  raise warning 'sessoes_apagar: o banco não pode apagar em auth.sessions';
+  return null;
 end $$;
 -- Quem saiu: nada continua aberto em nome dela.
 create or replace function public.conta_desligar(p_reg integer)
@@ -293,6 +296,7 @@ begin
   if v_m is not null then return jsonb_strip_nulls(jsonb_build_object('status', v_m, 'campo', case when v_m = 'invalido' then 'motivo' end)); end if;
   select * into pf from perfis where id::text = p ->> 'conta';
   n := public.sessoes_apagar(pf.id);
+  if n is null then return jsonb_build_object('status', 'indisponivel', 'motivo', 'O SOMA não consegue encerrar sessões aqui. Bloqueie a conta: isso corta tudo na hora.'); end if;
   perform public.registrar_ato('conta', 'encerrou_sessoes', format('%s: %s', coalesce(public.membro_nome(pf.registro), pf.nome, pf.email), btrim(p ->> 'motivo')), pf.registro, null, null, jsonb_build_object('conta', pf.id, 'sessoes', n));
   return jsonb_build_object('status', 'ok', 'encerradas', n);
 end $$;
@@ -602,7 +606,7 @@ begin
     select * into v_ag from agentes_ia where id::text = p ->> 'agente';
     if not found or not public.agente_vejo(v_ag) then return jsonb_build_object('status', 'nao_encontrado'); end if; end if;
   v_de := (nullif(p ->> 'de', '')::date)::timestamp at time zone 'America/Sao_Paulo'; v_ate := ((nullif(p ->> 'ate', '')::date + 1)::timestamp) at time zone 'America/Sao_Paulo';
-  if not v_cuida then v_meus := array(select i.id from itens_de_acesso i where v_eu = any(public.sistema_donos(i.id))); end if;
+  if not v_cuida then v_meus := public.sistemas_da_pessoa(v_eu); end if;
   with tudo as (
     (select e.criado_em, public.registro_linha(e) as j from registro_eventos e
       where (v_cuida or e.autor = v_eu or e.registro = v_eu or e.item_id = any(v_meus) or exists (select 1 from agentes_ia a where a.id::text = e.dados ->> 'agente_id' and a.dono = v_eu))
