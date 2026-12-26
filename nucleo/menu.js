@@ -66,7 +66,8 @@ function espacosDoMenu(){
       { k:'acessos', rot:'Acessos', ic:'acessos', href:'#/acessos', casa:'^(acessos|servicos/cofre)', filhos:[
         f('Meus acessos', '#/acessos'), f('Sistemas', '#/acessos/sistemas', '^acessos/sistemas'),
         f('Cofre de senhas', '#/acessos/cofre', '^(acessos/cofre|servicos/cofre)'),
-        ...(gere || adm ? [f('Contas', '#/acessos/contas', '^acessos/contas'), f('Agentes', '#/acessos/agentes', '^acessos/agentes'),
+        ...(adm ? [f('Contas', '#/acessos/contas', '^acessos/contas')] : []),   /* convidar e bloquear conta é de quem administra: o banco nega aos demais */
+        ...(gere || adm ? [f('Agentes', '#/acessos/agentes', '^acessos/agentes'),
           f('Revisões', '#/acessos/revisoes', '^acessos/revisoes'), f('Registro', '#/acessos/registro')] : [])] },
       { k:'recursos', rot:'Recursos', ic:'recursos', href:'#/arquivos', casa:'^(arquivos|patrimonio|biblioteca|marca|interface)', filhos:[
         f('Arquivos', '#/arquivos', '^arquivos'), f('Patrimônio', '#/patrimonio', '^patrimonio'),

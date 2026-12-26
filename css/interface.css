@@ -33,4 +33,7 @@
 .if-ex-mostra{min-width:0}
 @media (max-width:860px){.if-ex{grid-template-columns:minmax(0,1fr)}.if-escala>div{grid-template-columns:minmax(0,1fr);gap:4px}}
 .if-aneis{display:flex;flex-wrap:wrap;gap:28px}
+.if-pinturas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--vao)}
+.if-pinturas figure{position:relative;display:flex;align-items:flex-end;height:132px;margin:0;padding:10px;border-radius:var(--raio-m);overflow:hidden;isolation:isolate}
+.if-pinturas figcaption{padding:3px 8px;border-radius:var(--raio-p);background:color-mix(in srgb,var(--superficie) 88%,transparent);font-size:var(--t-menor);color:var(--tinta)}
 }
