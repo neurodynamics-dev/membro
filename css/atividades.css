@@ -1,121 +1,164 @@
-@layer antigo{
-/* ============ QUADRO DE ATIVIDADES ============
-   Componentes do design system (neuro.css). Ao mexer, mexa lá primeiro. */
+/* Atividades: o quadro é o bloco .n-kan da biblioteca (ui/). Aqui ficam o
+   cartão aberto, a carga da equipe e o que outras telas emprestam: a barra
+   de Markdown (.md-*), a conversa (.cm-*, .cd-novo) e "via …". */
+@layer telas{
+/* ---------- no quadro ---------- */
+.atv-rostos{position:relative;z-index:1;display:inline-flex;align-items:center}
+.atv-rostos .avx+.avx{margin-left:3px}
+.atv-rostos .mais{margin-left:6px;font-size:var(--t-nota);color:var(--tinta-3)}
+.atv-sem{font-size:var(--t-nota);color:var(--tinta-3)}
+.atv-pf{font-family:var(--f-mono);font-size:var(--t-menor);color:var(--tinta-3)}
+.atv-leitura{display:inline-flex;align-items:center;gap:6px;color:var(--tinta-2)}
+.atv-et .x{display:inline-flex;margin:0 -3px 0 3px;vertical-align:-2px;color:inherit;opacity:.65}
+.atv-et .x:hover{opacity:1}.atv-et .x svg{width:13px;height:13px}
+.atv-cor{width:12px;height:12px;flex:none;border-radius:4px;background:var(--tc)} /* auditar: ok, a amostra da cor */
 
-/* O topo em uma linha só: título, seletor de grupo e ações. */
+@media (max-width:760px){
+  .atv-largo{display:none}
+  .cab-acoes:has(#atv-trocar){flex-wrap:nowrap}.cab-acoes #atv-trocar{flex:0 0 auto}
+  /* a tira do alto já diz onde se está: não repetir quando ela tem as mesmas */
+  body:has(#lugar:not([hidden]) a[href="#/atividades/equipe"]) .atv-secoes{display:none}
+}
 
-/* Seletor de grupo. Eram abas: com nove grupos a fileira quebrava em
-   duas linhas e empurrava o quadro para baixo — justo o espaço que
-   falta. Um botão só ocupa uma linha sempre. */
-.kb-filtros #atv-resumo{margin-left:auto}
+/* ---------- a carga da equipe ---------- */
+.atv-carga>li{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr) minmax(120px,42%);align-items:center;gap:4px 14px;min-height:60px;padding:8px;border-radius:var(--raio)}
+.atv-carga>li+li::before{content:'';position:absolute;top:0;left:54px;right:8px;border-top:1px solid var(--linha)}
+.atv-carga>li:hover{background:var(--toque)}
+.atv-carga .n-cobre{font-weight:500;text-align:left}
+.atv-carga small{display:block;font-size:var(--t-menor);color:var(--tinta-3)}
+.atv-carga small b{font-weight:500}
+.atv-carga-b{display:block}.atv-carga-b .n-partes{width:max(var(--v),14px)}
+:is(.atv-carga,.cd-folha) .erro{color:var(--erro)}:is(.atv-carga,.cd-folha) b.atencao{color:var(--atencao)}
+@media (max-width:640px){.atv-carga>li{grid-template-columns:32px minmax(0,1fr)}.atv-carga-b{grid-column:2}}
 
-/* Cinco colunas que cabem na janela: sem rolagem horizontal e sem
-   rolagem da página. O que rola é cada coluna, por dentro. A altura
-   vem do JS (ajustarAlturaQuadro), porque só ele sabe onde o quadro
-   começou depois dos filtros. */
-.kb-col.sobre{border-color:var(--syn-borda);background:rgba(var(--syn-rgb),.05)}
+/* ---------- a nova atividade ---------- */
+.atv-form{margin-top:var(--e4)}.atv-form fieldset{border:0;padding:0;margin:0;min-width:0}.atv-form legend{padding:0;margin-bottom:6px}
+@media (min-width:640px){.atv-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.atv-outras{max-height:168px;overflow:auto;scrollbar-width:thin}
+.atv-ets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:var(--alvo);padding:5px 8px;border-radius:var(--raio);background:var(--folha);box-shadow:inset 0 0 0 1px var(--linha-campo);cursor:text}
+.atv-ets:focus-within{box-shadow:inset 0 0 0 2px var(--acento)}
+.atv-ets>span{display:contents}
+.atv-ets input{flex:1 1 140px;min-height:28px;width:auto;padding:0 4px;border:0!important;background:none!important;box-shadow:none!important;outline:none}
+#na-ets-sug{margin-top:8px}#na-ets-sug [hidden]{display:none}
 
-/* O cartão. Tem profundidade porque é para ser pego com a mão: a
-   sombra é a única pista de que dá para arrastar. Em tile estático a
-   marca não usa sombra — aqui usa, e é essa a diferença entre os
-   dois. */
-/* o brilho no topo: prioridade, ou âmbar quando sinalizado */
-/* na mão: inclinado, maior e bem acima da mesa */
-/* concluída: o brilho sai, fica o ponto de prioridade */
-/* no claro, o cartão é papel branco sobre a coluna — o relevo é a sombra */
+/* ---------- o cartão aberto ---------- */
+.cd-folha .n-folha-topo>div{min-width:0;flex:1}
+.cd-onde{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin-bottom:4px;font-size:var(--t-menor);color:var(--tinta-3)}
+.cd-onde a:hover{color:var(--tinta)}
+#cd-titulo{overflow-wrap:anywhere}
+.editavel{cursor:text;border-radius:var(--raio);transition:background var(--rapido)}
+.editavel:hover{background:var(--toque)}
+.cd-in{width:100%;font:inherit;letter-spacing:inherit}
+.cd-agora{display:flex;align-items:center;gap:10px;margin:0 0 var(--e4);font-size:var(--t-4);line-height:1.35}
+.cd-agora b{font-weight:500}.cd-agora b.atencao{color:var(--atencao)}
+.cd-folha .n-nota{margin-bottom:var(--e4)}
+.cd-etapas{margin-bottom:var(--e5)}
+.cd-etapas .n-etapa{width:100%;font-size:var(--t-menor);text-align:left;transition:background-color var(--rapido)}
+.cd-etapas button.n-etapa:hover{background-color:var(--acento-fundo);color:var(--tinta)}
+.cd-grade{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:var(--e5);align-items:start}
+.cd-principal{display:flex;flex-direction:column;gap:var(--e5);min-width:0}
+.cd-sec-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;margin-bottom:6px}
+.cd-sec-topo h3{margin:0;font-family:var(--f-texto);font-size:var(--t-base);font-weight:600;letter-spacing:0}
+.cd-sec-topo a{font-size:var(--t-menor);color:var(--acento)}
+.cd-origem{padding:12px 16px 14px;border-radius:var(--raio-m);background:var(--miolo)}
+.cd-origem .n-pares>div{grid-template-columns:minmax(84px,30%) minmax(0,1fr)}
+.cd-origem p{color:var(--tinta-2)}.cd-origem .n-ajuda{margin-top:8px}
+.cd-bio{margin-top:var(--e4)}
+.cd-desc{margin-inline:-8px;padding:6px 8px;line-height:1.6;color:var(--tinta-2)}
+.cd-desc:not(.md){margin:0;padding:0}
+.cd-desc textarea{width:100%}
 
-/* Quadro fechado: a pessoa vê que existe e a quem pedir. */
+/* a ficha: rótulo à esquerda, campo que só ganha borda quando se mexe */
+.cd-ficha{display:flex;flex-direction:column;gap:14px;padding:12px 14px;border-radius:var(--raio-m);background:var(--miolo);min-width:0}
+.cd-ficha .n-pares>div{grid-template-columns:92px minmax(0,1fr)}
+.cd-campos{display:flex;flex-direction:column}
+.cd-campos>label{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:6px;min-height:40px;font-size:var(--t-menor);color:var(--tinta-3)}
+.cd-campos>label+label{border-top:1px solid var(--linha)}
+.cd-campos :is(select,input){min-height:34px;width:100%;padding-inline:8px;border:0;background-color:transparent;box-shadow:none;font-size:var(--t-base);color:var(--tinta)}
+.cd-campos :is(select,input):hover{background-color:var(--toque-2)}
+.cd-campos :is(select,input):focus-visible{background-color:var(--folha)}
+.cd-h{display:flex;align-items:center;gap:6px;font-size:var(--t-base);color:var(--tinta-2)}.cd-h input{width:72px}
+.cd-bloco .n-rot{display:block;margin-bottom:6px;font-size:var(--t-menor);font-weight:400;color:var(--tinta-3)}
+.cd-linha{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pessoa-chip,.cd-quadro{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:2px 6px 2px 4px;border:0;border-radius:var(--raio-p);background:var(--toque-2);font-size:var(--t-menor);color:var(--tinta)}
+.cd-quadro{padding-left:8px}
+.pessoa-chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.pessoa-chip,.cd-quadro) button{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:var(--raio-p);color:var(--tinta-3)}
+:is(.pessoa-chip,.cd-quadro) button:hover{background:var(--toque-2);color:var(--tinta)}
+:is(.pessoa-chip,.cd-quadro) button svg{width:14px;height:14px}
+.cd-add{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 9px 0 6px;border:0;border-radius:var(--raio-p);background:none;box-shadow:inset 0 0 0 1px var(--linha-2);font-size:var(--t-menor);color:var(--tinta-2)}
+.cd-add:hover{background:var(--toque-2);color:var(--tinta)}.cd-add svg{width:14px;height:14px}
+.cd-copia{font-size:var(--t-menor);line-height:1.5;color:var(--tinta-3)}
+.cd-copia a{color:var(--acento)}
+.cd-hist{padding-top:12px;border-top:1px solid var(--linha);font-size:var(--t-menor)}
+.cd-hist summary{cursor:pointer;color:var(--tinta-2)}.cd-hist summary:hover{color:var(--tinta)}
+.cd-hist ol{display:flex;flex-direction:column;gap:10px;margin:10px 0 0;padding:0;list-style:none}
+.cd-hist small{display:block;font-size:var(--t-nota);color:var(--tinta-3)}
+.cd-passos{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.cd-esq{height:28px;margin-bottom:16px;border-radius:var(--raio)}.cd-esq.g{height:170px}
+@media (max-width:760px){
+  .cd-grade{grid-template-columns:minmax(0,1fr);gap:var(--e4)}.cd-ficha{order:-1}
+  .cd-campos>label{min-height:46px}.cd-campos :is(select,input){min-height:44px}
+  .cd-etapas{display:flex;gap:4px;margin-inline:calc(var(--margem) * -1);padding-inline:var(--margem);overflow-x:auto;scrollbar-width:none}
+  .cd-etapas>li{display:block;flex:none}.cd-etapas .n-etapa{min-height:44px;white-space:nowrap}
+  :is(.pessoa-chip,.cd-quadro,.cd-add){min-height:36px}:is(.pessoa-chip,.cd-quadro) button{width:32px;height:32px}
+  .cd-passos{flex:1}.cd-passos .btn{flex:1 1 auto}
+}
 
-/* Abaixo de 900px as colunas empilham. Continua sem rolagem
-   horizontal — o que muda é que a página volta a rolar. */
+/* ---------- a checklist ---------- */
+.ck-lista+.ck-lista{margin-top:var(--e4)}
+.ck-topo{display:flex;align-items:center;gap:8px;min-height:32px}
+.ck-topo h4{flex:0 1 auto;min-width:0;margin:0;font-family:var(--f-texto);font-size:var(--t-base);font-weight:500;letter-spacing:0}
+.ck-topo h4.editavel{flex:1}
+.ck-topo .n{font-family:var(--f-texto);font-size:var(--t-menor);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.ck-barra{height:4px;margin:2px 0 6px;border-radius:2px;background:linear-gradient(var(--acento),var(--acento)) 0/var(--v) 100% no-repeat var(--toque-2);transition:background-size var(--medio)} /* auditar: ok, uma cor só: é a barra de progresso */
+.ck-barra.cheia{background-image:linear-gradient(var(--ok),var(--ok))} /* auditar: ok, idem */
+.ck-item{display:flex;align-items:center;gap:10px;min-height:36px;padding:2px 2px 2px 6px;border-radius:var(--raio)}
+.ck-item:hover{background:var(--toque)}.ck-item.indo{opacity:.4}
+.ck-item input[type=checkbox]{flex:none;margin:0}
+.ck-item .tx{flex:1;min-width:0;font-size:var(--t-base);line-height:1.45;color:var(--tinta);overflow-wrap:anywhere}
+.ck-item.feito .tx{color:var(--tinta-3);text-decoration:line-through;text-decoration-color:var(--linha-2)}
+.ck-item .acs{display:flex;opacity:0;transition:opacity var(--rapido)}
+.ck-item:is(:hover,:focus-within) .acs{opacity:1}
+@media (hover:none){.ck-item{min-height:44px}.ck-item .acs{opacity:1}}
+.ck-novo{display:flex;align-items:flex-start;gap:8px;margin-top:6px}
+.ck-novo textarea{flex:1;min-width:0;min-height:36px;padding-block:7px;resize:none;overflow:hidden}
 
-/* ---- o cartão aberto ---- */
-.cd-grade{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
-@media (max-width:920px){.cd-grade{grid-template-columns:1fr}}
-.editavel{cursor:text;border-radius:var(--raio);transition:background .15s}
-.editavel:hover{background:rgba(var(--tom),.04)}
-.cd-desc{font-size:var(--t-menor);line-height:1.65;color:var(--muted);white-space:pre-wrap;
-  margin-top:10px;padding:8px 10px;margin-left:-10px}
-.cd-campos{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.cd-campos .fld{margin-bottom:12px}
-@media (max-width:480px){.cd-campos{grid-template-columns:1fr}}
-.cd-coments{display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
-.cm{display:flex;gap:11px;align-items:flex-start}
+/* ---------- a conversa ---------- */
+.cd-coments{display:flex;flex-direction:column;gap:var(--e4)}
+.cd-coments:not(:empty){margin-bottom:var(--e4)}
+.cm{display:flex;align-items:flex-start;gap:10px}
 .cm-cx{flex:1;min-width:0}
-.cm-tp{display:flex;gap:9px;align-items:baseline;font-size:var(--t-menor);margin-bottom:3px}
-.cm-tp span{font-family:var(--fm);font-size:var(--t-nota);color:var(--dim)}
-.cm-cp{font-size:var(--t-menor);color:var(--muted);line-height:1.6;white-space:pre-wrap}
-.cd-novo{border-top:1px solid var(--line);padding-top:16px}
-.cd-novo textarea{width:100%;background:var(--campo);border:1px solid var(--line2);
-  border-radius:var(--raio);padding:10px 12px;color:var(--ink);font:inherit;font-size:var(--t-menor);outline:none}
-.cd-novo textarea:focus{border-color:var(--syn-borda);background:rgba(var(--syn-rgb),.04)}
-.cd-menc{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.barra.carga{grid-template-columns:150px 1fr 40px auto}
-.barra.carga .tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-@media (max-width:640px){.barra.carga{grid-template-columns:1fr;gap:6px}}
+.cm-tp{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:var(--t-base)}
+.cm-tp b{font-weight:550}
+.cm-tp span{font-family:var(--f-texto);font-size:var(--t-nota);color:var(--tinta-3)}
+.cm-cp{font-size:var(--t-base);line-height:1.55;color:var(--tinta-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.cm-cp.md{white-space:normal}.cm-cp textarea{width:100%}
+.cm-marcou{margin-top:4px;font-size:var(--t-menor);color:var(--tinta-3)}
+.cm-acs{display:flex;gap:14px;margin-top:4px}
+.cm-acs button{font-size:var(--t-menor);color:var(--tinta-3)}.cm-acs button:hover{color:var(--tinta)}
+.cd-novo{padding:0;border:0}.cd-novo textarea{width:100%}
+.cd-novo-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.via-conector{display:inline-block;padding:0 6px;border:0;border-radius:var(--raio-p);background:var(--toque-2);font-family:var(--f-texto);font-size:var(--t-nota);line-height:1.6;letter-spacing:0;color:var(--tinta-3)}
 
-/* ---- 2.17.0: etiquetas, outras pessoas, checklist, cópia ----
-   Componentes do design system (card Quadro e atribuição). */
-/* a etiqueta: ponto na cor que sai do nome e o texto; não tinge o
-   fundo, para ler igual nos dois temas */
-.et .x{margin-left:2px;color:var(--dim);font-size:var(--t-nota);line-height:1}
-.et .x:hover{color:var(--ink)}
-.kb-meta .ck,.kb-meta .cmt,.kb-meta .dsc{display:inline-flex;align-items:center;gap:3px}
-.kb-filtros .fld.et-f{min-width:150px}
-/* o cartão aberto: pessoas, etiquetas e os seletores deles */
-.cd-linha{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.cd-bloco{margin-bottom:14px}
-/* os quadros de um cartão espelhado (2.18.0) */
-.cd-quadro{display:inline-flex;align-items:center;gap:4px}
-.cd-quadro .x{background:none;border:0;padding:0 0 0 2px;color:var(--dim);font-size:var(--t-menor);line-height:1;cursor:pointer}
-.cd-quadro .x:hover{color:var(--ink)}
-.cd-bloco>label{display:block;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);
-  color:var(--dim);margin-bottom:7px}
-.sel-pop{position:absolute;z-index:45;min-width:250px;max-width:320px;background:var(--panel);border:1px solid var(--line2);
-  border-radius:var(--raio);padding:7px;box-shadow:none}
+/* ---------- escolher pessoa ou etiqueta, e marcar com @ ---------- */
+.sel-pop,.menc-pop{position:fixed;inset:auto;z-index:130;width:min(310px,calc(100vw - 24px));max-width:none;min-width:0;margin:0;padding:6px;border:0;border-radius:var(--raio-camada);background:var(--camada);color:var(--tinta);box-shadow:var(--sombra)}
 .sel-pop>input{width:100%;margin-bottom:6px}
-.sel-lista{display:flex;flex-direction:column;gap:2px;max-height:280px;overflow-y:auto}
-.sel-op{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:var(--raio);font-size:var(--t-menor);
-  color:var(--muted);text-align:left}
-.sel-op:hover,.sel-op.ativo{background:rgba(var(--tom),.06);color:var(--ink)}
-.sel-op .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sel-op .sub{font-size:var(--t-nota);color:var(--dim);white-space:nowrap}
-.sel-op .ok{width:15px;height:15px;color:var(--syn-tx);flex:none}
-.sel-grp{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim);padding:6px 8px 3px}
-.sel-vazio{font-size:var(--t-nota);color:var(--dim);padding:8px}
-/* a checklist */
-.ck-lista+.ck-lista{margin-top:20px}
-.ck-item .acs{display:flex;gap:2px;opacity:0;transition:opacity .15s}
-.ck-item:hover .acs,.ck-item:focus-within .acs{opacity:1}
-@media (hover:none){.ck-item .acs{opacity:1}}
-.ck-novo{display:flex;gap:8px;margin-top:6px}
-.ck-novo input{flex:1;min-width:0}
-.cd-copia{font-size:var(--t-menor);color:var(--muted);margin-top:4px}
-.cd-copia a{color:var(--syn-tx);font-family:var(--fm);font-size:var(--t-nota)}
-/* os comentários: Markdown, menção e o que é seu */
-.cd-desc.md,.cm-cp.md{white-space:normal}
-.cm-tp .ed{font-family:var(--f);font-style:italic}
-/* "via Muse": o que um assistente conectado escreveu em nome da pessoa (2.43.0) */
-.via-conector{display:inline-block;font-family:var(--fm);font-size:var(--t-nota);line-height:1.5;letter-spacing:.02em;
-  padding:0 6px;border-radius:var(--raio);border:1px solid var(--line, rgba(127,127,127,.35));color:var(--dim);vertical-align:1px}
-.cm-tp .via-conector{font-size:var(--t-nota)}
-.cm-acs{display:flex;gap:12px;margin-top:5px}
-.cm-acs button{font-size:var(--t-nota);color:var(--dim)}
-.cm-acs button:hover{color:var(--ink)}
-.cm-marcou{font-size:var(--t-nota);color:var(--dim);margin-top:4px}
-.cd-novo-pe{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
-.cd-novo-pe .small{margin-right:auto}
-/* o campo de Markdown: a barra e escrever/ver */
-.md-barra{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-bottom:6px}
-.md-bt{min-width:30px;height:28px;border-radius:var(--raio);color:var(--muted);font-size:var(--t-menor);display:inline-flex;
-  align-items:center;justify-content:center;padding:0 6px}
-.md-bt:hover{background:rgba(var(--tom),.07);color:var(--ink)}
-.md-bt .ic{width:15px;height:15px}
-.md-dica{margin-left:auto;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim)}
-.md-ver{min-height:90px;border:1px solid var(--line2);border-radius:var(--raio);padding:10px 12px}
-.arq-lista .arq{display:flex;align-items:center;gap:12px;padding:11px 4px;border-top:1px solid var(--line)}
-.arq-lista .arq:first-child{border-top:none}
-.arq-lista .arq .cod{font-family:var(--fm);font-size:var(--t-nota);color:var(--syn-tx);flex:none}
-.arq-lista .arq .tt{flex:1;min-width:0;font-size:var(--t-menor);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.arq-lista .arq .q{font-size:var(--t-nota);color:var(--dim);white-space:nowrap}
+.sel-lista{display:flex;flex-direction:column;max-height:274px;overflow-y:auto;scrollbar-width:thin}
+.sel-op,.menc-op{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--alvo);padding:4px 8px;border-radius:var(--raio);font-size:var(--t-base);color:var(--tinta);text-align:left}
+:is(.sel-op,.menc-op):is(:hover,.ativo){background:var(--toque-2);color:var(--tinta)}
+:is(.sel-op,.menc-op) .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.sel-op,.menc-op) .sub{font-size:var(--t-nota);color:var(--tinta-3);white-space:nowrap}
+.sel-op .ok{width:17px;height:17px;flex:none;color:var(--acento)}
+.sel-grp{padding:8px 8px 4px;font-family:var(--f-texto);font-size:var(--t-nota);font-weight:400;color:var(--tinta-3)}
+.sel-vazio{padding:10px 8px;font-size:var(--t-menor);color:var(--tinta-3)}
+
+/* ---------- o campo de Markdown: a barra, escrever e ver ---------- */
+.md-barra{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-bottom:6px}
+.md-barra[hidden]{display:none}
+.md-bt{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 6px;border-radius:var(--raio);font-size:var(--t-menor);color:var(--tinta-2)}
+.md-bt:hover{background:var(--toque-2);color:var(--tinta)}
+.md-bt .ic{width:16px;height:16px}
+.md-dica{margin-left:auto;font-family:var(--f-texto);font-size:var(--t-nota);font-weight:400;color:var(--tinta-3)}
+.md-ver{min-height:90px;padding:10px 12px;border:0;border-radius:var(--raio);background:var(--miolo)}
 }

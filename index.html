@@ -166,6 +166,8 @@
 </aside>
 <div class="n-gaveta-veu" id="lt-veu" onclick="fecharMenu()"></div>
 <div class="n-principal">
+  <!-- as seções do lugar atual: com o menu recolhido e no celular, onde o menu não as mostra -->
+  <nav id="lugar" class="n-secoes n-lugar" aria-label="Neste lugar" hidden></nav>
   <main id="main" tabindex="-1" hidden></main>
   <footer id="ft" class="n-rodape" hidden>
     <a id="ft-ver" href="#/versoes"></a>
@@ -177,7 +179,7 @@
 <nav class="n-pe-m so-equipe" id="pe-m" aria-label="Atalhos" hidden>
   <a href="#/" data-casa="^$"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/></svg>Início</a>
   <a href="#/caixa" data-casa="^caixa"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5h5l1.5 2.5h3l1.5-2.5h5M6.5 5h11L20 13.5V19H4v-5.5z"/></svg>Caixa<span class="n-n" data-n-caixa hidden></span></a>
-  <a href="#/pedidos" data-casa="^(pedidos|servicos)"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pedir</a>
+  <a href="#/pedidos" data-casa="^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pedir</a>
   <a href="#/agenda" data-casa="^agenda"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8"/></svg>Agenda</a>
   <a href="#/pessoas" data-casa="^(pessoas|equipe)"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M3 19.5c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2M16 5.4a3.3 3.3 0 0 1 0 6.3M17.4 14.6c2 .6 3.2 2.2 3.6 4.9"/></svg>Pessoas</a>
 </nav>

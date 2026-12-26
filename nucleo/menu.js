@@ -54,7 +54,7 @@ function espacosDoMenu(){
       { k:'atividades', rot:'Atividades', ic:'atividades', href:'#/atividades', casa:'^atividades', filhos:[
         ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] }] },
     { nome:'A equipe', itens:[
-      { k:'pedidos', rot:'Pedidos', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos)', filhos:[
+      { k:'pedidos', rot:'Pedidos', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
         f('Pedir', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),
         f('Meus pedidos', '#/pedidos/meus', '^(pedidos/(?!novo|atendimento|fluxos)|servicos/pedidos)'),
         ...(gere || adm ? [f('Atendimento', '#/pedidos/atendimento', null, c.atender), f('Fluxos', '#/pedidos/fluxos', '^pedidos/fluxos')] : [])] },

@@ -40,6 +40,7 @@ const PEDIDO = (() => {
     if (dif === 0) return 'hoje' + h; if (dif === 1) return 'amanhã' + h; if (dif === -1) return 'ontem' + h; if (dif > 1 && dif < 7) return d.toLocaleDateString('pt-BR', { weekday:'long' }).replace('-feira', '') + h;
     return d.toLocaleDateString('pt-BR', { day:'numeric', month:'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year:'numeric' }) }); };
   const dias = n => n == null ? 'sem data para acabar' : n === 365 ? '1 ano' : n === 180 ? '6 meses' : n === 1 ? '1 dia' : `${n} dias`;
+  const sla = h => h == null ? '' : h < 24 ? UI.horas(h) : h < 48 ? '1 dia útil' : `${Math.round(h / 24)} dias úteis`;
   const automatico = i => ['grupo', 'link'].includes(i?.provisao);
   const andando = p => ['em_aprovacao', 'aguarda_resposta', 'concedendo'].includes(p.estado);
   const desde = p => p.etapas?.find(e => ['aberta', 'aguarda_resposta'].includes(e.estado))?.aberta_em || p.criado_em;
@@ -75,8 +76,8 @@ const PEDIDO = (() => {
       if (e.estado === 'recusada') return l.push({ nome:e.nome, situacao:'parou', pessoa:e.decidida_por, texto:UI.quando(e.decidida_em) });
       if (e.estado === 'aberta') return l.push({ nome:e.nome, situacao:'agora', pessoa:uma, texto:uma ? UI.prazo(e.vence_em) : `${quem}, ${UI.prazo(e.vence_em)}` });
       if (e.estado === 'aguarda_resposta') return l.push({ nome:e.nome, situacao:'agora', pessoa:p.para, texto:'Falta responder' });
-      l.push({ nome:e.nome, situacao:morto && e.estado === 'pulada' ? 'parou' : 'falta', pessoa:morto ? null : uma, texto:morto ? 'Não chegou aqui' : uma ? `Até ${UI.horas(e.sla_horas)}` : quem }); });
-    if (p.item && !['recusado', 'cancelado', 'expirado'].includes(p.estado)) l.push(p.estado === 'concluido' ? { nome:'Liberação', situacao:'feito', texto:UI.quando(p.concluida_em) }
+      l.push({ nome:e.nome, situacao:morto && e.estado === 'pulada' ? 'parou' : 'falta', pessoa:morto ? null : uma, texto:morto ? 'Não chegou aqui' : uma ? `Até ${sla(e.sla_horas)}` : quem }); });
+    if (p.item && !['recusado', 'cancelado', 'expirado'].includes(p.estado)) l.push(p.estado === 'concluido' ? { nome:'Liberação', situacao:'feito', pessoa:(p.eventos || []).findLast(e => e.tipo === 'concedeu')?.autor, texto:UI.quando(p.concluida_em) }
       : p.estado === 'concedendo' ? { nome:'Liberação', situacao:'agora', pessoa:p.com?.length === 1 ? p.com[0] : null, texto:p.com?.length === 1 ? UI.prazo(p.vence_em) : `${nomes(p.com)}, ${UI.prazo(p.vence_em)}` } : { nome:'Liberação', situacao:'falta', texto:automatico(p.item) ? 'Na hora' : 'Quem cuida do sistema' });
     return l;
   };
@@ -101,7 +102,7 @@ const PEDIDO = (() => {
     : d?.status === 'ja_decidida' ? (d.por ? `${nomes([d.por])} já decidiu isto, ${UI.quando(d.em)}.` : 'Este pedido já mudou de etapa.') : d?.status === 'cedo' ? `Você já cobrou. Dá para cobrar de novo ${ate(d.pode_em)}.` : d?.status === 'invalido' ? d.motivo || 'Confira o que foi preenchido.' : DIZ[d?.status] || `${padrao} (${d?.status || 'sem resposta'}).`;
   const chamar = async (nome, args) => { const r = await sb.rpc(nome, args).then(x => x, e => ({ data:null, error:e })); return { ok:!r.error && r.data?.status === 'ok', data:r.data, error:r.error, falta:semFuncao(r.error) }; };
 
-  return { eu, nomes, primeiro, comigo, meu, ate, dias, automatico, andando, desde, estado, agora, etapas, dados, icone, semFuncao, motivo, chamar };
+  return { eu, nomes, primeiro, comigo, meu, ate, dias, sla, automatico, andando, desde, estado, agora, etapas, dados, icone, semFuncao, motivo, chamar };
 })();
 
 function abrirDecisao(protocolo, aoDecidir, op = {}){
@@ -140,8 +141,8 @@ function decPintar(m){
   const partes = { el:'', ...decPartes(m) };
   el.innerHTML = op.pagina ? `
     ${partes.aviso}
-    <div class="n-objeto"><div class="dec-col">${partes.agora}${partes.responder}${partes.liberar}${partes.pedido}${partes.entrar}${partes.conversa}</div>
-      <aside class="n-lateral" aria-label="Sobre o pedido">${partes.pessoa}${partes.ficha}${partes.contexto}</aside></div>
+    <div class="n-objeto"><div class="dec-col">${partes.agora}${partes.responder}${partes.liberar}${partes.entrar}${partes.pedido}${partes.conversa}</div>
+      <aside class="n-lateral" aria-label="Sobre o pedido">${partes.pessoa}${partes.contexto}${partes.ficha}</aside></div>
     <div class="n-decisao dec-barra" hidden></div>`
   : `${partes.aviso}${partes.topo}${partes.responder}${partes.liberar}${partes.pedido}${partes.contexto}${partes.caminho}${partes.entrar}${partes.conversa}<div class="dec-barra" hidden></div>`;
   decBarra(m);
@@ -160,7 +161,7 @@ function decPartes(m){
     p.estado === 'concluido' && p.item?.url && PEDIDO.meu(p) ? `<a class="btn solid" href="${esc(p.item.url)}" target="_blank" rel="noopener">Abrir ${esc(p.item.pai?.nome || p.item.nome)}</a>` : '',
     po.refazer ? `<a class="btn solid" href="#/pedidos/novo/${esc(p.servico?.chave || 'acesso')}${i ? '/' + esc(i.chave || i.id) : ''}?refaz=${esc(p.protocolo)}">Refazer o pedido</a>` : '',
     po.cobrar && (p.atrasado || Date.now() - new Date(PEDIDO.desde(p)) > 864e5) ? '<button type="button" class="btn ghost" data-dec="cobrar">Cobrar uma resposta</button>' : p.cobrar_em && new Date(p.cobrar_em) > Date.now() && PEDIDO.meu(p) && p.estado === 'em_aprovacao' ? `<span class="dec-nota">Você já cobrou. Dá para cobrar de novo ${esc(PEDIDO.ate(p.cobrar_em))}.</span>` : '',
-    po.renovar ? `<a class="btn ghost" href="#/pedidos/novo/acesso/${esc(i.chave || i.id)}">Pedir mais tempo</a>` : ''].filter(Boolean).join('');
+    po.renovar && p.concessao?.vence_em && new Date(p.concessao.vence_em) - Date.now() < 30 * 864e5 ? `<a class="btn ghost" href="#/pedidos/novo/acesso/${esc(i.chave || i.id)}">Pedir mais tempo</a>` : ''].filter(Boolean).join('');
   const parou = ['recusado', 'cancelado', 'expirado'].includes(p.estado);
   const agora = `<section class="n-superficie ${parou ? '' : 'luz '}dec-agora" aria-live="polite">
       <div class="dec-agora-tx">${ag.pessoa ? UI.retrato(ag.pessoa, 'g') : ''}<div><h2>${esc(ag.titulo)}</h2><p>${esc(ag.texto)}</p></div>${acoes ? `<div class="n-acoes">${acoes}</div>` : ''}</div>
@@ -180,7 +181,7 @@ function decPartes(m){
       ${decide && naoSei ? UI.opcoes({ nome:'dec-item', rotulo:'Qual é o certo?', itens:(x?.filhos || []).map(f => ({ valor:f.id, nome:f.nome, detalhe:f.descricao || '' })) }) + '<p class="n-erro dec-qual-er" id="dec-item-er" role="alert"></p>' : ''}
       ${decide && (nivelIx > 0 || prazos.length > 1) ? `<div class="dec-ajuste">${nivelIx > 0 ? UI.campo({ id:'dec-nivel', rotulo:'Nível', valor:p.nivel, opcoes:i.niveis.slice(0, nivelIx + 1).map(n => [n.chave, n.nome]).reverse() }) : ''}${prazos.length > 1 ? UI.campo({ id:'dec-dias', rotulo:'Vale por', valor:p.dias ?? '', opcoes:prazos.sort((a, b) => b - a).map(n => [n, PEDIDO.dias(n)]) }) : ''}
         <p class="n-ajuda">Dá para reduzir o que foi pedido, nunca aumentar.</p></div>`
-      : op.pagina ? '' : UI.pares([['Vale por', esc(p.concessao?.vence_em ? `${PEDIDO.dias(p.dias)}, até ${PEDIDO.ate(p.concessao.vence_em, true)}` : PEDIDO.dias(p.dias))]])}` : '';
+      : op.pagina || po.conceder ? '' : UI.pares([['Vale por', esc(p.concessao?.vence_em ? `${PEDIDO.dias(p.dias)}, até ${PEDIDO.ate(p.concessao.vence_em, true)}` : PEDIDO.dias(p.dias))]])}` : '';
   const texto = naoSei ? p.motivo : p.motivo && p.motivo !== p.dados?.descricao && p.motivo !== p.dados?.tema ? p.motivo : p.motivo && !PEDIDO.dados(p).length ? p.motivo : '';
   const linhas = PEDIDO.dados(p).filter(([k]) => !(naoSei && k === 'Descrição'));
   const pedido = UI.secao({ titulo:gestor ? (i ? 'O que pede' : p.servico?.nome || 'O pedido') : 'O que você pediu', corpoHtml:`${oque}
@@ -189,22 +190,23 @@ function decPartes(m){
       ${gestor && PEDIDO.andando(p) ? (p.alertas || []).filter(a => !(naoSei && /não sabe qual/.test(a))).map(a => UI.nota('atencao', esc(a))).join('') : ''}` });
 
   /* a lista de verificação de quem libera no sistema de fora */
+  const correio = state.membros.find(g => g.registro === p.para?.registro)?.email_nro, copia = v => `<span class="dec-conta"><code class="n-cod">${esc(v)}</code><button type="button" class="btn mini ghost" data-dec="copiar" data-v="${esc(v)}" aria-label="Copiar ${esc(v)}">Copiar</button></span>`;
   const cta = x?.conta_externa, ondeN = i?.pai?.nome || i?.nome || '';
   const liberar = po.conceder ? UI.secao({ titulo:`O que fazer em ${ondeN}`, acaoHtml:i?.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">Abrir ${esc(ondeN)}</a>` : '', corpoHtml:`
       <div class="dec-tarefas">${(p.concessao?.tarefas || []).map((t, k) => `<label class="dec-tf"><input type="checkbox" class="dec-tarefa" value="${k}"${m.tarefas[k] ? ' checked' : ''}><span>${esc(t.texto)}</span></label>`).join('') || '<p class="n-ajuda">Nada a fazer fora do portal.</p>'}</div>
-      ${UI.pares([['Pessoa', esc(p.para?.nome)], ['Nível aprovado', esc(p.nivel_nome || '')], ['Vale até', esc(PEDIDO.ate(p.concessao?.vence_em, true))],
-        cta ? [`Conta no ${cta.provedor === 'github' ? 'GitHub' : 'Google'}`, cta.identificador ? `<span class="dec-conta"><code class="n-cod">${esc(cta.identificador)}</code><button type="button" class="btn mini ghost" data-dec="copiar" data-v="${esc(cta.identificador)}">Copiar</button></span>` : 'A pessoa ainda não disse qual é. Pergunte na conversa.'] : null])}
+      ${UI.pares([['Pessoa', esc(p.para?.nome)], correio ? ['E-mail', copia(correio)] : null, ['Nível aprovado', esc(p.nivel_nome || '')], ['Vale até', p.concessao?.vence_em ? esc(PEDIDO.ate(p.concessao.vence_em, true)) : 'Sem data para acabar'],
+        cta ? [`Conta no ${cta.provedor === 'github' ? 'GitHub' : 'Google'}`, cta.identificador ? copia(cta.identificador) : 'A pessoa ainda não disse qual é. Pergunte na conversa.'] : null])}
       ${UI.campo({ id:'dec-prova', rotulo:'Comprovante', opcional:true, valor:p.concessao?.comprovante || '', ajuda:'O link do convite, o número do chamado ou o que ajudar a achar isto depois. Fica no registro.' })}` }) : '';
 
   /* depois de concedido: como entrar e o que ficou registrado */
   const concedeu = (p.eventos || []).findLast(e => e.tipo === 'concedeu');
-  const entrar = p.estado === 'concluido' && i ? UI.secao({ titulo:PEDIDO.meu(p) ? 'Como entrar' : 'O que ficou registrado', corpoHtml:`${p.instrucoes && PEDIDO.meu(p) ? `<p class="dec-instr">${esc(p.instrucoes)}</p>` : ''}
+  const entrar = p.estado === 'concluido' && i ? UI.secao({ titulo:PEDIDO.meu(p) ? (p.instrucoes ? 'Como entrar' : 'O seu acesso') : 'O que ficou registrado', corpoHtml:`${p.instrucoes && PEDIDO.meu(p) ? `<p class="dec-instr">${esc(p.instrucoes)}</p>` : ''}
       ${UI.pares([['Nível', esc(p.nivel_nome || '')], ['Vale até', p.concessao?.vence_em ? esc(PEDIDO.ate(p.concessao.vence_em, true)) : 'Sem data para acabar'], ['Liberado por', concedeu?.autor ? `${esc(concedeu.autor.nome)}, ${esc(UI.quando(concedeu.criado_em))}` : 'O próprio portal, na hora'], p.concessao?.comprovante ? ['Comprovante', /^https?:\/\//.test(p.concessao.comprovante) ? `<a class="ir" href="${esc(p.concessao.comprovante)}" target="_blank" rel="noopener">${esc(p.concessao.comprovante)}</a>` : esc(p.concessao.comprovante)] : null])}
       <div class="n-acoes dec-links">${PEDIDO.meu(p) ? '<a class="ir" href="#/acessos">Ver os meus acessos</a>' : `<a class="ir" href="#/acessos/sistemas/${esc(i.chave || i.id)}">Quem usa ${esc(i.nome)}</a>`}</div>` }) : '';
 
   /* o que pesa na decisão */
   const fato = (ic, html) => `<li>${UI.ic(ic, 'p')}<span>${html}</span></li>`, ant = (x?.anteriores || []);
-  const contexto = x && (po.decidir || po.conceder || gestor) && i ? UI.secao({ titulo:'O que pesa', corpoHtml:`<ul class="dec-fatos">
+  const contexto = x && (po.decidir || gestor) && !po.conceder && i ? UI.secao({ titulo:'O que pesa', corpoHtml:`<ul class="dec-fatos">
       ${x.perfis?.filter(f => f.da_este).map(f => fato('visto', `O perfil ${esc(f.nome)} já dá este acesso.`)).join('') || ''}
       ${fato('pessoas', x.outros_do_grupo ? `${x.outros_do_grupo === 1 ? 'Uma pessoa' : `${x.outros_do_grupo} pessoas`} do mesmo grupo já ${x.outros_do_grupo === 1 ? 'usa' : 'usam'}; ao todo, ${x.usam}.` : x.usam ? `${x.usam === 1 ? 'Uma pessoa usa' : `${x.usam} pessoas usam`}, nenhuma do mesmo grupo.` : 'Ninguém usa ainda.')}
       ${ant.map(a => fato(a.estado === 'recusado' ? 'fechar' : 'historico', `<a class="ir" href="#/pedidos/${esc(a.protocolo)}" data-fecha="">${{ recusado:'Recusado', concluido:'Concedido', cancelado:'Cancelado', expirado:'Encerrado sem resposta' }[a.estado] || 'Pedido'}</a> ${esc(UI.quando(a.criado_em))}${a.por ? ` por ${esc(a.por.nome)}` : ''}${a.nota ? `: <q>${esc(a.nota)}</q>` : ''}`)).join('') || fato('historico', 'Nunca tinha pedido isto.')}
@@ -214,12 +216,12 @@ function decPartes(m){
   const VERBO = { criou:'pediu', aprovou:'aprovou', recusou:'recusou', pediu_info:'perguntou', respondeu:'respondeu', comentou:'comentou', assumiu:'ficou com o pedido', encaminhou:'passou adiante', cobrou:'cobrou uma resposta', concedeu:'liberou o acesso', cancelou:'cancelou', venceu:'encerrou por falta de resposta', falhou:'não conseguiu liberar' };
   const ICO = { concedeu:'visto', venceu:'relogio', cancelou:'fechar', falhou:'alerta' };
   const linha = e => { const d = e.dados || {}, reduziu = d.antes && d.depois ? `, reduzindo para ${esc([d.antes.nivel !== d.depois.nivel && (i?.niveis || []).find(n => n.chave === d.depois.nivel)?.nome, d.antes.dias !== d.depois.dias && PEDIDO.dias(d.depois.dias)].filter(Boolean).join(' e '))}` : '';
-    return { autor:e.autor, icone:ICO[e.tipo] || 'registro', quando:e.criado_em, fala:e.texto && e.tipo !== 'criou' ? e.texto : '', textoHtml:`<b>${esc(e.autor ? (e.autor.registro === PEDIDO.eu() ? 'Você' : e.autor.nome) : 'O portal')}</b> ${VERBO[e.tipo] || esc(e.tipo)}${reduziu}${d.para?.nome ? `, para ${esc(d.para.nome)}` : ''}${e.via_conector ? `, por ${esc(e.via_conector)}` : ''}` }; };
+    return { autor:e.autor, icone:ICO[e.tipo] || 'registro', quando:e.criado_em, fala:e.texto && !['criou', 'concedeu'].includes(e.tipo) ? e.texto : '', textoHtml:`<b>${esc(e.autor ? (e.autor.registro === PEDIDO.eu() ? 'Você' : e.autor.nome) : 'O portal')}</b> ${VERBO[e.tipo] || esc(e.tipo)}${reduziu}${d.para?.nome ? `, para ${esc(d.para.nome)}` : ''}${e.via_conector ? `, por ${esc(e.via_conector)}` : ''}` }; };
   const conversa = UI.secao({ titulo:'O que aconteceu', corpoHtml:`${UI.tempo((p.eventos || []).slice().sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)) || a.id - b.id).map(linha))}
       ${po.comentar && !po.responder ? `<div class="dec-coment"><label class="sr" for="dec-com">Comentário</label><textarea id="dec-com" rows="1" placeholder="Escrever para quem está no pedido"></textarea><button type="button" class="btn ghost" data-dec="comentar" data-envia>Enviar</button><p class="n-erro" id="dec-com-er"></p></div>` : ''}` });
 
   /* a ficha do pedido, ao lado */
-  const ficha = UI.secao({ titulo:'Ficha', corpoHtml:`${UI.pares([i ? ['Acesso', esc(i.nome)] : null, i ? ['Nível', esc(p.nivel_nome || '')] : null, i ? ['Prazo pedido', esc(PEDIDO.dias(p.dias))] : null, ['Protocolo', `<span class="n-cod">${esc(p.protocolo)}</span>`], ['Pedido', esc(UI.quando(p.criado_em))],
+  const ficha = UI.secao({ titulo:'Ficha', corpoHtml:`${UI.pares([i ? ['Prazo pedido', esc(PEDIDO.dias(p.dias))] : null, ['Protocolo', `<span class="n-cod">${esc(p.protocolo)}</span>`], ['Pedido', esc(UI.quando(p.criado_em))],
       p.de?.registro !== p.para?.registro ? ['Quem abriu', esc(p.de?.nome)] : null, p.atendente ? ['Quem atende', esc(p.atendente.nome)] : null, p.fluxo ? ['Caminho', `<a class="ir" href="#/pedidos/fluxos/${esc(p.fluxo.id)}">${esc(p.fluxo.nome)}</a>`] : null, p.refaz ? ['Refaz', `<a class="ir n-cod" href="#/pedidos/${esc(p.refaz)}">${esc(p.refaz)}</a>`] : null])}
       ${po.cancelar || po.assumir ? `<div class="n-acoes dec-links">${po.assumir ? '<button type="button" class="btn ghost" data-dec="assumir">Ficar com este pedido</button>' : ''}${po.cancelar ? '<button type="button" class="btn perigo" data-dec="cancelar">Cancelar o pedido</button>' : ''}</div>` : ''}` });
   const pessoa = gestor ? UI.secao({ titulo:'Quem pede', corpoHtml:`${UI.pessoa(p.para, p.para?.cargo)}${UI.pares([x?.gestor ? ['Gestor', esc(x.gestor.nome)] : null, x?.na_equipe_desde ? ['Na equipe desde', esc(UI.data(x.na_equipe_desde)?.toLocaleDateString('pt-BR', { month:'long', year:'numeric' }))] : null, x?.grupos?.length ? ['Grupos', esc(x.grupos.join(', '))] : null])}<div class="n-acoes dec-links"><a class="ir" href="#/pessoas/${esc(p.para?.registro)}">Abrir a ficha</a></div>` }) : '';

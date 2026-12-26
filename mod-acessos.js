@@ -33,8 +33,14 @@ async function pageAcessos(sub, sub2, ...mais){
 }
 /* a resposta de uma tela que já saiu da frente não desenha por cima da nova */
 const acsAqui = vez => vez === acs.vez && /^#\/(acessos|servicos\/cofre)(\/|$|\?)/.test(location.hash);
-const acsDeNovo = () => { const r = route(); return pageAcessos(r.sub, r.sub2, ...(r.mais || [])); };
+/* reler depois de um ato: o que está na tela fica até a resposta chegar */
+const acsDeNovo = () => { const r = route(); acs.calmo = true; const fim = pageAcessos(r.sub, r.sub2, ...(r.mais || [])); acs.calmo = false; return fim; };
+const acsEspera = html => { if (!acs.calmo) $('#main').innerHTML = html; };
 const acsCuida = () => can();   /* admin e Depto. de Pessoal */
+
+/* as seções só aparecem para quem cuida de algo; o menu já leva a quem administra */
+const acsSecoes = (atual, gere) => !gere ? '' : UI.secoes([['catalogo', 'Catálogo', '#/acessos/sistemas'], ['matriz', 'Quem tem o quê', '#/acessos/sistemas/matriz'],
+  ...(acsCuida() ? [] : [['revisoes', 'Revisões', '#/acessos/revisoes'], ['registro', 'Registro', '#/acessos/registro']])], atual, 'Sistemas');
 
 /* ---------- falar com o banco ---------- */
 async function acsRpc(nome, args){
@@ -71,6 +77,9 @@ function acsSemLeitura(r, oque = 'esta parte'){
   return UI.nota('atencao', `<b>${esc(acsMotivo(r))}</b>`);
 }
 
+/* um ato do registro na linha do tempo: a frase já vem pronta do banco */
+const acsEvento = e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`${e.autor ? `<b>${esc(e.autor.registro === state.perfil?.registro ? 'Você' : e.autor.nome)}</b>: ` : '<b>O portal</b>: '}${esc(e.texto)}` });
+
 /* ---------- as palavras e as marcas do espaço ---------- */
 const ACS_TIPO = { sistema:['Sistema', 'Sistemas', 'sistema', 'nexo'], repositorio:['Repositório', 'Repositórios', 'codigo', 'iris'], pasta:['Pasta', 'Pastas', 'pasta', 'glia'],
   local:['Lugar', 'Lugares', 'local', 'ritmo'], documento:['Documento', 'Documentos', 'documento', 'glia'], conta:['Conta', 'Contas', 'conta', 'nexo'] };
@@ -93,7 +102,8 @@ const acsVenceLogo = a => a.situacao === 'ativo' && !!a.vence_em && acsDias(a.ve
 const acsAte = (v, semPrazo = 'Sem prazo') => !v ? `<span class="acs-fraco">${esc(semPrazo)}</span>` : `<span class="${acsDias(v) <= ACS_LOGO ? 'acs-logo' : ''}" title="${esc(new Date(v).toLocaleDateString('pt-BR', { day:'numeric', month:'long', year:'numeric' }))}">${esc(UI.prazo(v))}</span>`;
 const acsProtocolo = p => p ? `<a class="n-cod" href="#/pedidos/${esc(p)}">${esc(p)}</a>` : '';
 const acsOrigem = a => a.grupo ? `Grupo ${esc(a.grupo.nome)}` : `${esc(a.origem_nome || 'Direto')}${a.pedido ? ' ' + acsProtocolo(a.pedido) : ''}`;
-const acsNumero = (n, um, varios) => `${n < 10 ? ['Nenhum', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove'][n] : n} ${n === 1 ? um : varios}`;
+/* por extenso até nove; fem concorda com conta, pessoa, ficha */
+const acsNumero = (n, um, varios, fem) => `${n < 10 ? [fem ? 'Nenhuma' : 'Nenhum', fem ? 'Uma' : 'Um', fem ? 'Duas' : 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove'][n] : n} ${n === 1 ? um : varios}`;
 const acsAbrirFora = i => i?.url && linkSeguro(i.url) ? `<a class="n-bic" href="${esc(i.url)}" ${/^#/.test(i.url) ? '' : 'target="_blank" rel="noopener"'} aria-label="Abrir ${esc(i.nome)}" data-dica="Abrir ${esc(i.nome)}">${UI.ic('abrir-fora')}</a>` : '';
 const acsPessoas = () => (state.membros || []).filter(m => !['Desligado', 'Egresso', 'Sob demanda'].includes(m.status)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 const acsOpcoesPessoa = (vazio = 'Escolha') => [['', vazio], ...acsPessoas().map(m => [m.registro, m.cargo ? `${m.nome}, ${m.cargo}` : m.nome])];
@@ -105,7 +115,7 @@ const acsDuracoes = (max, extra) => { const l = ACS_DURACAO.filter(([d]) => !max
    ============================================================ */
 async function pageAcsMeus(){
   const vez = acs.vez, cab = guia => UI.cab({ titulo:'Meus acessos', guia, acoes:[`<a class="btn solid" href="${acsPedir()}">${UI.ic('mais')}Pedir um acesso</a>`] });
-  $('#main').innerHTML = cab('Lendo o que está no seu nome.') + UI.esqueleto(5);
+  acsEspera(cab('Lendo o que está no seu nome.') + UI.esqueleto(5));
   const [r, peds, sis, ags] = await Promise.all([acsRpc('acessos_meus'), acsRpc('pedidos_meus', { p_estado:'andamento' }), acsRpc('sistemas_lista'), acsRpc('agentes_lista')]);
   if (!acsAqui(vez)) return;
   let dados = r, nota = '';

@@ -221,12 +221,13 @@ create table if not exists public.registro_eventos (
   dados          jsonb not null default '{}'::jsonb,
   via_conector   text
 );
+alter table public.registro_eventos add column if not exists conector_id text;   -- qual conector: o nome muda, a identidade não
 create index if not exists registro_eventos_quando   on public.registro_eventos (criado_em desc);
 create index if not exists registro_eventos_registro on public.registro_eventos (registro, criado_em desc);
 create index if not exists registro_eventos_item     on public.registro_eventos (item_id, criado_em desc) where item_id is not null;
 comment on table public.registro_eventos is
   'O que aconteceu com acessos, sistemas, contas e pessoas, com autor e hora. Só de acrescentar (3.0.0). '
-  'A tabela auditoria continua com o antes e o depois de cada campo; registro_buscar() junta as duas.';
+  'A tabela auditoria continua com o antes e o depois de cada campo; registro_buscar() junta este registro e a linha do tempo dos pedidos.';
 
 -- Uma trava só para todo registro que não se apaga. Vale para qualquer
 -- papel, inclusive o dono da tabela. A única saída é a exclusão em
@@ -253,11 +254,11 @@ create or replace function public.registrar_ato(
   p_tipo text, p_acao text, p_texto text, p_registro integer default null,
   p_item uuid default null, p_sol uuid default null, p_dados jsonb default '{}'::jsonb)
 returns void language sql volatile security definer set search_path = public as $$
-  insert into registro_eventos (autor, autor_nome, tipo, acao, texto, registro, item_id, solicitacao_id, dados, via_conector)
+  insert into registro_eventos (autor, autor_nome, tipo, acao, texto, registro, item_id, solicitacao_id, dados, via_conector, conector_id)
   values (public.portal_registro_atual(),
           coalesce(public.membro_nome(public.portal_registro_atual()),
                    (select coalesce(p.nome, p.email) from perfis p where p.id = auth.uid()), 'Sistema'),
-          p_tipo, p_acao, left(p_texto, 500), p_registro, p_item, p_sol, coalesce(p_dados, '{}'::jsonb), public.conector_rotulo())
+          p_tipo, p_acao, left(p_texto, 500), p_registro, p_item, p_sol, coalesce(p_dados, '{}'::jsonb), public.conector_rotulo(), public.conector_atual())
 $$;
 
 -- O interruptor da segunda etapa. Só admin, e só de uma sessão que já a
@@ -683,7 +684,7 @@ begin
     if not found then return jsonb_build_object('status', 'nao_encontrado'); end if;
     if not public.sistema_gere(v_id) then return jsonb_build_object('status', 'sem_permissao'); end if;
     if not v_cuida and p ?| array['tipo', 'dono_registro', 'dono_grupo_id', 'sensibilidade', 'fluxo_id', 'provisao', 'provisao_cfg',
-                                  'prazo_padrao_dias', 'prazo_maximo_dias', 'ativo', 'nome', 'pai_id'] then
+                                  'provisao_grupo_id', 'prazo_padrao_dias', 'prazo_maximo_dias', 'ativo', 'nome', 'pai_id'] then
       return jsonb_build_object('status', 'sem_permissao', 'motivo', 'Dono, prazo, sensibilidade e caminho são do Depto. de Pessoal.'); end if;
   end if;
   if p ? 'niveis' then
@@ -713,9 +714,10 @@ begin
     if jsonb_typeof(p -> k) <> 'array' or jsonb_array_length(p -> k) > 12 then return jsonb_build_object('status', 'invalido', 'campo', k); end if;
     v_cfg := v_cfg || jsonb_build_object(case k when 'tarefas' then 'passos' else 'passos_retirar' end, p -> k);
   end loop;
+  if p ? 'provisao_grupo_id' then v_cfg := (v_cfg - 'grupo_id') || case when nullif(p ->> 'provisao_grupo_id', '') is null then '{}'::jsonb else jsonb_build_object('grupo_id', p ->> 'provisao_grupo_id') end; end if;
   if coalesce(nullif(p ->> 'provisao', ''), i.provisao, 'manual') = 'grupo'
      and not exists (select 1 from grupos where id::text = v_cfg ->> 'grupo_id') then
-    return jsonb_build_object('status', 'invalido', 'campo', 'provisao_cfg', 'motivo', 'Escolha o grupo que dá este acesso.'); end if;
+    return jsonb_build_object('status', 'invalido', 'campo', 'provisao_grupo_id', 'motivo', 'Escolha o grupo que dá este acesso.'); end if;
   if nullif(p ->> 'dono_registro', '') is not null and not exists (select 1 from membros where registro = (p ->> 'dono_registro')::integer
        and public.membro_na_equipe(status)) then return jsonb_build_object('status', 'invalido', 'campo', 'dono_registro'); end if;
   if nullif(p ->> 'dono_grupo_id', '') is not null and not exists (select 1 from grupos where id = (p ->> 'dono_grupo_id')::integer) then

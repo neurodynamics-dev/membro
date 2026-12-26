@@ -1,4 +1,4 @@
-/* Recadastro, Meus dados e termo de sigilo do LABBIO (2.19.1), na tela.
+/* Recadastro, Meus dados e termo de sigilo do LABBIO (2.19.1; na Conta desde a 3.0), na tela.
    Confere, com asserção:
      1. na primeira entrada, o painel grande de passos aparece por cima do
         portal (quatro widgets quando a campanha inclui o termo, com o link
@@ -53,11 +53,15 @@ console.log('Entrada');
     && await p.locator('#rec-ov .rec-passo button:has-text("Baixar o termo")').isDisabled());
   const larg = await p.locator('#rec-ov .rec-painel').evaluate(e => e.getBoundingClientRect().width);
   confere('bem maior que um modal comum', larg > 1000, larg);
-  confere('o menu de Serviços mostra Meus dados, Recadastro e o termo', await p.locator('#lt-nav a[href="#/servicos/dados"]').count() === 1
-    && await p.locator('#lt-nav a[href="#/servicos/recadastro"]').count() === 1 && await p.locator('#lt-nav a[href="#/servicos/termo"]').count() === 1);
+  /* 3.0: Esc não vale como "Agora não", porque a dispensa é uma só */
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  confere('Esc não fecha nem gasta a dispensa', await p.locator('#rec-ov[open]').count() === 1 && !(await p.evaluate(() => (window.__rpcs || []).some(r => r.nome === 'recadastro_dispensar'))));
   await p.click('#rec-ov button:has-text("Agora não")'); await p.waitForTimeout(400);
   confere('dispensar fecha o painel e registra no servidor', await p.locator('#rec-ov').count() === 0
     && await p.evaluate(() => window.__rpcs.some(r => r.nome === 'recadastro_dispensar')));
+  /* 3.0: os três saíram do menu de Serviços e moram na Conta */
+  await p.evaluate(() => location.hash = '#/conta'); await p.waitForSelector('#cta a[href="#/conta/dados"]');
+  confere('a Conta leva a Meus dados, Recadastro e o termo', await p.locator('#cta a[href="#/conta/recadastro"]').count() === 1 && await p.locator('#cta a[href="#/conta/termo"]').count() === 1);
   await p.evaluate(() => location.hash = '#/agenda'); await p.waitForTimeout(700);
   confere('e, na mesma sessão, o SOMA continua livre', (await p.evaluate(() => location.hash)).startsWith('#/agenda'));
   confere('sem erro de página', erros.length === 0, erros);
@@ -69,20 +73,24 @@ console.log('Entrada');
   confere('nos outros semestres, só confirmar os dados: um passo', await p.locator('#rec-ov .rec-passo').count() === 1
     && await p.locator('#rec-ov a[href="https://assinador.iti.br/"]').count() === 0
     && /Confira seus dados/.test(await p.locator('#rec-ov h2').textContent()));
-  confere('e o termo não entra no menu', await p.locator('#lt-nav a[href="#/servicos/termo"]').count() === 0);
+  await p.click('#rec-ov button:has-text("Agora não")'); await p.evaluate(() => location.hash = '#/conta'); await p.waitForSelector('#cta a[href="#/conta/dados"]');
+  confere('e o termo não aparece na Conta', await p.locator('#cta a[href="#/conta/termo"]').count() === 0);
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }
 {
   const { ctx, p } = await abrir({ termo:true, dispensa:true }, '#/agenda');
   await p.waitForTimeout(500);
-  confere('na entrada seguinte, qualquer tela leva ao recadastro', await p.evaluate(() => location.hash) === '#/servicos/recadastro'
+  confere('na entrada seguinte, qualquer tela leva ao recadastro', await p.evaluate(() => location.hash) === '#/conta/recadastro'
     && await p.locator('#main .rec-painel').count() === 1);
   await p.evaluate(() => location.hash = '#/atividades'); await p.waitForTimeout(600);
-  confere('e não dá para sair dele', await p.evaluate(() => location.hash) === '#/servicos/recadastro');
+  confere('e não dá para sair dele', await p.evaluate(() => location.hash) === '#/conta/recadastro');
   await p.evaluate(() => location.hash = '#/servicos/dados?de=recadastro'); await p.waitForTimeout(600);
   confere('mas Meus dados abre', await p.locator('#termo-form').count() === 1);
   confere('sem o "Agora não"', await p.locator('button:has-text("Agora não")').count() === 0);
+  confere('e a volta é para o recadastro, não para a Conta, que está fechada', await p.locator('.n-voltar').getAttribute('href') === '#/conta/recadastro');
+  await p.evaluate(() => location.hash = '#/conta'); await p.waitForTimeout(600);
+  confere('a Conta também espera o recadastro', await p.evaluate(() => location.hash) === '#/conta/recadastro');
   await ctx.close();
 }
 {
@@ -96,7 +104,7 @@ console.log('\nDados, termo e envio, pelo recadastro');
   const { ctx, p, erros } = await abrir({ termo:true, dispensa:true }, '#/servicos/recadastro');
   await p.waitForSelector('#main .rec-painel');
   await p.click('#main a:has-text("Conferir meus dados")'); await p.waitForSelector('#termo-form');
-  confere('Meus dados é uma tela própria, com o endereço antigo à vista', await p.evaluate(() => location.hash) === '#/servicos/dados?de=recadastro'
+  confere('Meus dados é uma tela própria, com o endereço antigo à vista', await p.evaluate(() => location.hash) === '#/conta/dados?de=recadastro'
     && /Rua Antiga, 10/.test(await p.locator('#main').innerText()));
   await p.fill('#t-cpf', '111.111.111-11'); await p.click('#termo-ok'); await p.waitForTimeout(400);
   confere('dados incompletos voltam campo a campo, com o CPF marcado', await p.locator('.fld.erro #t-cpf').count() === 1
@@ -113,7 +121,7 @@ console.log('\nDados, termo e envio, pelo recadastro');
   const env = await p.evaluate(() => (window.__rpcs || []).filter(x => x.nome === 'cadastro_confirmar').at(-1)?.p?.p);
   confere('e manda todos ao confirmar (os opcionais em branco também, para apagar)', env?.genero === 'Feminino' && env?.email_pessoal === 'ana@exemplo.com'
     && env?.autorizacao_imagem === 'true' && env?.github === '' && 'background' in env, env);
-  confere('dados válidos: volta ao recadastro com o passo 1 feito', await p.evaluate(() => location.hash) === '#/servicos/recadastro'
+  confere('dados válidos: volta ao recadastro com o passo 1 feito', await p.evaluate(() => location.hash) === '#/conta/recadastro'
     && await p.locator('.rec-passo.feito h3').first().textContent() === 'Confirme seus dados'
     && await p.locator('.rec-barra span.feito').count() === 1);
   confere('e o passo atual passa a ser baixar o termo', await p.locator('.rec-passo.atual h3').textContent() === 'Baixe o termo');
@@ -133,7 +141,7 @@ console.log('\nDados, termo e envio, pelo recadastro');
     && JSON.stringify(await fluxos(doc)) === JSON.stringify(await fluxos(orig)));
   confere('a emissão vem da fotografia confirmada no servidor', await p.evaluate(() => window.__rpcs.some(r => r.nome === 'termo_emitir')));
   await p.waitForTimeout(600);
-  confere('depois de baixar, continua no recadastro, no passo de assinar', await p.evaluate(() => location.hash) === '#/servicos/recadastro'
+  confere('depois de baixar, continua no recadastro, no passo de assinar', await p.evaluate(() => location.hash) === '#/conta/recadastro'
     && await p.locator('.rec-passo.atual h3').textContent() === 'Assine via gov.br');
   confere('o painel do recadastro traz a pasta dos termos e o aviso de testemunhas', await p.locator('.rec-ja a[href*="drive.google.com/drive/folders/1ZVVSVLobECM1G92qcdBjGSKzTYkAIbHq4ANVNKt5-FvcWJQcYf9gy4nRuThkOIq00HDUFwXG"]').count() === 1
     && (await p.locator('.rec-ja').innerText()).includes('testemunhas não precisa ser preenchido') && (await p.locator('.rec-passos').innerText()).includes('testemunhas não precisa'));
@@ -174,7 +182,7 @@ console.log('\nO termo como serviço à parte');
 {
   const { ctx, p, erros } = await abrir({ termo:true, dispensa:true }, '#/servicos/termo');
   await p.waitForTimeout(700);
-  confere('sem os dados conferidos, o termo manda conferir primeiro', await p.locator('#main a[href="#/servicos/dados?de=termo"]:has-text("Conferir meus dados")').count() === 1
+  confere('sem os dados conferidos, o termo manda conferir primeiro', await p.locator('#main a[href="#/conta/dados?de=termo"]:has-text("Conferir meus dados")').count() === 1
     && await p.locator('#termo-baixar').count() === 0);
   confere('as etapas do termo são só baixar, assinar e enviar', JSON.stringify((await p.locator('.etapas li').allTextContents()).map(t => t.replace(/^\d+\s*/, '').trim()))
     .includes('Baixar') && await p.locator('.etapas li').count() === 3);
@@ -195,7 +203,6 @@ console.log('\nPainel do Pessoal: recadastro');
   await p.waitForSelector('#sec-recadastro table');
   confere('mostra a campanha, quem concluiu e quem falta', await p.locator('#sec-recadastro tbody tr').count() === 2
     && /1 de 2 concluíram/.test(await p.locator('#sec-recadastro').textContent()) && /termo de sigilo do LABBIO/.test(await p.locator('#sec-recadastro').textContent()));
-  p.once('dialog', d => d.accept());
   await p.click('#sec-recadastro button:has-text("Encerrar")'); await p.waitForTimeout(400);
   const enc = await p.evaluate(() => window.__rpcs.filter(r => r.nome === 'recadastro_campanha_ativar').pop()?.p);
   confere('encerrar manda a campanha', enc && enc.p_id === '2026-2' && enc.p_ativa === false, enc);
@@ -213,8 +220,11 @@ console.log('\nPainel do Pessoal: termo');
   await p.waitForTimeout(300);
   confere('abrir o PDF pede um link assinado do bucket termos, em nova guia', await p.evaluate(() => (window.__baixados || []).some(b => b.bucket === 'termos'
     && b.caminho.startsWith('labbio-2026/11/'))) && !!popup);
-  p.once('dialog', d => d.accept('A assinatura não aparece no PDF'));
-  await p.click('#sec-termo tr:has-text("Bruno") button:has-text("Devolver")'); await p.waitForTimeout(400);
+  await popup.close(); await p.bringToFront();
+  /* 3.0: o motivo é pedido numa janela do portal, e não sai sem ele */
+  await p.click('#sec-termo tr:has-text("Bruno") button:has-text("Devolver")'); await p.click('dialog[open] #n-perg-ok'); await p.waitForTimeout(200);
+  confere('sem motivo, não devolve', await p.locator('dialog[open]').count() === 1 && !(await p.evaluate(() => window.__rpcs.some(r => r.nome === 'termo_conferir'))));
+  await p.fill('#n-perg', 'A assinatura não aparece no PDF'); await p.click('dialog[open] #n-perg-ok'); await p.waitForTimeout(400);
   const dev = await p.evaluate(() => window.__rpcs.filter(r => r.nome === 'termo_conferir').pop()?.p);
   confere('devolver manda o motivo', dev && dev.p_registro === 11 && dev.p_ok === false && /assinatura/.test(dev.p_motivo), dev);
   confere('sem erro de página', erros.length === 0, erros);

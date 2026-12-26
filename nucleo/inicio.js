@@ -5,7 +5,7 @@
    grande e na área de cor; o que zerou vira uma linha. Embaixo, a semana,
    os sistemas, as publicações e a presença.
    ============================================================ */
-const inicio = { semana:0, pedido:0, itens:[], erro:null, ini:null, treinos:null, tarefas:null, pedidos:null, fila:null, foto:null, relogio:null };
+const inicio = { atuais:null, decididos:null, concluidas:null, semana:0, pedido:0, itens:[], erro:null, ini:null, treinos:null, tarefas:null, pedidos:null, fila:null, foto:null, relogio:null };
 const saudacao = (h = new Date().getHours()) => h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 async function pageHome(){
   if (state.restrito) return pageHomeRestrito();
@@ -30,8 +30,9 @@ async function pageHome(){
 }
 
 /* ---------- o que espera a pessoa ---------- */
-const eventosDeHoje = () => { const h = hojeISO(); return (inicio.itens || []).filter(i => i.de <= h && i.ate >= h && !i.dia && i.hi != null && i.resposta !== 'nao').sort((a, b) => a.hi - b.hi); };
-const convitesSemResposta = () => { const h = hojeISO(); return (inicio.itens || []).filter(i => i.camada === 'eventos' && i.convidado && i.resposta === 'pendente' && i.ate >= h).sort((a, b) => a.de.localeCompare(b.de) || (a.hi ?? 0) - (b.hi ?? 0)); };
+/* sempre da semana de hoje, mesmo com outra semana à mostra no calendário */
+const eventosDeHoje = () => { const h = hojeISO(); return (inicio.atuais || []).filter(i => i.de <= h && i.ate >= h && !i.dia && i.hi != null && i.resposta !== 'nao').sort((a, b) => a.hi - b.hi); };
+const convitesSemResposta = () => { const h = hojeISO(); return (inicio.atuais || []).filter(i => i.camada === 'eventos' && i.convidado && i.resposta === 'pendente' && i.ate >= h).sort((a, b) => a.de.localeCompare(b.de) || (a.hi ?? 0) - (b.hi ?? 0)); };
 const fimDoEvento = i => Math.min(i.hf ?? i.hi + 60, 1439);
 const minutosAgora = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 
@@ -46,7 +47,8 @@ async function carregarPendenciasInicio(){
     eu ? lerMinhasTarefas(eu).then(r => { inicio.tarefas = r.error ? null : (r.data || []).filter(t => t.status !== 'backlog'); }, vazio) : null,
     eu ? rpc('pedidos_meus', { p_estado:'andamento' }).then(async d => { inicio.pedidos = d ? d.pedidos || [] : await pedidosDeAntes(eu); }) : null,
     eu && (can() || podeGerir()) ? rpc('pedidos_atendimento', { p:{ limite:20 } }).then(d => { inicio.fila = d?.vejo_todos ? d : null; }) : null,
-    m ? temFoto(m).then(f => { inicio.foto = f; }, vazio) : null
+    m ? temFoto(m).then(f => { inicio.foto = f; }, vazio) : null,
+    eu ? lerFeitos(eu) : null
   ].map(f => Promise.resolve(f).then(() => { if (inicio.pronto) desenharPendencias(); }, () => {}));
   inicio.pronto = false;
   await Promise.race([Promise.all(fontes), new Promise(ok => setTimeout(ok, 1200))]);
@@ -57,7 +59,16 @@ async function carregarPendenciasInicio(){
   inicio.relogio = setInterval(() => { if (!$('#sec-pend')) return clearInterval(inicio.relogio); if (!document.hidden) desenharPendencias(); }, 60e3);
   await Promise.all(fontes);
 }
-document.addEventListener('caixa', () => { if (inicio.pronto) desenharPendencias(); });
+/* o que a pessoa já resolveu nos últimos sete dias: é o que enche a frente
+   de onda dos blocos. Sem a resposta do banco, o bloco fica sem ela. */
+async function lerFeitos(eu){
+  const desde = new Date(Date.now() - 7 * 864e5), iso = desde.toISOString();
+  const [r, t] = await Promise.all([sb.rpc('caixa_resolvidos', { p_limite:50 }).then(x => x, () => ({})),
+    sb.from('atividades').select('id').eq('status', 'concluida').eq('responsavel', eu).gte('concluida_em', iso).limit(200).then(x => x, () => ({}))]);
+  inicio.decididos = r.data?.itens ? r.data.itens.filter(i => i.resolvido_em && new Date(i.resolvido_em) >= desde).length : null;
+  inicio.concluidas = t.error || !t.data ? null : t.data.length;
+}
+document.addEventListener('caixa', () => { if (!inicio.pronto) return; desenharPendencias(); const eu = state.perfil?.registro; if (eu) lerFeitos(eu).then(desenharPendencias); });
 /* sem as funções da 3.0.0, os pedidos abertos vêm da tabela de sempre */
 const pedidosDeAntes = eu => sb.from('portal_solicitacoes').select('id,protocolo,titulo,status,criado_em').eq('registro', eu).in('status', ['aberta', 'em_analise']).order('criado_em', { ascending:false })
   .then(r => (r.data || []).map(p => ({ ...p, estado:p.status, etapa:null, com:[] })), () => null);
@@ -77,9 +88,11 @@ const linhaMz = (i, k) => { const decide = i.acao?.tipo === 'decidir';
   return `<li data-id="${esc(i.id)}" data-tipo="${esc(i.tipo)}">${i.de ? UI.retrato(i.de) : UI.quadro(CAIXA_ICONE[i.tipo] || 'caixa')}<div><b>${esc(i.titulo)}</b><small>${esc(i.detalhe || '')}${i.detalhe && quandoDe(i) ? ', ' : ''}<span class="${i.atrasado ? 'erro' : ''}">${esc(quandoDe(i))}</span></small></div>
     ${decide ? `<button type="button" class="btn ${k ? 'ghost' : 'solid'} mini" onclick="decidirNoInicio('${esc(i.id)}')" aria-haspopup="dialog">${esc(i.verbo || 'Decidir')}</button>` : `<a class="btn ${k ? 'ghost' : 'solid'} mini" href="${esc(i.href)}">${esc(i.verbo || 'Abrir')}</a>`}</li>`; };
 /* o corpo de um bloco que é uma lista da Caixa, nos quatro tamanhos */
-function corpoDaCaixa(l, un, unG){
+/* quanto já andou: feitas nos últimos sete dias, sobre elas mais o que falta */
+const faixaFeita = (feito, falta, um, mais, viva) => feito && falta ? UI.onda(feito / (feito + falta), { faixa:true, viva, texto:`${feito} ${feito === 1 ? um : mais} em 7 dias`, fim:`${feito} de ${feito + falta}` }) : '';
+function corpoDaCaixa(l, un, unG, faixa = () => ''){
   return f => { const t = tiposDe(l), p = l[0];
-    if (f === 'g') return `${numeroMz(l.length, l.length === 1 ? unG[0] : unG[1], atrasoDe(l))}${t.length > 1 ? UI.tipos(t) : ''}<ul class="n-mz-l">${l.slice(0, 3).map(linhaMz).join('')}</ul>`;
+    if (f === 'g') return `${numeroMz(l.length, l.length === 1 ? unG[0] : unG[1], atrasoDe(l))}${t.length > 1 ? UI.tipos(t) : ''}${faixa(true)}<ul class="n-mz-l">${l.slice(0, 3).map(linhaMz).join('')}</ul>`;
     return `${numeroMz(l.length, t.length === 1 ? t[0][1] : l.length === 1 ? un[0] : un[1], atrasoDe(l))}${f !== 'p' && t.length > 1 ? UI.tipos(t) : ''}${peMz(p.titulo, [p.detalhe, quandoDe(p)].filter(Boolean).join(', '), p.atrasado && l.length === 1)}`; };
 }
 function blocosDoInicio(){
@@ -94,14 +107,14 @@ function blocosDoInicio(){
   const ped = inicio.pedidos || [], fila = inicio.fila?.contagem;
   const um = (n, a, b) => n === 1 ? a : b;
   return [
-    { id:'aprovar', titulo:'Para aprovar', icone:'carimbo', href:'#/caixa', n:aprovar.length, zero:'aprovações', peso:pesoDe(55, aprovar), corpo:corpoDaCaixa(aprovar, ['decisão', 'decisões'], ['decisão espera por você', 'decisões esperam por você']) },
+    { id:'aprovar', titulo:'Para aprovar', icone:'carimbo', href:'#/caixa', n:aprovar.length, zero:'aprovações', peso:pesoDe(55, aprovar), corpo:corpoDaCaixa(aprovar, ['decisão', 'decisões'], ['decisão espera por você', 'decisões esperam por você'], viva => faixaFeita(inicio.decididos, aprovar.length, 'resolvida', 'resolvidas', viva)), tom:'cortex' },
     { id:'responder', titulo:'Sua resposta', icone:'conversa', href:so('responder').length ? '#/caixa/fazer' : '#/agenda', n:responder.length, zero:'respostas', peso:pesoDe(so('responder').length ? 58 : 36, responder), corpo:corpoDaCaixa(responder, ['resposta', 'respostas'], ['resposta sua faz algo andar', 'respostas suas fazem algo andar']) },
     { id:'liberar', titulo:'Acessos para cuidar', icone:'acessos', href:'#/caixa/fazer', n:liberar.length, zero:can() ? 'acessos' : null, peso:pesoDe(52, liberar), corpo:corpoDaCaixa(liberar, ['pendência', 'pendências'], ['acesso depende de você', 'acessos dependem de você']) },
-    { id:'tarefas', titulo:'Suas tarefas', icone:'atividades', href:'#/atividades', n:tf.length, zero:'tarefas', peso:pesoDe(34, tf), corpo:f => corpoTarefas(f, tf) },
+    { id:'tarefas', titulo:'Suas tarefas', icone:'atividades', href:'#/atividades', n:tf.length, zero:'tarefas', peso:pesoDe(34, tf), corpo:f => corpoTarefas(f, tf), tom:'retina' },
     { id:'cuidados', titulo:'Prazos e cuidados', icone:'relogio', href:'#/caixa/fazer', n:cuidados.length, zero:'prazos', peso:pesoDe(38, cuidados), corpo:corpoDaCaixa(cuidados, ['item', 'itens'], ['coisa sua para pôr em dia', 'coisas suas para pôr em dia']) },
     fila && { id:'fila', titulo:'Pedidos da equipe', icone:'atendimento', href:'#/pedidos/atendimento', n:(fila.decidir || 0) + (fila.conceder || 0) + (fila.outros || 0), zero:'pedidos da equipe', peso:26 + (fila.atrasados ? 14 : 0), corpo:f => corpoFila(f, fila) },
     { id:'pedidos', titulo:'Seus pedidos', icone:'pedidos', href:'#/pedidos', n:ped.length, zero:'pedidos', peso:20 + Math.min(ped.length, 9), corpo:f => corpoPedidos(f, ped) },
-    { id:'agenda', titulo:maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })), icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda', corpo:corpoAgenda }
+    { id:'agenda', titulo:`${maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long' }).replace('-feira', ''))}, ${UI.dataCurta(new Date())}`, icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda', tom:'ion', corpo:corpoAgenda }
   ].filter(Boolean);
 }
 const chaveFixo = () => 'nd.inicio.fixo.' + (state.perfil?.registro || 'conta');
@@ -129,10 +142,11 @@ function corpoTarefas(f, l){
   const c = s => l.filter(t => !t.atrasado && t.status === s).length, tarde = l.filter(t => t.atrasado).length, p = l[0];
   const quadro = UI.partes([[tarde, 'erro', 'atrasadas'], [c('fazendo'), '', 'em andamento'], [c('revisao'), 'info', 'em revisão'], [c('a_fazer'), 'falta', 'a fazer']]);
   const num = numeroMz(l.length, l.length === 1 ? 'aberta' : 'abertas', tarde ? `<span class="erro">${tarde} fora do prazo</span>` : '');
+  const faixa = viva => faixaFeita(inicio.concluidas, l.length, 'concluída', 'concluídas', viva);
   const nomes = UI.tipos([[c('fazendo'), 'em andamento', null, 'cortex'], [c('revisao'), 'em revisão', null, 'retina'], [c('a_fazer'), 'a fazer']]);
   const det = t => [t.codigo, (STATUS_TAREFA[t.status] || t.status).toLowerCase(), t.vence_em ? UI.prazo(t.vence_em) : 'sem prazo'].join(', ');
-  if (f === 'g') return `${num}${nomes}<ul class="n-mz-l">${l.slice(0, 3).map((t, k) => `<li data-id="atv-${esc(t.id)}" data-tipo="tarefa">${UI.quadro('atividades')}<div><b>${esc(t.titulo)}</b><small class="${t.atrasado ? 'erro' : ''}">${esc(det(t))}</small></div><a class="btn ${k ? 'ghost' : 'solid'} mini" href="${esc(linkTarefa(t))}">Abrir</a></li>`).join('')}</ul>`;
-  return `${num}${f === 'p' ? '' : nomes}<div class="n-mz-pe mz-tarefa">${quadro}<a href="${esc(linkTarefa(p))}"><b>${esc(p.titulo)}</b></a><span class="${p.atrasado ? 'cx-atraso' : ''}">${esc(p.vence_em ? UI.prazo(p.vence_em) : p.codigo)}</span></div>`;
+  if (f === 'g') return `${num}${nomes}${faixa(true)}<ul class="n-mz-l">${l.slice(0, 3).map((t, k) => `<li data-id="atv-${esc(t.id)}" data-tipo="tarefa">${UI.quadro('atividades')}<div><b>${esc(t.titulo)}</b><small class="${t.atrasado ? 'erro' : ''}">${esc(det(t))}</small></div><a class="btn ${k ? 'ghost' : 'solid'} mini" href="${esc(linkTarefa(t))}">Abrir</a></li>`).join('')}</ul>`;
+  return `${num}${f === 'p' ? '' : nomes}<div class="n-mz-pe mz-tarefa">${faixa() || quadro}<a href="${esc(linkTarefa(p))}"><b>${esc(p.titulo)}</b></a><span class="${p.atrasado ? 'cx-atraso' : ''}">${esc(p.vence_em ? UI.prazo(p.vence_em) : p.codigo)}</span></div>`;
 }
 /* cada pedido diz em que etapa está e com quem */
 function corpoPedidos(f, l){
@@ -157,9 +171,16 @@ function corpoAgenda(f){
   const cheio = evs.reduce((n, i) => n + Math.max(0, fim(i) - Math.max(i.hi, min)), 0), livre = Math.max(0, 18 * 60 - Math.max(min, 8 * 60) - cheio);
   const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`, falta = prox ? prox.hi - min : 0;
   const n = evs.length, quantos = !n ? 'Nenhum compromisso' : n === 1 ? 'Um compromisso' : `${n} compromissos`;
+  /* pequeno, o dia é um relógio: o compromisso está onde o ponteiro vai passar */
+  const dados = evs.map(i => ({ inicio:em(i.hi), fim:em(fim(i)), titulo:i.titulo, href:i.href }));
+  if (f === 'p'){
+    const centro = e ? minHHMM(ja ? fim(ja) : e.hi) : minHHMM(min), quando = ja ? 'termina' : e ? 'começa' : 'agora';
+    const texto = e ? `<b><a href="${esc(e.href)}">${esc(e.titulo)}</a></b>${ja ? `até ${minHHMM(fim(ja))}` : falta <= 90 ? `em ${dur(falta)}` : `às ${minHHMM(e.hi)}`}` : `<b>${livre ? `${dur(livre)} livres` : n ? 'O dia acabou' : 'Dia livre'}</b>${inicio.erro ? 'Não deu para ler a agenda' : livre ? 'até as 18 h' : quantos.toLowerCase()}`;
+    return `<div class="mz-relogio">${UI.relogio({ eventos:dados, centroHtml:`${centro}<small>${quando}</small>` })}<p>${texto}</p></div>`;
+  }
   const num = e ? `<p class="n-mz-n">${minHHMM(ja ? fim(ja) : e.hi)}<small>${ja ? 'até lá,' : falta <= 90 ? `em ${dur(falta)},` : ''} <a href="${esc(e.href)}">${esc(e.titulo)}</a></small></p>`
     : `<p class="n-mz-n">${livre ? dur(livre) : n ? 'Até amanhã' : 'Livre'}<small>${livre ? 'livres até as 18 h' : inicio.erro ? 'não deu para ler a agenda' : ''}</small></p>`;
-  return `${num}${n || f !== 'p' ? UI.dia({ eventos:evs.map(i => ({ inicio:em(i.hi), fim:em(fim(i)), titulo:i.titulo, href:i.href })) }) : ''}${f === 'p' && n ? '' : `<p class="ini-dia-pe"><span>${quantos}</span>${e && livre ? `<span>${dur(livre)} livres até as 18 h</span>` : ''}</p>`}`;
+  return `${num}${UI.dia({ eventos:dados })}<p class="ini-dia-pe"><span>${quantos}</span>${e && livre ? `<span>${dur(livre)} livres até as 18 h</span>` : ''}</p>`;
 }
 
 /* ---------- o início do modo restrito (2.22.0) ----------
@@ -459,7 +480,9 @@ function slideAviso(a){
     const n = avisoDiasAte(a);
     const num = n == null ? '?' : n > 0 ? String(n) : n === 0 ? 'Hoje' : 'Passou';
     const un = n == null ? 'sem data' : n === 1 ? 'dia' : n > 1 ? 'dias' : '';
-    return `<div class="${cls}"><div class="w-num">${num}${un ? `<small>${un}</small>` : ''}</div>
+    /* um mês em riscos: cada dia que falta é um risco aceso */
+    const dial = n > 0 ? UI.anel({ riscos:30, cheio:5, arcos:[[0, Math.min(1, n / 30), 'on']], centroHtml:`${n}<small>${un}</small>` }) : '';
+    return `<div class="${cls}${dial ? ' tem-anel' : ''}">${dial}<div class="w-num">${num}${un ? `<small>${un}</small>` : ''}</div>
       <div class="txt">${tag}${titulo(avisoTitulo(a.titulo))}${corpo}${link}</div></div>`;
   }
   if (L === 'numero'){
@@ -468,7 +491,7 @@ function slideAviso(a){
   }
   if (L === 'progresso'){
     const v = Math.max(0, Math.min(100, parseFloat(String(a.valor || '0').replace(',', '.')) || 0));
-    return `<div class="${cls}">${tag}<div class="w-num">${String(Math.round(v))}<small>%</small></div>
+    return `<div class="${cls}" style="--sl-v:${v}%">${UI.onda(v / 100).replace('n-onda', v < 48 ? 'baixa n-onda' : 'n-onda')}${tag}<div class="w-num">${String(Math.round(v))}<small>%</small></div>
       <div class="progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"><div class="fill" style="width:${v}%"></div></div>
       ${titulo(avisoTitulo(a.titulo))}${corpo}${link}</div>`;
   }
@@ -561,6 +584,7 @@ async function carregarSemana(passo){
   const r = await carregarAgendaPessoal(isoDia(ini), isoDia(ate), inicio.treinos);
   if (pedido !== inicio.pedido) return;
   inicio.itens = r.itens; inicio.erro = r.erro; inicio.ini = ini;
+  if (!inicio.semana) inicio.atuais = r.itens;
   desenharSemana();
 }
 function tituloSemana(a, b){
@@ -636,7 +660,7 @@ async function responderConvite(id, resposta, bt){
     return toast(motivoRPC(data, error, 'Não foi possível responder'), true);
   }
   toast('Resposta registrada.');
-  inicio.itens.forEach(i => { if (i.ref === id && i.camada === 'eventos') i.resposta = resposta; });
+  [...inicio.itens, ...(inicio.atuais || [])].forEach(i => { if (i.ref === id && i.camada === 'eventos') i.resposta = resposta; });
   desenharSemana(); desenharPendencias();
 }
 

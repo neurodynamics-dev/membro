@@ -150,8 +150,8 @@ function ctaSenha(){
   const olho = id => `<div class="cta-senha"><input type="password" id="${id}" name="${id}" autocomplete="new-password" aria-describedby="${id}-aj ${id}-er"></div>`;
   const j = NRO.janela(`<h2>Trocar a senha</h2><form id="cta-sn"><input type="email" autocomplete="username" value="${esc(state.perfil.email || '')}" readonly hidden>
     ${UI.campo({ id:'cta-s1', rotulo:'Senha nova', controleHtml:olho('cta-s1'), ajuda:`Pelo menos ${CTA_SENHA_MINIMA} caracteres. Uma frase curta serve.` })}
-    <label class="check"><input type="checkbox" id="cta-ver" onchange="$('#cta-s1').type = this.checked ? 'text' : 'password'"> Mostrar a senha</label>
-    <label class="check"><input type="checkbox" id="cta-outros" checked> Sair dos outros aparelhos</label>
+    <label class="n-marca"><input type="checkbox" id="cta-ver" onchange="$('#cta-s1').type = this.checked ? 'text' : 'password'"> Mostrar a senha</label>
+    <label class="n-marca"><input type="checkbox" id="cta-outros" checked> Sair dos outros aparelhos</label>
     <div class="n-acoes"><button type="button" class="btn" data-fecha>Cancelar</button><button type="submit" class="btn solid">Salvar a senha</button></div></form>`, { rotulo:'Trocar a senha' });
   $('#cta-s1').focus();
   j.querySelector('form').onsubmit = async ev => {
@@ -230,8 +230,8 @@ function ctaDesenharCanais(){
   $('#pn-canais').innerHTML = `<div class="cta-canais"><div class="cta-canal cta-canal-t" aria-hidden="true"><span></span><span>No aparelho</span><span>Por e-mail</span></div>
     ${ctaM.canais.map(c => { const [ic, tx] = CTA_ASSUNTO[c.chave] || ['aviso', '']; return `<div class="cta-canal" data-cat="${esc(c.chave)}">
       <div class="cta-canal-n">${UI.quadro(ic)}<div><b>${esc(c.nome)}</b><small>${esc(tx)}</small></div></div>
-      <label class="cta-toque"><input type="checkbox" class="n-chave" role="switch" ${c.push ? 'checked' : ''} aria-label="${esc(c.nome)}, no aparelho" onchange="ctaCanal(this, 'push', this.checked)"></label>
-      <select aria-label="${esc(c.nome)}, por e-mail" onchange="ctaCanal(this, 'email', this.value)">${FREQ_EMAIL.map(([k, t]) => `<option value="${k}"${k === c.email ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`; }).join('')}</div>
+      <label class="cta-toque"><span class="cta-rot" aria-hidden="true">No aparelho</span><input type="checkbox" class="n-chave" role="switch" ${c.push ? 'checked' : ''} aria-label="${esc(c.nome)}, no aparelho" onchange="ctaCanal(this, 'push', this.checked)"></label>
+      <label class="cta-email"><span class="cta-rot" aria-hidden="true">Por e-mail</span><select aria-label="${esc(c.nome)}, por e-mail" onchange="ctaCanal(this, 'email', this.value)">${FREQ_EMAIL.map(([k, t]) => `<option value="${k}"${k === c.email ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`; }).join('')}</div>
     <p class="n-ajuda cta-mais">O resumo do dia sai às 8h; o da semana, na segunda-feira às 8h. Convites de evento e pílulas de conhecimento chegam sempre por e-mail, na hora. A Caixa recebe tudo, seja qual for a escolha.</p>`;
 }
 /* cada mudança grava a lista inteira, uma de cada vez e na ordem */
@@ -447,9 +447,9 @@ function ctaAparencia(){
       ${UI.opcoes({ nome:'cta-base', rotulo:'Cor do fundo no tema claro', valor:r.base || 'pia', aoMudar:'NRO.base(this.value)', itens:[{ valor:'pia', nome:'Fria', detalhe:'O cinza esverdeado da marca.' }, { valor:'medula', nome:'Quente', detalhe:'Um tom de papel.' }] })}
       ${UI.opcoes({ nome:'cta-texto', rotulo:'Letra do texto', valor:r.texto || 'instrument', aoMudar:'NRO.texto(this.value)', itens:[{ valor:'instrument', nome:'Instrument Sans', detalhe:'O padrão, feita para ler na tela.' }, { valor:'archivo', nome:'Archivo leve', detalhe:'A letra dos títulos, no texto inteiro.' }] })}
       <p class="n-ajuda">As escolhas ficam neste aparelho.</p></section>
-    <aside class="cta-amostra" aria-label="Como fica"><p class="n-ajuda">Como fica</p>
+    <aside class="cta-amostra" aria-label="Como fica">
       <section class="n-superficie"><div class="n-sup-topo"><h2>Para decidir${state.contagens?.decidir ? ` <span class="q">${state.contagens.decidir}</span>` : ''}</h2></div>${UI.lista(ctaAmostra())}</section>
-      <section class="n-superficie"><h2 class="cta-am-t">Um texto para ler</h2><p>A NeuroDynamics pesquisa interfaces entre o corpo e a máquina. Aqui a equipe registra o que fez, pede o que precisa e acha o que já foi escrito.</p>
+      <section class="n-superficie"><h2 class="cta-am-t">Como fica para ler</h2><p>A NeuroDynamics pesquisa interfaces entre o corpo e a máquina. Aqui a equipe registra o que fez, pede o que precisa e acha o que já foi escrito.</p>
         <div class="n-acoes"><span class="btn solid" aria-hidden="true">Botão principal</span><span class="btn ghost" aria-hidden="true">Outro botão</span></div></section></aside></div>`;
 }
 function ctaAmostra(){

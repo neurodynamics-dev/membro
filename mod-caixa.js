@@ -77,12 +77,8 @@ async function pageCaixa(sub){
   await cxLer();
   if ($('#cx') && ['decidir', 'fazer'].includes(cxM.sec) && (JSON.stringify(state.caixa) !== tinha || state.caixaErro)) cxDesenhar();
 }
-const cxTopo = guia => UI.cab({ titulo:'Caixa', guia }) + `<div class="cx-secoes">${cxSecoes()}</div>`;
-function cxSecoes(){
-  const c = state.contagens || {}, n = { decidir:c.decidir, fazer:c.fazer, avisos:c.avisos };
-  requestAnimationFrame(() => { const nav = $('.cx-secoes .n-secoes'), a = nav?.querySelector('[aria-current]'); if (a) nav.scrollLeft = a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2; });
-  return UI.secoes(Object.entries(CX_SECOES).map(([k, [t, h]]) => [k, t, h, n[k]]), cxM.sec, 'Seções da Caixa');
-}
+/* as seções (Decidir, Fazer, Avisos, Resolvidos) são da casca: no menu, ou em #lugar quando ele está recolhido */
+const cxTopo = guia => UI.cab({ titulo:'Caixa', guia });
 /* uma frase com o que importa agora */
 function cxFrase(l){
   const at = l.filter(i => i.atrasado).length, atraso = !at ? '' : at === 1 ? ' Uma está fora do prazo.' : ` ${maiuscula(cxExtenso(at))} estão fora do prazo.`;
@@ -121,7 +117,7 @@ function cxTipos(bt){
   NRO.menu(bt, Object.entries(n).map(([t, q]) => ({ texto:`${maiuscula(caixaNome(t, q))} (${q})`, icone:CAIXA_ICONE[t] || 'caixa', fazer:() => { location.hash = `${CX_SECOES[cxM.sec][1]}?tipo=${t}`; } })));
 }
 /* a lista mudou por fora (voltou à aba, decidiu noutra tela): só ela se redesenha */
-document.addEventListener('caixa', () => { if ($('.cx-secoes')) $('.cx-secoes').innerHTML = cxSecoes(); if (!cxM.lendo && !cxM.lote && $('#cx-duas') && ['decidir', 'fazer'].includes(cxM.sec)) cxDesenhar(false, true); });
+document.addEventListener('caixa', () => { if (!cxM.lendo && !cxM.lote && $('#cx-duas') && ['decidir', 'fazer'].includes(cxM.sec)) cxDesenhar(false, true); });
 function cxVazio(){
   if (cxM.tipos && cxM.sec !== 'resolvidos' && cxTudo().length) return `<section class="n-superficie">${UI.vazio({ titulo:`Nenhum item com este recorte`, texto:`Você pediu só ${cxE(cxM.tipos.map(t => caixaNome(t)))}, e não há nada disso agora. ${cxTudo().length === 1 ? 'Há outra coisa' : `Há outras ${cxTudo().length} coisas`} esperando por você.`, acaoHtml:`<a class="btn solid" href="${CX_SECOES[cxM.sec][1]}">Ver tudo</a>` })}</section>`;
   const c = state.contagens || {}, o = cxM.sec === 'decidir' ? ['fazer', c.fazer] : ['decidir', c.decidir];

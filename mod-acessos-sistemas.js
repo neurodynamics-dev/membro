@@ -14,16 +14,13 @@ async function pageAcsSistemas(chave, extra){
   if (typeof window[parte[1]] !== 'function'){ $('#main').innerHTML = UI.cab({ titulo:chave === 'matriz' ? 'Quem tem o quê' : 'Sistema' }) + UI.esqueleto(5); await carregarModulo(parte[0]); if (!acsAqui(vez)) return; }
   return window[parte[1]](chave === 'novo' ? null : chave);
 }
-/* as seções só aparecem para quem cuida de algo; o menu já leva a quem administra */
-const acsSecoes = (atual, gere) => !gere ? '' : UI.secoes([['catalogo', 'Catálogo', '#/acessos/sistemas'], ['matriz', 'Quem tem o quê', '#/acessos/sistemas/matriz'],
-  ...(acsCuida() ? [] : [['revisoes', 'Revisões', '#/acessos/revisoes'], ['registro', 'Registro', '#/acessos/registro']])], atual, 'Sistemas');
 
 /* ============================================================
    O CATÁLOGO
    ============================================================ */
 async function pageAcsCatalogo(){
   const vez = acs.vez, cuida = acsCuida(), cab = guia => UI.cab({ titulo:'Sistemas', guia, acoes:[...(cuida ? [`<a class="btn ghost" href="#/acessos/sistemas/novo">${UI.ic('mais')}Novo sistema</a>`] : []), `<a class="btn solid" href="${acsPedir()}">Pedir um acesso</a>`] });
-  $('#main').innerHTML = cab('Lendo o catálogo.') + UI.esqueleto(6);
+  acsEspera(cab('Lendo o catálogo.') + UI.esqueleto(6));
   let r = await acsRpc('sistemas_lista'), nota = ''; if (!acsAqui(vez)) return;
   if (r.status === 'falta'){ nota = UI.nota('atencao', 'Donos, níveis e prazos aparecem quando o banco receber a versão 3.0. Por ora, esta é a lista de antes.');
     r = { ok:true, sistemas:(state.itensAcesso || []).map(i => ({ ...i, tipo:ACS_TIPO[i.tipo] ? i.tipo : ACS_TIPO[i.categoria] ? i.categoria : 'sistema', niveis:[], ativo:i.ativo !== false })) }; }
@@ -62,7 +59,7 @@ function acsCatalogoTabela(l, gere){
    ============================================================ */
 async function pageAcsSistema(chave){
   const vez = acs.vez, sabido = [...(acs.sistemas?.values() || [])].find(s => s.chave === chave);
-  $('#main').innerHTML = UI.cab({ trilha:[['Sistemas', '#/acessos/sistemas'], [sabido?.nome || 'Ficha']], titulo:sabido?.nome || 'Sistema', guia:sabido?.descricao }) + UI.esqueleto(6);
+  acsEspera(UI.cab({ trilha:[['Sistemas', '#/acessos/sistemas'], [sabido?.nome || 'Ficha']], titulo:sabido?.nome || 'Sistema', guia:sabido?.descricao }) + UI.esqueleto(6));
   const r = await acsRpc('sistema_ver', { p_chave:chave }); if (!acsAqui(vez)) return;
   if (!r.ok){ $('#main').innerHTML = UI.cab({ voltar:['Sistemas', '#/acessos/sistemas'], titulo:sabido?.nome || 'Sistema' }) + (r.status === 'nao_encontrado' ? UI.vazio({ titulo:'Este sistema não está no catálogo', texto:'O endereço mudou ou ele foi retirado.', acaoHtml:'<a class="btn ghost" href="#/acessos/sistemas">Ver o catálogo</a>' }) : acsSemLeitura(r, 'esta ficha')); return; }
   acs.ver = r;
@@ -141,8 +138,6 @@ function acsFichaNiveis(r){
 }
 const acsFichaDentro = r => !r.filhos?.length ? '' : UI.secao({ titulo:`O que há dentro`, corpoHtml:UI.lista(r.filhos.map(f => UI.item({ href:acsHref(f), iconeHtml:acsQuadro(f), titulo:f.nome, detalhe:f.descricao, fimHtml:acsSens(f.sensibilidade) + UI.ic('ir', 'n-seta') }))) });
 const acsFichaHistorico = r => !r.historico?.length ? '' : UI.secao({ titulo:'O que aconteceu', acaoHtml:`<a href="#/acessos/registro?item=${encodeURIComponent(r.item.chave)}">Ver o registro</a>`, corpoHtml:UI.tempo(r.historico.slice(0, 6).map(acsEvento)) });
-/* um ato do registro na linha do tempo; a frase já vem pronta do banco */
-const acsEvento = e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`${e.autor ? `<b>${esc(e.autor.registro === state.perfil?.registro ? 'Você' : e.autor.nome)}</b>: ` : '<b>O portal</b>: '}${esc(e.texto)}` });
 function acsFichaDados(r){
   const i = r.item, host = (() => { try { return new URL(i.url).host.replace(/^www\./, ''); } catch(_){ return null; } })(), dias = n => n === 365 ? '1 ano' : `${n} dias`;
   return UI.secao({ titulo:'Quem cuida', corpoHtml:`${i.dono ? `<a class="acs-dono" href="#/pessoas/${i.dono.registro}">${UI.pessoa(i.dono)}</a>` : UI.nota('atencao', `<b>Ninguém cuida deste sistema.</b><p>${i.dono_grupo ? `Quem decide é o grupo ${esc(i.dono_grupo.nome)}.` : 'Os pedidos vão para o Depto. de Pessoal.'}</p>${acsCuida() ? `<div class="n-acoes"><a class="btn ghost mini" href="${acsHref(i)}/editar">Escolher quem cuida</a></div>` : ''}`)}
@@ -158,7 +153,7 @@ function acsFichaLibera(r){
 function acsCaminho(p, i){
   if (!p.ok && !p.etapas) return `<p class="acs-fraco">${esc(p.status === 'tela_propria' ? 'Este acesso tem uma tela só dele.' : acsMotivo(p))}</p>`;
   if (p.automatico || !p.etapas?.length) return '<p>Ninguém precisa decidir: quem pede entra na hora.</p>';
-  return UI.caminho([...p.etapas.filter(e => !e.repetida).map(e => ({ nome:e.nome, situacao:'falta', pessoa:e.pessoas?.length === 1 ? e.pessoas[0] : null, texto:e.pessoas?.length === 1 ? '' : PEDIDO.nomes(e.pessoas) })), { nome:'Liberação', situacao:'falta', texto:PEDIDO.automatico(i) ? 'Na hora' : 'Quem cuida' }], 'Por onde passa um pedido', { dePe:true })
+  return UI.caminho([...p.etapas.filter(e => !e.repetida).map(e => ({ nome:e.nome, situacao:'falta', pessoa:e.pessoas?.length === 1 ? e.pessoas[0] : null, texto:e.pessoas?.length === 1 ? '' : PEDIDO.nomes(e.pessoas) })), { nome:'Liberação', situacao:'falta', texto:PEDIDO.automatico(i) ? 'Na hora' : 'Quem cuida' }], 'Por onde passa um pedido')
     + `<p class="acs-fraco acs-tipico">${p.prazo_tipico_horas ? `Costuma levar ${esc(UI.horas(p.prazo_tipico_horas))}. ` : ''}Só gente decide: agente de IA, nunca.</p>`;
 }
 

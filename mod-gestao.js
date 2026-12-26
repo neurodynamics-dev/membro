@@ -455,7 +455,7 @@ function chipsGruposFicha(m){
 }
 
 async function abrirFicha(reg){
-  if (location.hash !== '#/equipe/' + reg) { location.hash = '#/equipe/' + reg; return; }
+  if (location.hash.split('?')[0] !== '#/pessoas/' + reg) { location.hash = '#/pessoas/' + reg; return; }
   gestao.ficha = { reg, tab:'dados', ocorr:[], acessos:[], avals:[], aponts:[], pess:null, editando:false };
   $('#main').innerHTML = `<div class="carregando"><span class="spin"></span> Carregando a ficha…</div>`;
   try { await gestaoCarregar(); await carregarFicha(); renderFicha(); }

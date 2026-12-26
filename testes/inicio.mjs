@@ -1,8 +1,8 @@
 /* O Início, o rodapé e os links úteis (v29). Dono: o líder.
    Era a terceira parte de agenda-e-inicio.mjs (3.0.0). Confere, com
    asserção (sai com código 1 se algo falhar): a semana (sete dias, o
-   convite sem resposta respondido ali), o que espera pela
-   pessoa, o placar, os links úteis (sem javascript:), os abertos por
+   convite sem resposta respondido ali), a barra
+   de avisos, o mosaico de pendências que se arruma pelo peso, o placar, os links úteis (sem javascript:), os abertos por
    último, que moram na busca; o rodapé; os atalhos;
    o painel de links na Administração; sem erro de página, sem rolagem
    horizontal no celular.
@@ -46,15 +46,15 @@ const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <=
 const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
-/* ================= Agenda ================= */
 /* ================= Início, rodapé e links ================= */
 {
   console.log('\nInício');
   const { ctx, p, erros } = await abrir({ hash:'#/' });
   confere('sem aviso, o quadro de avisos não ocupa espaço', await p.evaluate(() => document.getElementById('sec-board').getClientRects().length === 0));
-  const d = await p.evaluate(() => ({ n: eventosDeHoje().length, tx: document.querySelector('#ini-dia').innerText, riscos: document.querySelectorAll('#ini-dia .n-dia a').length }));
-  confere('o dia: a data, quantos compromissos e a régua do dia, com um caminho para cada um',
-    d.n === 2 && /2 compromissos/.test(d.tx) && d.riscos === 2 && d.tx.includes(String(new Date().getDate())), d);
+  const d = await p.evaluate(() => { const el = document.querySelector('#mz-agenda'); const rel = document.createElement('div'); rel.innerHTML = corpoAgenda('g');
+    return { n:eventosDeHoje().length, tit:el?.querySelector('h2').innerText, caminho:el?.querySelector('h2 a').getAttribute('href'), dia:rel.innerText || rel.textContent, riscos:rel.querySelectorAll('.n-dia a').length, arcos:el?.querySelectorAll('.n-anel .a, .n-dia a').length }; });
+  confere('o dia: a data, o caminho para a agenda e cada compromisso no desenho', d.n === 2 && d.tit?.includes(String(new Date().getDate())) && d.caminho === '#/agenda/dia' && d.arcos === 2, d);
+  confere('grande, o dia diz quantos compromissos há e dá um caminho para cada um', /2 compromissos/.test(d.dia) && d.riscos === 2, d);
   confere('a semana: sete dias, com hoje marcado', await p.locator('#card-semana .ini-dia').count() === 7
     && await p.locator('#card-semana .ini-dia.hoje').count() === 1);
   confere('a carga de cada dia', await p.locator('#card-semana .ini-carga').count() === 7);
@@ -74,14 +74,43 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('o placar no lugar do check-in: o ranking com cinco no máximo e as sequências',
     await p.locator('#card-placar .plc-l').count() === 2 && await p.locator('#card-placar .plc-cols > div:first-child .plc-l li').count() <= 5
     && /3 no LABBIO agora/.test(await texto(p, '#card-placar .plc-agora')));
-  /* 3.0.0: "Suas tarefas" saiu do início. A tarefa com prazo entra na Caixa, e o início mostra as primeiras dela. */
-  const cx = await p.evaluate(() => ({ total: state.contagens.caixa, titulo: document.querySelector('#sec-pend h2').innerText,
-    primeira: document.querySelectorAll('#sec-pend .ini-primeira a.btn').length, linhas: document.querySelectorAll('#sec-pend .n-lista > *').length,
-    tarefas: document.querySelectorAll('#sec-pend a[href^="#/atividades/"], #sec-pend a[href*="ORT-"]').length, caixa: document.querySelector('#sec-pend header a')?.getAttribute('href') }));
-  confere('o que espera por você: a primeira aberta, as outras em linha, e o total que o menu também mostra',
-    cx.total > 0 && cx.titulo.includes(String(cx.total)) && cx.primeira === 1 && cx.linhas >= 1 && cx.linhas <= 5 && cx.caixa === '#/caixa'
-    && (await texto(p, '#lt-nav a[href="#/caixa"] .n-n')) === String(cx.total), cx);
-  confere('a sua tarefa vencida está entre elas', cx.tarefas >= 1, cx);
+  /* 3.0.0: as pendências num mosaico que se arruma pelo peso (NRO.mosaico) */
+  const mosaico = () => p.evaluate(() => { const l = [...document.querySelectorAll('#sec-pend > [data-mz]')], bl = blocosDoInicio(), peso = id => bl.find(b => b.id === id).peso;
+    return { ids:l.map(x => x.dataset.mz), pesos:l.map(x => peso(x.dataset.mz)), luz:l.map(x => x.classList.contains('luz')), nome:document.querySelector('#sec-pend').getAttribute('aria-label'),
+      total:state.contagens.caixa, somados:bl.filter(b => ['aprovar', 'liberar', 'responder', 'cuidados'].includes(b.id)).reduce((s, b) => s + b.n, 0), zero:document.querySelector('.n-mz-zero')?.innerText || '' }; });
+  const m0 = await mosaico();
+  confere('o mosaico tem nome e vai do que pesa mais ao que pesa menos', m0.nome === 'O que espera por você' && m0.ids.length >= 3 && m0.pesos.every((x, i) => !i || m0.pesos[i - 1] >= x), m0);
+  confere('uma área de cor só, no primeiro bloco', m0.luz[0] === true && m0.luz.filter(Boolean).length === 1, m0.luz);
+  confere('o menu mostra o mesmo total da Caixa', (await texto(p, '#lt-nav a[href="#/caixa"] .n-n')) === (m0.total ? String(m0.total) : ''), m0.total);
+  confere('as suas tarefas abertas, com a vencida dita por extenso', await p.locator('#mz-tarefas').count() === 1 && /ORT-|prazo|vence|venceu/.test(await texto(p, '#mz-tarefas')), await texto(p, '#mz-tarefas'));
+  /* chega uma decisão atrasada: ela vai para a frente, sem recarregar e sem perder o foco */
+  await p.focus('#mz-tarefas h2 a');
+  await p.evaluate(() => { state.caixa = [...(state.caixa || []), { id:'t1', tipo:'pedido', verbo:'Decidir', titulo:'Pedido de teste', detalhe:'Bruno pede', href:'#/pedidos/P-1', atrasado:true, vence_em:'2020-01-01T10:00:00Z', acao:null },
+    { id:'t2', tipo:'evento', verbo:'Aprovar', titulo:'Evento de teste', detalhe:'Carla propõe', href:'#/caixa', atrasado:false, acao:null }]; document.dispatchEvent(new CustomEvent('caixa', { detail:state.caixa })); });
+  await p.waitForTimeout(700);
+  const m1 = await mosaico();
+  confere('uma aprovação atrasada passa à frente', m1.ids[0] === 'aprovar' && m1.luz[0] && m1.pesos.every((x, i) => !i || m1.pesos[i - 1] >= x), m1);
+  confere('e o foco continua no bloco em que estava', await p.evaluate(() => document.activeElement.closest('[data-mz]')?.dataset.mz) === 'tarefas');
+  const tipos = await p.evaluate(() => [...document.querySelectorAll('#mz-aprovar .n-tipos a')].map(a => [a.innerText.trim(), a.getAttribute('href')]));
+  confere('quantas aprovações de cada tipo, e o caminho para só aquele tipo', tipos.some(t => /pedido/.test(t[0]) && t[1] === '#/caixa?tipo=pedido') && tipos.some(t => /evento/.test(t[0]) && t[1] === '#/caixa?tipo=evento'), tipos);
+  await p.evaluate(() => { state.caixa = state.caixa.filter(i => !['t1', 't2'].includes(i.id) && !caixaDecide(i)); document.dispatchEvent(new CustomEvent('caixa', { detail:state.caixa })); }); await p.waitForTimeout(500);
+  const m2 = await mosaico();
+  confere('resolvidas todas, o bloco sai e a linha de baixo diz que está em dia', !m2.ids.includes('aprovar') && /Em dia:.*aprovações/.test(m2.zero), m2);
+  await p.locator('#mz-tarefas .n-mz-op').click(); await p.locator('[role^="menuitem"]:has-text("Fixar em primeiro")').click(); await p.waitForTimeout(500);
+  confere('fixar em primeiro vale na hora e fica guardado', (await mosaico()).ids[0] === 'tarefas' && await p.evaluate(() => localStorage.getItem(chaveFixo())) === 'tarefas');
+  await p.locator('#mz-tarefas .n-mz-op').click(); await p.locator('[role^="menuitem"]:has-text("ordem automática")').click(); await p.waitForTimeout(300);
+  confere('e a ordem automática volta', await p.evaluate(() => localStorage.getItem(chaveFixo())) === null);
+  const perto = await p.evaluate(() => { const antes = pesoAgenda(), g = window.minutosAgora, ev = eventosDeHoje()[0], real = Date; const alvo = new Date(); alvo.setHours(0, ev.hi - 10, 0, 0);
+    window.Date = class extends real { constructor(...a){ a.length ? super(...a) : super(alvo); } static now(){ return +alvo; } }; const agora = pesoAgenda(), outros = blocosDoInicio().filter(b => b.id !== 'agenda').map(b => b.peso); window.Date = real; return { antes, agora, max:Math.max(...outros) }; });
+  confere('a dez minutos do compromisso, a agenda passa à frente de tudo', perto.agora > perto.max, perto);
+  /* com avisos, a barra aparece antes das pendências, anda sozinha e para quando se pede */
+  await p.evaluate(() => { window.__agenda.portal_avisos.push({ id:'q1', titulo:'Primeiro', corpo:'Um', layout:'padrao', ordem:1, publicado:true }, { id:'q2', titulo:'Segundo', corpo:'Dois', layout:'evento', data_evento:'2030-01-05', ordem:2, publicado:true }); return carregarBoard(); });
+  const bar = await p.evaluate(() => { const b = document.getElementById('sec-board'), m = document.getElementById('sec-pend'); return { vis:!b.hidden && b.offsetHeight > 0, antes:b.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1, inertes:document.querySelectorAll('#board .slide[inert]').length, timer:!!state.board.timer, pausa:document.getElementById('board-pausa')?.getAttribute('aria-label') }; });
+  confere('a barra de avisos fica no alto, um aviso por vez, o outro fora do Tab', bar.vis && bar.antes && bar.inertes === 1 && bar.timer && bar.pausa === 'Parar os avisos', bar);
+  await p.click('#board-pausa'); await p.mouse.move(5, 5); await p.waitForTimeout(150);
+  confere('parar vale mesmo depois de o mouse sair', await p.evaluate(() => !state.board.timer && document.getElementById('board-pausa').getAttribute('aria-label') === 'Passar os avisos sozinho'));
+  await p.click('#sec-board button[aria-label="Próximo aviso"]'); await p.waitForTimeout(100);
+  confere('e as setas trocam o aviso', await p.locator('#board .slide.on').getAttribute('data-ix') === '1');
   const links = await p.evaluate(() => [...document.querySelectorAll('#card-links a.ini-lk')].map(a => a.getAttribute('href')));
   confere('os links úteis da Administração, sem o javascript:', links.length > 0 && !links.some(u => /javascript/i.test(u))
     && links.includes('https://neurodynamics.dev') && links.some(u => /^#\/(equipe|pessoas)\/presenca$/.test(u)), links);

@@ -64,7 +64,7 @@ const ROTAS = {
    ============================================================ */
 const LEVA = [
   [/^home$/, ''], [/^calendario(\/|$)/, 'agenda$1'], [/^organizacao$/, 'pessoas/organograma'],
-  [/^quadro$/, 'equipe/quadro'], [/^quadro\/(.+)$/, 'equipe/$1'], [/^auditoria$/, 'admin/auditoria'],
+  [/^quadro$/, 'equipe/quadro'], [/^quadro\/(.+)$/, 'equipe/$1'],
   [/^informacoes$/, 'arquivos'], [/^brand$/, 'marca'], [/^assinatura$/, 'marca/assinatura'], [/^recursos(\/|$)/, 'biblioteca$1'],
   [/^feed$/, 'pessoas/publicacoes'], [/^servicos\/feed$/, 'pessoas/publicacoes'],
   [/^agenda\/agendar$/, 'agenda/novo'], [/^agenda\/minha$/, 'agenda/config/google'], [/^(agenda|equipe)\/presenca$/, 'pessoas/presenca'],
@@ -74,13 +74,13 @@ const LEVA = [
   [/^servicos\/(acesso|afastamento|reuniao_1_1|desligamento|outro|ouvidoria)(\/|$)/, 'pedidos/novo/$1$2'],
   [/^servicos\/(dados|recadastro|termo)(\/|$)/, 'conta/$1$2'], [/^conta\/aparelhos$/, 'conta/seguranca'],
   [/^equipe\/quadro$/, 'pessoas'], [/^equipe\/(\d+)$/, 'pessoas/$1'],
-  [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1']
+  [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1'], [/^admin\/acessos(\/|$)/, 'acessos/sistemas$1'], [/^admin\/contas$/, 'acessos/contas'],
+  [/^(admin\/)?auditoria$/, 'acessos/registro']
 ];
 const ABRE = [
   [/^pessoas\/organograma$/, 'equipe'], [/^pessoas\/presenca$/, 'equipe/presenca'], [/^pessoas\/publicacoes$/, 'servicos/feed'],
   [/^pessoas\/(\d+)$/, 'equipe/$1'], [/^conta\/(dados|recadastro|termo)(\/|$)/, 'servicos/$1$2'],
-  [/^pedidos\/novo\/(afastamento|reuniao_1_1|desligamento|outro|ouvidoria)$/, 'servicos/$1'],
-  [/^acessos\/cofre(\/|$)/, 'servicos/cofre$1'], [/^projetos\/objetivos(\/|$)/, 'okrs$1']
+  [/^projetos\/objetivos(\/|$)/, 'okrs$1']
 ];
 const trocar = (tabela, c) => { for (const [de, para] of tabela) if (de.test(c)) return c.replace(de, para).replace(/\/$/, ''); return null; };
 function route(){
@@ -142,6 +142,7 @@ async function render(rt){
      pelo quadro que abriu), e o menu acompanha o que ficou na barra */
   const firme = route();
   marcarMenu();
+  document.querySelectorAll('.n-secoes').forEach(centrarAtual);
   registrarRecente(firme);
   atualizarRodape(firme);
 }

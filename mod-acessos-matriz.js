@@ -9,14 +9,14 @@
      sistema   um sistema por linha, e a ficha dele
      lista     uma linha por acesso, a que vai para a planilha
    ============================================================ */
-const acsM = { linhas:[], sis:new Map(), busca:'', grupo:'', sens:'', ver:'', forma:null };
+const acsM = { linhas:[], sis:new Map(), busca:'', grupos:[], sens:'', ver:'', forma:null };
 const ACS_VER = { vence:['Vencem em duas semanas', l => l.situacao === 'ativo' && !!l.vence_em && acsDias(l.vence_em) <= ACS_LOGO], retirando:['Falta retirar', l => l.situacao === 'retirando'], preparando:['Falta liberar', l => l.situacao === 'preparando'],
   critico:['Em sistema crítico', l => acsM.sis.get(l.chave)?.sensibilidade === 'critico'], direto:['Dados sem pedido', l => l.origem === 'direto'], semprazo:['Sem prazo', l => !l.vence_em && l.origem !== 'grupo'] };
 const acsEstreito = () => matchMedia('(max-width:760px)').matches;
 
 async function pageAcsMatriz(){
-  const vez = acs.vez, q = new URLSearchParams(location.hash.split('?')[1] || ''), cab = guia => UI.cab({ titulo:'Quem tem o quê', guia, acoes:[`<button type="button" class="btn ghost" onclick="acsMatrizBaixar()">${UI.ic('baixar')}Baixar planilha</button>`] });
-  $('#main').innerHTML = cab('Lendo os acessos da equipe.') + acsSecoes('matriz', true) + UI.esqueleto(6);
+  const vez = acs.vez, calmo = acs.calmo, q = new URLSearchParams(location.hash.split('?')[1] || ''), cab = guia => UI.cab({ titulo:'Quem tem o quê', guia, acoes:[`<button type="button" class="btn ghost" onclick="acsMatrizBaixar()">${UI.ic('baixar')}Baixar planilha</button>`] });
+  acsEspera(cab('Lendo os acessos da equipe.') + acsSecoes('matriz', true) + UI.esqueleto(6));
   const [e, s] = await Promise.all([acsRpc('acessos_exportar'), acsRpc('sistemas_lista')]); if (!acsAqui(vez)) return;
   let r = e, nota = '';
   if (e.status === 'falta'){ r = await acsMatrizDeAntes(); if (!acsAqui(vez)) return; nota = UI.nota('atencao', 'Níveis, prazos e grupos aparecem quando o banco receber a versão 3.0.'); }
@@ -24,18 +24,18 @@ async function pageAcsMatriz(){
   acsM.sis = new Map((s.ok ? s.sistemas : r.sistemas || []).map(x => [x.chave, x])); acsM.linhas = r.linhas.map(l => ({ ...l, id:`${l.registro}:${l.chave}` }));
   acsM.linhas.forEach(l => { if (!acsM.sis.has(l.chave)) acsM.sis.set(l.chave, { chave:l.chave, id:l.item_id, nome:l.item, niveis:[] }); });
   acs.sistemas = new Map([...acsM.sis.values()].map(x => [x.id, x]));
-  acsM.ver = ACS_VER[q.get('ver')] ? q.get('ver') : ''; acsM.busca = ''; acsM.grupo = ''; acsM.sens = '';
+  if (!calmo) Object.assign(acsM, { ver:ACS_VER[q.get('ver')] ? q.get('ver') : '', busca:'', grupos:[], sens:'' });
   const n = k => acsM.linhas.filter(ACS_VER[k][1]).length, gente = new Set(acsM.linhas.map(l => l.registro)).size, criticas = new Set(acsM.linhas.filter(ACS_VER.critico[1]).map(l => l.registro)).size;
   const grupos = [...new Set(acsM.linhas.flatMap(l => acsGruposDe(l.registro)))].sort((a, b) => a.localeCompare(b, 'pt'));
-  $('#main').innerHTML = cab(`${acsNumero(gente, 'pessoa', 'pessoas')} e ${acsM.linhas.length} acessos${acsCuida() ? '' : ', nos sistemas de que você cuida'}. ${acsEstreito() ? 'Abra uma pessoa ou um sistema para ver por quê.' : 'Clique em um cruzamento para ver por quê.'}`) + nota + acsSecoes('matriz', true)
+  $('#main').innerHTML = cab(`${acsNumero(gente, 'pessoa', 'pessoas', true)} e ${acsM.linhas.length} acessos${acsCuida() ? '' : ', nos sistemas de que você cuida'}. ${acsEstreito() ? 'Abra uma pessoa ou um sistema para ver por quê.' : 'Clique em um cruzamento para ver por quê.'}`) + nota + acsSecoes('matriz', true)
     + `<div class="acs-tiles">${UI.metricas([[n('vence'), 'Vencem em duas semanas', { href:'#vence' }], [n('retirando'), 'Falta retirar', { href:'#retirando' }], [n('preparando'), 'Falta liberar', { href:'#preparando' }], [criticas, 'Pessoas em sistema crítico', { href:'#critico' }]])}</div>
     <section class="n-superficie" id="acs-mat"><div class="n-barra">
-      <div class="n-busca">${UI.ic('buscar')}<input type="search" id="acs-mat-q" placeholder="Pessoa ou sistema" aria-label="Buscar pessoa ou sistema" autocomplete="off"></div>
-      ${UI.filtro({ id:'acs-mat-g', nome:'Grupo', opcoes:[['', 'Todos'], ...grupos.map(g => [g, g])] })}${UI.filtro({ id:'acs-mat-s', nome:'Cuidado', opcoes:[['', 'Todos'], ...Object.entries(ACS_SENS).map(([k, v]) => [k, v[1]])] })}
+      <div class="n-busca">${UI.ic('buscar')}<input type="search" id="acs-mat-q" placeholder="Pessoa ou sistema" aria-label="Buscar pessoa ou sistema" autocomplete="off" value="${esc(acsM.busca)}"></div>
+      ${grupos.length ? `<button type="button" class="n-filtro acs-grupos" id="acs-mat-g" aria-expanded="${!!acsM.grupos.length}" aria-controls="acs-mat-gs" onclick="acsMatrizGrupos(this)">Grupos <b></b>${UI.ic('baixo')}</button>` : ''}${UI.filtro({ id:'acs-mat-s', nome:'Cuidado', valor:acsM.sens, opcoes:[['', 'Todos'], ...Object.entries(ACS_SENS).map(([k, v]) => [k, v[1]])] })}
       ${UI.filtro({ id:'acs-mat-v', nome:'Mostrar', valor:acsM.ver, opcoes:[['', 'Tudo'], ...Object.entries(ACS_VER).map(([k, v]) => [k, v[0]])] })}
-      <span id="acs-mat-f"></span><span class="total" id="acs-mat-n" aria-live="polite"></span></div><div id="acs-mat-c"></div></section>`;
+      <span id="acs-mat-f"></span><span class="total" id="acs-mat-n" aria-live="polite"></span></div><div id="acs-mat-gs"${acsM.grupos.length ? '' : ' hidden'}>${UI.escolhas({ nome:'acs-mat-gr', varias:true, rotulo:'Mostrar quem está em', valor:acsM.grupos, itens:grupos.map(g => [g, g]), aoMudar:'acsMatrizEscolhe()' })}</div><div id="acs-mat-c"></div></section>`;
   const liga = (id, k) => { $(id).addEventListener(k === 'busca' ? 'input' : 'change', ev => { acsM[k] = ev.target.value; acsMatrizDesenha(); }); };
-  liga('#acs-mat-q', 'busca'); liga('#acs-mat-g', 'grupo'); liga('#acs-mat-s', 'sens'); liga('#acs-mat-v', 'ver');
+  liga('#acs-mat-q', 'busca'); liga('#acs-mat-s', 'sens'); liga('#acs-mat-v', 'ver');
   $('.acs-tiles').addEventListener('click', ev => { const a = ev.target.closest('a'); if (!a) return; ev.preventDefault(); const k = a.getAttribute('href').slice(1); acsM.ver = acsM.ver === k ? '' : k; $('#acs-mat-v').value = acsM.ver; acsMatrizDesenha(); });
   acsM.mq ||= (() => { const m = matchMedia('(max-width:760px)'); m.addEventListener('change', () => { if ($('#acs-mat-c')){ acsM.forma = null; acsMatrizDesenha(); } }); return m; })();
   acsMatrizDesenha();
@@ -51,7 +51,7 @@ const acsGruposDe = reg => (state.membros || []).find(m => m.registro === reg)?.
 const acsPessoaDe = l => { const m = (state.membros || []).find(x => x.registro === l.registro); return { registro:l.registro, nome:l.nome, cargo:m?.cargo || null, foto_url:m?.foto_url || null }; };
 function acsMatrizLinhas(){
   const q = norm(acsM.busca).split(/\s+/).filter(Boolean), ver = ACS_VER[acsM.ver]?.[1];
-  return acsM.linhas.filter(l => (!acsM.grupo || acsGruposDe(l.registro).includes(acsM.grupo)) && (!acsM.sens || acsM.sis.get(l.chave)?.sensibilidade === acsM.sens) && (!ver || ver(l)) && (!q.length || (t => q.every(p => t.includes(p)))(norm(`${l.nome} ${l.item} ${acsM.sis.get(l.chave)?.pai?.nome || ''}`))));
+  return acsM.linhas.filter(l => (!acsM.grupos.length || acsGruposDe(l.registro).some(g => acsM.grupos.includes(g))) && (!acsM.sens || acsM.sis.get(l.chave)?.sensibilidade === acsM.sens) && (!ver || ver(l)) && (!q.length || (t => q.every(p => t.includes(p)))(norm(`${l.nome} ${l.item} ${acsM.sis.get(l.chave)?.pai?.nome || ''}`))));
 }
 function acsMatrizForma(f){ acsM.forma = f; acsMatrizDesenha(); }
 function acsMatrizDesenha(){
@@ -59,12 +59,15 @@ function acsMatrizDesenha(){
   const formas = acsEstreito() ? [['pessoa', 'Por pessoa'], ['sistema', 'Por sistema']] : [['matriz', 'Matriz'], ['lista', 'Lista']]; if (!formas.some(([k]) => k === acsM.forma)) acsM.forma = formas[0][0];
   const l = acsMatrizLinhas(), pessoas = new Set(l.map(x => x.registro)).size;
   $('#acs-mat-f').innerHTML = UI.recorte(formas, acsM.forma, 'acsMatrizForma', 'Forma'); $('#acs-mat-n').textContent = `${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}, ${l.length} ${l.length === 1 ? 'acesso' : 'acessos'}`;
-  document.querySelectorAll('#acs-mat .n-filtro').forEach(f => f.classList.toggle('on', !!f.querySelector('select').value));
+  document.querySelectorAll('#acs-mat .n-filtro select').forEach(f => f.parentElement.classList.toggle('on', !!f.value)); const bg = $('#acs-mat-g'); if (bg){ bg.classList.toggle('on', !!acsM.grupos.length); bg.querySelector('b').textContent = acsM.grupos.length > 1 ? `${acsM.grupos.length} escolhidos` : acsM.grupos[0] || 'Todos'; }
   document.querySelectorAll('.acs-tiles a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + acsM.ver));
   if (!l.length){ c.innerHTML = UI.vazio({ titulo:acsM.linhas.length ? 'Nada com estes filtros' : 'Ninguém tem acesso ainda', texto:acsM.linhas.length ? 'Tire um filtro para voltar a ver a equipe.' : 'Os acessos aparecem aqui conforme os pedidos forem aprovados.', acaoHtml:acsM.linhas.length ? '<button type="button" class="btn ghost" onclick="acsMatrizLimpa()">Limpar</button>' : '' }); return; }
   c.innerHTML = { matriz:acsMatrizCruza, lista:acsMatrizLista, pessoa:acsMatrizPessoas, sistema:acsMatrizSistemas }[acsM.forma](l);
 }
-function acsMatrizLimpa(){ Object.assign(acsM, { busca:'', grupo:'', sens:'', ver:'' }); ['q', 'g', 's', 'v'].forEach(k => { $('#acs-mat-' + k).value = ''; }); acsMatrizDesenha(); }
+function acsMatrizLimpa(){ Object.assign(acsM, { busca:'', grupos:[], sens:'', ver:'' }); ['q', 's', 'v'].forEach(k => { $('#acs-mat-' + k).value = ''; }); document.querySelectorAll('[name=acs-mat-gr]').forEach(c => { c.checked = false; }); acsMatrizDesenha(); }
+/* vários grupos de uma vez: é uma escolha múltipla, e só ela é pílula */
+function acsMatrizGrupos(bt){ const el = $('#acs-mat-gs'); el.hidden = !el.hidden; bt.setAttribute('aria-expanded', !el.hidden); if (!el.hidden) el.querySelector('input')?.focus(); }
+function acsMatrizEscolhe(){ acsM.grupos = [...document.querySelectorAll('[name=acs-mat-gr]:checked')].map(c => c.value); acsMatrizDesenha(); }
 /* o que há dentro de um sistema fica ao lado dele; depois, o que pede mais cuidado */
 function acsMatrizColunas(l){
   const usados = new Set(l.map(x => x.chave)), todos = [...acsM.sis.values()].filter(s => usados.has(s.chave)), raiz = s => s.pai?.chave || s.chave, peso = s => ACS_SENS[(acsM.sis.get(raiz(s)) || s).sensibilidade]?.[0] || 0, filhos = new Map();

@@ -153,6 +153,7 @@ document.addEventListener('keydown', e=>{
   if ((e.key === '/' && !digitando) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')){
     e.preventDefault(); abrirPaleta();
   }
+  if (e.key === '?' && !digitando && !document.querySelector('dialog[open]')){ e.preventDefault(); modalAtalhos(); }
 });
 
 /* Conta de membro Sob demanda (2.18.0), e Desligado ou Egresso num banco
@@ -210,6 +211,7 @@ async function abrirPortal(){
      degradam. A barreira de verdade é a RLS do banco; isto aqui é só
      não oferecer porta fechada. É o menu que decide, ao se montar. */
   desenharMenu();
+  if (menuComecaFino()) alternarLateral(true);
   mostrarCasca(true); $('#v-login').hidden = true;
   carregarNotificacoes();
   sincronizarPush();

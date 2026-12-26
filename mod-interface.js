@@ -18,7 +18,7 @@ async function ifCopiar(bt){
 function pageInterface(parte = ''){
   const atual = IF_PARTES.some(p => p[0] === parte) ? parte : '';
   $('#main').innerHTML = UI.cab({ titulo:'Interface', guia:'Os blocos que montam o SOMA, o Projects e as próximas plataformas. Tudo o que aparece numa tela sai daqui.' })
-    + UI.secoes(IF_PARTES, atual, 'Partes da biblioteca') + `<div class="if">${{ '':ifRegras, texto:ifTexto, cor:ifCor, icones:ifIcones, blocos:ifBlocos, padroes:ifPadroes }[atual]()}</div>`;
+    + UI.secoes(IF_PARTES, atual, 'Partes da biblioteca') + `<div class="if">${{ '':ifRegras, texto:ifTexto, cor:ifCor, icones:ifIcones, blocos:ifBlocos, padroes:ifPadroes, graficos:ifGraficos }[atual]()}</div>`;
 }
 
 /* ---------- regras ---------- */
@@ -30,6 +30,8 @@ function ifRegras(){
     ['Cortex age, Axon aponta', 'Cortex é o botão principal e a etapa atual. Axon é o link, o item aberto e o dia de hoje.'],
     ['Synapse chama', 'O número do que espera, o agora e o botão que confirma: aprovar, conceder, assinar, concluir.'],
     ['Uma luz por tela', 'A área verde com meio-tom guarda a pergunta principal. Lista e formulário passam sem ela.'],
+    ['Quatro cantos', 'Catorze pixels na folha, dez no recorte, oito no que se aperta, cinco na etiqueta. Pílula só quando se escolhem várias opções, como grupos de acesso.'],
+    ['A onda é uma conta', 'A frente de onda mostra quanto já andou de um total. A conta vai escrita ao lado. Sem total, não há onda.'],
     ['Cheio aconteceu, hachurado falta', 'Vale para etapa, previsão e reserva. Ninguém precisa de legenda.'],
     ['Diz com quem está', 'Todo estado responde quem está com aquilo e desde quando. "Em análise" sozinho não responde nada.'],
     ['Termina no próximo passo', 'Vazio, erro e sucesso dizem o que fazer agora. Nenhuma tela é um beco.']];
@@ -101,5 +103,20 @@ function ifPadroes(){
     ifExemplo('O dia em riscos', 'Um risco a cada quarto de hora. Alto é compromisso, baixo é tempo livre.', UI.dia({ eventos:[ev('09:00', '10:00', 'Reunião geral'), ev('14:00', '16:00', 'Ensaio na bancada')] }), `UI.dia({ eventos:[{ inicio, fim, titulo, href }] })`),
     ifExemplo('Histórico', 'O que aconteceu, em frases, com quem fez.', UI.tempo([{ autor:b, textoHtml:`<b>${esc(b?.nome || '')}</b> pediu escrita no repositório firmware`, quando:new Date(Date.now() - 9e7), fala:'Preciso corrigir o driver do encoder.' }, { autor:a, textoHtml:`<b>${esc(a?.nome || '')}</b> aprovou`, quando:new Date(Date.now() - 36e5) }]), `UI.tempo([{ autor, textoHtml, quando, fala }])`),
     ifExemplo('Índice', 'Catálogo do que se pode pedir ou abrir. Nome, uma frase e a porta.', UI.indice([{ titulo:'Acesso a um sistema', detalhe:'Repositório, pasta, ferramenta', href:'#/interface/padroes' }, { titulo:'Declaração', detalhe:'Participação e horas, em PDF', href:'#/interface/padroes' }]), `UI.indice([{ titulo, detalhe, href }])`)
+  ].join('');
+}
+
+/* ---------- gráficos ---------- */
+function ifGraficos(){
+  const m = ['jul', 'ago', 'set', 'out', 'nov', 'dez'], h = hojeISO(), ev = (i, f, titulo) => ({ inicio:`${h}T${i}:00`, fim:`${h}T${f}:00`, titulo });
+  const mes = { rotulo:'Pedidos por mês', pontos:m, series:[{ nome:'Atendidos', valores:[14, 18, 22, 19, 27, 24], previsto:5 }, { nome:'Recusados', valores:[2, 1, 3, 2, 1, 2], previsto:5 }] };
+  return `<p class="n-guia">Números de exemplo. Todo gráfico tem dica no mouse e nas setas do teclado, e uma tabela com os mesmos números.</p>` + [
+    ifExemplo('Colunas', 'Quantidade por período. O previsto sai hachurado.', UI.colunas(mes), `UI.colunas({ rotulo, pontos:['jul', 'ago'], series:[{ nome, valores:[14, 18], previsto:1 }] })`),
+    ifExemplo('Linhas', 'Mudança ao longo do tempo, com o nome no fim da linha.', UI.linhas({ rotulo:'Horas no LABBIO por semana', pontos:m, un:'h', series:[{ nome:'Órtese', valores:[31, 28, 36, 42, 39, 47] }, { nome:'EEG', valores:[18, 22, 21, 26, 30, 29] }, { nome:'Exo', valores:[9, 12, 15, 11, 16, 20] }] }), `UI.linhas({ rotulo, pontos, series, un:'h' })`),
+    ifExemplo('Barras', 'Comparação entre nomes. Do maior para o menor.', UI.barras([{ nome:'GitHub', v:31 }, { nome:'Google Drive', v:28 }, { nome:'Figma', v:12 }, { nome:'Altium 365', v:7 }], { un:'acessos', rotulo:'Acessos por sistema' }), `UI.barras([{ nome:'GitHub', v:31, href }], { un:'acessos', rotulo })`),
+    ifExemplo('Partes', 'De que é feito um total. Até quatro partes.', UI.fatias([{ nome:'No prazo', v:18 }, { nome:'Vence hoje', v:3, tom:'atencao' }, { nome:'Atrasado', v:2, tom:'erro' }], { rotulo:'Pedidos abertos' }), `UI.fatias([{ nome:'No prazo', v:18 }, { nome:'Atrasado', v:2, tom:'erro' }], { rotulo })`),
+    ifExemplo('Calor', 'Quando algo acontece: dia por hora. Uma cor só, do claro ao escuro.', UI.calor({ rotulo:'Uso da bancada', linhas:['seg', 'ter', 'qua', 'qui', 'sex'], colunas:['8 h', '10 h', '12 h', '14 h', '16 h', '18 h'], valores:[[1, 3, 0, 5, 4, 1], [2, 4, 1, 6, 5, 2], [0, 2, 0, 3, 6, 3], [1, 5, 2, 6, 7, 2], [0, 1, 0, 2, 3, 0]], un:'reservas' }), `UI.calor({ rotulo, linhas, colunas, valores, un })`),
+    ifExemplo('Frente de onda', 'Quanto já andou de um total. A conta fica escrita; a onda é o desenho dela.', `<div class="tom-retina">${UI.onda(.62, { faixa:true, texto:'8 concluídas em 7 dias', fim:'8 de 13' })}</div>`, `UI.onda(8 / 13, { faixa:true, texto:'8 concluídas em 7 dias', fim:'8 de 13' })`),
+    ifExemplo('Relógio do dia', 'O dia num mostrador de doze horas: o compromisso está onde o ponteiro vai passar.', `<div class="if-aneis tom-ion">${UI.relogio({ agora:new Date(`${h}T10:40`), eventos:[ev('09:00', '10:00', 'Reunião geral'), ev('14:00', '16:00', 'Ensaio na bancada')], centroHtml:'14:00<small>começa</small>' })}${UI.anel({ riscos:30, arcos:[[0, 12 / 30, 'on']], centroHtml:'12<small>dias</small>', rotulo:'Faltam 12 dias' })}</div>`, `UI.relogio({ eventos:[{ inicio, fim, titulo }], centroHtml })`)
   ].join('');
 }

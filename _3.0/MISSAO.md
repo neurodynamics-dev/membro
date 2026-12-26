@@ -86,10 +86,10 @@ Endereço antigo nunca quebra: a tabela `ALIAS` em `nucleo/rotas.js` leva ao nov
    - Estado tem cor própria (`--ok`, `--atencao`, `--erro`, `--info`) e sempre uma palavra.
 5. **Uma área de cor por tela, no máximo**: a **luz** (`.luz`, ou `UI.widget({ luz:true })`), nos verdes da casa com meio-tom de pontos. É para a pergunta principal da tela, com número grande. Tela de lista ou de formulário não precisa dela.
 6. **Título em Archivo.** A NRO Serif não entra na interface. Texto em Instrument Sans, 15 px; nada abaixo de 12 px (11 px só na hora, em Plex Mono, dentro de um compromisso). Plex Mono em código, protocolo e hora de agenda.
-7. **Número grande, leve, com a unidade em cinza ao lado** (`UI.metricas`). A forma do dado vai no pé: `UI.riscos` (série), `UI.partes` (partes de um todo).
+7. **Número grande, leve, com a unidade em cinza ao lado** (`UI.metricas`). A forma do dado vai no pé: `UI.riscos` (série), `UI.partes` (partes de um todo), `UI.onda` (quanto já andou de um total, com a conta escrita ao lado) e `UI.relogio`/`UI.anel` (o dia, uma contagem). Gráfico de verdade: `UI.colunas`, `UI.linhas`, `UI.barras`, `UI.fatias`, `UI.calor`.
 8. **Hachura é o que ainda não aconteceu**: etapa que falta, previsto, reservado. Cheio é o que aconteceu.
 9. **Etapas em blocos** (`UI.caminho`): cumprida com visto, atual cheia, o que falta hachurado; embaixo, quem e quando.
-10. **Sem** desenho de pulso ou batimento, sombra em repouso, eyebrow, emoji, ponto médio, travessão separador, caixa alta com tracking, seta no fim do texto. Gradiente só na luz e no brilho da mesa.
+10. **Sem** desenho de pulso ou batimento, sombra em repouso, eyebrow, emoji, ponto médio, travessão separador, caixa alta com tracking, seta no fim do texto. Gradiente só na luz, na frente de onda e no brilho da mesa. A onda ondula só na luz.
 11. **Alinhado à esquerda**, sempre.
 12. **Movimento curto** (120 a 220 ms), só para mostrar de onde algo veio ou que algo mudou; `prefers-reduced-motion` desliga.
 13. **Alvo de toque** de 44 px no celular, 36 px no computador. Foco sempre visível, em `--acento`, 2 px.

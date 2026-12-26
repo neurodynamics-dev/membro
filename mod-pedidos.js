@@ -25,8 +25,6 @@ async function pagePedidos(sub, sub2, sub3){
 }
 const pedParam = k => new URLSearchParams(location.hash.split('?')[1] || '').get(k) || '';
 const pedNoLugar = h => { history.replaceState(null, '', location.pathname + location.search + h); return render(route()); };
-/* no celular o menu fica guardado: as seções aparecem no alto da tela */
-const pedSecoes = atual => `<div class="ped-secoes">${UI.secoes([['pedir', 'Pedir', '#/pedidos'], ['meus', 'Meus pedidos', '#/pedidos/meus'], docGestor() || can() || state.contagens?.atender || state.membros.some(m => m.gestor_registro && m.gestor_registro === state.perfil.registro) ? ['atendimento', 'Atendimento', '#/pedidos/atendimento', state.contagens?.atender] : null, ['fluxos', 'Fluxos', '#/pedidos/fluxos']], atual, 'Pedidos')}</div>`;
 
 /* ---------- o catálogo ----------
    A reserva é o que o portal já oferecia: vale enquanto o banco não tem o
@@ -59,13 +57,13 @@ async function pedItens(p){
 }
 function pedLinhaItem(i){
   const tem = i.tenho, fim = i.pedido_aberto ? UI.estado('andamento1', 'Já pedido') : tem ? `<span>${esc(`Você tem: ${tem.nivel_nome || 'sim'}${tem.vence_em ? ', até ' + UI.dataCurta(tem.vence_em) : ''}`)}</span>` : i.colegas?.length ? UI.pessoas(i.colegas, 3) : '';
-  return UI.item({ href:i.pedido_aberto ? '#/pedidos/' + i.pedido_aberto : i.rota || `#/pedidos/novo/acesso/${encodeURIComponent(i.chave || i.id)}`, iconeHtml:PEDIDO.icone({ ...i, niveis:i.niveis || [] }), titulo:i.pai ? `${i.pai.nome}, ${i.nome}` : i.nome, detalhe:i.descricao || '', fimHtml:fim });
+  return UI.item({ href:i.pedido_aberto ? '#/pedidos/' + i.pedido_aberto : i.rota || `#/pedidos/novo/acesso/${encodeURIComponent(i.chave || i.id)}`, iconeHtml:PEDIDO.icone({ ...i, niveis:i.niveis || [] }), titulo:i.pai ? `${i.pai.nome}, ${i.nome}` : i.nome, detalhe:i.descricao || '', fimHtml:fim, quebra:true });
 }
 const pedLinhaServico = s => UI.item({ href:pedLugar(s), iconeHtml:PEDIDO.icone(s), titulo:s.nome, detalhe:s.resumo });
 
 /* ---------- pedir ---------- */
 async function pedPedir(){
-  $('#main').innerHTML = `${pedSecoes('pedir')}${UI.cab({ titulo:'Pedidos', guia:'Peça o que falta para trabalhar e acompanhe com quem está cada pedido.' })}
+  $('#main').innerHTML = `${UI.cab({ titulo:'Pedidos', guia:'Peça o que falta para trabalhar e acompanhe com quem está cada pedido.' })}
     <div class="n-widgets">
       <section class="n-widget w8 luz ped-luz"><label for="ped-q">De que você precisa?</label>
         <div class="ped-q">${UI.ic('buscar')}<input id="ped-q" type="search" autocomplete="off" placeholder="Um sistema, uma pasta, uma declaração" aria-controls="ped-res" value="${esc(ped.busca)}"></div>
@@ -164,7 +162,7 @@ function pedPassos(foco){
   if (N.aberto && !N.filhos.length){ el.innerHTML = UI.secao({ titulo:'Você já pediu isto', corpoHtml:`<p>O pedido ${esc(N.aberto)} ainda está andando. Se mudou alguma coisa, escreva na conversa dele.</p><div class="n-acoes dec-links"><a class="btn solid" href="#/pedidos/${esc(N.aberto)}">Ver o pedido</a></div>` }); return; }
   el.innerHTML = N.passos.map((k, n) => n < ix ? `<section class="n-superficie ped-dito"><span>${esc(TIT[k])}</span><b>${esc(DISSE[k])}</b><button type="button" class="btn mini ghost" onclick="pedIr('${k}')" aria-label="Mudar: ${esc(TIT[k])}">Mudar</button></section>`
     : n > ix ? `<section class="n-superficie ped-espera"><span>${esc(TIT[k])}</span></section>` : `<section class="n-superficie ped-passo" id="ped-passo"><h2 tabindex="-1">${esc(TIT[k])}</h2>${pedPergunta(k)}</section>`).join('');
-  if (foco) (el.querySelector('#ped-passo input:checked,#ped-passo textarea,#ped-passo input') || el.querySelector('#ped-passo h2'))?.focus({ preventScroll:false });
+  if (foco){ (el.querySelector('#ped-passo input:checked,#ped-passo textarea,#ped-passo input') || el.querySelector('#ped-passo h2'))?.focus({ preventScroll:true }); el.querySelector('#ped-passo')?.scrollIntoView({ block:'nearest' }); }
 }
 function pedPergunta(k){
   const N = ped.novo, i = N.item;
@@ -317,7 +315,7 @@ async function pedLerMeus(qual){
   return Object.assign(todos.filter(p => p.anda === (qual === 'andamento')), { conta:{ andamento:todos.filter(p => p.anda).length, encerrados:todos.filter(p => !p.anda).length } });
 }
 async function pedMeus(qual){
-  const topo = c => pedSecoes('meus') + UI.cab({ titulo:'Meus pedidos', guia:c == null ? '' : c.aguarda_resposta ? (c.aguarda_resposta === 1 ? 'Um pedido espera uma resposta sua.' : `${c.aguarda_resposta} pedidos esperam uma resposta sua.`) : c.andamento ? (c.andamento === 1 ? 'Um pedido em andamento.' : `${c.andamento} pedidos em andamento.`) : 'Nenhum pedido em andamento.', acoes:['<a class="btn solid" href="#/pedidos">Fazer um pedido</a>'] });
+  const topo = c => UI.cab({ titulo:'Meus pedidos', guia:c == null ? '' : c.aguarda_resposta ? (c.aguarda_resposta === 1 ? 'Um pedido espera uma resposta sua.' : `${c.aguarda_resposta} pedidos esperam uma resposta sua.`) : c.andamento ? (c.andamento === 1 ? 'Um pedido em andamento.' : `${c.andamento} pedidos em andamento.`) : 'Nenhum pedido em andamento.', acoes:['<a class="btn solid" href="#/pedidos">Fazer um pedido</a>'] });
   $('#main').innerHTML = topo(null) + UI.esqueleto(4);
   const l = await pedLerMeus(qual); if (!/^#\/pedidos\/meus/.test(location.hash)) return;
   const linha = p => p.antigo ? UI.item({ href:'#/pedidos/' + encodeURIComponent(p.protocolo || p.id), iconeHtml:PEDIDO.icone(p), titulo:p.titulo, detalhe:`Pedido ${UI.quando(p.criado_em)}`, fimHtml:UI.estado((PED_ANTIGO[p.status] || ['aberto'])[0], p.rotulo), quebra:true })
@@ -334,7 +332,7 @@ async function pedUm(protocolo){
   $('#main').innerHTML = `<div id="ped-cab">${UI.cab({ voltar:['Meus pedidos', '#/pedidos/meus'], titulo:'Pedido' })}</div><div id="ped-um">${UI.esqueleto(5)}</div>`;
   if (ped.semNovo) return pedUmAntigo(protocolo);
   const cab = p => { const c = $('#ped-cab'); if (!c) return; const meu = PEDIDO.meu(p);
-    c.innerHTML = UI.cab({ voltar:meu ? ['Meus pedidos', PEDIDO.andando(p) ? '#/pedidos/meus' : '#/pedidos/meus/encerrados'] : ['Atendimento', '#/pedidos/atendimento'], titulo:p.titulo, meta:[PEDIDO.estado(p), `<span>${esc(p.item ? 'Pedido de acesso' : p.servico?.nome || 'Pedido')}${meu ? '' : ` de ${esc(p.para.nome)}`}</span>`, `<span class="n-cod">${esc(p.protocolo)}</span>`] }); document.title = `${p.titulo}, SOMA`; };
+    c.innerHTML = UI.cab({ voltar:meu ? ['Meus pedidos', PEDIDO.andando(p) ? '#/pedidos/meus' : '#/pedidos/meus/encerrados'] : ['Atendimento', '#/pedidos/atendimento'], titulo:p.titulo, meta:[`<span>${esc(p.item ? 'Pedido de acesso' : p.servico?.nome || 'Pedido')}${meu ? '' : ` de ${esc(p.para.nome)}`}</span>`, `<span class="n-cod">${esc(p.protocolo)}</span>`] }); document.title = `${p.titulo}, SOMA`; };
   const p = await desenharDecisao($('#ped-um'), protocolo, () => { if (typeof lerCaixa === 'function') lerCaixa(); }, { pagina:true, aoLer:cab, aviso:novo ? 'Pedido enviado. Você recebe um aviso a cada etapa.' : '' });
   if (!p && ped.semNovo === false){ const r = await PEDIDO.chamar('pedidos_meus', {}); if (r.falta){ ped.semNovo = true; return pedUmAntigo(protocolo); } }
 }
@@ -356,7 +354,7 @@ async function pedUmAntigo(protocolo){
 const PED_FILA = { decidir:'Para decidir', conceder:'Falta liberar', outros:'Com outra pessoa', encerrados:'Encerrados' };
 async function pedAtendimento(qual){
   const pedido = PED_FILA[qual] ? qual : null;
-  $('#main').innerHTML = pedSecoes('atendimento') + UI.cab({ titulo:'Atendimento' }) + `<div id="ped-fila">${UI.esqueleto(6)}</div>`;
+  $('#main').innerHTML = UI.cab({ titulo:'Atendimento' }) + `<div id="ped-fila">${UI.esqueleto(6)}</div>`;
   const r = await PEDIDO.chamar('pedidos_atendimento', { p:{ estado:'todos', limite:300 } }); if (!/^#\/pedidos\/atendimento/.test(location.hash)) return;
   if (!r.ok){ $('#ped-fila').innerHTML = r.falta ? UI.vazio({ titulo:'A fila nova chega com a atualização do banco', texto:'Até lá, os pedidos continuam no quadro do Depto. de Pessoal, em Atividades.', acaoHtml:'<a class="btn ghost" href="#/atividades">Abrir Atividades</a>' })
       : r.data?.status === 'sem_permissao' ? UI.vazio({ titulo:'Nada para atender', texto:'Aqui aparecem os pedidos que você decide ou libera.' }) : UI.nota('erro', `${esc(PEDIDO.motivo(r.data, r.error, 'Não consegui ler a fila'))} <button type="button" class="ir" onclick="render(route())">Tentar de novo</button>`); return; }
@@ -409,20 +407,20 @@ const PED_PAPEL = { admin:'Administração', pessoal:'Depto. de Pessoal', lidera
 const pedQuemE = q => q?.tipo === 'gestor' ? 'O gestor de quem pede' : q?.tipo === 'dono' ? 'O dono do sistema' : q?.tipo === 'papel' ? PED_PAPEL[q.valor] || q.valor : q?.tipo === 'grupo' ? (state.grupos || []).find(g => String(g.id) === String(q.valor))?.nome || 'Um grupo' : q?.tipo === 'pessoa' ? nomeDe(+q.valor) : 'Escolha quem decide';
 const PED_SENS = { aberto:'aberto', interno:'interno', restrito:'restrito', critico:'crítico' };
 const pedQuando = s => !s || !Object.keys(s).length ? '' : [s.sensibilidade?.length ? `sistema ${s.sensibilidade.map(x => PED_SENS[x] || x).join(' ou ')}` : '', s.nivel?.length ? `nível ${s.nivel.join(' ou ')}` : '', s.dias_acima ? `mais de ${PEDIDO.dias(s.dias_acima)}` : ''].filter(Boolean).join(', e ');
-const pedTextoEtapa = e => `${pedQuemE(e.quem)}${e.regra === 'todos' ? ', todos' : ''}, em até ${UI.horas(e.sla_horas)}${pedQuando(e.se) ? `. Só em ${pedQuando(e.se)}` : ''}`;
+const pedTextoEtapa = e => `${pedQuemE(e.quem)}${e.regra === 'todos' ? ', todos' : ''}, em até ${PEDIDO.sla(e.sla_horas)}${pedQuando(e.se) ? `. Só em ${pedQuando(e.se)}` : ''}`;
 const pedDesenhoFluxo = (f, op) => UI.caminho([...(f.etapas || []).map(e => ({ nome:e.nome || 'Sem nome', texto:pedTextoEtapa(e) }))], `Etapas de ${f.nome || 'fluxo'}`, op);
 async function pedFluxos(id){
-  $('#main').innerHTML = pedSecoes('fluxos') + UI.cab({ titulo:'Fluxos', guia:'Por onde cada pedido passa, quem decide em cada etapa e em quanto tempo.' }) + `<div id="ped-fl">${UI.esqueleto(4)}</div>`;
+  $('#main').innerHTML = UI.cab({ titulo:'Fluxos', guia:'Por onde cada pedido passa, quem decide em cada etapa e em quanto tempo.' }) + `<div id="ped-fl">${UI.esqueleto(4)}</div>`;
   const r = await PEDIDO.chamar('fluxos_lista', {}), el = $('#ped-fl'); if (!el) return;
   if (!r.ok){ el.innerHTML = r.falta ? UI.vazio({ titulo:'Os fluxos chegam com a atualização do banco', texto:'Por enquanto, todo pedido vai para o Depto. de Pessoal.' }) : UI.nota('erro', `${esc(PEDIDO.motivo(r.data, r.error, 'Não consegui ler os fluxos'))} <button type="button" class="ir" onclick="render(route())">Tentar de novo</button>`); return; }
   ped.fluxos = r.data.fluxos || []; ped.podeFluxo = !!r.data.pode_editar;
-  if (id && ped.podeFluxo){ const f = id === 'novo' ? { id:null, nome:'', descricao:'', etapas:[{ chave:'gestor', nome:'Gestor', quem:{ tipo:'gestor' }, regra:'um', sla_horas:48 }], versao:0, ativo:true } : ped.fluxos.find(x => x.id === id); if (f) return pedFluxo(structuredClone(f)); }
+  if (id && ped.podeFluxo){ const f = id === 'novo' ? { id:null, nome:'', descricao:'', etapas:[{ chave:'gestor', nome:'Gestor', quem:{ tipo:'gestor' }, regra:'um', sla_horas:48 }], versao:0, ativo:true } : ped.fluxos.find(x => x.id === id || x.chave === id); if (f) return pedFluxo(structuredClone(f)); }
   if (ped.podeFluxo) $('#main .n-cab').outerHTML = UI.cab({ titulo:'Fluxos', guia:'Por onde cada pedido passa, quem decide em cada etapa e em quanto tempo.', acoes:['<a class="btn ghost" href="#/pedidos/fluxos/novo">Criar um fluxo</a>'] });
   const onde = f => [f.sistemas ? (f.sistemas === 1 ? 'um sistema' : `${f.sistemas} sistemas`) : '', f.servicos ? (f.servicos === 1 ? 'um serviço' : `${f.servicos} serviços`) : ''].filter(Boolean).join(' e ');
   el.innerHTML = `<section class="luz ped-sim" id="ped-sim">${UI.esqueleto(1)}</section>
-    <div class="ped-fluxos">${ped.fluxos.map(f => `<section class="n-superficie${f.ativo ? '' : ' ped-desligado'}" id="fluxo-${esc(f.id)}"><div class="n-sup-topo"><h2>${esc(f.nome)}</h2>${ped.podeFluxo ? `<a href="#/pedidos/fluxos/${esc(f.id)}">Mudar</a>` : ''}</div><p class="ped-fl-desc">${esc(f.descricao || '')}</p>${pedDesenhoFluxo(f)}
-      <p class="n-ajuda">${esc([f.ativo ? (onde(f) ? `Vale para ${onde(f)}` : 'Ainda não vale para nada') : 'Desligado', f.em_andamento ? (f.em_andamento === 1 ? 'um pedido andando agora' : `${f.em_andamento} pedidos andando agora`) : ''].filter(Boolean).join(', com '))}.</p></section>`).join('')}</div>`;
-  if (id) document.getElementById('fluxo-' + id)?.scrollIntoView({ block:'center' });
+    <section class="n-superficie"><div class="n-sup-topo"><h2>Os caminhos</h2></div><ul class="ped-fluxos">${ped.fluxos.map(f => `<li class="${f.ativo ? '' : 'ped-desligado'}" id="fluxo-${esc(f.id)}"><div><h3>${esc(f.nome)}</h3>${ped.podeFluxo ? `<a class="btn mini ghost" href="#/pedidos/fluxos/${esc(f.id)}" aria-label="Mudar o fluxo ${esc(f.nome)}">Mudar</a>` : ''}<p>${esc(f.descricao || '')}</p></div>${pedDesenhoFluxo(f)}
+      <p class="n-ajuda">${esc([f.ativo ? (onde(f) ? `Vale para ${onde(f)}` : 'Ainda não vale para nada') : 'Desligado', f.em_andamento ? (f.em_andamento === 1 ? 'um pedido andando agora' : `${f.em_andamento} pedidos andando agora`) : ''].filter(Boolean).join(', com '))}.</p></li>`).join('')}</ul></section>`;
+  if (id) (document.getElementById('fluxo-' + id) || document.getElementById('fluxo-' + ped.fluxos.find(x => x.chave === id)?.id))?.scrollIntoView({ block:'center' });
   pedSimMontar();
 }
 /* a simulação: uma frase com as escolhas dentro dela */

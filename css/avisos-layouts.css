@@ -10,8 +10,8 @@
 .board .slide.on{opacity:1;visibility:visible;transition:opacity var(--lento)}
 .board-ctl{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:8px 6px 14px 8px}
 .board-arrows{display:flex;order:-1}
-.board-dots{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;max-width:110px}
-.board-dots button{display:grid;place-items:center;width:18px;height:24px}
+.board-dots{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;max-width:126px}
+.board-dots button{display:grid;place-items:center;width:15px;height:24px}
 .board-dots button::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--linha-campo);opacity:.55}
 .board-dots .on::before{width:14px;border-radius:4px;background:var(--acento);opacity:1}
 /* o aviso: a marca à esquerda, o texto, o que fazer à direita */
@@ -31,7 +31,7 @@
 :is(.sl-hero,.sl-destaque,.sl-festas)::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,255,255,.5) .9px,transparent 1.3px) 0 0/9px 9px;-webkit-mask-image:linear-gradient(100deg,transparent 45%,#000);mask-image:linear-gradient(100deg,transparent 45%,#000);opacity:.5} /* auditar: ok, o meio-tom da marca */
 .sl-hero h2,.sl-festas h2{font-size:var(--t-2);font-weight:450;letter-spacing:-.035em}
 :is(.sl-hero,.sl-festas) h2 em{font-style:normal;color:var(--synapse)}
-.sl-hero .blob{display:none}
+.sl-hero .blob{display:none}.sl-base.sl-hero{grid-template-columns:minmax(0,1fr)}.sl-base.sl-hero>.txt{grid-column:1}
 .sl-destaque .btn.solid,.sl-hero .btn.solid,.sl-festas .btn.solid{--b-fundo:#fff;--b-tx:var(--cortex)}
 /* número, contagem, data */
 .w-num{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:46px;line-height:1;letter-spacing:-.05em;color:var(--tt);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -41,8 +41,13 @@
 .sl-base .quando :is(.m,.a){font-size:var(--t-nota);color:var(--tinta-2)}.sl-base .quando .a{display:none}
 .sl-progresso{grid-template-columns:auto minmax(0,1fr) auto}
 .sl-progresso .w-num{grid-column:1;grid-row:1/span 4;align-self:center}.sl-progresso :is(.sl-tag,h2,p,.progresso){grid-column:2}.sl-progresso .acts{grid-column:3}
-.sl-progresso .progresso{order:9;height:6px;margin-top:9px;max-width:460px;border-radius:3px;background:color-mix(in srgb,var(--tt) 18%,transparent);overflow:hidden}
-.sl-progresso .fill{height:100%;border-radius:inherit;background:var(--tt)}
+/* a meta enche a própria faixa; a barra fica para o leitor de tela */
+.sl-progresso{background:var(--superficie)}
+/* com pouca coisa cheia, o texto começa depois da frente */
+@media (min-width:761px){.sl-progresso:has(>.baixa){padding-left:calc(var(--sl-v) + 36px)}}
+.sl-progresso .progresso{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sl-contagem .n-anel{--anel:92px;margin:-8px 0}
+.tem-anel .w-num{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* lista e citação */
 .sl-itens{display:flex;flex-wrap:wrap;gap:2px 22px;margin-top:5px;color:var(--tinta-2)}
 .sl-itens li{display:flex;align-items:baseline;gap:8px;line-height:1.5}

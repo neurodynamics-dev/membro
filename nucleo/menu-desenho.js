@@ -30,12 +30,25 @@ function marcarMenu(){
     }
     esp.classList.toggle('aberto', aberto);
     if (aberto && (!atual || fino)) esp.setAttribute('aria-current', 'page'); else esp.removeAttribute('aria-current');
-    /* fino, o nome vem na dica; largo, ele está à vista */
-    if (fino) esp.dataset.dica = esp.querySelector('.rot').textContent; else delete esp.dataset.dica;
+    /* fino, o nome vem na dica e no rótulo para o leitor de tela; largo, ele está à vista */
+    const nome = esp.querySelector('.rot').textContent, n = esp.querySelector('.n-n')?.textContent;
+    if (fino){ esp.dataset.dica = nome; esp.setAttribute('aria-label', n ? `${nome}, ${n}` : nome); } else { delete esp.dataset.dica; esp.removeAttribute('aria-label'); }
     if (aberto && !fino) mostrarNaLista(atual || esp);
   });
+  desenharLugar();
   document.querySelectorAll('#pe-m a').forEach(a => new RegExp(a.dataset.casa).test(c) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
+/* as seções do lugar aberto, no alto da tela: é o caminho para elas quando
+   o menu está recolhido ou guardado na gaveta */
+function desenharLugar(){
+  const el = $('#lugar'); if (!el) return;
+  const as = [...document.querySelectorAll('#lt-nav .n-filhos:not([hidden]) > a')], esp = as[0]?.closest('.lt-sec').querySelector('.rot').textContent;
+  const html = as.length < 2 ? '' : as.map(a => a.outerHTML).join('');
+  el.hidden = !html; if (el._html === html) return;
+  el._html = html; el.innerHTML = html; if (esp) el.setAttribute('aria-label', esp);
+}
+/* numa faixa que não cabe na largura, o item atual fica à vista */
+function centrarAtual(nav){ const at = nav.querySelector('[aria-current],[aria-selected="true"]'); if (at && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = at.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + at.offsetWidth / 2; }
 /* o item atual pode estar abaixo da dobra da lista: rola só a lista, nunca a página */
 function mostrarNaLista(el){
   const nav = $('#lt-nav'); if (!nav || !el) return;

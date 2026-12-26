@@ -1,8 +1,5 @@
 /* Caixa: o que espera a pessoa. A forma é a .n-duas da biblioteca. */
 @layer telas{
-/* com o trilho aberto, as seções já estão nele: na página, só quando ele some */
-@media (min-width:901px){.n-app:not(.fino) .cx-secoes{display:none}}
-
 /* a lista */
 #cx-lista>.n-sup-topo{margin:8px 0 4px}
 #cx-lista>.n-sup-topo h2{margin-right:auto}
@@ -18,7 +15,6 @@
 .cx-teclas span{display:inline-flex;align-items:center;gap:4px}
 @media (pointer:coarse){.cx-teclas{display:none}}
 
-#cx .n-feito .n-acoes{margin-top:var(--e4)}
 
 /* o detalhe */
 .cx-lado{min-width:0}
