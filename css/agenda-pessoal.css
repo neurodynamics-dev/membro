@@ -1,0 +1,13 @@
+/* Agenda › Configurações › Google: o endereço que sai e o que entra. */
+@layer telas{
+.feed-url{display:flex;gap:8px;margin:12px 0}
+.feed-url input{flex:1;min-width:0;font-family:var(--f-codigo);font-size:var(--t-nota)}
+.mag-status{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px;padding:12px 14px;border-radius:var(--raio-m);background:var(--miolo);font-size:var(--t-menor);color:var(--tinta-2)}
+.mag-status>span:nth-child(2){flex:1;min-width:160px}
+.mag-status .dot{width:9px;height:9px;flex:none;border-radius:3px;background:var(--neutro)}
+.mag-status .dot.ok{background:var(--ok)}.mag-status .dot.erro{background:var(--erro)}.mag-status .dot.espera{background:var(--atencao)}
+.mag-status~.check{margin-bottom:var(--e4)}
+.mag-dias{display:flex;flex-wrap:wrap;gap:6px}
+.mag-dias button{min-width:44px;min-height:var(--alvo);padding:0 10px;border:1px solid var(--linha-2);border-radius:var(--pilula);background:var(--folha);font-size:var(--t-menor);color:var(--tinta-2)} /* auditar: ok, escolha de várias opções */
+.mag-dias button.on{background:var(--marca);border-color:var(--marca);color:var(--marca-tx)}
+}

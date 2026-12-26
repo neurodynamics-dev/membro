@@ -1,0 +1,55 @@
+/* A declaração de vínculo e os eventos (mod-documentos). A folha da prévia
+   é papel: branca nos dois temas, como o documento que sai. Quem desenha o
+   documento de verdade é o doc-nro.js. */
+@layer telas{
+.dcl-previa .fld{margin-bottom:var(--e4)}
+.dcl-previa>.n-acoes{margin-top:var(--e4)}
+.dcl-mesa{margin-bottom:var(--e4)}
+.dcl-folha{max-width:640px;margin-inline:auto;padding:22px 26px 16px;border-radius:var(--raio-p);background:#FFFFFF;color:#1D1D1F;box-shadow:0 0 0 1px var(--linha-2);font-family:Arial,Helvetica,sans-serif;font-size:var(--t-menor);line-height:1.6} /* auditar: ok, papel branco nos dois temas: é a folha do documento */
+.dcl-folha-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:10px;border-bottom:1px solid #D9D9D9} /* auditar: ok, cores da folha do documento (registro formal) */
+.dcl-folha-cab .lg{font-family:var(--f-titulo);font-weight:550;font-size:var(--t-base);letter-spacing:-.02em;color:#00352F} /* auditar: ok, cores da folha do documento (registro formal) */
+.dcl-folha-cab .dp{text-align:right;font-size:var(--t-nota);line-height:1.45;color:#3A3A3C} /* auditar: ok, cores da folha do documento (registro formal) */
+.dcl-folha p{text-align:justify;margin:18px 0}
+.dcl-folha-pe{display:flex;align-items:center;gap:6px;padding-top:6px;border-top:3px double #8E8E93;font-size:var(--t-nota);color:#6E6E73} /* auditar: ok, cores da folha do documento (registro formal) */
+.dcl-folha-pe svg{flex:none}
+:is(.dcl-via,.evx-linha,.evx-gente) small{line-height:1.5}
+.evx-bts{display:inline-flex}
+@media (max-width:640px){.evx-bts{margin-left:-12px}}
+.dcl-via small a{text-decoration:underline;text-underline-offset:.25em}
+/* o dia, no lugar do ícone */
+.evx-data{flex:none;display:grid;place-content:center;justify-items:center;width:48px;height:48px;border-radius:var(--raio);background:var(--miolo);font-size:var(--t-nota);line-height:1.15;color:var(--tinta-3)}
+.evx-data b{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:var(--t-4);letter-spacing:-.03em;line-height:1;color:var(--tinta)}
+.evx-agora .n-cod{color:inherit}
+.n-lateral>.n-acoes{margin:0}
+.evx-mod{min-width:0;border:0;padding:0;margin-inline:0}
+.evx-mod legend{margin-bottom:8px}
+/* quem participou, no formulário */
+.evx-part{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 92px var(--alvo);gap:8px;align-items:center;padding:8px 0}
+.evx-part+.evx-part{border-top:1px solid var(--linha)}
+.evx-part input{min-width:0;width:100%}
+.ep-quem{min-width:0}
+.ep-quem.ext{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.evx-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin:var(--e4) 0 0}
+.evx-add .btn{margin-top:26px}
+.evx-cfg .fld{max-width:var(--medida)}
+.evx-fim .n-erro:not(:empty){margin-bottom:var(--e3)}
+@media (max-width:700px){.evx-part{grid-template-columns:minmax(0,1fr) 92px var(--alvo)}.ep-quem{grid-column:1/-1}}
+@media (max-width:520px){.ep-quem.ext{grid-template-columns:minmax(0,1fr)}}
+}
+/* o que outros módulos ainda usam daqui: sai quando eles migrarem.
+     .tabela-rolar, .acoes-linha   cadastro, formularios, termo
+     .dcl-dados                    formularios
+     .opc                          atividades, indicar, recursos, ri */
+@layer antigo{
+.fld label .opc{font-weight:400;letter-spacing:0;text-transform:none;color:var(--tinta-3)}
+.tabela-rolar{overflow-x:auto;border-radius:var(--raio-m);margin-top:10px}
+.tabela-rolar .tabela tr:last-child td{border-bottom:0}
+.tabela td.acoes-linha{white-space:nowrap;text-align:right;overflow:visible}
+.acoes-linha>*{vertical-align:middle}
+.acoes-linha>*+*{margin-left:6px}
+.dcl-dados{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 18px}
+.dcl-dados>div{padding:9px 0;border-bottom:1px solid var(--linha);min-width:0}
+.dcl-dados>div.full{grid-column:1/-1}
+.dcl-dados dt{font-size:var(--t-nota);color:var(--tinta-3)}
+.dcl-dados dd{font-size:var(--t-menor);margin-top:2px;overflow-wrap:anywhere;white-space:pre-line}
+}

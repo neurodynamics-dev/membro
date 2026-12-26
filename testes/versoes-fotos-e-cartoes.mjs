@@ -28,8 +28,8 @@ import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 const stubAdmin = readFileSync(new URL('./stub-supabase.js', import.meta.url), 'utf8');
 const stubDe = papel => stubAdmin.replace("papel:'admin'", `papel:'${papel}'`);
-/* a versão no ar é a da casca: o teste não quebra a cada versão nova */
-const NO_AR = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/const VERSAO = '([^']+)'/)[1];
+/* a versão no ar é a da casca (nucleo/config.js, desde a 3.0.0): o teste não quebra a cada versão nova */
+const NO_AR = readFileSync(new URL('../nucleo/config.js', import.meta.url), 'utf8').match(/const VERSAO = '([^']+)'/)[1];
 const NO_AR_RE = NO_AR.replace(/\./g, '\\.');
 const nav = await chromium.launch({ executablePath:'/opt/pw-browsers/chromium' });
 
@@ -50,7 +50,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
   await p.addInitScript(() => { try { localStorage.setItem('nd.arq.visao', 'lista'); } catch(e){} });
   if (antes) await p.addInitScript(antes);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(900);
   return { ctx, p, erros };
 }

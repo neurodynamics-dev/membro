@@ -1,4 +1,5 @@
-/* Controle de arquivos e projetos (v20), na tela.
+/* Controle de arquivos (v20), na tela. Dono: recursos.
+   Era a primeira parte de arquivos-e-projetos.mjs (3.0.0).
    Confere, com asserção (sai com código 1 se algo falhar):
      Arquivos — a visão geral conta e mostra o que aguarda você; o rol de
        um emissor é lista de cabeças, com os PNs a um clique, filtro e
@@ -15,10 +16,7 @@
        arquivo é (template ou arquivo real; com PN ou único; se altera),
        "Adicionar" pergunta o que é antes de criar, a série escolhe a
        estrutura, e a exportação tem a coluna;
-     Projetos — a lista, a logo (a mesma semente, a mesma logo), a página
-       com a equipe e o supervisor, o rol pelo padrão com "a criar", criar
-       um projeto (código e logo sugeridos) e mexer na equipe;
-     e: quem não é gestor não vê configurações nem aprova; celular sem
+   E: quem não é gestor não vê configurações nem aprova; celular sem
        rolagem horizontal; nenhum erro de página.
    Rode com o portal servido da raiz: python3 -m http.server 8765 */
 import { chromium } from 'playwright';
@@ -49,7 +47,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
   await p.addInitScript(() => { try { localStorage.setItem('nd.arq.visao', 'lista'); } catch(e){} });
   await p.addInitScript(XLSX_FALSO);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1000);
   return { ctx, p, erros };
 }
@@ -62,7 +60,10 @@ const toasts = p => p.evaluate(() => [...document.querySelectorAll('.toast')].ma
 const rpcs = (p, nome) => p.evaluate(n => (window.__rpcs || []).filter(x => x.nome === n).map(x => x.p), nome);
 const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const atual = p => p.evaluate(() => [...document.querySelectorAll('#lt-nav [aria-current="page"]')]
-  .map(a => (a.querySelector('.nm, .lt-rot') || a).textContent.trim()));
+  .map(a => (a.querySelector('.rot') || a).firstChild.textContent.trim()));
+/* as seções dentro da tela: desde a 3.0.0 o menu só mostra o espaço e os lugares dele */
+const secoes = (p, nome) => p.evaluate(n => [...document.querySelectorAll(`#main nav[aria-label="${n}"] a, #main nav[aria-label="${n}"] button`)]
+  .map(a => a.firstChild.textContent.trim()), nome);
 
 /* ================= ARQUIVOS ================= */
 console.log('\nArquivos — o rol primeiro, a visão geral depois');
@@ -78,12 +79,12 @@ console.log('\nArquivos — o rol primeiro, a visão geral depois');
   confere('revisar, templates, visão geral e configurações ficam como secundários, numa linha abaixo do título',
     nav.map(x => x.t).join('|') === 'Todos os arquivos|Para revisar 1|Templates|Visão geral|Configurações'
     && nav[0].on && await p.locator('.nav1 .n.sua').count() === 1, nav);
-  confere('e o menu acende "Todos os arquivos"', JSON.stringify(await atual(p)) === '["Todos os arquivos"]', await atual(p));
+  confere('e o menu acende Recursos, Arquivos', JSON.stringify(await atual(p)) === '["Arquivos"]', await atual(p));
   await p.click('#arq-fb .fb-btn:has-text("Emissor")'); await p.click('#arq-fb [role=option][data-v="PES"]'); await p.waitForTimeout(900);
   confere('filtrar por emissor é o mesmo rol, com o endereço do emissor',
     await p.evaluate(() => location.hash) === '#/arquivos/PES'
     && (await linhas(p)).map(l => l.cod).join() === 'NRO-PES-004,NRO-PES-005,NRO-PES-007,NRO-PES-014'
-    && (await atual(p)).includes('Pessoal'), await atual(p));
+    && (await atual(p)).includes('Arquivos'), await atual(p));
   confere('o emissor vira tag removível na barra de filtros', (await p.textContent('#arq-fb .fb-ativos')).includes('Emissor:NRO-PES Pessoal'));
   await p.click('#arq-fb .fb-tag button'); await p.waitForTimeout(900);
   confere('e "Todos" volta para o rol inteiro', await p.evaluate(() => location.hash) === '#/arquivos'
@@ -102,9 +103,9 @@ console.log('\nArquivos — o rol primeiro, a visão geral depois');
     && (await p.textContent('.card:has(h3:text-is("Para você revisar"))')).includes('Bruno Tavares'));
   confere('os três emissores aparecem, com o que está em revisão', await p.locator('.arq-emi').count() === 3
     && (await p.textContent('.arq-emi:has-text("NRO-PES")')).includes('1 em revisão'));
-  const menu = await p.evaluate(() => [...document.querySelectorAll('#lt-nav .lt-sec[data-r="arquivos"] .lt-filho .nm')].map(x => x.textContent.trim()));
-  confere('no menu: o rol, cada emissor (sem "Departamento de"), e depois revisar, templates, visão geral, configurações',
-    menu.join('|') === 'Todos os arquivos|Geral|Pessoal|Pesquisa e Desenvolvimento|Para revisar|Templates|Visão geral|Configurações', menu);
+  const sec = await secoes(p, 'Arquivos');
+  confere('na tela: o rol, e depois revisar, templates, visão geral, configurações',
+    sec.join('|') === 'Todos os arquivos|Para revisar|Templates|Visão geral|Configurações', sec);
 
   await ir(p, '#/arquivos/PES');
   let ls = await linhas(p);
@@ -113,7 +114,7 @@ console.log('\nArquivos — o rol primeiro, a visão geral depois');
   const pes7 = ls.find(l => l.cod === 'NRO-PES-007');
   confere('o procedimento mostra a Rev. B em vigor e a C em revisão, e segue ativo',
     pes7.rev === 'Rev. BC em revisão' && pes7.status === 'Ativo', pes7);
-  confere('e o menu acende o emissor', (await atual(p)).includes('Pessoal'), await atual(p));
+  confere('e o menu continua em Arquivos', JSON.stringify(await atual(p)) === '["Arquivos"]', await atual(p));
   await p.click('th:has-text("Status")'); await p.waitForTimeout(150);
   confere('ordenar por status põe o rascunho primeiro', (await linhas(p))[0].cod === 'NRO-PES-004'
     && await p.getAttribute('th:has-text("Status")', 'aria-sort') === 'ascending');
@@ -170,7 +171,7 @@ console.log('\nA tela de um arquivo');
     log.includes('Template NRO-PUB-002 Rev. A, redigido por MMARCONDES') && log.includes('Rev. C enviada por Bruno Tavares')
     && log.includes('Rev. B aprovada por Carla Mendonça'), log);
   confere('a conferência de cada envio fica à vista', (await p.textContent('.arq-log')).includes('NRO-PES-014, sem mudança'));
-  confere('o menu acende o emissor do arquivo', (await atual(p)).includes('Pessoal'), await atual(p));
+  confere('o menu acende Arquivos na tela de um arquivo', JSON.stringify(await atual(p)) === '["Arquivos"]', await atual(p));
 
   await p.evaluate(() => { window.__baixados = []; });
   await p.click('.arq-lado button:has-text("Baixar a Rev. B")'); await p.waitForTimeout(300);
@@ -410,8 +411,8 @@ console.log('\nQuem não é gestor');
 {
   const { ctx, p, erros } = await abrir({ hash:'#/arquivos/NRO-PES-007', stub: stubDe('leitura') });
   await p.waitForSelector('.arq-lado');
-  const menu = await p.evaluate(() => [...document.querySelectorAll('#lt-nav .lt-sec[data-r="arquivos"] .lt-filho .nm')].map(x => x.textContent.trim()));
-  confere('o menu não oferece Configurações', !menu.includes('Configurações'), menu);
+  const ofertas = await p.evaluate(() => document.querySelectorAll('a[href="#/arquivos/config"]').length);
+  confere('nada na página oferece Configurações', ofertas === 0, ofertas);
   confere('a versão pendente aparece, mas sem aprovar nem baixar',
     await p.locator('.arq-pendente').count() === 1 && await p.locator('.arq-pendente button:has-text("Aprovar")').count() === 0
     && await p.locator('.arq-pendente button:has-text("Baixar para revisar")').count() === 0);
@@ -431,91 +432,9 @@ console.log('\nQuem não é gestor');
   await ctx.close();
 }
 
-/* ================= PROJETOS ================= */
-console.log('\nProjetos');
-{
-  const { ctx, p, erros } = await abrir({ hash:'#/projetos' });
-  await p.waitForSelector('.cab');
-  confere('"Meus" começa vazio para quem não está em equipe nenhuma, e aponta para todos',
-    /Você não está na equipe de nenhum projeto/.test(await p.textContent('.vazio')));
-  await p.click('.vazio button:has-text("Ver todos")'); await p.waitForTimeout(300);
-  confere('em "Todos", o NEBULA, com o Pokémon e o progresso do padrão',
-    await p.locator('.pj-card').count() === 1 && await p.locator('.pj-card .logo-pj.pkm').count() === 1
-    && /1 de 3/.test(await p.textContent('.pj-card .pj-prog')));
-  const logos = await p.evaluate(() => ({
-    igual: logoProjeto('nebula', 40) === logoProjeto('nebula', 40),
-    escolhido: pokemonDaSemente('pkm:6') === 6 && /Charizard/.test(logoProjeto('pkm:6', 40)),
-    antigo: POKEMON.basicos.includes(pokemonDaSemente('orion')),
-    catalogo: POKEMON.porId.size > 300 && POKEMON.familias.every(f => f.estagios.every(e => e.length))
-  }));
-  confere('o Pokémon: a mesma semente dá o mesmo; "pkm:6" é o Charizard; semente antiga sorteia um primeiro estágio',
-    logos.igual && logos.escolhido && logos.antigo && logos.catalogo, logos);
-
-  await ir(p, '#/projetos/NEBULA');
-  confere('a página do projeto: nome, código, supervisor marcado na equipe',
-    (await p.textContent('.cab h1')).trim() === 'Nebula' && /NEBULA/.test(await p.textContent('.cab'))
-    && /Bruno Tavares/.test(await p.textContent('.pj-membro:has(.pj-sup)')));
-  confere('diz que a equipe é o grupo NRO_PROJECT_NEBULA, dentro de NRO_PROJECTS',
-    /NRO_PROJECT_NEBULA.*NRO_PROJECTS/.test((await p.textContent('#pj-corpo')).replace(/\s+/g, ' ')));
-  confere('e leva ao quadro de atividades do projeto', await p.getAttribute('.cab-acoes a:has-text("Quadro")', 'href') === '#/atividades/NEB');
-
-  await ir(p, '#/projetos/NEBULA/arquivos', 1300);
-  const rol = await linhas(p);
-  confere('o rol segue o padrão: o termo (rascunho), o USRS a criar, o relatório e mais um a criar',
-    rol.map(l => (l.previsto ? '·' : '') + (l.cod || '')).join() === 'NRO-PRO-001-1,·NRO-PRO-004-?,NRO-PRO-003-1,·NRO-PRO-003-?', rol);
-  await p.click('.arq-tab tr.previsto:has-text("USRS") button:has-text("Criar")'); await p.waitForTimeout(1100);
-  const cri = await rpcs(p, 'doc_arquivo_criar');
-  confere('"Criar" cria o PN para o projeto e abre o arquivo novo',
-    cri.length === 1 && cri[0].serie_id === 's-pro4' && cri[0].projeto_id === 'pj1'
-    && await p.evaluate(() => location.hash) === '#/arquivos/NRO-PRO-004-1', cri);
-
-  /* a equipe: a administração põe a Ana, e o menu passa a listar o projeto */
-  await ir(p, '#/projetos/NEBULA');
-  await p.click('button:has-text("Gerenciar")'); await p.waitForSelector('#pq-busca');
-  await p.check('.gr-cand:has-text("Ana Figueiredo") input');
-  await p.click('#pq-btn'); await p.waitForTimeout(900);
-  const eq = await p.evaluate(() => (window.__membrosSalvos || []));
-  confere('pôr na equipe é pôr no grupo do projeto', eq.length === 1 && eq[0].grupo_id === 8 && eq[0].adicionar[0] === 4, eq);
-  const menuPj = await p.evaluate(() => [...document.querySelectorAll('#lt-nav .lt-sec[data-r="projetos"] .lt-filho .nm')].map(x => x.textContent.trim()));
-  confere('e o projeto aparece no menu de quem entrou', menuPj.includes('Nebula'), menuPj);
-  await p.keyboard.press('Escape');
-
-  /* projeto novo */
-  await ir(p, '#/projetos/novo');
-  await p.waitForSelector('#pn-nome');
-  await p.fill('#pn-nome', 'Órion II');
-  confere('o código sai do nome, sem acento nem espaço', await p.inputValue('#pn-cod') === 'ORIONII');
-  await p.click('#pn-pkm button:has-text("Escolher")'); await p.waitForSelector('#pkm-q');
-  await p.fill('#pkm-q', 'charm'); await p.waitForTimeout(150);
-  const fam = await p.$$eval('#pkm-lista .pkm-op', b => b.map(x => x.textContent.replace(/#\d+/, '').trim()));
-  confere('a galeria acha pelo nome e mostra a família inteira', fam.join() === 'Charmander,Charmeleon,Charizard', fam);
-  await p.click('#pkm-lista .pkm-op:has-text("Charmeleon")'); await p.waitForTimeout(100);
-  confere('escolher põe o Pokémon no projeto', /Charmeleon/.test(await p.textContent('#pn-pkm .pkm-ed b'))
-    && await p.evaluate(() => projetosM.novo.semente) === 'pkm:5');
-  await p.selectOption('#pn-sup', '17');
-  await p.check('#pn-lista .gr-cand:has-text("Ana Figueiredo") input');
-  await p.click('#pn-btn'); await p.waitForTimeout(1500);
-  const pj = await rpcs(p, 'projeto_salvar');
-  confere('criar manda código, supervisor, equipe e o Pokémon',
-    pj.length === 1 && pj[0].codigo === 'ORIONII' && pj[0].supervisor === 17 && pj[0].equipe.includes(4) && pj[0].logo_semente === 'pkm:5', pj);
-  await p.click('.pkm-linha button:has-text("Charizard")'); await p.waitForTimeout(900);
-  confere('a linha evolutiva evolui o Pokémon', (await rpcs(p, 'projeto_salvar')).at(-1).logo_semente === 'pkm:6');
-  confere('e abre o projeto novo, com a supervisora na equipe',
-    await p.evaluate(() => location.hash) === '#/projetos/ORIONII' && /Carla Mendonça/.test(await p.textContent('.pj-membro:has(.pj-sup)')));
-  const menuPj2 = await p.evaluate(() => [...document.querySelectorAll('#lt-nav .lt-sec[data-r="projetos"] .lt-filho .nm')].map(x => x.textContent.trim()));
-  confere('o menu ganha o projeto novo', menuPj2.includes('Órion II'), menuPj2);
-
-  await p.click('.cab-acoes button:has-text("Editar")'); await p.waitForSelector('#pe-st');
-  await p.selectOption('#pe-st', 'pausado'); await p.click('#pe-btn'); await p.waitForTimeout(900);
-  const ed = (await rpcs(p, 'projeto_salvar')).at(-1);
-  confere('editar manda o status', ed.status === 'pausado' && ed.id === 'pj-ORIONII', ed);
-  confere('nenhum erro de página', erros.length === 0, erros);
-  await ctx.close();
-}
-
 console.log('\nCelular');
 {
-  for (const h of ['#/arquivos/PES', '#/arquivos/NRO-PES-007', '#/arquivos/NRO-PRO-003', '#/projetos/NEBULA', '#/projetos/NEBULA/arquivos']){
+  for (const h of ['#/arquivos/PES', '#/arquivos/NRO-PES-007', '#/arquivos/NRO-PRO-003']){
     const { ctx, p, erros } = await abrir({ vp:{ width:390, height:844 }, hash:h });
     await p.waitForTimeout(500);
     confere(`${h}: sem rolagem horizontal da página`, await semRolagem(p));

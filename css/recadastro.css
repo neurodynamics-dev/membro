@@ -1,0 +1,178 @@
+/* Meus dados, recadastro e a sala no celular.
+   Mais abaixo, em "antigo", ficam regras de outras telas que ainda não
+   saíram daqui: quem migrar cada tela leva a sua. */
+@layer telas{
+/* ---------- o recadastro: os passos ----------
+   Na entrada, por cima do portal; em #/conta/recadastro, é a página. */
+.rec-ov{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:var(--e5);border:0;background:none;color:var(--tinta);overflow:auto}
+.rec-ov[open]{display:flex;align-items:flex-start}
+.rec-ov::backdrop{background:var(--veu)}
+.rec-painel.modal{width:min(1180px,100%);margin:auto;padding:clamp(20px,3vw,36px);border-radius:var(--raio-g);background:var(--fundo);box-shadow:var(--sombra)}
+.rec-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--e4);margin-bottom:var(--e4)}
+.rec-topo h2{font-size:clamp(26px,2.8vw,36px);line-height:1.1;letter-spacing:-.03em;max-width:24ch;text-wrap:balance;margin-bottom:var(--e3)}
+.rec-anda{margin:0 0 var(--vao)}
+.rec-anda p{margin-top:8px;font-size:var(--t-menor);color:var(--tinta-3)}
+.rec-barra{display:flex;gap:4px}
+.rec-barra span{flex:1;height:8px;border-radius:3px;background:repeating-linear-gradient(115deg,var(--risca) 0 1.5px,transparent 1.5px 6px)} /* auditar: ok, a hachura: o que ainda não aconteceu */
+.rec-barra span.feito{background:var(--acento)}
+.rec-barra span.atual{background:var(--marca)}
+.rec-passos{display:grid;gap:var(--vao);grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:var(--vao)}
+.rec-passos.n1{grid-template-columns:minmax(0,560px)}
+.rec-painel.modal:has(.n1){width:min(600px,100%)}
+.rec-passo{display:flex;flex-direction:column;gap:var(--e3);padding:var(--dentro);border-radius:var(--raio-g);background:var(--superficie);min-width:0}
+.rec-passo>header{display:flex;align-items:center;gap:10px;min-height:36px}
+.rec-passo .n-estado{margin-left:auto}
+.rec-n{font-size:var(--t-menor);color:var(--tinta-3)}
+.rec-passo h3{font-size:var(--t-4);line-height:1.25}
+.rec-passo>p{font-size:var(--t-base);line-height:1.5;color:var(--tinta-2)}
+.rec-passo.atual{box-shadow:inset 0 0 0 2px var(--marca)}
+:root[data-tema="escuro"] .rec-passo:not(.atual){box-shadow:inset 0 0 0 1px var(--linha)}
+:root[data-tema="escuro"] .rec-passo.atual{box-shadow:inset 0 0 0 2px var(--acento)}
+/* o que ainda não abriu: sem a cor do assunto, com o texto legível */
+.rec-passo.bloq{background:var(--miolo)}
+.rec-passo.bloq h3{color:var(--tinta-2)}
+.rec-passo.bloq .n-quadro{background:var(--toque-2);color:var(--tinta-3)}
+.rec-acao{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:var(--e2)}
+.rec-acao .btn{width:100%;justify-content:center}
+.rec-acao small{font-size:var(--t-menor);color:var(--tinta-3)}
+.rec-ja{margin-bottom:0}
+.rec-ja a{text-decoration:underline;text-underline-offset:.25em}
+.rec-pe{display:flex;align-items:center;justify-content:space-between;gap:var(--e4);flex-wrap:wrap;margin-top:var(--e5)}
+.rec-pe p{flex:1 1 300px;max-width:var(--medida);font-size:var(--t-menor);color:var(--tinta-3)}
+@media (max-width:1080px){.rec-passos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  .rec-ov{padding:0}
+  .rec-painel.modal{min-height:100dvh;margin:0;padding:var(--e5) var(--margem) calc(var(--e5) + env(safe-area-inset-bottom));border-radius:0;box-shadow:none}
+  .rec-passos{grid-template-columns:minmax(0,1fr)}
+  .rec-pe .btn{width:100%;justify-content:center}
+}
+/* no painel do Pessoal */
+.rec-camp p{margin-bottom:var(--e3)}
+.rec-nova{margin-top:var(--e4);display:flex;align-items:flex-end;gap:var(--e3) var(--e4);flex-wrap:wrap}
+.rec-nova .fld{margin:0}
+.rec-camp+.tabela-rolar{margin-top:var(--vao)}
+
+/* ---------- meus dados ---------- */
+.cad-form{display:flex;flex-direction:column;gap:var(--vao)}
+.cad-form .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e4)}
+.cad-form .full{grid-column:1/-1}
+.cad-form .n-superficie{padding-bottom:4px}
+.cad-form .n-decisao{margin-top:0}
+.cad-form .n-decisao p{max-width:var(--medida)}
+.cad-guia{margin:0 0 var(--e4);font-size:var(--t-menor);color:var(--tinta-3)}
+.cad-sem{margin:-10px 0 var(--e5);padding-inline:0}
+.cad-bolsa{margin-top:var(--e3)}
+@media (max-width:640px){.cad-form .fgrid{grid-template-columns:minmax(0,1fr)}.cad-form .n-decisao .btn{width:100%;justify-content:center}.cad-form .n-decisao p{display:none}}
+
+/* ---------- a sala do LABBIO no celular ----------
+   O cartão grande leva a cor da situação, como o tablet da porta. As
+   variáveis --s-* são as que deslizar.css lê. */
+.salam{display:flex;flex-direction:column;gap:var(--vao);max-width:640px}
+.salam>*{margin:0}
+.salam-cartao{--s-b:var(--cortex);--s-luz:var(--ion-medio);--s-tinta:#fff;--s-borda:rgba(255,255,255,.16);--s-suave:rgba(255,255,255,.78);
+  border-radius:var(--raio-g);padding:var(--dentro);color:var(--s-tinta);background:var(--s-b)}
+.salam-cartao[data-estado="evento"]{--s-b:var(--impulso-escuro);--s-luz:var(--impulso-medio)}
+.salam-cartao[data-estado="ocupada"]{--s-b:var(--ritmo-escuro);--s-luz:var(--ritmo-medio)}
+.salam-topo{display:flex;justify-content:space-between;align-items:baseline;gap:var(--e3)}
+.salam-nome{font-family:var(--f-titulo);font-weight:500;font-size:var(--t-4);letter-spacing:-.015em}
+.salam-rot{font-size:var(--t-menor);color:var(--s-suave)}
+.salam-status{margin:var(--e6) 0 6px;font-weight:var(--peso-numero);font-size:clamp(52px,16vw,76px);line-height:1;letter-spacing:-.05em;color:var(--s-tinta)}
+.salam-ate{font-size:var(--t-guia)}
+.salam-ev{display:flex;flex-direction:column;gap:4px;margin-top:var(--e4);padding:14px 16px;border-radius:var(--raio-m);background:rgba(255,255,255,.1)}
+.salam-ev b{font-family:var(--f-titulo);font-size:var(--t-4);font-weight:500;line-height:1.3}
+.salam-ev span,.salam-quem{color:var(--s-suave)}
+.salam-quem{margin-top:var(--e3)}
+.salam-deslizar,.salam-msg{margin-top:var(--e4)}
+.salam .n-superficie .n-ajuda{margin-top:var(--e3)}
+.salam .n-sup-topo+.n-ajuda{margin-top:0}
+.salam-usar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.salam-usar .btn{min-height:48px;padding-inline:6px;justify-content:center}
+.salam-reservar{width:100%;min-height:48px;justify-content:center}
+.salam-hoje,.salam-outras{list-style:none;margin:0;padding:0}
+.salam :is(.salam-hoje,.salam-outras) li+li{border-top:1px solid var(--linha)}
+.salam-hoje li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:var(--e3);padding:12px 0}
+.salam-h{font-size:var(--t-menor);color:var(--tinta-3);padding-top:2px;font-variant-numeric:tabular-nums}
+.salam-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.salam-tx b{font-weight:500}
+.salam-tx small{font-size:var(--t-menor);color:var(--tinta-3)}
+.salam-outras a{display:flex;align-items:center;gap:var(--e3);min-height:var(--alvo);padding:12px 0;color:var(--tinta);text-decoration:none}
+.salam-outras a:hover b{text-decoration:underline;text-underline-offset:.25em}
+.salam-ponto{flex:none;width:12px;height:12px;border-radius:4px;background:var(--ion)}
+.salam-outras [data-estado="evento"] .salam-ponto{background:var(--impulso)}
+.salam-outras [data-estado="ocupada"] .salam-ponto{background:var(--ritmo)}
+.salam-outras .n-seta{margin-left:auto}
+}
+@layer antigo{
+/* o card "Últimas publicações" do início (2.19.1, F1) */
+/* 2.19.2: o título em até três linhas, e o tempo pequeno e apagado embaixo */
+.feed-ini-i{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit;min-width:0}
+.feed-ini-i:first-of-type{border-top:0}
+.feed-ini-i:hover .tt{text-decoration:underline;text-underline-offset:3px}
+.feed-ini-i .tt{font-size:var(--t-base);line-height:1.4;font-weight:500;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.feed-ini-i .dt{font-size:var(--t-nota);color:var(--dim)}
+.erro-campo{color:var(--bad-tx);margin-top:4px}
+
+/* o trainee no organograma: o nome encolhe com reticências e o ponto fica sempre visível à direita */
+.org-card .nm-linha{display:flex;align-items:center;gap:7px;min-width:0}
+.org-card .nm-linha .nm{min-width:0}
+.ponto-trainee{flex:none;width:8px;height:8px;border-radius:50%;background:var(--plexo-medium);
+  box-shadow:0 0 0 3px rgba(255,185,211,.18),0 0 10px 1px var(--plexo-medium)} /* auditar: ok, o brilho do ponto é a cor Plexo médio */
+
+/* o local do check-in pela folha (admin, Equipe > Presença) */
+.pres-local{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.pres-local .tx{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 280px}
+.pres-local .tx span{font-size:var(--t-menor);color:var(--muted);line-height:1.5}
+
+/* 2.19.2, no celular: a tabela de layout fixo rola na horizontal em vez de espremer as colunas (o nome sumia) */
+@media (max-width:760px){
+  .tabela.trabalho.fixa{min-width:var(--tab-min,880px)}
+  .wrap{-webkit-overflow-scrolling:touch}
+}
+/* 2.19.2: sem zoom sem querer. O iOS dá zoom ao focar um campo com menos de 16 px; o toque duplo também dá. */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+@media (hover:none) and (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{font-size:var(--t-base)}
+}
+
+/* 2.19.2: todo ícone tem um tamanho mínimo de partida. Sem isto, um ic() fora de um contêiner que lhe desse tamanho
+   saía no tamanho padrão do SVG (enorme). :where() deixa a prioridade em zero: qualquer regra específica continua valendo. */
+:where(svg.ic){width:1.2em;height:1.2em}
+
+/* 2.19.2: no celular a gaveta mostra só a logo inteira; o símbolo é do trilho recolhido do computador */
+@media (max-width:900px){body.lt-recolhida .lt-marca>.lt-simbolo{display:none}}
+
+/* 2.19.2: no celular, a barra de topo some ao rolar para baixo e volta ao rolar para cima (como no Instagram) */
+@media (max-width:900px){
+  #topo{transition:transform .25s var(--ease)}
+  body.topo-oculto #topo{transform:translateY(calc(-100% - 12px))}
+}
+@media (prefers-reduced-motion:reduce){#topo{transition:none}}
+
+/* o reporte do líder (2.19.2): a grade Pessoa, Assiduidade, Entregas, Sinalizar */
+.rep-grade{border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:var(--s4)}
+.rep-g-cab,.rep-g-linha{display:grid;grid-template-columns:minmax(200px,1.5fr) auto auto minmax(150px,1fr);align-items:center;gap:var(--s4);padding:12px 18px}
+.rep-g-cab{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim);border-bottom:1px solid var(--line)}
+.rep-g-linha+.rep-g-linha{border-top:1px solid var(--line)}
+.rep-g-pessoa{display:flex;align-items:center;gap:12px;min-width:0}
+.rep-g-pessoa .tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.rep-g-pessoa b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rep-g-pessoa .tx span{font-size:var(--t-nota);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rep-g-sinal{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media (max-width:760px){
+  .rep-g-cab{display:none}
+  .rep-g-linha{grid-template-columns:1fr 1fr;gap:12px;padding:14px}
+  .rep-g-pessoa,.rep-g-sinal{grid-column:1/-1}
+  .rep-g-sinal{justify-content:flex-start}
+  .rep-g-chave::before{content:attr(data-rot);display:block;margin-bottom:6px;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);
+    color:var(--dim)}
+  .rep-g-chave .chave{display:flex;width:100%}
+  .rep-g-chave .chave button{flex:1;min-width:0;padding:0 6px;font-size:var(--t-nota)}
+}
+
+/* a escolha do tipo de acesso (2.19.2) */
+.srv-escolha{margin-top:var(--s4)}
+/* a aba "Dados pessoais" da ficha, em grupos (2.19.2) */
+.pess-grupo{grid-column:1 / -1;margin:18px 0 2px;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim)}
+.dl .pess-grupo:first-child,.form-grid .pess-grupo:first-child{margin-top:0}
+}

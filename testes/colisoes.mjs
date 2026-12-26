@@ -48,7 +48,10 @@ function scriptDaCasca(caminho){
 const MODULOS = readdirSync(new URL('../', import.meta.url))
   .filter(n => /^mod-[\w-]+\.js$/.test(n)).sort();
 
+/* desde a 3.0.0 a casca mora em nucleo/*.js, na ordem em que o index.html os carrega */
+const CASCA = [...readFileSync(raiz('index.html'), 'utf8').matchAll(/<script src="(nucleo\/[\w-]+\.js)/g)].map(m => m[1]);
 const tabela = { 'casca (index.html)': globais(scriptDaCasca('index.html')) };
+for (const c of CASCA) tabela[c] = globais(readFileSync(raiz(c), 'utf8'));
 for (const m of MODULOS) tabela[m] = globais(readFileSync(raiz(m), 'utf8'));
 
 const dono = new Map();

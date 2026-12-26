@@ -1,0 +1,68 @@
+/* O pedido de acesso biométrico ao LABBIO: o pedido, a câmera, o andamento
+   e o bloco do Pessoal no card da solicitação. */
+@layer telas{
+.bio-passo>.etapas{margin-bottom:var(--e5)}
+.bio-passo .etapas :is(a,.r){color:inherit;font:inherit;display:flex;align-items:center;min-width:0;min-height:36px;width:100%}
+.bio-passo>h2,.bio-lado h2{font-size:var(--t-4);line-height:1.25;margin-bottom:var(--e2)}
+.bio-passo>h2{font-size:var(--t-3);letter-spacing:-.02em;margin-bottom:var(--e3)}
+.bio-guia-tx{color:var(--tinta-2);line-height:1.55}
+.bio-passo .n-pares{margin-top:var(--e3)}
+.bio-conf{margin-top:var(--e4)}
+.bio-conf a{color:var(--acento);text-decoration:underline;text-underline-offset:.25em}
+.bio-pe{margin-top:var(--e5)}
+/* a câmera */
+.bio-foto{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:var(--e5);align-items:start}
+.bio-cena{position:relative;aspect-ratio:1/1;width:100%;border-radius:var(--raio-m);overflow:hidden;background:var(--miolo)}
+.bio-cena video,.bio-cena canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.bio-cena.previa canvas{transform:none}
+.bio-guia{position:absolute;inset:10% 22%;border:2px dashed rgba(255,255,255,.85);border-radius:50%;outline:200vmax solid rgba(5,8,7,.28);pointer-events:none}
+.bio-cena.ok .bio-guia{border-style:solid;border-color:var(--ion-medio)}
+.bio-cena.previa .bio-guia{display:none}
+/* sem câmera não há o que enquadrar: a cena só volta com a prévia do arquivo */
+.bio-foto:has(#bio-sem-camera:not([hidden])){grid-template-columns:minmax(0,1fr)}
+.bio-foto:has(#bio-sem-camera:not([hidden])) .bio-cena:not(.previa){display:none}
+.bio-lado{display:flex;flex-direction:column;gap:var(--e4);min-width:0}
+.bio-nota{font-size:var(--t-menor);font-weight:500}
+.bio-nota:not(:empty){margin:var(--e2) 0 var(--e3)}
+#bio-origem-nota{flex-basis:100%}
+.bio-upload{display:flex;flex-direction:column;gap:var(--e2);padding:var(--e4);border-radius:var(--raio-m);background:var(--miolo)}
+.bio-upload[hidden]{display:none}
+.bio-upload h2{margin:0}
+.bio-upload .fld{margin:6px 0 0}
+/* o que a foto precisa ter: sempre à vista, vale para a câmera e para o arquivo */
+.bio-req ul{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.bio-req li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;line-height:1.45}
+.bio-req svg{margin-top:3px;color:var(--acento)}
+/* a verificação ao vivo */
+.bio-checks{list-style:none;margin:var(--e3) 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.bio-checks li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start}
+.bio-checks .tx{display:flex;flex-direction:column;min-width:0;line-height:1.4}
+.bio-checks b{font-weight:500}
+.bio-checks .bio-msg{font-size:var(--t-menor);color:var(--tinta-2)}
+.bio-ico{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--raio-p);background:var(--miolo);color:var(--tinta-3)}
+.bio-ico svg{width:15px;height:15px}
+.bio-ponto{width:6px;height:6px;border-radius:50%;background:currentColor}
+.bio-checks li.ok .bio-ico{background:var(--ok-fundo);color:var(--ok)}
+.bio-checks li.falha .bio-ico{background:var(--erro-fundo);color:var(--erro)}
+/* o andamento: os mesmos blocos das etapas. A porcentagem fica para o leitor de tela. */
+.bio-prog-barra{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bio-prog{position:relative}
+.bio-prog ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.bio-prog li{display:flex;align-items:center;min-height:40px;padding:6px 14px;border-radius:var(--raio);background:var(--miolo);font-size:var(--t-menor);color:var(--tinta-3)}
+.bio-prog li.feita{background:var(--acento-fundo);color:var(--tinta)}
+.bio-prog li.atual{background:var(--marca);color:var(--marca-tx);font-weight:500}
+.bio-prog.parado li.atual{background:var(--atencao-fundo);color:var(--tinta)}
+.bio-prog p{margin-top:var(--e3);font-size:var(--t-guia);line-height:1.45}
+.bio-trilha li:not(.atual) b{font-weight:400}
+/* no card da solicitação */
+.bio-pessoal h3{margin-bottom:var(--e3)}
+.bio-pessoal h4{margin:var(--e5) 0 var(--e2);font-size:var(--t-base);font-weight:550}
+.bio-pessoal-d{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--e4);align-items:start}
+#bio-pessoal-foto img{display:block;width:100%;border-radius:var(--raio-m)}
+.bio-pessoal-a{margin-top:var(--e4)}
+.bio-pessoal-a .n-acoes{margin-top:var(--e3)}
+#bio-motivo-f{margin-top:var(--e4)}
+#bio-motivo-f .n-acoes{justify-content:flex-end}
+@media (max-width:760px){.bio-foto{grid-template-columns:minmax(0,1fr)}.bio-prog ol{grid-template-columns:minmax(0,1fr)}.bio-pessoal-d{grid-template-columns:minmax(0,1fr)}#bio-pessoal-foto img{width:150px}
+  .bio-pe .btn,#bio-acoes .btn{width:100%;justify-content:center}}
+}

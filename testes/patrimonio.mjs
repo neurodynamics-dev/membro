@@ -38,7 +38,7 @@ async function abrir(hash, { largura = 1440, altura = 960 } = {}){
     r.fulfill({ contentType:TIPO[extname(f)] || 'application/octet-stream', body:readFileSync(f) });
   });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   return { ctx, p, erros };
 }
 async function fechar({ ctx, erros }){ confere('sem erro de página', erros.length === 0, erros); await ctx.close(); }

@@ -1,0 +1,50 @@
+/* Caixa: o que espera a pessoa. A forma é a .n-duas da biblioteca. */
+@layer telas{
+/* a lista */
+#cx-lista>.n-sup-topo{margin:8px 0 4px}
+#cx-lista>.n-sup-topo h2{margin-right:auto}
+.cx-recorte{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);margin:0 0 var(--e2);padding:4px 4px 4px 12px;border-radius:var(--raio);background:var(--acento-fundo)}
+.cx-recorte p{font-size:var(--t-menor)}
+.cx-linha .n-seta{display:none}
+.cx-linha .n-item-fim{align-self:start;padding-top:2px}
+.cx-marca{cursor:default}.cx-marca.clica{cursor:pointer}
+.cx-caixa{display:flex;align-items:center;justify-content:center;width:36px;height:36px}
+.cx-marca:not(.clica) .n-item-tx{opacity:.62}
+.cx-mot{display:block;margin-top:2px;color:var(--tinta-2)}
+.cx-teclas{display:flex;flex-wrap:wrap;gap:6px 14px;margin:var(--e2) 0 6px;padding-top:var(--e3);border-top:1px solid var(--linha);font-size:var(--t-nota);color:var(--tinta-3)}
+.cx-teclas span{display:inline-flex;align-items:center;gap:4px}
+@media (pointer:coarse){.cx-teclas{display:none}}
+
+
+/* o detalhe */
+.cx-lado{min-width:0}
+/* aqui quem rola é a página: a barra prende na borda da janela */
+.cx-lado .dec-barra:not(.n-decisao){bottom:0}
+.cx-lado>.cx-barra{margin-top:var(--vao);padding-left:12px}
+.cx-dt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;margin-bottom:var(--e4)}
+.cx-dt h2{font-size:var(--t-3);font-weight:450;letter-spacing:-.03em;line-height:1.2;overflow-wrap:anywhere}
+.cx-dt p{margin-top:3px;color:var(--tinta-2)}
+.cx-fala{margin-bottom:var(--e4);line-height:1.5}
+.cx-texto{margin-bottom:var(--e4);max-width:var(--medida)}
+.cx-ir{margin-top:var(--e4)}
+.cx-conf{display:flex;flex-direction:column;gap:10px;margin:0 0 var(--e3);padding:0;list-style:none}
+.cx-conf li{display:flex;align-items:center;gap:10px}
+.cx-conf small{display:block;font-size:var(--t-menor);color:var(--tinta-3)}
+
+@media (max-width:1080px){
+  .cx-lado,.cx-teclas,#cx-lista>.n-sup-topo>button{display:none}
+  .cx-linha .n-seta{display:block}
+  .cx-linha .n-item-fim{align-self:center;padding-top:0}
+}
+@media (max-width:480px){.cx-linha{column-gap:12px}.cx-linha .n-item-fim{gap:6px}}
+
+/* avisos */
+.cx-av-acoes{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+.cx-dia{margin:var(--e4) 0 2px;font-family:var(--f-texto);font-size:var(--t-menor);font-weight:500;letter-spacing:0;color:var(--tinta-3)}
+.n-barra+.cx-dia{margin-top:0}
+.cx-novo{display:inline-block;width:8px;height:8px;margin:0 8px 1px 0;border-radius:50%;background:var(--acento)}
+.cx-lido .n-item-tx b{font-weight:400;color:var(--tinta-2)}
+#cx-avisos:focus{outline:none}
+@media (max-width:640px){#cx-avisos time{display:none}#cx-avisos .n-barra .n-bic{margin-left:auto}.cx-av-acoes{order:3;margin:0 0 0 -12px;width:100%}}
+.cx-regra{margin-top:var(--e4)}
+}

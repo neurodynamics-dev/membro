@@ -1,0 +1,96 @@
+/* Início: o dia, o que espera, a semana, os sistemas. */
+@layer telas{
+/* a agenda no mosaico */
+.mz-agenda .n-mz-n small{color:var(--tinta)}.mz-agenda .n-mz-n small a{color:inherit}.mz-agenda .n-mz-n small a:hover{text-decoration:underline;text-underline-offset:.2em}
+.mz-agenda .n-dia{margin-top:auto;padding-top:34px}.mz-tarefa .n-onda-f0{margin:0 0 var(--e3)}
+.mz-relogio{display:flex;align-items:center;gap:16px;margin-top:auto}
+.mz-relogio p{min-width:0;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.4}.mz-relogio b{display:block;font-weight:500;font-size:var(--t-base);color:var(--tinta);overflow-wrap:anywhere}
+@media (max-width:560px){.n-mz:not(.impar) .mz-relogio{flex-direction:column;align-items:flex-start;gap:10px}.mz-relogio .n-anel{--anel:104px}}
+.ini-dia-pe{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:var(--e3);font-size:var(--t-menor);color:var(--tinta-2)}
+.mz-tarefa .n-partes{margin-bottom:10px}.mz-tarefa .n-pontos{margin-bottom:12px}
+.mz-desenho{margin-top:auto;padding-top:var(--e3)}.mz-desenho+.n-mz-pe{margin-top:0}
+/* a caixa: o verbo à direita, em tinta */
+.cx-verbo{color:var(--acento);font-weight:500}
+.cx-atraso{color:var(--erro)}
+@media (max-width:640px){.n-item .cx-verbo{display:none}}
+
+/* a semana: sete recortes, um por dia; hoje é o de contorno */
+.ini-sem-topo h2{margin-right:auto!important}
+.ini-sem-res{font-size:var(--t-menor);color:var(--tinta-3)}
+.ini-sem-nav{display:flex;align-items:center;gap:4px}
+.ini-sem-nav a.btn{color:var(--tinta)}
+.ini-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.ini-dia{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:148px;padding:12px 12px 14px;border-radius:var(--raio-m);background:var(--miolo);position:relative}
+.ini-dia.hoje{background:var(--acento-fundo);box-shadow:inset 0 0 0 1.5px var(--acento)}
+.ini-dia.passou{color:var(--tinta-3)}
+.ini-dh{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.ini-dh .dw{font-size:var(--t-menor);color:var(--tinta-3)}
+.ini-dh .dn{font-family:var(--f-titulo);font-size:var(--t-4);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ini-dia.hoje :is(.dn,.dw){font-weight:600;color:var(--acento)}
+.ini-carga{display:none}
+.ini-evs{display:flex;flex-direction:column;gap:5px;min-width:0;margin:0 -4px}
+/* o compromisso é um cartãozinho na cor do calendário dele */
+.ini-ev{display:block;min-width:0;padding:6px 8px 7px 10px;border-radius:9px;background:color-mix(in srgb,var(--cc,var(--neutro)) 15%,var(--folha));box-shadow:inset 3px 0 0 var(--cc,var(--neutro));font-size:var(--t-menor);line-height:1.3;transition:background var(--rapido)}
+.ini-ev .h{display:block;font-family:var(--f-codigo);font-size:11px;color:var(--tinta-2);font-variant-numeric:tabular-nums}
+.ini-ev .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--tinta)}
+a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--folha))}
+.ini-ev.pend{background:none;box-shadow:none;outline:1.5px dashed var(--cc);outline-offset:-1.5px}
+.ini-ev.nao .t{text-decoration:line-through;color:var(--tinta-3)}
+.ini-dia.passou .ini-ev{opacity:.72}
+.ini-mais{font-size:var(--t-nota);color:var(--tinta-3)}
+.ini-conv-l{margin-top:var(--e3);padding:6px 16px;background:var(--miolo);border-radius:var(--raio-m)}
+.ini-conv-l .ini-grp{padding-top:8px}
+.ini-sem-topo+*{margin-top:0}
+.ini-conv{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 16px;min-height:52px}
+.ini-conv+.ini-conv{border-top:1px solid var(--linha)}
+.ini-conv .pt{display:none}
+.ini-conv .t{font-weight:500}
+.ini-conv .t:hover{text-decoration:underline;text-underline-offset:.2em}
+.ini-conv .q{font-size:var(--t-menor);color:var(--tinta-3)}
+.ini-conv .rsvp{display:inline-flex;gap:6px}
+.ini-conv .rsvp button{min-height:30px;padding:0 13px;border:1px solid var(--linha-2);border-radius:var(--raio-p);background:var(--folha);font-size:var(--t-menor)}
+.ini-conv .rsvp button:hover{border-color:var(--tinta);background:var(--toque)}
+.ini-conv .rsvp button:disabled{opacity:.5}
+.ini-grp{display:flex;align-items:center;gap:6px;padding:14px 0 4px;font-size:var(--t-menor);color:var(--tinta-3)}
+.ini-grp svg{width:14px;height:14px}
+@media (max-width:760px){
+  .ini-semana{grid-template-columns:minmax(0,1fr)}
+  .ini-dia{display:grid;grid-template-columns:64px minmax(0,1fr);min-height:0;padding:10px 14px}
+  .ini-dh{flex-direction:column;justify-content:flex-start;gap:4px}
+  .ini-evs:empty::after{content:'Livre';font-size:var(--t-menor);color:var(--tinta-3)}
+  .ini-conv{grid-template-columns:minmax(0,1fr) auto}.ini-conv .rsvp{grid-column:1/-1;padding-bottom:12px}.ini-conv .rsvp button{min-height:44px;flex:1;padding:0 18px}
+}
+
+/* o placar do LABBIO */
+.plc-agora{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:var(--e3)}
+.plc-agora .av{display:inline-flex;gap:3px}
+.plc-eu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:var(--e3)}
+.plc-eu>div{padding:12px 12px 13px;display:flex;flex-direction:column;gap:3px;border-radius:var(--raio-m);background:var(--miolo)}
+.plc-eu b{display:flex;align-items:center;gap:5px;font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:var(--t-2);line-height:1;letter-spacing:-.04em}
+.plc-eu b svg{width:18px;height:18px;color:var(--ritmo)}
+.plc-eu span{font-size:var(--t-nota);color:var(--tinta-3);line-height:1.3}
+.plc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 var(--e5)}
+.plc-l{display:flex;flex-direction:column}
+.plc-l li{display:flex;align-items:center;gap:10px;min-height:38px;font-size:var(--t-menor);min-width:0}
+.plc-l .pos{width:16px;color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.plc-l .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plc-l .bar{width:56px;height:5px;border-radius:var(--raio-p);background:var(--toque-2);overflow:hidden}.plc-l .bar i{display:block;height:100%;border-radius:inherit;background:var(--acento)}
+.plc-l .v{min-width:20px;text-align:right;font-variant-numeric:tabular-nums}
+.plc-l li.eu .nm{font-weight:600;color:var(--acento)}
+
+/* o modo restrito: a forma do widget, sem dado nenhum, e o motivo */
+.ini-vidro{position:relative}
+.vidro-forma{display:flex;flex-direction:column;gap:14px;opacity:.35}
+.vidro-forma span{display:flex;align-items:center;gap:10px;min-height:24px}
+.vidro-forma i{display:block;height:8px;background:var(--linha-2);border-radius:4px}
+.vidro-forma i.l,.vidro-forma i.d,.vidro-forma i.a{width:var(--w)}.vidro-forma i.a,.vidro-forma i.n{margin-left:auto}.vidro-forma i.n{width:20px}
+.vidro-forma i.c,.vidro-forma i.q{width:24px;height:24px}.vidro-forma i.p1,.vidro-forma i.p2{width:8px}.vidro-forma i.caixa{flex:1;height:48px;background:none;border:1px solid var(--linha)}
+.ini-vidro .vidro{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;background:color-mix(in srgb,var(--superficie) 58%,transparent);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.ini-vidro>header{position:relative;z-index:1}
+.ini-restrito{display:flex;flex-direction:column;align-items:flex-start}.ini-restrito p{max-width:56ch;margin:0 0 var(--e5);color:var(--tinta-2)}.ini-restrito .btn{margin-top:auto}
+.ini-vidro .selo{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--raio-p);background:var(--miolo);font-size:var(--t-menor)}
+.ini-vidro .selo svg{width:16px;height:16px}
+.modo-restrito :is(.so-equipe,#busca-abre,#busca-abre-m){display:none}
+/* sem a busca no meio, a marca é que empurra a conta para a direita */
+.modo-restrito .n-topo .n-marca{margin-right:auto}
+}

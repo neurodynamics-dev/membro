@@ -32,7 +32,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/' } = {}){
   await p.route('**/raw.githubusercontent.com/**', r => r.abort());
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(900);
   return { ctx, p, erros };
 }
@@ -45,7 +45,7 @@ const arvore = p => p.evaluate(() => {
 const linhaDe = (p, nome) => p.evaluate(n => {
   const a = [...document.querySelectorAll('#gr-arvore .gr-link')].find(x => x.querySelector('.nm').textContent.trim() === n);
   return a ? { n: a.querySelector('.n').textContent.trim(), semQuadro: !!a.querySelector('.gr-semq'),
-               fechado: !!a.querySelector('[title="Quadro fechado"]'), on: a.classList.contains('on') } : null;
+               fechado: !!a.querySelector(':is([title="Quadro fechado"],[aria-label="Quadro fechado"])'), on: a.classList.contains('on') } : null;
 }, nome);
 const pessoas = p => p.evaluate(() => [...document.querySelectorAll('.gr-pessoa')].map(r => ({
   nome: r.querySelector('.nm').textContent.trim(), via: r.querySelector('.gr-via').textContent.trim(),

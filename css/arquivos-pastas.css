@@ -1,0 +1,76 @@
+@layer antigo{
+/* ============ ARQUIVOS EM PASTAS (2.23.0) ============
+   A pasta do Finder: o fundo com a aba, na cor do emissor (uma família
+   secundária, chapada), a folha que aparece por cima, e a frente de
+   vidro. O arquivo é uma folha com o desenho do formato e a etiqueta
+   da extensão; o template é vidro fosco com luz difusa atrás (a luz é
+   Synapse no escuro e Axon no claro: o primário é a única cor de
+   brilho). */
+.arq-barra{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 16px}
+.arq-barra .arq-migalha{margin:0;flex:1;min-width:200px;font-size:var(--t-menor)}
+.arq-barra .arq-migalha span[aria-current]{color:var(--ink)}
+.arq-barra .fb-busca{max-width:280px;height:36px}
+.arq-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 14px}
+.pasta-it,.arq-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 10px;
+  border-radius:var(--raio);color:var(--ink);text-align:center;min-width:0;transition:background .15s}
+.pasta-it:hover,.arq-item:hover,.pasta-it:focus-visible,.arq-item:focus-visible{background:rgba(var(--tom),.05)}
+.pasta-it .nm,.arq-item .nm{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%}
+.pasta-it .cd,.arq-item .cd{font-family:var(--fm);font-size:var(--t-nota);color:var(--dim)}
+.pasta-it .tt,.arq-item .tt{font-size:var(--t-menor);font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.pasta-it .sub,.arq-item .st{font-size:var(--t-nota);color:var(--dim);line-height:1.35}
+.arq-item .st{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.arq-item .st .ic{width:11px;height:11px}
+.arq-pend-mini{color:var(--warn-tx)}
+.pasta{position:relative;display:block;width:min(100%,128px);aspect-ratio:1.28}
+.pasta .fundo{position:absolute;left:3%;right:3%;top:12%;bottom:4%;border-radius:var(--raio);
+  background:color-mix(in srgb,var(--fam-p) 52%,var(--fam-d))}
+.pasta .fundo::before{content:'';position:absolute;left:0;top:-11%;width:44%;height:22%;border-radius:var(--raio) var(--raio) 0 0;background:inherit;
+  clip-path:polygon(0 0,74% 0,100% 100%,0 100%)}
+.pasta .papel{position:absolute;left:12%;right:12%;top:19%;height:34%;border-radius:var(--raio);background:var(--medula-light);
+  display:flex;flex-direction:column;gap:9%;padding:7% 9%;text-align:left;transition:transform .2s var(--ease)}
+.pasta .papel i{font-style:normal;font-family:var(--fm);font-size:var(--t-nota);color:var(--fam-d);white-space:nowrap;overflow:hidden}
+.pasta .papel b{display:block;height:2px;border-radius:2px;background:var(--pia-medium)}
+.pasta .papel b:nth-of-type(2){width:72%}
+.pasta .papel b:nth-of-type(3){width:48%}
+.pasta .frente{position:absolute;left:3%;right:3%;bottom:4%;height:58%;border-radius:var(--raio);
+  background:color-mix(in srgb,var(--fam-p) 86%,transparent);
+  
+  border-top:1px solid color-mix(in srgb,var(--fam-m) 75%,transparent)}
+.pasta .pend{position:absolute;right:0;top:4%;min-width:20px;height:20px;padding:0 6px;border-radius:var(--raio);font-family:var(--fm);font-size:var(--t-nota);
+  line-height:20px;background:var(--warn);color:var(--deep)}
+.pasta-it:hover .pasta .papel{transform:translateY(-8%)}
+:root[data-tema="claro"] .pasta .pend{color:var(--panel)}
+:root[data-tema="claro"] .pasta .fundo{background:var(--fam-m)}
+:root[data-tema="claro"] .pasta .frente{background:color-mix(in srgb,var(--fam-l) 82%,transparent);
+  border-top-color:rgba(var(--fundo-rgb),.95)}
+.arqv{position:relative;display:inline-block;height:var(--h,64px);aspect-ratio:.8;flex:none;line-height:0}
+.arqv svg{position:relative;width:100%;height:100%;overflow:visible}
+.arqv .folha{fill:var(--fam-l);stroke:var(--fam-m);stroke-width:1.2}
+.arqv .dobra{fill:var(--fam-m);stroke:var(--fam-m);stroke-width:1.2}
+.arqv .glifo{stroke:var(--fam-d)}
+.arqv .ext{position:absolute;left:4%;bottom:12%;padding:2px 4px;border-radius:3px;font-family:var(--fm);font-size:max(7px,calc(var(--h) * .13));
+  font-weight:500;line-height:1.15;background:var(--fam-p);color:var(--fam-on)}
+:root[data-tema="claro"] .arqv .folha{stroke:var(--fam-p)}
+.arqv.vidro::before{content:'';position:absolute;left:-10%;right:-10%;top:4%;bottom:0;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 55%,rgba(var(--syn-rgb),.7),rgba(var(--syn-rgb),.22) 48%,transparent 72%);
+  filter:blur(calc(var(--h) * .1))}
+.arqv.vidro .folha{fill:rgba(var(--tom),.13);stroke:rgba(var(--tom),.55)}
+.arqv.vidro .dobra{fill:rgba(var(--tom),.28);stroke:rgba(var(--tom),.55)}
+.arqv.vidro .glifo{stroke:rgba(var(--ink-rgb),.6)}
+.arqv.vidro .ext{background:rgba(var(--tom),.16);color:var(--ink);border:1px solid rgba(var(--tom),.3)}
+:root[data-tema="claro"] .arqv.vidro .folha{fill:rgba(var(--fundo-rgb),.5);stroke:rgba(var(--tom),.32)}
+:root[data-tema="claro"] .arqv.vidro .dobra{fill:rgba(var(--fundo-rgb),.75);stroke:rgba(var(--tom),.32)}
+.arqv.link{display:grid;place-items:center;border-radius:var(--raio);border:1px solid var(--line2);background:rgba(var(--tom),.04);color:var(--muted)}
+.arqv.link .ic{width:24px;height:24px}
+.arq-item.tpl .tt{color:var(--muted)}
+.trb-doc-x{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:var(--raio);display:grid;place-items:center;color:var(--dim);
+  background:var(--panel);border:1px solid var(--line);opacity:0;transition:opacity .15s}
+.trb-doc-x .ic{width:12px;height:12px}
+.arq-item:hover .trb-doc-x,.trb-doc-x:focus-visible{opacity:1}
+.trb-doc-x:hover{color:var(--bad-tx)}
+@media (hover:none){.trb-doc-x{opacity:1}}
+.trd-op{width:100%;text-align:left;border:none;background:transparent;cursor:pointer}
+.trd-op .arqv{--h:30px}
+.em-cor{width:16px;height:16px;border-radius:var(--raio);flex:none;background:var(--fam-p)}
+}

@@ -1,20 +1,21 @@
 /* ============================================================
-   MÓDULO · MEUS DADOS E RECADASTRO (2.19.1)
-   Carregado sob demanda em #/servicos/dados e #/servicos/recadastro, e
-   pela casca para o pedido de recadastro na entrada.
+   MÓDULO · MEUS DADOS E RECADASTRO (2.19.1; na Conta desde a 3.0)
+   Carregado sob demanda em #/conta/dados e #/conta/recadastro, e pela
+   casca para o pedido de recadastro na entrada. Os endereços antigos
+   (#/servicos/dados e #/servicos/recadastro) continuam abrindo.
 
-     #/servicos/dados          conferir e atualizar os próprios dados (a
-                               qualquer hora; o recadastro e o onboarding
-                               mandam para cá)
-     #/servicos/recadastro     a campanha do semestre: o que ela pede e o
-                               que já foi feito, passo a passo
+     #/conta/dados          conferir e atualizar os próprios dados (a
+                            qualquer hora; o recadastro e o onboarding
+                            mandam para cá)
+     #/conta/recadastro     a campanha do semestre: o que ela pede e o
+                            que já foi feito, passo a passo
 
    O recadastro é semestral. Quando a campanha inclui o termo de sigilo do
    LABBIO (a de 2026/2), são quatro passos: conferir os dados, baixar o
    termo, assinar no gov.br e enviar. Nas outras, só os dados.
 
-   Depende da casca para: sb, $, esc, state, toast, cabecalho, estado, ic,
-   fmtD, fmtDT, carregarModulo, abreModal, fechaModal, souAdmin.
+   Depende da casca para: UI, NRO, sb, $, esc, state, toast, fmtD,
+   carregarModulo, modalFoto, obrigacaoBloqueia, souAdmin.
    ============================================================ */
 
 const ESTADOS_CIVIS = ['solteiro(a)', 'casado(a)', 'divorciado(a)', 'viúvo(a)', 'separado(a) judicialmente', 'em união estável'];
@@ -27,14 +28,19 @@ const cadM = { dados: null, erros: {}, volta: null };
 /* ============================================================
    MEUS DADOS
    ============================================================ */
+/* com o recadastro obrigatório pendente, a Conta está fechada: o caminho de volta é o próprio recadastro */
+const cadVoltar = () => cadM.volta === 'termo' ? ['Termo de sigilo', '#/conta/termo'] : cadM.volta === 'biometria' ? ['Acesso ao LABBIO', '#/servicos/biometria/dados']
+  : cadM.volta === 'recadastro' || obrigacaoBloqueia() ? ['Recadastro', '#/conta/recadastro'] : ['Conta', '#/conta'];
+const cadErro = (texto, refazer) => UI.nota('erro', `<b>${texto}</b> O servidor não respondeu.${refazer ? `<div class="n-acoes"><button type="button" class="btn ghost mini" onclick="${refazer}">Tentar de novo</button></div>` : ''}`);
 async function pageDados(){
   cadM.volta = new URLSearchParams(location.hash.split('?')[1] || '').get('de');
-  $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: 'Meus dados' }) + estado.carregando();
+  const topo = UI.cab({ titulo: 'Meus dados', voltar: cadVoltar() });
+  $('#main').innerHTML = topo + UI.esqueleto(6);
   const { data, error } = await sb.rpc('cadastro_meus_dados');
   if (error || data?.status !== 'ok'){
-    $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: 'Meus dados' }) + (data?.status === 'sem_registro'
-      ? estado.vazio({ texto: 'Sua conta ainda não está ligada a um registro do quadro. Fale com o Depto. de Pessoal.' })
-      : estado.erro({ texto: 'Não foi possível carregar seus dados agora.', acao: '<button class="btn ghost mini" onclick="pageDados()">Tentar de novo</button>' }));
+    $('#main').innerHTML = topo + (data?.status === 'sem_registro'
+      ? `<section class="n-superficie">${UI.vazio({ titulo: 'Sua conta ainda não está ligada a uma ficha', texto: 'Fale com o Depto. de Pessoal, que faz a ligação.' })}</section>`
+      : cadErro('Seus dados não carregaram.', 'pageDados()'));
     return;
   }
   cadM.dados = data; cadM.erros = {};
@@ -42,79 +48,61 @@ async function pageDados(){
 }
 function cadDesenhar(){
   const d = cadM.dados, er = cadM.erros;
-  const lead = d.confirmado_em ? `Conferidos pela última vez em ${fmtD(d.confirmado_em)}. Confira de novo sempre que algo mudar.`
-    : 'Confira cada campo como está no seu documento. Estes dados vão para a sua ficha, para o termo de sigilo e para o cadastro de acesso ao LABBIO.';
-  const campo = (k, rot, attrs = '', ajuda = '') => `<div class="fld${er[k] ? ' erro' : ''}"><label for="t-${k}">${esc(rot)}</label>
-    <input id="t-${k}" value="${esc(d[k] ?? '')}" ${attrs} aria-invalid="${!!er[k]}"${er[k] ? ` aria-describedby="t-${k}-e"` : ''}>
-    ${er[k] ? `<span class="msg" id="t-${k}-e">${esc(er[k])}</span>` : ajuda ? `<span class="hint">${ajuda}</span>` : ''}</div>`;
-  const sel = (k, rot, opcoes, vazio) => `<div class="fld${er[k] ? ' erro' : ''}"><label for="t-${k}">${esc(rot)}</label>
-    <select id="t-${k}">${vazio ? `<option value="">${esc(vazio)}</option>` : ''}${opcoes.map(o => `<option${o === d[k] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
-    ${er[k] ? `<span class="msg">${esc(er[k])}</span>` : ''}</div>`;
-  const area = (k, rot, ajuda = '') => `<div class="fld${er[k] ? ' erro' : ''}"><label for="t-${k}">${esc(rot)}</label>
-    <textarea id="t-${k}" rows="3" aria-invalid="${!!er[k]}">${esc(d[k] ?? '')}</textarea>
-    ${er[k] ? `<span class="msg">${esc(er[k])}</span>` : ajuda ? `<span class="hint">${ajuda}</span>` : ''}</div>`;
   if (typeof d.autorizacao_imagem === 'boolean') d.autorizacao_imagem = d.autorizacao_imagem ? 'Sim' : 'Não';
-  const foto = d.foto ? '' : `<div class="aviso-box info termo-foto"><b>Sugestão: coloque uma foto de perfil.</b>
-    Rosto de frente, fundo neutro e claro, sem óculos escuros. Ela aparece no menu, nos cartões e no placar.
-    <a href="#" onclick="modalFoto(state.perfil?.registro);return false">Enviar foto</a></div>`;
-  const volta = cadM.volta === 'recadastro' ? ['Recadastro', '#/servicos/recadastro'] : cadM.volta === 'termo' ? ['Termo de sigilo', '#/servicos/termo']
-    : cadM.volta === 'biometria' ? ['Acesso ao LABBIO', '#/servicos/biometria/dados'] : null;
-  $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: 'Meus dados', lead, voltar: volta || undefined }) + `
-    <form id="termo-form" class="termo-form" onsubmit="cadConfirmar(event)" novalidate>
-      <h3 class="termo-sec">Identificação</h3>
-      <div class="fgrid">
-        <div class="full">${campo('nome_civil', 'Nome completo', 'autocomplete="name"', 'Como no documento de identidade, sem abreviar.')}</div>
-        ${campo('cpf', 'CPF', 'inputmode="numeric" autocomplete="off" placeholder="000.000.000-00"')}
-        ${campo('data_nascimento', 'Data de nascimento', 'type="date"')}
-        ${campo('rg', 'Carteira de identidade (número)', 'placeholder="MG-12.345.678"')}
-        ${campo('rg_orgao', 'Órgão expedidor', 'placeholder="PC-MG"')}
-        ${campo('nacionalidade', 'Nacionalidade', 'placeholder="brasileira"')}
-        ${sel('estado_civil', 'Estado civil', ESTADOS_CIVIS, 'Escolha')}
-        ${campo('telefone', 'Telefone com DDD', 'inputmode="tel" autocomplete="tel" placeholder="(31) 90000-0000"')}
-      </div>
-      <h3 class="termo-sec">Endereço</h3>
-      <div class="fgrid">
-        ${campo('end_cep', 'CEP', 'inputmode="numeric" autocomplete="postal-code" placeholder="00000-000"')}
-        ${campo('end_numero', 'Número', 'placeholder="123 ou s/n"')}
-        <div class="full">${campo('end_logradouro', 'Rua, avenida ou praça', 'autocomplete="address-line1"')}</div>
-        ${campo('end_complemento', 'Complemento (opcional)', 'placeholder="apto 201"')}
-        ${campo('end_bairro', 'Bairro')}
-        ${campo('end_cidade', 'Cidade', 'autocomplete="address-level2"')}
-        ${sel('end_uf', 'UF', UFS, 'UF')}
-      </div>
-      ${d.endereco_antigo ? `<p class="small muted termo-antigo">Endereço que estava no cadastro: ${esc(d.endereco_antigo)}</p>` : ''}
-      <h3 class="termo-sec">Vínculo acadêmico</h3>
-      <div class="fgrid">
-        ${campo('instituicao', 'Instituição de ensino', 'placeholder="UFMG"')}
-        ${campo('curso', 'Curso')}
-        ${campo('matricula', 'Matrícula', d.sem_matricula ? 'disabled' : '')}
-        <label class="check" style="align-self:end"><input type="checkbox" id="t-sem_matricula" ${d.sem_matricula ? 'checked' : ''}
-          onchange="$('#t-matricula').disabled=this.checked"> Não tenho matrícula</label>
-        ${campo('periodo_ingresso', 'Período de ingresso (opcional)', 'placeholder="2024/1"')}
-        ${campo('tempo_deslocamento', 'Tempo de deslocamento até a universidade (opcional)', 'placeholder="40 min"')}
-        ${campo('situacao_fump', 'Situação junto à FUMP (opcional)')}
-      </div>
-      <h3 class="termo-sec">Contato e perfil</h3>
-      <div class="fgrid">
-        ${campo('email_pessoal', 'E-mail pessoal (opcional)', 'type="email" inputmode="email" autocomplete="email"')}
-        ${campo('lattes', 'Currículo Lattes (opcional)', 'inputmode="url" placeholder="lattes.cnpq.br/..."')}
-        ${campo('instagram', 'Instagram (opcional)', 'placeholder="@usuario"')}
-        ${campo('github', 'GitHub (opcional)', 'placeholder="usuario"')}
-        <div class="full">${area('background', 'Background (opcional)', 'Formação, experiências e áreas de interesse, em poucas linhas.')}</div>
-      </div>
-      <h3 class="termo-sec">Sobre você</h3>
-      <p class="small muted termo-antigo">Opcionais. Ficam sob a LGPD, visíveis só para a Diretoria, o Depto. de Pessoal e a liderança.</p>
-      <div class="fgrid">
-        ${campo('genero', 'Gênero (opcional)')}
-        ${campo('cidade_origem', 'Cidade de origem (opcional)')}
-        ${campo('autodeclaracao_racial', 'Autodeclaração racial (opcional)')}
-        ${sel('autorizacao_imagem', 'Autoriza o uso da sua imagem?', ['Sim', 'Não'], 'Não informado')}
-        <div class="full">${area('acessibilidade', 'Necessidades de acessibilidade (opcional)')}</div>
-      </div>
-      <p class="small muted termo-antigo">Os dados de bolsa ficam com o Depto. de Pessoal e não aparecem aqui.</p>
-      <div class="barra-acoes"><span class="salvo"></span><div class="dir">
-        <button class="btn solid" type="submit" id="termo-ok">Confirmar meus dados</button></div></div>
-    </form>${foto}`;
+  const guia = d.confirmado_em ? `Conferidos pela última vez em ${fmtD(d.confirmado_em)}. Confira de novo sempre que algo mudar.` : 'Confira cada campo como está no seu documento.';
+  const campo = (k, rotulo, op = {}) => { const { tipo, exemplo, ajuda, opcional, opcoes, linhas, largo, ...extra } = op;
+    const h = UI.campo({ id: 't-' + k, rotulo, tipo, exemplo, ajuda, opcional, opcoes, linhas, valor: d[k] ?? '', extra });
+    return largo ? `<div class="full">${h}</div>` : h; };
+  const parte = (titulo, corpo, guia) => `<section class="n-superficie"><div class="n-sup-topo"><h2>${titulo}</h2></div>${guia ? `<p class="cad-guia">${guia}</p>` : ''}<div class="fgrid">${corpo}</div></section>`;
+  const vazio = (rotulo, l) => [['', rotulo], ...l];
+  $('#main').innerHTML = UI.cab({ titulo: 'Meus dados', guia, voltar: cadVoltar() }) + `<div class="n-objeto">
+    <form id="termo-form" class="cad-form" onsubmit="cadConfirmar(event)" novalidate>
+      ${parte('Identificação', campo('nome_civil', 'Nome completo', { largo: true, autocomplete: 'name', ajuda: 'Como no documento de identidade, sem abreviar.' })
+        + campo('cpf', 'CPF', { inputmode: 'numeric', autocomplete: 'off', exemplo: '000.000.000-00' })
+        + campo('data_nascimento', 'Data de nascimento', { tipo: 'date' })
+        + campo('rg', 'Carteira de identidade (número)', { exemplo: 'MG-12.345.678' })
+        + campo('rg_orgao', 'Órgão expedidor', { exemplo: 'PC-MG' })
+        + campo('nacionalidade', 'Nacionalidade', { exemplo: 'brasileira' })
+        + campo('estado_civil', 'Estado civil', { opcoes: vazio('Escolha', ESTADOS_CIVIS) })
+        + campo('telefone', 'Telefone com DDD', { inputmode: 'tel', autocomplete: 'tel', exemplo: '(31) 90000-0000' }))}
+      ${parte('Endereço', campo('end_cep', 'CEP', { inputmode: 'numeric', autocomplete: 'postal-code', exemplo: '00000-000' })
+        + campo('end_numero', 'Número', { exemplo: '123 ou s/n' })
+        + campo('end_logradouro', 'Rua, avenida ou praça', { largo: true, autocomplete: 'address-line1' })
+        + campo('end_complemento', 'Complemento', { opcional: true, exemplo: 'apto 201' })
+        + campo('end_bairro', 'Bairro')
+        + campo('end_cidade', 'Cidade', { autocomplete: 'address-level2' })
+        + campo('end_uf', 'UF', { opcoes: vazio('UF', UFS) }), d.endereco_antigo ? `No cadastro antigo estava: ${esc(d.endereco_antigo)}` : '')}
+      ${parte('Vínculo acadêmico', campo('instituicao', 'Instituição de ensino', { exemplo: 'UFMG' })
+        + campo('curso', 'Curso')
+        + `<div>${campo('matricula', 'Matrícula', d.sem_matricula ? { disabled: '' } : {})}
+          <label class="n-marca cad-sem"><input type="checkbox" id="t-sem_matricula" ${d.sem_matricula ? 'checked' : ''} onchange="$('#t-matricula').disabled=this.checked"> Não tenho matrícula</label></div>`
+        + campo('periodo_ingresso', 'Período de ingresso', { opcional: true, exemplo: '2024/1' })
+        + campo('tempo_deslocamento', 'Tempo até a universidade', { opcional: true, exemplo: '40 min' })
+        + campo('situacao_fump', 'Situação junto à FUMP', { opcional: true }))}
+      ${parte('Contato e perfil', campo('email_pessoal', 'E-mail pessoal', { opcional: true, tipo: 'email', inputmode: 'email', autocomplete: 'email' })
+        + campo('lattes', 'Currículo Lattes', { opcional: true, inputmode: 'url', exemplo: 'lattes.cnpq.br/...' })
+        + campo('instagram', 'Instagram', { opcional: true, exemplo: '@usuario' })
+        + campo('github', 'GitHub', { opcional: true, exemplo: 'usuario' })
+        + campo('background', 'Background', { opcional: true, largo: true, linhas: 3, ajuda: 'Formação, experiências e áreas de interesse, em poucas linhas.' }))}
+      ${parte('Sobre você', campo('genero', 'Gênero', { opcional: true })
+        + campo('cidade_origem', 'Cidade de origem', { opcional: true })
+        + campo('autodeclaracao_racial', 'Autodeclaração racial', { opcional: true })
+        + campo('autorizacao_imagem', 'Autoriza o uso da sua imagem?', { opcoes: vazio('Não informado', ['Sim', 'Não']) })
+        + campo('acessibilidade', 'Necessidades de acessibilidade', { opcional: true, largo: true, linhas: 3 }), 'Protegidos pela LGPD: só a Diretoria, o Depto. de Pessoal e a liderança veem.')}
+      <div class="n-decisao"><p>${d.confirmado_em ? 'Confirmar guarda o que está na tela, com a data de hoje.' : 'Depois de confirmar, você ainda pode mudar o que quiser aqui.'}</p>
+        <button class="btn solid" type="submit" id="termo-ok">Confirmar meus dados</button></div>
+    </form>
+    <aside class="n-lateral">
+      <section class="n-superficie"><div class="n-sup-topo"><h2>Para onde vão</h2></div>${UI.lista([
+        UI.item({ iconeHtml: UI.quadro('pessoa'), titulo: 'A sua ficha', detalhe: 'O que o Pessoal usa', quebra: true }),
+        UI.item({ iconeHtml: UI.quadro('assinatura'), titulo: 'O termo de sigilo', detalhe: 'Sai preenchido com eles', quebra: true }),
+        UI.item({ iconeHtml: UI.quadro('labbio'), titulo: 'O acesso ao LABBIO', detalhe: 'O cadastro da porta', quebra: true })])}
+        <p class="n-ajuda cad-bolsa">Os dados de bolsa ficam com o Depto. de Pessoal e não aparecem aqui.</p></section>
+      ${d.foto ? '' : `<section class="n-superficie termo-foto"><div class="n-sup-topo"><h2>Falta a sua foto</h2></div>
+        <p>Rosto de frente, fundo neutro e claro, sem óculos escuros. Ela aparece no menu, nos cartões e no placar.</p>
+        <div class="n-acoes"><button type="button" class="btn ghost" onclick="modalFoto(state.perfil?.registro)">Enviar foto</button></div></section>`}
+    </aside></div>`;
+  Object.entries(er).forEach(([k, texto]) => { UI.erroNoCampo('t-' + k, texto, false); $('#t-' + k)?.closest('.fld').classList.add('erro'); });
   const p = Object.keys(er)[0]; if (p) $('#t-' + p)?.focus();
 }
 async function cadConfirmar(ev){
@@ -141,8 +129,8 @@ async function cadConfirmar(ev){
     if (typeof cadM.dados.autorizacao_imagem === 'boolean') cadM.dados.autorizacao_imagem = cadM.dados.autorizacao_imagem ? 'Sim' : 'Não';
     await atualizarRecadastro();
     toast('Dados confirmados. Obrigado!');
-    if (cadM.volta === 'recadastro') location.hash = '#/servicos/recadastro';
-    else if (cadM.volta === 'termo') location.hash = '#/servicos/termo/baixar';
+    if (cadM.volta === 'recadastro') location.hash = '#/conta/recadastro';
+    else if (cadM.volta === 'termo') location.hash = '#/conta/termo/baixar';
     else if (cadM.volta === 'biometria') location.hash = '#/servicos/biometria/dados';
     else cadDesenhar();
   } catch (e){ toast('Não foi possível salvar os dados: ' + (e.message || e), true); }
@@ -160,24 +148,24 @@ async function atualizarRecadastro(){
 /* os passos e em que pé cada um está */
 function recPassos(r){
   const dadosOk = !!r.dados_confirmados_em, t = r.termo;
-  const passos = [{ k: 'dados', n: 1, t: 'Confirme seus dados', feito: dadosOk,
+  const passos = [{ k: 'dados', n: 1, ic: 'pessoa', t: 'Confirme seus dados', feito: dadosOk,
     p: 'Documento, endereço e vínculo acadêmico, como estão nos seus documentos.',
-    acao: `<a class="btn ${dadosOk ? 'ghost' : 'solid'}" href="#/servicos/dados?de=recadastro">${dadosOk ? 'Rever meus dados' : 'Conferir meus dados'}</a>`,
+    acao: `<a class="btn ${dadosOk ? 'ghost' : 'solid'}" href="#/conta/dados?de=recadastro">${dadosOk ? 'Rever meus dados' : 'Conferir meus dados'}</a>`,
     quando: dadosOk ? 'Conferidos em ' + fmtD(r.dados_confirmados_em) : '' }];
   if (r.termo_campanha && t){
     const baixado = !!t.emitido_em, enviado = ['enviado', 'conferido'].includes(t.status);
     passos.push(
-      { k: 'baixar', n: 2, t: 'Baixe o termo', feito: baixado || enviado, bloq: !dadosOk,
+      { k: 'baixar', n: 2, ic: 'documento', t: 'Baixe o termo', feito: baixado || enviado, bloq: !dadosOk,
         p: 'O termo de sigilo do LABBIO, já preenchido com os dados que você conferiu.',
-        acao: `<button class="btn ${baixado ? 'ghost' : 'solid'}" onclick="recBaixar()" ${dadosOk ? '' : 'disabled'}>${baixado ? 'Baixar de novo' : 'Baixar o termo'}</button>`,
+        acao: `<button type="button" class="btn ${baixado || !dadosOk ? 'ghost' : 'solid'}" onclick="recBaixar()" ${dadosOk ? '' : 'disabled'}>${baixado ? 'Baixar de novo' : 'Baixar o termo'}</button>`,
         quando: baixado ? 'Baixado em ' + fmtD(t.emitido_em) : '' },
-      { k: 'assinar', n: 3, t: 'Assine via gov.br', feito: enviado, bloq: !baixado && !enviado,
+      { k: 'assinar', n: 3, ic: 'assinatura', t: 'Assine via gov.br', feito: enviado, bloq: !baixado && !enviado,
         p: 'No assinador do gov.br, com a sua conta gov.br. Posicione a assinatura na linha do RECEPTOR DA INFORMAÇÃO, na última página. O campo de testemunhas não precisa ser preenchido.',
-        acao: `<a class="btn ${baixado && !enviado ? 'solid' : 'ghost'}" href="${ASSINADOR_GOVBR}" target="_blank" rel="noopener">Abrir o assinador ↗</a>`,
-        quando: '<span class="rec-link">assinador.iti.br</span>' },
-      { k: 'enviar', n: 4, t: 'Faça o upload', feito: enviado, bloq: !dadosOk && !enviado,
+        acao: `<a class="btn ${baixado && !enviado ? 'solid' : 'ghost'}" href="${ASSINADOR_GOVBR}" target="_blank" rel="noopener">Abrir o assinador ${UI.ic('externo', 'p')}</a>`,
+        quando: 'assinador.iti.br' },
+      { k: 'enviar', n: 4, ic: 'enviar', t: 'Faça o upload', feito: enviado, bloq: !dadosOk && !enviado,
         p: t.status === 'devolvido' ? `O Pessoal devolveu o termo: ${esc(t.motivo || '')}` : 'Envie o PDF que o assinador devolveu, sem abrir nem salvar em outro programa.',
-        acao: `<a class="btn ${baixado && !enviado ? 'solid' : 'ghost'}" href="#/servicos/termo/enviar">${enviado ? 'Ver o envio' : 'Enviar o assinado'}</a>`,
+        acao: `<a class="btn ${baixado && !enviado ? 'solid' : 'ghost'}" href="#/conta/termo/enviar">${enviado ? 'Ver o envio' : 'Enviar o assinado'}</a>`,
         quando: enviado ? (t.status === 'conferido' ? 'Conferido pelo Pessoal' : 'Enviado em ' + fmtD(t.enviado_em)) : '' });
   }
   const atual = passos.findIndex(x => !x.feito);
@@ -187,43 +175,40 @@ function recPassos(r){
 function recPainelHTML(r, { modal } = {}){
   const passos = recPassos(r), feitos = passos.filter(x => x.feito).length, termo = passos.length > 1;
   const titulo = termo ? 'Confira seus dados e regularize o termo de sigilo do LABBIO' : 'Confira seus dados';
-  const lead = termo ? 'Todo semestre, cada membro confere os próprios dados no SOMA. Desta vez, aproveitamos para regularizar o termo de sigilo do LABBIO de todos. São quatro passos, uns dez minutos.'
+  const guia = termo ? 'Todo semestre, cada membro confere os próprios dados no SOMA. Desta vez, aproveitamos para regularizar o termo de sigilo do LABBIO de todos. São quatro passos, uns dez minutos.'
     : 'Todo semestre, cada membro confere os próprios dados no SOMA. Leva uns cinco minutos.';
-  const aviso = r.bloqueia ? '<p class="rec-aviso">Para continuar usando o SOMA, conclua os passos abaixo.</p>' : '';
-  return `<div class="rec-painel${modal ? ' modal' : ''}" role="${modal ? 'dialog' : 'region'}" aria-labelledby="rec-tit"${modal ? ' aria-modal="true"' : ''}>
-    <div class="rec-topo">
-      <div><span class="eyebrow">${esc(r.titulo || 'Recadastro')}</span>
-        <h2 id="rec-tit">${titulo}</h2><p class="rec-lead">${lead}</p>${aviso}</div>
-      ${modal && r.dispensa_disponivel ? '<button class="icbtn rec-fechar" onclick="recDepois()" aria-label="Fazer depois">' + ic('x') + '</button>' : ''}
-    </div>
-    <div class="rec-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${passos.length}" aria-valuenow="${feitos}"
+  return `<div class="rec-painel${modal ? ' modal' : ''}" role="region" aria-labelledby="rec-tit">
+    ${modal ? `<div class="rec-topo"><div><h2 id="rec-tit">${titulo}</h2><p class="n-guia">${guia}</p></div>
+        ${r.dispensa_disponivel ? `<button type="button" class="n-bic rec-fechar" onclick="recDepois()" aria-label="Fazer depois" data-dica="Fazer depois">${UI.ic('fechar')}</button>` : ''}</div>`
+      : UI.cab({ titulo, guia, id: 'rec-tit', voltar: obrigacaoBloqueia() ? null : ['Conta', '#/conta'] })}
+    ${r.bloqueia ? UI.nota('atencao', 'Para continuar usando o SOMA, conclua os passos abaixo.') : ''}
+    ${termo ? `<div class="rec-anda"><div class="rec-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${passos.length}" aria-valuenow="${feitos}"
       aria-label="${feitos} de ${passos.length} passos feitos">${passos.map(x => `<span class="${x.feito ? 'feito' : x.atual ? 'atual' : ''}"></span>`).join('')}</div>
-    ${termo ? `<p class="rec-ja"><b>Já tem o termo preenchido e assinado?</b> Alguns membros já têm: procure o seu na
-      <a href="${REC_TERMO_PASTA}" target="_blank" rel="noopener">pasta dos termos ↗</a>. Se estiver conforme (os seus dados de hoje e a assinatura na linha do receptor), confirme seus dados e envie esse mesmo arquivo no passo 4, sem baixar um novo. O campo de testemunhas não precisa ser preenchido.</p>` : ''}
+      <p>${esc(r.titulo || 'Recadastro')}: ${feitos} de ${passos.length} passos feitos</p></div>` : ''}
     <div class="rec-passos n${passos.length}">${passos.map(x => `
-      <section class="widget rec-passo${x.feito ? ' feito' : ''}${x.atual ? ' atual' : ''}${x.bloq && !x.feito ? ' bloq' : ''}" aria-current="${x.atual ? 'step' : 'false'}">
-        <header><span class="w-rot">Passo ${x.n}</span>${x.feito ? `<span class="rec-ok">${ic('check')} Feito</span>` : ''}</header>
-        <div class="w-num">${String(x.n).padStart(2, '0')}</div>
+      <section class="rec-passo${x.feito ? ' feito' : ''}${x.atual ? ' atual' : ''}${x.bloq && !x.feito ? ' bloq' : ''}" aria-current="${x.atual ? 'step' : 'false'}">
+        <header>${UI.quadro(x.ic)}<span class="rec-n">Passo ${x.n}</span>${x.feito ? UI.estado('aprovado', 'Feito') : ''}</header>
         <h3>${x.t}</h3><p>${x.p}</p>
-        <div class="rec-acao">${x.acao}</div>
-        ${x.quando ? `<p class="rec-quando">${x.quando}</p>` : ''}
+        <div class="rec-acao">${x.acao}${x.quando ? `<small>${x.quando}</small>` : ''}</div>
       </section>`).join('')}</div>
-    ${modal ? `<div class="rec-pe">${r.dispensa_disponivel ? '<button class="btn ghost" onclick="recDepois()">Agora não</button>' : ''}
-      <span class="rec-pe-txt">${r.dispensa_disponivel ? 'Dá para deixar para depois só desta vez: na próxima entrada, o SOMA pede o recadastro antes de continuar.' : ''}</span></div>` : ''}
+    ${termo ? `<div class="n-nota neutra rec-ja"><b>Já tem o termo preenchido e assinado?</b> Alguns membros já têm: procure o seu na
+      <a href="${REC_TERMO_PASTA}" target="_blank" rel="noopener">pasta dos termos</a>. Se estiver conforme (os seus dados de hoje e a assinatura na linha do receptor), confirme seus dados e envie esse mesmo arquivo no passo 4, sem baixar um novo. O campo de testemunhas não precisa ser preenchido.</div>` : ''}
+    ${modal && r.dispensa_disponivel ? `<div class="rec-pe"><p>Dá para deixar para depois só desta vez: na próxima entrada, o SOMA pede o recadastro antes de continuar.</p>
+      <button type="button" class="btn ghost" onclick="recDepois()">Agora não</button></div>` : ''}
   </div>`;
 }
 async function pageRecadastro(){
-  $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: 'Recadastro' }) + estado.carregando();
+  const voltar = () => obrigacaoBloqueia() ? null : ['Conta', '#/conta'];
+  $('#main').innerHTML = UI.cab({ titulo: 'Recadastro', voltar: voltar() }) + UI.esqueleto(4);
   const r = await atualizarRecadastro();
   if (!r || r.status === 'nenhum'){
-    $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: 'Recadastro' })
-      + estado.vazio({ texto: 'Nenhum recadastro em andamento. Seus dados podem ser conferidos a qualquer hora em Meus dados.', acao: '<a class="btn ghost" href="#/servicos/dados">Meus dados</a>' });
+    $('#main').innerHTML = UI.cab({ titulo: 'Recadastro', voltar: voltar() }) + `<section class="n-superficie">${UI.vazio({ titulo: 'Nenhum recadastro em andamento',
+      texto: 'Seus dados podem ser conferidos a qualquer hora.', acaoHtml: '<a class="btn ghost" href="#/conta/dados">Meus dados</a>' })}</section>`;
     return;
   }
   if (r.status === 'concluido'){
-    $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: r.titulo || 'Recadastro' }) + `<div class="termo-fim">${ic('selo')}
-      <h2>Recadastro concluído</h2><p>Obrigado! Seus dados estão em dia${r.termo_campanha ? ' e o termo de sigilo foi enviado' : ''}.</p>
-      <p><a class="btn ghost" href="#/servicos/dados">Rever meus dados</a></p></div>`;
+    $('#main').innerHTML = UI.feito({ titulo: 'Recadastro concluído', texto: `Obrigado! Seus dados estão em dia${r.termo_campanha ? ' e o termo de sigilo foi enviado' : ''}.`,
+      acaoHtml: '<a class="btn solid" href="#/">Ir para o Início</a><a class="btn ghost" href="#/conta/dados">Rever meus dados</a>' });
     return;
   }
   $('#main').innerHTML = recPainelHTML(r);
@@ -232,14 +217,17 @@ async function pageRecadastro(){
 function recadastroPedir(){
   const r = state.obrigacao?.recadastro;
   if (!r || r.status !== 'pendente' || r.pausado || r.bloqueia) return;
-  if (location.hash.startsWith('#/servicos/recadastro') || location.hash.startsWith('#/servicos/dados') || location.hash.startsWith('#/servicos/termo')) return;
+  if (/^#\/(servicos|conta)\/(recadastro|dados|termo)/.test(location.hash)) return;
   try { if (sessionStorage.getItem('nd.recadastro.depois.' + r.campanha)) return; } catch (e){}
   recFecharPainel();
-  const ov = document.createElement('div');
-  ov.className = 'rec-ov'; ov.id = 'rec-ov';
+  /* <dialog> prende o foco. Esc não dispensa: "Agora não" gasta a única vez, e tem que ser um clique. */
+  const ov = document.createElement('dialog');
+  ov.className = 'rec-ov'; ov.id = 'rec-ov'; ov.setAttribute('aria-labelledby', 'rec-tit');
   ov.innerHTML = recPainelHTML(r, { modal: true });
   ov.addEventListener('click', e => { if (e.target.closest('a[href^="#/"]')) recFecharPainel(); });
-  document.body.append(ov);
+  ov.addEventListener('cancel', e => e.preventDefault());
+  ov.addEventListener('close', () => { if (ov.isConnected) ov.showModal(); });
+  document.body.append(ov); ov.showModal();
   (ov.querySelector('.rec-passo.atual .btn:not([disabled])') || ov.querySelector('.rec-passo .btn'))?.focus();
 }
 function recFecharPainel(){ document.getElementById('rec-ov')?.remove(); }
@@ -253,7 +241,7 @@ async function recDepois(){
 }
 async function recBaixar(){
   recFecharPainel();
-  try { await carregarModulo('termo'); await termoBaixar({ depois: '#/servicos/recadastro' }); }
+  try { await carregarModulo('termo'); await termoBaixar({ depois: '#/conta/recadastro' }); }
   catch (e){ toast('Não foi possível gerar o termo: ' + (e.message || e), true); }
 }
 
@@ -261,29 +249,30 @@ async function recBaixar(){
    O PAINEL DO PESSOAL (Administração › Recadastro)
    ============================================================ */
 async function painelRecadastro(el){
-  el.innerHTML = estado.carregando('lista');
+  el.innerHTML = UI.esqueleto(6);
   const { data, error } = await sb.rpc('recadastro_painel');
-  if (error || data?.status !== 'ok'){ el.innerHTML = estado.erro({ texto: 'Não foi possível carregar o painel do recadastro.' }); return; }
+  if (error || data?.status !== 'ok'){ el.innerHTML = cadErro('O painel do recadastro não carregou.'); return; }
   const c = data.campanha, ps = data.pessoas || [];
   const feitos = ps.filter(p => p.concluido_em).length;
   const ano = new Date().getFullYear(), sem = new Date().getMonth() < 6 ? 1 : 2;
-  el.innerHTML = `<div class="termo-painel-topo">
-      <p>${c ? `<b>${esc(c.titulo)}</b>, ${c.ativa ? 'em andamento' : 'encerrado'}${c.termo ? ', com o termo de sigilo do LABBIO' : ''}.
-        ${feitos} de ${ps.length} concluíram.` : 'Nenhum recadastro ainda.'}</p>
-      ${souAdmin() ? (c?.ativa ? `<button class="btn ghost mini" onclick="recAtivar('${esc(c.id)}', '${esc(c.titulo)}', '${esc(c.termo || '')}', false)">Encerrar</button>`
-        : `<form class="rec-nova" onsubmit="event.preventDefault();recAtivar($('#rec-id').value,$('#rec-tit-in').value,$('#rec-termo').checked?'labbio-2026':'',true)">
-          <div class="fld"><label for="rec-id">Código</label><input id="rec-id" value="${ano}-${sem}" required></div>
-          <div class="fld"><label for="rec-tit-in">Título</label><input id="rec-tit-in" value="Recadastro ${ano}/${sem}" required></div>
-          <label class="check"><input type="checkbox" id="rec-termo"> Incluir o termo de sigilo do LABBIO</label>
-          <button class="btn solid mini" type="submit">Começar o recadastro</button></form>`) : ''}</div>
-    <div class="wrap"><table class="tabela trabalho"><thead><tr><th>Membro</th><th>Dados conferidos</th><th>Recadastro</th></tr></thead><tbody>
-    ${ps.map(p => `<tr><td>${esc(p.nome)}${p.pausado ? ' <span class="pill">de férias</span>' : ''}</td>
-      <td class="num">${p.confirmado_em ? fmtD(p.confirmado_em) : '<span class="muted">nunca</span>'}</td>
-      <td>${p.concluido_em ? '<span class="pill ok">Concluído</span>' : c?.ativa ? '<span class="pill warn">Pendente</span>' : ''}</td></tr>`).join('')}
+  const comecar = `<form class="rec-nova" onsubmit="event.preventDefault();recAtivar($('#rec-id').value,$('#rec-tit-in').value,$('#rec-termo').checked?'labbio-2026':'',true)">
+      ${UI.campo({ id: 'rec-id', rotulo: 'Código', valor: `${ano}-${sem}`, extra: { required: '' } })}
+      ${UI.campo({ id: 'rec-tit-in', rotulo: 'Título', valor: `Recadastro ${ano}/${sem}`, extra: { required: '' } })}
+      <label class="n-marca"><input type="checkbox" id="rec-termo"> Incluir o termo de sigilo do LABBIO</label>
+      <button class="btn solid" type="submit">Começar o recadastro</button></form>`;
+  el.innerHTML = `<section class="n-superficie rec-camp"><div class="n-sup-topo"><h2>${c ? esc(c.titulo) : 'Nenhum recadastro ainda'}</h2>
+      ${souAdmin() && c?.ativa ? `<button type="button" class="btn ghost mini" onclick="recAtivar('${esc(c.id)}', '${esc(c.titulo)}', '${esc(c.termo || '')}', false)">Encerrar</button>` : ''}</div>
+      ${c ? `<p>${c.ativa ? 'Em andamento' : 'Encerrado'}${c.termo ? ', com o termo de sigilo do LABBIO' : ''}. ${feitos} de ${ps.length} concluíram.</p>
+        ${UI.partes([[feitos, 'ok', 'concluíram'], [ps.length - feitos, 'falta', 'faltam']])}` : ''}
+      ${souAdmin() && !c?.ativa ? comecar : ''}</section>
+    <div class="tabela-rolar"><table class="tabela trabalho"><thead><tr><th>Membro</th><th>Dados conferidos</th><th>Recadastro</th></tr></thead><tbody>
+    ${ps.map(p => `<tr><td>${esc(p.nome)}${p.pausado ? ' <span class="n-tag">De férias</span>' : ''}</td>
+      <td>${p.confirmado_em ? fmtD(p.confirmado_em) : '<span class="n-ajuda">Nunca</span>'}</td>
+      <td>${p.concluido_em ? UI.estado('aprovado', 'Concluído') : c?.ativa ? UI.estado('espera', 'Pendente') : ''}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 async function recAtivar(id, titulo, termo, ativa){
-  if (ativa && !confirm(`Começar "${titulo}"? Todos os membros ativos recebem o aviso e o SOMA passa a pedir o recadastro na entrada.`)) return;
+  if (ativa && !await NRO.perguntar({ titulo: `Começar "${titulo}"?`, texto: 'Todos os membros ativos recebem o aviso, e o SOMA passa a pedir o recadastro na entrada.', botao: 'Começar' })) return;
   const { data, error } = await sb.rpc('recadastro_campanha_ativar', { p_id: id, p_titulo: titulo, p_termo: termo || null, p_ativa: ativa });
   if (error || data?.status !== 'ok'){ toast('Não foi possível: ' + (error?.message || data?.status), true); return; }
   toast(ativa ? `Recadastro começou. ${data.avisados} membros avisados.` : 'Recadastro encerrado.');

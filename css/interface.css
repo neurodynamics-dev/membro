@@ -1,0 +1,39 @@
+/* A biblioteca viva (#/interface): regras, amostras e exemplos. */
+@layer telas{
+.if-regras{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--vao)}
+.if-regras li{padding:var(--dentro);border-radius:var(--raio-g);background:var(--superficie)}
+.if-regras h2{font-size:var(--t-4);font-weight:550;margin-bottom:6px}
+.if-regras p{color:var(--tinta-2);line-height:1.5}
+.if>.n-guia{margin:0 0 var(--e4);font-size:var(--t-base);color:var(--tinta-2)}
+.if .n-secao>.n-guia,.if-sec>.n-guia{margin:calc(var(--e3)*-1) 0 var(--e4);font-size:var(--t-menor);color:var(--tinta-3)}
+.if-sec>h2{font-size:var(--t-4);font-weight:550;margin-bottom:var(--e4)}
+.if-letras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px}
+.if-letra{display:flex;flex-direction:column;gap:var(--e4);padding:var(--e4) 18px 18px;border-radius:var(--raio-m);background:var(--miolo);font-family:var(--if-f),sans-serif;font-weight:var(--if-p)}
+.if-letra header p{color:var(--tinta-3);font-size:var(--t-menor)}.if-letra .corpo{font-size:var(--t-guia);line-height:1.55;max-width:52ch}
+.if-letra li{display:flex;justify-content:space-between;gap:var(--e4);padding:10px 0;border-top:1px solid var(--linha)}
+.if-letra li b{font-weight:var(--if-n)}.if-letra li span{color:var(--tinta-3)}.if-letra .btn{align-self:flex-start;margin-top:auto}
+.if-escala>div{display:grid;grid-template-columns:170px minmax(0,1fr);align-items:baseline;padding:12px 0;font-family:var(--f-titulo);letter-spacing:-.03em;line-height:1.1}
+.if-escala>div+div{border-top:1px solid var(--linha)}
+.if-escala .if-n{font-family:var(--f-texto);font-size:var(--t-menor);letter-spacing:0;color:var(--tinta-3)}.if-escala .txt{font-family:var(--f-texto);letter-spacing:0;line-height:1.4}
+.if-num{font-weight:var(--peso-numero);letter-spacing:-.05em}
+.if-cores,.if-fams{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:var(--e4) 8px}
+.if-cores>div{display:flex;flex-direction:column;gap:1px}.if-cores>div>span{height:72px;margin-bottom:10px;border-radius:var(--raio-m);box-shadow:inset 0 0 0 1px var(--linha)}
+.if-cores b,.if-fams b{font-weight:500}.if-cores small,.if-fams small{display:block;font-size:var(--t-menor);color:var(--tinta-3)}
+.if-fams{gap:8px}
+.if-fams>div{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--raio-m);background:var(--tf);color:var(--tt)}
+.if-fams i{width:28px;height:28px;flex:none;border-radius:9px;background:var(--tc)}.if-fams small{color:inherit}
+.if-estados{display:flex;flex-wrap:wrap;gap:8px}
+.if-busca{max-width:340px;margin-bottom:var(--e4)}
+.if-icones{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:4px}
+.if-icones button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:88px;padding:8px;border-radius:var(--raio-m);font-size:var(--t-nota);color:var(--tinta-3)}
+.if-icones button[hidden]{display:none}.if-icones button svg{color:var(--tinta)}.if-icones button:hover{background:var(--miolo);color:var(--tinta)}.if-icones button:focus-visible{outline-offset:-3px}
+.if-icones span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.if-ex{display:grid;grid-template-columns:230px minmax(0,1fr);gap:var(--e4) var(--e6)}
+.if-ex-tx{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.if-ex-tx h3{font-size:var(--t-4);font-weight:550}.if-ex-tx p{color:var(--tinta-3);font-size:var(--t-menor);line-height:1.5}.if-ex-tx .btn{margin-top:6px}
+.if-ex-mostra{min-width:0}
+@media (max-width:860px){.if-ex{grid-template-columns:minmax(0,1fr)}.if-escala>div{grid-template-columns:minmax(0,1fr);gap:4px}}
+.if-aneis{display:flex;flex-wrap:wrap;gap:28px}
+.if-pinturas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--vao)}
+.if-pinturas figure{position:relative;display:flex;align-items:flex-end;height:132px;margin:0;padding:10px;border-radius:var(--raio-m);overflow:hidden;isolation:isolate}
+.if-pinturas figcaption{padding:3px 8px;border-radius:var(--raio-p);background:color-mix(in srgb,var(--superficie) 88%,transparent);font-size:var(--t-menor);color:var(--tinta)}
+}

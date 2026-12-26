@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- O GitHub Pages não deixa mandar cabeçalhos: a política vai por meta. Só
+     código deste endereço roda aqui, e a página só fala com o Supabase. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://rxzmkyjttzzpwtodqkve.supabase.co; form-action 'self'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Entrar, NeuroDynamics</title>
+<link rel="icon" href="../../favicon.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../ui/fontes/archivo.woff2">
+<link rel="stylesheet" href="../../ui/nro-ui.css?v=07dc9ae95f">
+<link rel="stylesheet" href="entrar.css?v=07dc9ae95f">
+<!--
+  A entrada única da equipe. Todo aplicativo manda para cá quem não tem
+  sessão, com ?voltar=<endereço>, e recebe a pessoa de volta já dentro.
+
+    ?voltar=   para onde ir depois (só destinos da lista de sso/nro-sso.js)
+    ?nivel=aal2   pede a segunda etapa de novo, antes de um ato crítico
+    ?convite=  o convite para criar a conta
+    ?motivo=   tchau, saiu ou expirou: por que a pessoa está aqui
+    ?code=, ?token_hash=&type=   a volta do Google e dos e-mails
+
+  A decisão, as ameaças e o que ligar no painel: _3.0/SSO.md.
+-->
+</head>
+<body class="porta">
+<a class="salto" href="#painel">Pular para a entrada</a>
+
+<div class="porta-janela noite">
+  <img class="porta-marca" src="marca.svg" alt="NeuroDynamics" width="1883" height="264">
+  <picture>
+    <source media="(max-width: 899px)" srcset="janela-celular.webp">
+    <img class="porta-foto" src="janela.webp" alt="Corredor com prótese de lâmina na esteira" width="1920" height="1080" fetchpriority="high">
+  </picture>
+  <video class="porta-foto" id="filme" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" hidden></video>
+  <button type="button" class="btn linha porta-pausa" id="pausa" hidden>Pausar vídeo</button>
+</div>
+
+<main class="porta-painel" id="painel" tabindex="-1">
+  <div class="porta-passo" id="passo">
+    <h1>Entrar</h1>
+    <noscript><p>A entrada precisa de JavaScript. Ligue-o neste navegador e recarregue a página.</p></noscript>
+  </div>
+  <p class="porta-pe">Dificuldade para entrar? Escreva para <a href="mailto:contato@neurodynamics.dev">contato@neurodynamics.dev</a>.</p>
+</main>
+<p class="sr" id="fala" role="status"></p>
+
+<script src="../../ui/nro-ui.js?v=07dc9ae95f"></script>
+<script src="../../sso/supabase-js-2.120.0.js?v=07dc9ae95f"></script>
+<script src="../../sso/nro-sso.js?v=07dc9ae95f"></script>
+<script src="entrar.js?v=07dc9ae95f"></script>
+</body>
+</html>

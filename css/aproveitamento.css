@@ -1,0 +1,69 @@
+/* O aproveitamento de AACC (mod-aproveitamento): os passos do pedido, o
+   enquadramento, o envio do PDF e as etapas da aprovação. A área de cor, a
+   linha do passo feito e a hachura do que falta vêm de css/pedidos.css. */
+@layer telas{
+.aac-onde .aac-cod{font-size:var(--t-menor)}
+.aac-passo .n-pares{margin-bottom:var(--e4)}
+.aac-passo .n-pares:last-child{margin-bottom:0}
+.aac-diz{max-width:var(--medida);line-height:1.5;color:var(--tinta-2)}
+.aac-diz b{color:var(--tinta);font-weight:500}
+.aac-corpo>.aac-diz+*{margin-top:var(--e4)}
+.aac-corpo>.n-acoes+.n-ajuda{margin-top:var(--e4)}
+.aac-corpo>.n-nota{margin-bottom:var(--e4)}
+.aac-falta{margin-bottom:var(--e3);color:var(--atencao);font-weight:500}
+.aac-outro-curso{margin-top:8px}
+.aac-regra{max-width:var(--medida);margin:0 0 var(--e4)}
+/* os semestres: o que não conta é hachurado, como o que não aconteceu */
+.aac-sems{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 var(--e3);padding:0;list-style:none}
+.aac-sem{display:flex;flex-direction:column;gap:2px;min-width:112px;padding:8px 12px;border-radius:var(--raio);background:var(--acento-fundo);line-height:1.3}
+.aac-sem b{font-weight:550}
+.aac-sem span{font-size:var(--t-nota);color:var(--tinta-2)}
+.aac-sem:not(.conta){background:repeating-linear-gradient(115deg,var(--risca) 0 1.5px,transparent 1.5px 7px),var(--miolo)} /* auditar: ok, a hachura: o que não conta */
+.aac-sem:not(.conta)>*{align-self:flex-start;padding-inline:4px;margin-left:-4px;border-radius:var(--raio-p);background:var(--miolo)}
+.n-pares .aac-sems{margin:0}
+.aac-cat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px;margin-bottom:var(--e4)}
+.aac-op{display:flex;flex-direction:column;gap:6px;min-width:0;padding:var(--e4);border:1px solid transparent;border-radius:var(--raio-m);background:var(--miolo)}
+.aac-op.pri{border-color:var(--acento);background:var(--acento-fundo)}
+.aac-op.alt{border-color:var(--linha-2)}
+.aac-cab{display:flex;align-items:baseline;justify-content:space-between;gap:var(--e3)}
+.aac-cab b{font-weight:550;line-height:1.3}
+.aac-op .est{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:var(--t-3);letter-spacing:-.03em;line-height:1.15}
+.aac-op .aac-diz{font-size:var(--t-menor)}
+.aac-op .esc{display:flex;flex-wrap:wrap;gap:0 var(--e4);margin-top:auto}
+.aac-op .esc label{display:inline-flex;align-items:center;gap:8px;min-height:var(--alvo);cursor:pointer}
+.aac-op .esc label:has(:disabled){color:var(--tinta-3);cursor:default}
+.aac-op .esc input{accent-color:var(--acento)}
+.aac-siex{padding-top:var(--e3);border-top:1px solid var(--linha)}
+.aac-siex .n-rot{margin-bottom:8px}
+.aac-sugere{max-width:var(--medida);line-height:1.5}
+.aac-mais{margin-bottom:var(--e4)}
+.aac-mais summary{display:inline-flex;align-items:center;min-height:var(--alvo);color:var(--acento);font-weight:500;font-size:var(--t-menor);cursor:pointer}
+.aac-mais p{max-width:var(--medida);font-size:var(--t-menor);line-height:1.5;color:var(--tinta-2)}
+/* o PDF e o que a tela conferiu nele */
+.aac-arq{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 18px;border:1px solid var(--linha-2);border-radius:var(--raio-m);background:var(--miolo);cursor:pointer;transition:border-color var(--rapido)}
+.aac-arq:hover{border-color:var(--acento)}
+.aac-arq:has(:focus-visible){outline:2px solid var(--acento);outline-offset:2px}
+.aac-arq svg{flex:none;color:var(--acento)}
+.aac-arq span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aac-arq input{position:absolute;width:1px;height:1px;opacity:0}
+.aac-checks{display:flex;flex-direction:column;gap:9px;margin:var(--e4) 0;padding:0;list-style:none}
+.aac-checks li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;line-height:1.45}
+.aac-checks svg{margin-top:3px;color:var(--ok)}
+.aac-checks .bad,.aac-checks .bad svg{color:var(--erro)}
+/* o barema do professor */
+.aac-rola{overflow-x:auto;margin-top:var(--e4)}
+.aac-barema{width:100%;border-collapse:collapse;font-size:var(--t-menor)}
+.aac-barema :is(th,td){padding:9px 8px;border-top:1px solid var(--linha);text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
+.aac-barema :is(th,td):first-child{padding-left:0;text-align:left}
+.aac-barema thead th{border:0;color:var(--tinta-3)}
+.aac-barema .tot>*{font-weight:550}
+.aac-fala{margin-top:var(--e3);line-height:1.5}
+#aac-prof .n-acoes{margin-top:var(--e4)}
+.aac-abre{margin-top:8px}
+/* as etapas, nas configurações */
+.aac-etapas-l{display:flex;flex-direction:column;gap:8px;max-width:var(--medida);margin:0 0 var(--e3);padding:0;list-style:none}
+.aac-etapa-l{display:grid;grid-template-columns:20px minmax(0,1.2fr) minmax(0,1fr) var(--alvo);gap:8px;align-items:center}
+.aac-etapa-l .n{color:var(--tinta-3);font-size:var(--t-menor)}
+.aac-etapa-l :is(select,input){min-width:0;width:100%}
+@media (max-width:640px){.aac-etapa-l{grid-template-columns:20px minmax(0,1fr) var(--alvo)}.aac-etapa-l input{grid-column:2;grid-row:2}}
+}

@@ -1,0 +1,30 @@
+@layer antigo{
+/* ============ REPORTE SEMANAL (Fase 2) ============ */
+/* blocos repetidos do fluxo (tópico, publicação): linha entre eles, sem cartão dentro de cartão */
+.rep-bloco{padding:var(--s5) 0;border-top:1px solid var(--line)}
+.rep-bloco:first-child{border-top:0;padding-top:0}
+.rep-bloco-cab{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s3)}
+.rep-bloco h3{margin:0 0 var(--s3);font-size:var(--fs-sm);font-weight:500;letter-spacing:0}
+.rep-bloco-cab h3{margin:0}
+.rep-bloco .fld+.fld{margin-top:var(--s3)}
+.toast-acao{margin-left:14px;padding:0;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);letter-spacing:var(--tr-label);color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.toast{display:flex;align-items:center}
+
+.marca-tile{padding:0;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.marca-tile>img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:rgba(var(--tom),.04);border-bottom:1px solid var(--line)}
+.marca-tile-corpo{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);flex:1}
+.marca-tile h3{margin:0;font-size:var(--fs-body);font-weight:500}
+.marca-tile-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
+.marca-tile-acoes{margin-top:auto}
+/* as capas do LinkedIn (2.27.0): a prévia na proporção do banner, em colunas mais largas */
+.li-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.li-tile>img{aspect-ratio:4/1}
+.li-acoes{display:flex;flex-wrap:wrap;gap:var(--s2)}
+/* só para leitor de tela: o rótulo de um campo dentro de uma tabela */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* a marca do projeto (o Pokémon) e a linha evolutiva, logo abaixo do cabeçalho */
+.pj-ident{display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap;margin:0 0 var(--s5)}
+
+/* campo de código: Plex Mono, em caixa alta */
+input[data-codigo]{font-family:var(--fm);} /* auditar: ok, campo de código, não rótulo */
+}

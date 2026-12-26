@@ -1,0 +1,176 @@
+/* Pedidos: pedir, um pedido, atender, os caminhos. A peça de decidir (dec-)
+   mora em nucleo/decidir.js e aparece também na Caixa e nos quadros. */
+@layer telas{
+
+/* ---------- um pedido ---------- */
+.dec-col{display:flex;flex-direction:column;gap:var(--vao)}
+.dec-col>*{margin:0}
+.dec-topo{display:flex;align-items:center;justify-content:space-between;gap:var(--e3) var(--e4);flex-wrap:wrap;margin-bottom:var(--e5)}
+.dec-topo .n-pessoa{flex:1 1 220px}
+.dec-topo .n-pessoa small{white-space:normal}
+/* com quem está e até quando: a área de cor da tela */
+.dec-agora-tx{display:flex;align-items:center;gap:var(--e4);margin-bottom:var(--e5);flex-wrap:wrap}
+.dec-agora-tx>div:not(.n-acoes){flex:1 1 260px;min-width:0}
+.dec-agora-tx h2{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:clamp(28px,3.2vw,44px);line-height:1.08;letter-spacing:-.04em}
+.dec-agora-tx p{margin-top:6px;color:var(--tinta-2)}
+.dec-agora .n-caminho{margin-bottom:0}
+.dec-agora .n-caminho+.dec-nota{margin-top:var(--e4);padding-top:var(--e3);border-top:1px solid var(--linha)}
+.dec-agora>.dec-fala{margin-bottom:var(--e5)}
+.dec-nota{font-size:var(--t-menor);color:var(--tinta-2)}
+.dec-fala{margin:0 0 var(--e4);font-size:var(--t-guia);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.dec-resp .fld{margin-bottom:var(--e3)}
+/* o que pede */
+.dec-oque{display:flex;align-items:flex-start;gap:var(--e3);margin-bottom:var(--e4)}
+.n-miolo.dec-oque .n-quadro[class*="tom-"]{background:var(--tf)}
+.dec-oque>div{min-width:0;flex:1}
+.dec-oque b{font-family:var(--f-titulo);font-weight:500;font-size:var(--t-guia);letter-spacing:-.015em;margin-right:8px;overflow-wrap:anywhere}
+.dec-oque small{display:block;margin-top:2px;font-size:var(--t-menor);color:var(--tinta-3);line-height:1.45}
+.dec-oque .n-tag{background:var(--atencao-fundo);color:var(--atencao)}
+.dec-ajuste{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--e3);margin-bottom:var(--e4)}
+.dec-ajuste .fld{margin-bottom:6px}
+.dec-ajuste>.n-ajuda{grid-column:1/-1}
+.dec-qual-er{margin:0 0 var(--e4)}
+.dec-porque{margin-bottom:var(--e4);max-width:var(--medida)}
+.dec-porque h3{font-size:var(--t-menor);font-weight:400;letter-spacing:0;color:var(--tinta-3);font-family:var(--f-texto);margin-bottom:3px}
+.dec-porque p{font-size:var(--t-guia);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.dec .n-nota{margin:0 0 8px}
+.dec>.n-nota{margin-bottom:var(--vao)}
+.dec .n-secao>*:last-child{margin-bottom:0}
+/* o que pesa */
+.dec-fatos{display:flex;flex-direction:column;gap:9px;margin:0;padding:0;list-style:none}
+.dec-fatos li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;line-height:1.45}
+.dec-fatos svg{margin-top:3px;color:var(--tinta-3)}
+.dec-fatos q{color:var(--tinta-2);quotes:none}
+.dec-atuais{margin-top:var(--e3)}
+.dec-atuais summary{display:inline-flex;align-items:center;min-height:var(--alvo);color:var(--acento);font-weight:500;font-size:var(--t-menor);cursor:pointer}
+.dec-atuais summary:hover{text-decoration:underline;text-underline-offset:.25em}
+/* a lista do que fazer lá fora */
+.dec-tarefas{display:flex;flex-direction:column;gap:6px;margin-bottom:var(--e3)}
+.dec-tf{display:flex;align-items:flex-start;gap:12px;min-height:var(--alvo);padding:11px 14px;border-radius:var(--raio-m);background:var(--miolo);line-height:1.4;cursor:pointer;transition:background var(--rapido)}
+.dec-tf:hover{background:var(--toque-2)}
+.dec-tf:has(:checked){background:var(--acento-fundo);color:var(--tinta-2)}
+.dec-tf:has(:focus-visible){outline:2px solid var(--acento);outline-offset:2px}
+.dec-tf input{margin-top:1px;accent-color:var(--acento)}
+.dec-conta{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dec-conta .n-cod{color:var(--tinta)}
+.dec .n-pares+.fld{margin-top:var(--e4)}
+.dec-instr{margin-bottom:var(--e3);max-width:var(--medida);line-height:1.5}
+.dec-links{margin-top:var(--e3)}
+.dec-links .ir{display:inline-flex;align-items:center;min-height:var(--alvo)}
+/* a conversa */
+.dec .n-tempo b{font-weight:550}
+.dec-coment{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:var(--e4)}
+.dec-coment textarea{min-height:calc(var(--alvo) + 6px)}
+.dec-coment .n-erro{grid-column:1/-1}
+/* a barra do que dá para fazer. Na folha e no painel, presa embaixo */
+.dec-barra:not(.n-decisao){position:sticky;bottom:calc(var(--dentro)*-1);z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:8px var(--e3);margin:var(--e5) calc(var(--dentro)*-1) calc(var(--dentro)*-1);padding:14px var(--dentro);background:var(--superficie);border-top:1px solid var(--linha);border-radius:0 0 var(--raio-g) var(--raio-g)}
+.dec-barra[hidden]{display:none!important}
+.dec-barra:not(.n-decisao)>p{flex:1 1 120px;font-size:var(--t-menor);color:var(--tinta-3)}
+.dec-barra>.dec-erro{flex:1 0 100%;padding:10px 14px;border-radius:var(--raio);background:var(--erro-fundo);color:var(--tinta);font-size:var(--t-menor);line-height:1.45}
+.dec-barra .dir{margin-left:auto}
+.dec-barra.escrevendo{display:block}
+.dec-escreve{width:100%}
+.dec-escreve .fld{margin-bottom:var(--e3)}
+.dec-escreve .n-acoes{justify-content:flex-end}
+.dec-folha .n-folha-corpo{padding-bottom:0}
+.dec-folha .dec-barra{bottom:0;margin:var(--e5) calc(var(--e5)*-1) 0;padding:14px var(--e5);background:var(--camada);border-radius:0}
+.dec .n-feito{padding:var(--e4) 0 var(--e5);margin:0;background:none}
+.dec .n-feito .n-acoes{margin-top:var(--e5)}
+.dec-folha .dec-cam{padding-bottom:0}
+@media (max-width:640px){
+  .dec-folha .dec-barra{margin-inline:calc(var(--margem)*-1);padding:12px var(--margem) calc(12px + env(safe-area-inset-bottom))}
+  .dec-barra>p{flex-basis:100%!important}
+  .dec-barra .n-acoes{flex-wrap:nowrap;width:100%;margin:0}
+  .dec-barra .n-acoes .btn{flex:1 1 auto;padding-inline:12px}
+  .dec-ajuste{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ---------- pedir ---------- */
+.ped-luz{display:flex;flex-direction:column;justify-content:flex-end;gap:var(--e3);min-height:236px}
+.ped-luz label{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:clamp(28px,3.2vw,44px);line-height:1.08;letter-spacing:-.04em}
+.ped-q{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 18px;border-radius:var(--raio-m);background:var(--folha);color:var(--tinta-3)}
+.ped-q:focus-within{outline:2px solid var(--acento);outline-offset:2px}
+.ped-q svg{flex:none;width:22px;height:22px}
+.ped-q input{flex:1;min-width:0;min-height:56px;padding:0;border:0;background:none;box-shadow:none;outline:0;font-size:var(--t-guia);color:var(--tinta)}
+.ped-ex{font-size:var(--t-menor);color:var(--tinta-2)}
+.ped-ex button{min-height:30px;padding:0 4px;color:var(--tinta);font-weight:500;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--linha-2)}
+.ped-ex button:hover{text-decoration-color:currentColor}
+#ped-meus .n-vazio{margin-block:auto}
+.ped-falta{color:var(--atencao);font-weight:500}
+#ped-res .n-superficie,#ped-res .n-secao{margin-bottom:var(--vao)}
+.ped-duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e6)}
+.ped-duas>.n-item:nth-child(2){border-top:0}
+.ped-grupos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--vao)}
+.ped-grupos>*{margin:0}
+.ped-pe{margin:var(--e4) 0 0;padding-inline:4px}
+@media (max-width:860px){.ped-duas,.ped-grupos{grid-template-columns:minmax(0,1fr)}.ped-duas>.n-item:nth-child(2){border-top:1px solid var(--linha)}.ped-luz{min-height:0}}
+
+/* ---------- novo pedido ----------
+   A pergunta de agora ocupa a superfície; a respondida vira uma linha; a que
+   falta é hachurada, como tudo que ainda não aconteceu. */
+.ped-passo h2{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:var(--t-2);line-height:1.15;letter-spacing:-.03em;margin-bottom:var(--e4)}
+.ped-passo{scroll-margin:calc(var(--alto) + 60px) 0 100px}
+.ped-passo h2:focus{outline:0}
+.ped-passo>.n-acoes{margin-top:var(--e4)}
+#ped-ns{margin-top:var(--e4)}
+.ped-prazo{min-width:0;border:0;padding:0;margin-inline:0}
+.ped-passo .n-opcoes+.ped-prazo,.ped-passo .fld+.ped-prazo{margin-top:var(--e5)}
+.ped-prazo legend{margin-bottom:8px}
+.ped-prazo .n-ajuda{margin-top:10px}
+.ped-dito{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px var(--e3);padding-block:14px}
+.ped-dito span{font-size:var(--t-menor);color:var(--tinta-3)}
+.ped-dito b{grid-column:1;font-weight:500}
+.ped-dito .btn{grid-column:2;grid-row:1/3}
+.ped-espera{padding-block:16px;color:var(--tinta-3);background:repeating-linear-gradient(115deg,var(--risca) 0 1.5px,transparent 1.5px 7px),var(--superficie)} /* auditar: ok, a hachura: o que ainda não aconteceu */
+.ped-espera span{display:inline-block;padding:1px 8px;margin-left:-8px;border-radius:var(--raio-p);background:var(--superficie)}
+.ped-outro summary{display:inline-flex;align-items:center;min-height:var(--alvo);color:var(--acento);font-weight:500;font-size:var(--t-menor);cursor:pointer}
+.ped-outro summary:hover{text-decoration:underline;text-underline-offset:.25em}
+.ped-semconta{margin:-6px 0 var(--e4);color:var(--tinta-2)}
+.ped-envio{display:flex;align-items:center;flex-wrap:wrap;gap:var(--e3) var(--e4);margin-top:var(--e5)}
+.ped-envio p{flex:1 1 220px;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.45}
+.ped-antes{margin-bottom:var(--e4);max-width:var(--medida);color:var(--tinta-2);line-height:1.5}
+.ped-com{margin-bottom:var(--e4)}
+
+/* ---------- atendimento ---------- */
+.ped-num a[aria-current]{background:var(--acento-fundo);box-shadow:inset 0 0 0 1.5px var(--acento)}
+.ped-num small.ped-atraso{color:var(--erro)}
+.ped-oque{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.ped-oque b{font-weight:500}
+.ped-oque .n-tag{background:var(--atencao-fundo);color:var(--atencao)}
+:is(#ped-tab,#n-tab-ped-itens) th[aria-sort]::after{content:none} /* a seta antiga de css/arquivos.css, até ela sair */
+.ped-alerta{display:inline-flex;color:var(--atencao)}
+.ped-oque+small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;max-width:56ch;font-size:var(--t-menor);color:var(--tinta-3)}
+.ped-lote{display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow:auto;margin:var(--e3) 0;padding:0;list-style:none}
+.ped-lote li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;line-height:1.35}
+@media (max-width:760px){.ped-num{grid-template-columns:repeat(2,minmax(0,1fr))}#ped-tab td.n-tab-marca:empty{display:block}}
+
+/* ---------- fluxos ---------- */
+.ped-sim{margin-bottom:var(--vao)}
+.ped-sim h2{font-size:var(--t-base);font-weight:500;font-family:var(--f-texto);letter-spacing:0;color:var(--tinta-2);margin-bottom:var(--e3)}
+.ped-frase{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:clamp(20px,2.1vw,28px);line-height:1.75;letter-spacing:-.025em;margin-bottom:var(--e5)}
+.ped-frase select{display:inline-flex!important;width:auto;max-width:100%;min-height:40px;padding:0 34px 0 12px;border:0;border-radius:var(--raio);background-color:var(--folha);color:var(--tinta);font:inherit;font-size:.86em;letter-spacing:inherit;line-height:1.2;vertical-align:baseline;field-sizing:content}
+.ped-frase select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23fff' stroke-width='1.5'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E")} /* auditar: ok, a seta da base some na área de cor */
+.ped-sim .n-caminho{margin:0}
+.ped-sim .dec-fatos{margin-top:var(--e4);padding-top:var(--e3);border-top:1px solid var(--linha)}
+.ped-sim-na{font-size:var(--t-guia)}
+.ped-fluxos{margin:0;padding:0;list-style:none}
+.ped-fluxos>li{display:grid;grid-template-columns:minmax(200px,3fr) minmax(0,8fr);gap:6px var(--e6);padding:var(--e4) 0;scroll-margin-top:calc(var(--alto) + 12px)}
+.ped-fluxos>li+li{border-top:1px solid var(--linha)}
+.ped-fluxos>li>div{grid-row:1/3;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:center;gap:2px var(--e3)}
+.ped-fluxos h3{font-size:var(--t-guia);font-weight:550;letter-spacing:-.015em}
+.ped-fluxos>li>div>p{grid-column:1/-1;color:var(--tinta-2);line-height:1.45}
+/* a etapa tem a mesma largura em todos: um caminho mais longo parece mais longo */
+.ped-fluxos .n-caminho{margin:0;grid-auto-columns:minmax(0,290px);justify-content:start}
+.ped-desligado{color:var(--tinta-3)}.ped-desligado .n-caminho{opacity:.55}
+@media (max-width:900px){.ped-fluxos>li{grid-template-columns:minmax(0,1fr);gap:var(--e3)}.ped-fluxos>li>div{grid-row:auto}}
+@media (max-width:760px){.ped-fluxos .n-caminho{grid-auto-columns:auto;justify-content:stretch}}
+.ped-aj{grid-template-columns:minmax(0,1fr) auto!important;gap:var(--e4);padding:var(--e3) 0;border:0}
+.ped-aj:first-child{padding-top:0}.ped-aj:last-child{padding-bottom:0}
+.ped-aj+.ped-aj{border-top:1px solid var(--linha)}
+.fl-lista{display:flex;flex-direction:column;gap:8px;margin:0 0 var(--e3);padding:0;list-style:none}
+.fl-topo{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);margin-bottom:var(--e3)}
+.fl-topo b{font-weight:550}
+.fl-topo span{display:inline-flex;gap:2px}
+.fl-lista .fld{margin-bottom:var(--e3)}
+.fl-lista .dupla{gap:0 var(--e3)}
+}
