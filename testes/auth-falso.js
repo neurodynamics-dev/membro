@@ -56,7 +56,7 @@ export class AuthFalso {
     const rpc = /^\/rest\/v1\/rpc\/(\w+)$/.exec(caminho);
     if (rpc) {
       const f = this.rpc[rpc[1]];
-      if (!f) return { status:404, corpo:{ code:'PGRST202', message:`função ${rpc[1]} não existe` } };
+      if (f === undefined) return { status:404, corpo:{ code:'PGRST202', message:`função ${rpc[1]} não existe` } };
       const r = await (typeof f === 'function' ? f(b, this.daPessoa(cabecalhos)?.conta) : f);
       return { status:200, corpo:r === undefined ? null : r };
     }
@@ -122,7 +122,7 @@ export class AuthFalso {
     if (fator?.[2] === 'verify') {
       if (b.code !== '246810') return erro(422, 'mfa_verification_failed', 'Invalid TOTP code entered');
       f.status = 'verified'; s.aal = 'aal2';
-      s.amr = [{ method:'totp', timestamp:agora() }, ...s.amr.filter(a => a.method !== 'totp')];
+      s.amr = [{ method:'totp', timestamp:agora() - (this.atraso || 0) }, ...s.amr.filter(a => a.method !== 'totp')];
       return { status:200, corpo:this.tokens(s) };
     }
     if (fator && metodo === 'DELETE') { s.conta.factors = s.conta.factors.filter(x => x !== f); return { status:200, corpo:{ id:f.id } }; }

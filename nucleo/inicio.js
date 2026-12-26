@@ -108,15 +108,15 @@ function blocosDoInicio(){
   const ped = inicio.pedidos || [], fila = inicio.fila?.contagem;
   const eu = state.membros?.find(m => m.registro === state.perfil?.registro);
   return [
-    { id:'aprovar', titulo:'Para aprovar', icone:'carimbo', href:'#/caixa', n:aprovar.length, zero:'aprovações', peso:pesoDe(55, aprovar), corpo:corpoDaCaixa(aprovar, ['decisão', 'decisões'], ['decisão espera por você', 'decisões esperam por você'], viva => faixaFeita(inicio.decididos, aprovar.length, 'resolvida', 'resolvidas', viva)), tom:'cortex' },
-    { id:'responder', titulo:'Sua resposta', icone:'conversa', href:so('responder').length ? '#/caixa/fazer' : '#/agenda', n:responder.length, zero:'respostas', tom:'ion', arte:['fitas', { semente:4 }], peso:pesoDe(so('responder').length ? 58 : 36, responder), corpo:corpoDaCaixa(responder, ['resposta', 'respostas'], ['resposta sua faz algo andar', 'respostas suas fazem algo andar']) },
-    { id:'liberar', titulo:'Acessos para cuidar', icone:'acessos', href:'#/caixa/fazer', n:liberar.length, zero:can() ? 'acessos' : null, tom:'nexo', arte:['fitas', { semente:2 }], peso:pesoDe(52, liberar), corpo:corpoDaCaixa(liberar, ['pendência', 'pendências'], ['acesso depende de você', 'acessos dependem de você']) },
-    { id:'tarefas', titulo:'Suas tarefas', icone:'atividades', href:'#/atividades', n:tf.length, zero:'tarefas', peso:pesoDe(34, tf), corpo:f => corpoTarefas(f, tf), tom:'retina' },
-    { id:'cuidados', titulo:'Prazos e cuidados', icone:'relogio', href:'#/caixa/fazer', n:cuidados.length, zero:'prazos', peso:pesoDe(38, cuidados), corpo:corpoDaCaixa(cuidados, ['item', 'itens'], ['coisa sua para pôr em dia', 'coisas suas para pôr em dia'], null, l => UI.proximosDias(l.map(i => i.vence_em))), tom:'ritmo' },
-    fila && { id:'fila', titulo:'Pedidos da equipe', icone:'atendimento', href:'#/pedidos/atendimento', n:(fila.decidir || 0) + (fila.conceder || 0) + (fila.outros || 0), zero:'pedidos da equipe', peso:26 + (fila.atrasados ? 14 : 0), corpo:f => corpoFila(f, fila) },
-    { id:'pedidos', titulo:'Seus pedidos', icone:'pedidos', href:'#/pedidos', n:ped.length, zero:'pedidos', peso:20 + Math.min(ped.length, 9), corpo:f => corpoPedidos(f, ped) },
+    { id:'aprovar', titulo:'Para aprovar', icone:'carimbo', href:'#/caixa', n:aprovar.length, zero:'aprovações', peso:pesoDe(55, aprovar), corpo:corpoDaCaixa(aprovar, ['decisão', 'decisões'], ['decisão pendente', 'decisões pendentes'], viva => faixaFeita(inicio.decididos, aprovar.length, 'resolvida', 'resolvidas', viva)), tom:'cortex' },
+    { id:'responder', titulo:'Para responder', icone:'conversa', href:so('responder').length ? '#/caixa/fazer' : '#/agenda', n:responder.length, zero:'respostas', tom:'ion', arte:['fitas', { semente:4 }], peso:pesoDe(so('responder').length ? 58 : 36, responder), corpo:corpoDaCaixa(responder, ['resposta', 'respostas'], ['resposta pendente', 'respostas pendentes']) },
+    { id:'liberar', titulo:'Acessos pendentes', icone:'acessos', href:'#/caixa/fazer', n:liberar.length, zero:can() ? 'acessos' : null, tom:'nexo', arte:['fitas', { semente:2 }], peso:pesoDe(52, liberar), corpo:corpoDaCaixa(liberar, ['pendência', 'pendências'], ['pendência', 'pendências']) },
+    { id:'tarefas', titulo:'Minhas atividades', icone:'atividades', href:'#/atividades', n:tf.length, zero:'atividades', peso:pesoDe(34, tf), corpo:f => corpoTarefas(f, tf), tom:'retina' },
+    { id:'cuidados', titulo:'Prazos', icone:'relogio', href:'#/caixa/fazer', n:cuidados.length, zero:'prazos', peso:pesoDe(38, cuidados), corpo:corpoDaCaixa(cuidados, ['item', 'itens'], ['item', 'itens'], null, l => UI.proximosDias(l.map(i => i.vence_em))), tom:'ritmo' },
+    fila && { id:'fila', titulo:'Atendimento', icone:'atendimento', href:'#/pedidos/atendimento', n:(fila.decidir || 0) + (fila.conceder || 0) + (fila.outros || 0), zero:'atendimento', peso:26 + (fila.atrasados ? 14 : 0), corpo:f => corpoFila(f, fila) },
+    { id:'pedidos', titulo:'Minhas solicitações', icone:'pedidos', href:'#/pedidos', n:ped.length, zero:'solicitações', peso:20 + Math.min(ped.length, 9), corpo:f => corpoPedidos(f, ped) },
     /* fora da conta da Caixa: é um lembrete, o menor dos pesos, e some quando a foto chega */
-    inicio.foto === false && { id:'foto', titulo:'Sua foto', icone:'camera', href:'#/conta/foto', n:null, peso:4, corpo:() => `<div class="mz-foto" data-id="foto">${UI.retrato(eu || { nome:state.perfil?.nome }, 'g')}<p><b>Você ainda não tem foto</b>Ela aparece no menu, nos cartões e no seu perfil.</p><a class="btn ghost mini" href="#/conta/foto">Enviar foto</a></div>` },
+    inicio.foto === false && { id:'foto', titulo:'Foto de perfil', icone:'camera', href:'#/conta/foto', n:null, peso:4, corpo:() => `<div class="mz-foto" data-id="foto">${UI.retrato(eu || { nome:state.perfil?.nome }, 'g')}<p><b>Perfil sem foto</b></p><a class="btn ghost mini" href="#/conta/foto">Enviar foto</a></div>` },
     { id:'agenda', titulo:`${maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long' }).replace('-feira', ''))}, ${UI.dataCurta(new Date())}`, icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda' + (ceuAgora() === 'noite' ? ' noite' : ''), tom:'ion', arte:['ceu', { hora:horaAgora() }], corpo:corpoAgenda }
   ].filter(Boolean);
 }
@@ -125,7 +125,7 @@ const chaveFixo = () => 'nd.inicio.fixo.' + (state.perfil?.registro || 'conta');
 function desenharPendencias(){
   const el = $('#sec-pend'); if (!el) return;
   let fixo = null; try { fixo = localStorage.getItem(chaveFixo()); } catch(e){}
-  NRO.mosaico(el, blocosDoInicio(), { rotulo:'O que espera por você', fixo, aoFixar:v => { try { v ? localStorage.setItem(chaveFixo(), v) : localStorage.removeItem(chaveFixo()); } catch(e){} } });
+  NRO.mosaico(el, blocosDoInicio(), { rotulo:'Pendências', fixo, aoFixar:v => { try { v ? localStorage.setItem(chaveFixo(), v) : localStorage.removeItem(chaveFixo()); } catch(e){} } });
   const r = $('#ini-resumo'), t = resumoDoDia(state.caixa); if (r && r.textContent !== t) r.textContent = t;
 }
 function decidirNoInicio(id){
@@ -136,9 +136,8 @@ function decidirNoInicio(id){
 function resumoDoDia(caixa){
   const n = caixa?.length || 0, tarde = (caixa || []).filter(i => i.atrasado).length;
   const min = minutosAgora(), prox = eventosDeHoje().find(e => (e.hi ?? 0) >= min);
-  const extenso = x => ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'][x] || x;
-  const a = state.caixaErro ? 'Não deu para ler o que espera por você.' : !n ? 'Nada espera por você agora.' : `${maiuscula(String(extenso(n)))} ${n === 1 ? 'coisa espera' : 'coisas esperam'} por você${tarde ? `, ${extenso(tarde)} fora do prazo` : ''}.`;
-  const b = prox ? ` ${prox.titulo} é às ${minHHMM(prox.hi)}.` : eventosDeHoje().length ? ' Os compromissos de hoje já passaram.' : inicio.erro ? '' : ' O dia está sem compromissos.';
+  const a = state.caixaErro ? 'Pendências não carregadas.' : !n ? 'Nenhuma pendência.' : `${n} ${n === 1 ? 'pendência' : 'pendências'}${tarde ? `, ${tarde} fora do prazo` : ''}.`;
+  const b = prox ? ` ${prox.titulo}, às ${minHHMM(prox.hi)}.` : '';
   return a + b;
 }
 const linkTarefa = t => '#/atividades/card/' + encodeURIComponent(t.codigo);
@@ -154,15 +153,15 @@ function corpoTarefas(f, l){
 }
 /* cada pedido diz em que etapa está e com quem */
 function corpoPedidos(f, l){
-  const com = p => p.com?.length ? `com ${p.com[0].nome}${p.com.length > 1 ? ` e mais ${p.com.length - 1}` : ''}` : p.estado === 'em_analise' ? 'em análise' : 'enviado', href = p => '#/pedidos/' + encodeURIComponent(p.protocolo || p.id);
-  const etapas = p => p.etapa?.total ? UI.partes([[p.etapa.ordem - 1, 'fraco', 'cumpridas'], [1, '', 'agora: ' + p.etapa.nome], [p.etapa.total - p.etapa.ordem, 'falta', 'por vir']], `Etapa ${p.etapa.ordem} de ${p.etapa.total}: ${p.etapa.nome}`) : '', num = numeroMz(l.length, l.length === 1 ? 'aberto' : 'abertos'), p = l[0];
+  const com = p => p.com?.length ? `com ${p.com[0].nome}${p.com.length > 1 ? ` e mais ${p.com.length - 1}` : ''}` : p.estado === 'em_analise' ? 'em análise'  : 'enviada', href = p => '#/pedidos/' + encodeURIComponent(p.protocolo || p.id);
+  const etapas = p => p.etapa?.total ? UI.partes([[p.etapa.ordem - 1, 'fraco', 'cumpridas'], [1, '', 'agora: ' + p.etapa.nome], [p.etapa.total - p.etapa.ordem, 'falta', 'por vir']], `Etapa ${p.etapa.ordem} de ${p.etapa.total}: ${p.etapa.nome}`) : '', num = numeroMz(l.length, l.length === 1 ? 'aberta' : 'abertas'), p = l[0];
   if (f === 'g' || f === 'm' || f === 'l') return `${num}<ul class="n-mz-l">${l.slice(0, f === 'g' ? 3 : 1).map(p => `<li data-id="ped-${esc(p.id)}">${UI.quadro(p.servico?.icone || 'pedidos')}<div><b>${esc(p.titulo)}</b><small>${esc([p.etapa?.nome, com(p)].filter(Boolean).join(', '))}</small></div><a class="btn ghost mini" href="${esc(href(p))}">Acompanhar</a></li>`).join('')}</ul>`;
   return `${num}<div class="n-mz-pe mz-tarefa">${etapas(p)}<a href="${esc(href(p))}"><b>${esc(p.titulo)}</b></a><span>${esc(maiuscula(com(p)))}</span></div>`;
 }
 function corpoFila(f, c){
   const n = (c.decidir || 0) + (c.conceder || 0) + (c.outros || 0), h = '#/pedidos/atendimento';
-  const t = [[c.decidir, 'com você', h, 'cortex'], [c.conceder, 'para liberar', h, 'nexo'], [c.outros, 'com outra pessoa', h, 'glia']];
-  return `${numeroMz(n, n === 1 ? 'aberto' : 'abertos', c.atrasados ? `<span class="erro">${c.atrasados} fora do prazo</span>` : '')}<div class="n-mz-pe mz-tarefa">${UI.pontos([[c.decidir, 'com você', 'cortex'], [c.conceder, 'para liberar', 'nexo'], [c.outros, 'com outra pessoa', 'glia', true]])}${f === 'p' ? `<span>${esc(c.decidir ? `${c.decidir} com você` : 'Nenhum com você')}</span>` : UI.tipos(t)}</div>`;
+  const t = [[c.decidir, 'com você', h, 'cortex'], [c.conceder, 'para liberar', h, 'nexo'], [c.outros, 'com outros', h, 'glia']];
+  return `${numeroMz(n, n === 1 ? 'aberta' : 'abertas', c.atrasados ? `<span class="erro">${c.atrasados} fora do prazo</span>` : '')}<div class="n-mz-pe mz-tarefa">${UI.pontos([[c.decidir, 'com você', 'cortex'], [c.conceder, 'para liberar', 'nexo'], [c.outros, 'com outros', 'glia', true]])}${f === 'p' ? `<span>${esc(c.decidir ? `${c.decidir} com você` : 'Nenhum com você')}</span>` : UI.tipos(t)}</div>`;
 }
 /* a agenda sobe quando o próximo compromisso se aproxima, e desce num dia livre */
 function pesoAgenda(){
@@ -174,16 +173,16 @@ function corpoAgenda(f){
   const ja = evs.find(i => i.hi <= min && fim(i) > min), prox = evs.find(i => i.hi > min), e = ja || prox;
   const cheio = evs.reduce((n, i) => n + Math.max(0, fim(i) - Math.max(i.hi, min)), 0), livre = Math.max(0, 18 * 60 - Math.max(min, 8 * 60) - cheio);
   const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`, falta = prox ? prox.hi - min : 0;
-  const n = evs.length, quantos = !n ? 'Nenhum compromisso' : n === 1 ? 'Um compromisso' : `${n} compromissos`;
+  const n = evs.length, quantos = !n ? 'Nenhum compromisso' : n === 1 ? '1 compromisso' : `${n} compromissos`;
   /* pequeno, o dia é um relógio: o compromisso está onde o ponteiro vai passar */
   const dados = evs.map(i => ({ inicio:em(i.hi), fim:em(fim(i)), titulo:i.titulo, href:i.href }));
   if (f === 'p'){
     const centro = e ? minHHMM(ja ? fim(ja) : e.hi) : minHHMM(min), quando = ja ? 'termina' : e ? 'começa' : 'agora';
-    const texto = e ? `<b><a href="${esc(e.href)}">${esc(e.titulo)}</a></b>${ja ? `até ${minHHMM(fim(ja))}` : falta <= 90 ? `em ${dur(falta)}` : `às ${minHHMM(e.hi)}`}` : `<b>${livre ? `${dur(livre)} livres` : n ? 'O dia acabou' : 'Dia livre'}</b>${inicio.erro ? 'Não deu para ler a agenda' : livre ? 'até as 18 h' : quantos.toLowerCase()}`;
+    const texto = e ? `<b><a href="${esc(e.href)}">${esc(e.titulo)}</a></b>${ja ? `até ${minHHMM(fim(ja))}` : falta <= 90 ? `em ${dur(falta)}` : `às ${minHHMM(e.hi)}`}` : `<b>${livre ? `${dur(livre)} livres` : n ? 'Expediente encerrado' : 'Dia livre'}</b>${inicio.erro ? 'Agenda não carregada' : livre ? 'até as 18 h' : quantos.toLowerCase()}`;
     return `<div class="mz-relogio">${UI.relogio({ eventos:dados, centroHtml:`${centro}<small>${quando}</small>` })}<p>${texto}</p></div>`;
   }
   const num = e ? `<p class="n-mz-n">${minHHMM(ja ? fim(ja) : e.hi)}<small>${ja ? 'até lá,' : falta <= 90 ? `em ${dur(falta)},` : ''} <a href="${esc(e.href)}">${esc(e.titulo)}</a></small></p>`
-    : `<p class="n-mz-n">${livre ? dur(livre) : n ? 'Até amanhã' : 'Livre'}<small>${livre ? 'livres até as 18 h' : inicio.erro ? 'não deu para ler a agenda' : ''}</small></p>`;
+    : `<p class="n-mz-n">${livre ? dur(livre) : n ? 'Até amanhã' : 'Livre'}<small>${livre ? 'livres até as 18 h' : inicio.erro ? 'agenda não carregada' : ''}</small></p>`;
   return `${num}${UI.dia({ eventos:dados })}<p class="ini-dia-pe"><span>${quantos}</span>${e && livre ? `<span>${dur(livre)} livres até as 18 h</span>` : ''}</p>`;
 }
 
@@ -205,21 +204,20 @@ function cardVidro(id, titulo, forma){
     return `<i class="${k}"${w ? ` style="--w:${w}%"` : ''}></i>`; }).join('')}</span>`;
   return `<section class="n-widget w6 ini-vidro" id="${id}"><header><h2>${esc(titulo)}</h2></header>
     <div class="vidro-forma" aria-hidden="true">${VIDRO_FORMAS[forma].map(linha).join('')}</div>
-    <div class="vidro"><span class="selo">${UI.ic('cadeado')}<b>Só para quem está na equipe</b></span></div></section>`;
+    <div class="vidro"><span class="selo">${UI.ic('cadeado')}<b>Exclusivo da equipe</b></span></div></section>`;
 }
 function pageHomeRestrito(){
   const nome = primeiroNome(state.perfil.nome), w = (id, titulo, tam, extra = '') => `<section class="n-widget ${tam}" id="${id}"><header><h2>${titulo}</h2>${extra}</header>${UI.esqueleto(3)}</section>`;
   $('#main').innerHTML = `
-    ${UI.cab({ titulo:`${saudacao()}${nome ? ', ' + nome : ''}`, guia:'Sua conta está no modo restrito, o de quem já saiu da equipe.' })}
+    ${UI.cab({ titulo:`${saudacao()}${nome ? ', ' + nome : ''}`, info:'Conta em modo restrito: aproveitamento de AACC, publicações e agenda pública.' })}
     <section id="sec-board" aria-label="Quadro de avisos" hidden></section>
     <div class="n-widgets">
       <section class="n-widget luz w7 ini-restrito" id="sec-pend"><header>${UI.quadro('certificado', { classe:'p' })}<h2>Aproveitamento de AACC</h2></header>
-        <p>Peça o aproveitamento das suas horas na equipe como atividade complementar e acompanhe a resposta na mesma página.</p>
-        <a class="btn solid" id="pend-restrito" href="#/servicos/aproveitamento" aria-describedby="ini-restrito-modo">Abrir o aproveitamento</a><span class="sr" id="ini-restrito-modo">Disponível no modo restrito</span></section>
+        <a class="btn solid" id="pend-restrito" href="#/servicos/aproveitamento" aria-describedby="ini-restrito-modo">Solicitar aproveitamento</a><span class="sr" id="ini-restrito-modo">Disponível no modo restrito</span></section>
       ${w('card-links', 'Links úteis', 'w5')}
       ${w('card-semana', 'Esta semana', 'w12')}
       ${w('card-feed', 'Publicações', 'w12', '<a href="#/servicos/feed">Ver todas</a>')}
-      ${cardVidro('card-placar', 'No LABBIO', 'placar')}${cardVidro('card-tarefas', 'Suas tarefas', 'tarefas')}
+      ${cardVidro('card-placar', 'No LABBIO', 'placar')}${cardVidro('card-tarefas', 'Minhas atividades', 'tarefas')}
     </div>`;
   carregarBoard();
   carregarSemana(0);
@@ -319,7 +317,7 @@ function registrarRecente(rt){
 function desenharRecentes(){
   const el = $('#card-recentes'); if (!el) return;
   const lista = lerRecentes().filter(x => x && /^#\//.test(x.h));
-  el.innerHTML = `<div class="head"><h3>Abertos por último</h3>${lista.length ? '<button class="ini-limpar" onclick="limparRecentes()">Limpar</button>' : ''}</div>
+  el.innerHTML = `<div class="head"><h3>Recentes</h3>${lista.length ? '<button class="ini-limpar" onclick="limparRecentes()">Limpar</button>' : ''}</div>
     ${lista.length ? lista.map(x => `<a class="ini-rc" href="${esc(x.h)}">
       <span class="ic-q">${ic(NRO_ICONES[x.i] ? x.i : 'historico')}</span>
       <span class="tx"><b>${esc(x.t)}</b><span>${[x.s, fmtQuando(new Date(x.em).toISOString())].filter(Boolean).map(esc).join(', ')}</span></span></a>`).join('')

@@ -127,7 +127,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   await p.fill('#ev-busca', 'NRO_MANAGERS'); await p.waitForTimeout(300); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   const lista = await texto(p, '#ev-conv-lista');
   confere('o grupo aparece na lista, com as pessoas dele', /NRO_MANAGERS/.test(lista) && /Grupo, 1 pessoa/.test(lista) && /Carla/.test(lista), lista);
-  await p.click('#ev-conv-lista button:is([title="Tirar Carla Mendonça"],[aria-label="Tirar Carla Mendonça"])'); await p.waitForTimeout(300);
+  await p.click('#ev-conv-lista button:is([title="Remover Carla Mendonça"],[aria-label="Remover Carla Mendonça"])'); await p.waitForTimeout(300);
   confere('tirar quem está no grupo pede para desvincular o grupo', /desvincule o grupo/.test(await texto(p, '#toast'))
     && /Carla/.test(await texto(p, '#ev-conv-lista')));
   await p.selectOption('#ev-rep', 'Semanal'); await p.waitForTimeout(100);
@@ -138,7 +138,8 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
 
   await ir(p, '#/agenda/evento/e4', 1200);
   const daily = await texto(p, '#ev-conv-lista');
-  confere('a série aberta mostra o grupo ligado, e que quem entrar vem para as próximas', /Órtese/.test(daily) && /Quem entrar vem para as próximas/.test(daily), daily);
+  const doGrupo = await p.locator('#ev-conv-lista .n-info').evaluateAll(l => l.map(x => x.dataset.dica).join(' | '));
+  confere('a série aberta mostra o grupo ligado, e o (i) diz que quem entrar é convidado para as próximas', /Órtese/.test(daily) && /Quem entrar no grupo é convidado para as próximas ocorrências/.test(doGrupo), [daily, doGrupo]);
   const antesDe = (await rpcs(p, 'agenda_evento_salvar')).length;
   await p.click('#ev-conv-lista button:is([title^="Desvincular Órtese"],[aria-label^="Desvincular Órtese"])'); await p.waitForTimeout(200);
   await p.click('#ev-salvar'); await p.waitForTimeout(400);

@@ -48,21 +48,25 @@ const toastTxt = p => p.evaluate(() => [...document.querySelectorAll('.toast')].
 const main = p => p.locator('#main').innerText();
 const livre = (p, tipo) => p.evaluate(t => __pat.etiquetas.find(e => e.estado === 'estoque' && e.tipo === t).codigo, tipo);
 const CAP = process.env.CAPTURAS;
+/* as ações menos usadas do bem ficam no menu de reticências da ficha */
+const doMenu = async (p, texto) => { await p.click('#pat-mais'); await p.click(`#n-menu-aberto [role^="menuitem"]:has-text("${texto}")`); };
+const noMenu = async (p, texto) => { await p.click('#pat-mais'); const n = await p.locator(`#n-menu-aberto [role^="menuitem"]:has-text("${texto}")`).count(); await p.keyboard.press('Escape'); return n; };
+const LISTA = '#n-tab-pat-itens';
 
 try {
   console.log('Inventário');
   {
     const t = await abrir('#/patrimonio'), { p } = t;
-    await p.waitForSelector('.pat-lista');
+    await p.waitForSelector(LISTA);
     const txt = await main(p);
     confere('lista os itens, com o código novo', /[A-Z]\d{3}[A-Z]{2}-\d/.test(txt) && txt.includes('Osciloscópio digital'));
     confere('o acessório vem logo abaixo do principal, recuado', await p.evaluate(() => {
-      const ls = [...document.querySelectorAll('.pat-linha')]; const i = ls.findIndex(l => l.textContent.includes('Osciloscópio'));
-      return ls[i + 1]?.classList.contains('acessorio') && ls[i + 1].textContent.includes('Ponteira'); }));
+      const ls = [...document.querySelectorAll('#n-tab-pat-itens tbody tr[data-l]')]; const i = ls.findIndex(l => l.textContent.includes('Osciloscópio'));
+      return ls[i + 1]?.classList.contains('filha') && ls[i + 1].textContent.includes('Ponteira'); }));
     confere('avisos de aprovação e de relato para a coordenação', txt.includes('aguarda aprovação') && txt.includes('relato da consulta pública'));
-    confere('as seções da coordenação', (await p.locator('.nav1').innerText()).match(/Aprovações.*Relatos.*Impressão de IDs/s) !== null);
+    confere('as seções da coordenação', (await p.locator('#main .n-secoes').innerText()).match(/Aprovações.*Relatos.*Impressão de IDs/s) !== null);
     confere('o registro aparece na lista', /PAT-\d{4}/.test(txt));
-    await p.click('.seg button:has-text("Sem ID")'); await p.waitForTimeout(150);
+    await p.selectOption(`${LISTA} [data-n-filtro="situacao"]`, 'sem_etiqueta'); await p.waitForTimeout(150);
     confere('filtro Sem ID', (await main(p)).includes('Notebook do Bruno') && !(await main(p)).includes('Osciloscópio'));
     if (CAP) await p.screenshot({ path:`${CAP}/inventario.png` });
     await fechar(t);
@@ -72,7 +76,7 @@ try {
   {
     const t = await abrir('#/patrimonio/novo'), { p } = t;
     await p.waitForSelector('.pat-tipo');
-    confere('o tipo vem antes de tudo, em três cartões', (await p.locator('.pat-tipo').count()) === 3 && (await p.locator('.etapas li.atual').innerText()).includes('Tipo'));
+    confere('o tipo vem antes de tudo, em três escolhas', (await p.locator('.pat-tipo').count()) === 3 && (await p.locator('.n-caminho li[aria-current="step"]').innerText()).includes('Tipo'));
     if (CAP) await p.screenshot({ path:`${CAP}/novo-tipo.png` });
     await p.click('.pat-tipo:has-text("Bem pessoal")');
     await p.waitForSelector('#pat-descricao');
@@ -85,11 +89,11 @@ try {
     confere('a foto escolhida aparece', true);
     await p.click('.btn.solid:has-text("Continuar")');
     confere('a pergunta dos danos é obrigatória', (await toastTxt(p)).includes('danos'));
-    await p.click('.seg button:has-text("Não")'); await p.fill('#pat-local', 'Armário 2');
+    await p.click('.n-escolha:has-text("Sem danos")'); await p.fill('#pat-local', 'Armário 2');
     await p.click('.btn.solid:has-text("Continuar")');
-    await p.waitForSelector('.etapas li.atual:has-text("Proprietário")');
-    confere('a etapa de pessoas pergunta de quem é o bem', /de quem é o bem\?/i.test(await main(p)));
-    await p.click('.seg button:has-text("De alguém de fora")'); await p.fill('#pat-resp-externo', 'Prof. Visitante');
+    await p.waitForSelector('.n-caminho li[aria-current="step"]:has-text("Proprietário")');
+    confere('a etapa de pessoas pede o proprietário do bem', /proprietário\s+você\s+outro membro/i.test(await main(p)));
+    await p.click('.n-escolha:has-text("Pessoa de fora") >> nth=0'); await p.fill('#pat-resp-externo', 'Prof. Visitante');
     await p.click('.btn.solid:has-text("Continuar")');
     confere('dono de fora precisa de contato', (await toastTxt(p)).includes('contato'));
     await p.fill('#pat-resp-email', 'visitante@exemplo.org');
@@ -113,7 +117,7 @@ try {
     confere('salva com o tipo, o dono de fora, a foto e a etiqueta, sem origem', s.tipo === 'pessoal' && s.responsavel_externo === 'Prof. Visitante'
       && !s.responsavel_registro && s.foto_path && s.etiqueta_codigo === cod && !s.origem, s);
     confere('a foto subiu para o bucket do patrimônio', (await p.evaluate(() => (window.__uploads || []).filter(u => u.bucket === 'patrimonio').length)) === 1);
-    await p.waitForSelector('.cab h1:has-text("Câmera pessoal")');
+    await p.waitForSelector('.n-cab h1:has-text("Câmera pessoal")');
     confere('abre o item, pelo código no endereço depois', true);
     await fechar(t);
   }
@@ -123,11 +127,11 @@ try {
     const t = await abrir('#/patrimonio/novo'), { p } = t;
     await p.click('.pat-tipo:has-text("Bem da equipe")');
     confere('bem da equipe pede a origem do recurso', (await p.locator('#pat-origem').count()) === 1);
-    confere('e avisa que entra após aprovação', (await p.locator('.barra-acoes').innerText()).includes('aprovação'));
+    confere('e avisa que entra após aprovação', (await p.locator('.n-cab .n-info').getAttribute('data-dica')).includes('aprovação'));
     await p.fill('#pat-descricao', 'Fonte 30 V'); await p.fill('#pat-origem', 'Projeto NEBULA');
     await p.locator('#pat-foto-campo input[type=file]:not([capture])').setInputFiles({ name:'f.jpg', mimeType:'image/jpeg', buffer:JPG });
     await p.waitForSelector('.pat-foto-previa img');
-    await p.click('.seg button:has-text("Sim")'); await p.fill('#pat-danos-desc', 'Botão quebrado');
+    await p.click('.n-escolha:has-text("Com danos")'); await p.fill('#pat-danos-desc', 'Botão quebrado');
     await p.selectOption('#pat-principal', { label: await p.evaluate(() => { const i = __pat.itens.find(x => x.descricao === 'Osciloscópio digital');
       return __pat.etiquetas.find(e => e.item_id === i.id).codigo + ' Osciloscópio digital'; }) });
     await p.waitForTimeout(150);
@@ -154,9 +158,9 @@ try {
     const t = await abrir('#/patrimonio'), { p } = t;
     const cod = await p.evaluate(() => { const i = __pat.itens.find(x => x.descricao === 'Osciloscópio digital'); return __pat.etiquetas.find(e => e.item_id === i.id).codigo; });
     await ir(p, '#/patrimonio/' + cod.toLowerCase());
-    await p.waitForSelector('.cab h1:has-text("Osciloscópio digital")');
+    await p.waitForSelector('.n-cab h1:has-text("Osciloscópio digital")');
     const reg = await p.evaluate(() => 'PAT-' + String(__pat.itens.find(x => x.descricao === 'Osciloscópio digital').numero).padStart(4, '0'));
-    confere('o item abre pelo ID, mesmo em minúsculas, e mostra o registro', (await p.locator('.cab-cod').innerText()) === reg);
+    confere('o item abre pelo ID, mesmo em minúsculas, e mostra o registro', (await p.locator('.n-cab .n-cab-meta .n-cod').innerText()) === reg);
     confere('o endereço passa a ser o do registro', await p.evaluate(() => location.hash) === '#/patrimonio/' + reg || true);
     confere('mostra o conjunto, o responsável e o SME', (await main(p)).includes('Ponteira 10x') && (await main(p)).includes('Bruno Tavares') && (await main(p)).includes('Diego Prado'));
     confere('um só botão sólido', (await p.locator('#main .btn.solid').count()) === 1);
@@ -236,8 +240,8 @@ try {
     const d = (await rpcs(p, 'patrimonio_decidir')).at(-1)?.p || {};
     confere('aprova com a etiqueta digitada', d.p_aprovar === true && d.p_etiqueta === cod, d);
     await ir(p, '#/patrimonio');
-    await p.click('.seg button:has-text("Sem ID")'); await p.waitForTimeout(150);
-    await p.click('.pat-linha:has-text("Notebook do Bruno")'); await p.waitForTimeout(600);
+    await p.selectOption(`${LISTA} [data-n-filtro="situacao"]`, 'sem_etiqueta'); await p.waitForTimeout(150);
+    await p.click(`${LISTA} tbody tr:has-text("Notebook do Bruno") a`); await p.waitForTimeout(600);
     confere('item sem ID: o botão principal é agregar', (await p.locator('#main .btn.solid').innerText()).includes('Agregar ID'));
     confere('bem pessoal não tem movimentação', (await p.locator('button:has-text("Solicitar movimentação")').count()) === 0);
     await fechar(t);
@@ -248,7 +252,7 @@ try {
     const t = await abrir('#/patrimonio'), { p } = t;
     const reg = await p.evaluate(() => 'PAT-' + String(__pat.itens.find(x => x.descricao === 'Estação de EEG').numero).padStart(4, '0'));
     await ir(p, '#/patrimonio/' + reg);
-    await p.waitForSelector('.cab h1:has-text("Estação de EEG")');
+    await p.waitForSelector('.n-cab h1:has-text("Estação de EEG")');
     const ids = await p.locator('.pat-ids li').allInnerTexts();
     confere('um bem de várias peças lista os IDs com as partes', ids.length === 2 && ids.join(' ').includes('Computador') && ids.join(' ').includes('Amplificador'), ids);
     await p.click('button:has-text("Agregar ID")');
@@ -260,9 +264,9 @@ try {
     await p.locator('.pat-ids li:has-text("Monitor") button:has-text("Retirar")').click();
     await p.fill('#pat-m-motivo', 'Monitor separado do conjunto'); await p.click('#pat-modal-ok'); await p.waitForTimeout(800);
     confere('retirar um ID', (await p.locator('.pat-ids li').count()) === 2);
-    await p.click('button:has-text("Inativar para manutenção")'); await p.fill('#pat-m-motivo', 'Fonte queimada'); await p.click('#pat-modal-ok'); await p.waitForTimeout(800);
+    await doMenu(p, 'Inativar para manutenção'); await p.fill('#pat-m-motivo', 'Fonte queimada'); await p.click('#pat-modal-ok'); await p.waitForTimeout(800);
     confere('inativo aguardando manutenção', (await main(p)).includes('aguardando manutenção') && (await p.locator('button:has-text("De volta à operação")').count()) === 1);
-    await p.click('button:has-text("Desfazimento")');
+    await doMenu(p, 'Desfazimento');
     await p.click('#pat-modal-ok');
     confere('desfazimento exige a forma e o motivo', (await rpcs(p, 'patrimonio_estado_definir')).length === 1);
     await p.selectOption('#modal select', 'doacao'); await p.fill('#pat-m-motivo', 'Doado ao laboratório parceiro'); await p.click('#pat-modal-ok'); await p.waitForTimeout(800);
@@ -270,8 +274,8 @@ try {
     confere('desfazimento com forma e motivo', e.p_estado === 'baixado' && e.p_forma === 'doacao' && (await main(p)).includes('Bem desfeito'), e);
     if (CAP) await p.screenshot({ path:`${CAP}/item-desfeito.png`, fullPage:true });
     await ir(p, '#/patrimonio/' + await p.evaluate(() => 'PAT-' + String(__pat.itens.find(x => x.descricao === 'Câmera pessoal' || x.tipo === 'pessoal' && x.estado === 'ativo').numero).padStart(4, '0')));
-    if (await p.locator('button:has-text("Incorporar à equipe")').count()){
-      await p.click('button:has-text("Incorporar à equipe")'); await p.fill('#pat-m-motivo', 'Doação do proprietário à equipe'); await p.click('#pat-modal-ok'); await p.waitForTimeout(800);
+    if (await noMenu(p, 'Incorporar à equipe')){
+      await doMenu(p, 'Incorporar à equipe'); await p.fill('#pat-m-motivo', 'Doação do proprietário à equipe'); await p.click('#pat-modal-ok'); await p.waitForTimeout(800);
       confere('posse transferida: o pessoal passa a ser da equipe', (await rpcs(p, 'patrimonio_incorporar')).length === 1);
     } else confere('há um bem pessoal para incorporar', false);
     await fechar(t);
@@ -288,7 +292,7 @@ try {
     confere('o ID digitado abre a conferência do bem', (await p.locator('#modal').innerText()).includes('Eletromiógrafo'));
     await p.click('#pat-modal-ok');
     confere('a situação é obrigatória', (await rpcs(p, 'patrimonio_conferencia_registrar')).length === 0);
-    await p.check('input[name="pat-sit"][value="outro_local"]'); await p.check('input[name="pat-cons"][value="danificado"]'); await p.fill('#pat-c-local', 'Sala 3');
+    await p.click('.n-escolha:has(input[name="pat-sit"][value="outro_local"])'); await p.click('.n-escolha:has(input[name="pat-cons"][value="danificado"])'); await p.fill('#pat-c-local', 'Sala 3');
     await p.click('#pat-modal-ok');
     confere('danificado pede comentário', (await rpcs(p, 'patrimonio_conferencia_registrar')).length === 0);
     if (CAP) await p.screenshot({ path:`${CAP}/conferir.png` });
@@ -296,7 +300,7 @@ try {
     const r = (await rpcs(p, 'patrimonio_conferencia_registrar')).at(-1)?.p?.p || {};
     confere('registra local, conservação e comentário', r.situacao === 'outro_local' && r.local === 'Sala 3' && r.conservacao === 'danificado' && r.comentario === 'Tela trincada', r);
     confere('e o progresso anda', (await main(p)).includes('1 de 3'));
-    await p.click('.pat-linha:has-text("Osciloscópio") button:has-text("Conferir")'); await p.check('input[name="pat-sit"][value="nao_encontrado"]');
+    await p.click('.pat-linha:has-text("Osciloscópio") button:has-text("Conferir")'); await p.click('.n-escolha:has(input[name="pat-sit"][value="nao_encontrado"])');
     await p.click('#pat-modal-ok'); await p.waitForTimeout(700);
     confere('não encontrado avisa a coordenação sem dar por perdido', (await toastTxt(p)).includes('coordenação') && await p.evaluate(() => __pat.itens.find(i => i.descricao === 'Osciloscópio digital').estado === 'ativo'));
     /* nova campanha */
@@ -308,7 +312,7 @@ try {
     await p.fill('#pat-camp-busca', 'Osciloscópio'); await p.waitForTimeout(150);
     await p.click('button:has-text("Marcar os filtrados")'); await p.fill('#pat-camp-busca', ''); await p.waitForTimeout(150);
     await p.locator('#pat-camp-bens label:has-text("Eletromiógrafo") input').check();
-    confere('os bens escolhidos contam', (await p.locator('.pat-form h3 .small').innerText()).includes('2 escolhidos'));
+    confere('os bens escolhidos contam', (await p.locator('.pat-form .pat-n').innerText()).includes('2 escolhidos'));
     if (CAP) await p.screenshot({ path:`${CAP}/campanha-bens.png`, fullPage:true });
     await p.click('.btn.solid:has-text("Continuar")'); await p.waitForSelector('#pat-camp-todos');
     await p.selectOption('#pat-camp-todos', { index:1 }); await p.click('button:has-text("Aplicar")');

@@ -38,10 +38,10 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
   return { ctx, p, erros };
 }
 const ir = async (p, h, espera = 900) => { await p.evaluate(x => location.hash = x, h); await p.waitForTimeout(espera); };
-const linhas = p => p.evaluate(() => [...document.querySelectorAll('.arq-tab tbody tr')].map(tr => ({
+const linhas = p => p.evaluate(() => [...document.querySelectorAll('#n-tab-arq-projeto tbody tr[data-l]')].map(tr => ({
   cod: tr.querySelector('.cod')?.textContent.trim(), rev: tr.querySelector('.arq-rev')?.textContent.replace(/\s+/g, ' ').trim(),
-  pn: tr.classList.contains('pn'), previsto: tr.classList.contains('previsto'),
-  status: tr.querySelector('.pill')?.textContent.trim() })));
+  pn: tr.classList.contains('filha'), previsto: tr.classList.contains('apagada'),
+  status: tr.querySelector('.n-estado')?.textContent.trim() })));
 const toasts = p => p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '));
 const rpcs = (p, nome) => p.evaluate(n => (window.__rpcs || []).filter(x => x.nome === n).map(x => x.p), nome);
 const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -54,13 +54,18 @@ const secoes = (p, nome) => p.evaluate(n => [...document.querySelectorAll(`#main
 console.log('\nProjetos');
 {
   const { ctx, p, erros } = await abrir({ hash:'#/projetos' });
-  await p.waitForSelector('.cab');
-  confere('"Meus" começa vazio para quem não está em equipe nenhuma, e aponta para todos',
-    /Você não está na equipe de nenhum projeto/.test(await p.textContent('.vazio')));
-  await p.click('.vazio button:has-text("Ver todos")'); await p.waitForTimeout(300);
+  await p.waitForSelector('.n-cab');
+  confere('quem não está em equipe nenhuma abre em "Todos", e o cabeçalho não conta projeto com você',
+    /projetos? ativos?/.test(await p.textContent('.n-cab .n-guia')) && !/com você/.test(await p.textContent('.n-cab')) && /^Todos/.test((await p.textContent('.pj-barra [aria-pressed="true"]')).trim()));
+  await p.click('.pj-barra button:has-text("Meus")'); await p.waitForTimeout(200);
+  confere('"Meus" fica vazio, explica e aponta para todos',
+    /^Nenhum projeto na sua equipe\./.test((await p.textContent('.n-vazio')).trim()) && await p.locator('.pj-card').count() === 0);
+  await p.click('.n-vazio button:has-text("Ver todos")'); await p.waitForTimeout(300);
   confere('em "Todos", o NEBULA, com o Pokémon e o progresso do padrão',
     await p.locator('.pj-card').count() === 1 && await p.locator('.pj-card .logo-pj.pkm').count() === 1
     && /1 de 3/.test(await p.textContent('.pj-card .pj-prog')));
+  confere('e o caminho para o plano na plataforma Projects',
+    await p.getAttribute('.pj-card a[target="_blank"]', 'href') === 'https://projects.neurodynamics.dev/#/p/NEBULA');
   const logos = await p.evaluate(() => ({
     igual: logoProjeto('nebula', 40) === logoProjeto('nebula', 40),
     escolhido: pokemonDaSemente('pkm:6') === 6 && /Charizard/.test(logoProjeto('pkm:6', 40)),
@@ -72,17 +77,17 @@ console.log('\nProjetos');
 
   await ir(p, '#/projetos/NEBULA');
   confere('a página do projeto: nome, código, supervisor marcado na equipe',
-    (await p.textContent('.cab h1')).trim() === 'Nebula' && /NEBULA/.test(await p.textContent('.cab'))
+    (await p.textContent('.n-cab h1')).trim() === 'Nebula' && /NEBULA/.test(await p.textContent('.n-cab'))
     && /Bruno Tavares/.test(await p.textContent('.pj-membro:has(.pj-sup)')));
   confere('diz que a equipe é o grupo NRO_PROJECT_NEBULA, dentro de NRO_PROJECTS',
-    /NRO_PROJECT_NEBULA.*NRO_PROJECTS/.test((await p.textContent('#pj-corpo')).replace(/\s+/g, ' ')));
-  confere('e leva ao quadro de atividades do projeto', await p.getAttribute('.cab-acoes a:has-text("Quadro")', 'href') === '#/atividades/NEB');
+    /NRO_PROJECT_NEBULA.*NRO_PROJECTS/.test(await p.getAttribute('#pj-equipe .n-info', 'data-dica')));
+  confere('e leva ao quadro de atividades do projeto', await p.getAttribute('.n-cab-acoes a:has-text("Quadro")', 'href') === '#/atividades/NEB');
 
   await ir(p, '#/projetos/NEBULA/arquivos', 1300);
   const rol = await linhas(p);
   confere('o rol segue o padrão: o termo (rascunho), o USRS a criar, o relatório e mais um a criar',
     rol.map(l => (l.previsto ? '·' : '') + (l.cod || '')).join() === 'NRO-PRO-001-1,·NRO-PRO-004-?,NRO-PRO-003-1,·NRO-PRO-003-?', rol);
-  await p.click('.arq-tab tr.previsto:has-text("USRS") button:has-text("Criar")'); await p.waitForTimeout(1100);
+  await p.click('#n-tab-arq-projeto tr:has-text("NRO-PRO-004-?") button:has-text("Criar")'); await p.waitForTimeout(1100);
   const cri = await rpcs(p, 'doc_arquivo_criar');
   confere('"Criar" cria o PN para o projeto e abre o arquivo novo',
     cri.length === 1 && cri[0].serie_id === 's-pro4' && cri[0].projeto_id === 'pj1'
@@ -124,7 +129,7 @@ console.log('\nProjetos');
   const pj2 = await p.evaluate(() => (state.projetos || []).map(x => x.nome));
   confere('a casca já conhece o projeto novo, sem recarregar', pj2.includes('Órion II'), pj2);
 
-  await p.click('.cab-acoes button:has-text("Editar")'); await p.waitForSelector('#pe-st');
+  await p.click('.n-cab-acoes button:has-text("Editar")'); await p.waitForSelector('#pe-st');
   await p.selectOption('#pe-st', 'pausado'); await p.click('#pe-btn'); await p.waitForTimeout(900);
   const ed = (await rpcs(p, 'projeto_salvar')).at(-1);
   confere('editar manda o status', ed.status === 'pausado' && ed.id === 'pj-ORIONII', ed);

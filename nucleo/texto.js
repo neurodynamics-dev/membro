@@ -1,40 +1,5 @@
-/* ---------------- dica ----------------
-   A instrução que precisa existir mora num ícone de informação, não no
-   corpo da tela. O texto abre num balão só (#dica-pop), posicionado
-   pela casca para nunca sair da janela. */
-function dica(texto, rotulo){
-  return `<button type="button" class="dica" aria-label="${esc(rotulo || 'Informação')}"
-    data-dica="${esc(texto)}">${ic('info')}</button>`;
-}
-const _dica = { alvo:null, fixo:false };
-function mostrarDica(bt, fixo){
-  let pop = document.getElementById('dica-pop');
-  if (!pop){ pop = document.createElement('div'); pop.id = 'dica-pop'; pop.setAttribute('role', 'tooltip'); document.body.appendChild(pop); }
-  pop.textContent = bt.dataset.dica || '';
-  pop.hidden = false; _dica.alvo = bt; _dica.fixo = !!fixo;
-  bt.setAttribute('aria-describedby', 'dica-pop');
-  const r = bt.getBoundingClientRect(), w = Math.min(300, innerWidth - 32);
-  pop.style.maxWidth = w + 'px';
-  const pw = pop.offsetWidth, ph = pop.offsetHeight;
-  let x = r.left + r.width / 2 - pw / 2; x = Math.max(16, Math.min(x, innerWidth - pw - 16));
-  let y = r.bottom + 8; if (y + ph > innerHeight - 12) y = Math.max(12, r.top - ph - 8);
-  pop.style.left = x + 'px'; pop.style.top = y + 'px';
-}
-function esconderDica(){
-  const pop = document.getElementById('dica-pop'); if (pop) pop.hidden = true;
-  if (_dica.alvo) _dica.alvo.removeAttribute('aria-describedby');
-  _dica.alvo = null; _dica.fixo = false;
-}
-document.addEventListener('mouseover', e => { const b = e.target.closest?.('.dica'); if (b && !_dica.fixo) mostrarDica(b); });
-document.addEventListener('mouseout',  e => { const b = e.target.closest?.('.dica'); if (b && !_dica.fixo && !b.contains(e.relatedTarget)) esconderDica(); });
-document.addEventListener('focusin',   e => { const b = e.target.closest?.('.dica'); if (b) mostrarDica(b); });
-document.addEventListener('focusout',  e => { if (e.target.closest?.('.dica')) esconderDica(); });
-document.addEventListener('click', e => {
-  const b = e.target.closest?.('.dica');
-  if (b){ e.preventDefault(); e.stopPropagation(); (_dica.alvo === b && _dica.fixo) ? esconderDica() : mostrarDica(b, true); return; }
-  if (_dica.fixo) esconderDica();
-}, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && _dica.alvo) esconderDica(); });
+/* a explicação que precisa existir mora no (i), nunca no corpo da tela (_3.0/TEXTOS.md) */
+const dica = (texto, rotulo) => UI.info(texto, rotulo);
 
 /* ---------------- Markdown (2.17.0) ----------------
    O texto de trabalho (a descrição e os comentários de um cartão, um

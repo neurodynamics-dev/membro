@@ -107,8 +107,15 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 create or replace function public.item_automatico(i public.itens_de_acesso)
 returns boolean language sql stable security definer set search_path = public as $$
-  select case i.provisao when 'link' then true
-    when 'grupo' then coalesce(i.provisao_cfg ->> 'grupo_id' ~ '^\d+$' and not public.grupo_da_papel((i.provisao_cfg ->> 'grupo_id')::integer), true) else false end
+  select case when i.tipo = 'grupo' then true else case i.provisao when 'link' then true
+    when 'grupo' then coalesce(i.provisao_cfg ->> 'grupo_id' ~ '^\d+$' and not public.grupo_da_papel((i.provisao_cfg ->> 'grupo_id')::integer), true) else false end end
+$$;
+-- Pasta ou repositório de um grupo conectado: o provedor dá ao grupo uma
+-- vez, e a pessoa recebe por estar nele. Só quando a conexão aplica.
+create or replace function public.item_pela_ligacao(p_grupo integer, i public.itens_de_acesso)
+returns boolean language sql stable security definer set search_path = public as $$
+  select i.provisao in ('google', 'github') and i.provisao_cfg ->> 'alvo' in ('drive', 'repositorio')
+     and exists (select 1 from grupo_ligacoes l where l.grupo_id = p_grupo and l.provedor = i.provisao and l.modo = 'aplicar')
 $$;
 -- Os nomes do grupo e dos de baixo: é por eles que a ficha se liga ao grupo.
 create or replace function public.grupo_nomes(p_grupo integer)
@@ -133,7 +140,7 @@ language sql stable security definer set search_path = public as $$
     select i.id as item_id, i.niveis, coalesce(pi.nivel, i.niveis -> 0 ->> 'chave') as nivel, pf.grupo_id, coalesce(g.nome, pf.nome) as grupo_nome,
            case when pf.grupo_id is not null then public.grupo_nomes(pf.grupo_id) else '{}' end as nomes, nullif(public.texto_norm(pf.cargo), '') as cargo
       from perfis_de_acesso pf join perfil_itens pi on pi.perfil_id = pf.id join itens_de_acesso i on i.id = pi.item_id left join grupos g on g.id = pf.grupo_id
-     where pf.ativo and coalesce(i.ativo, true) and (p_item is null or i.id = p_item) and public.item_automatico(i)
+     where pf.ativo and coalesce(i.ativo, true) and (p_item is null or i.id = p_item) and (public.item_automatico(i) or public.item_pela_ligacao(pf.grupo_id, i))
     union all
     select i.id, i.niveis, coalesce(nullif(i.provisao_cfg ->> 'nivel', ''), i.niveis -> 0 ->> 'chave'), g.id, g.nome, public.grupo_nomes(g.id), null
       from itens_de_acesso i join grupos g on g.id::text = i.provisao_cfg ->> 'grupo_id'
@@ -154,7 +161,7 @@ $$;
 -- 3. O ACESSO NA FORMA DAS RESPOSTAS
 -- ============================================================
 create or replace function public.origem_nome(p text)
-returns text language sql immutable as $$ select case p when 'pedido' then 'Por pedido' when 'perfil' then 'Pelo perfil do grupo' when 'grupo' then 'Pelo grupo' else 'Direto' end $$;
+returns text language sql immutable as $$ select case p when 'pedido' then 'Por solicitação' when 'perfil' then 'Pelo perfil do grupo' when 'grupo' then 'Pelo grupo' else 'Direto' end $$;
 
 -- A renovação (ou mudança de nível) que está andando para um acesso.
 create or replace function public.acesso_renovacao(p_reg integer, p_item uuid)
@@ -190,7 +197,7 @@ create or replace function public.pelo_grupo_json(p_reg integer)
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('item', public.sistema_breve(i), 'nivel', g.nivel, 'nivel_nome', public.nivel_nome(i.niveis, g.nivel),
            'grupo', jsonb_build_object('id', g.grupo_id, 'nome', g.grupo_nome)) order by i.nome), '[]'::jsonb)
-    from public.pelo_grupo(p_reg) g join itens_de_acesso i on i.id = g.item_id
+    from public.pelo_grupo(p_reg) g join itens_de_acesso i on i.id = g.item_id and i.tipo is distinct from 'grupo'
 $$;
 
 -- ============================================================
@@ -249,7 +256,7 @@ begin
     update acessos_concedidos set situacao = case when v_auto then 'ativo' else 'preparando' end, nivel = v_nivel, dias = v_dias, vence_em = v_vence, origem = p_origem, solicitacao_id = p_sol,
            concedido_em = case when v_auto then current_date end, revogado_em = null, concedido_por = case when v_auto then v_por end, responsavel = case when v_auto then coalesce(public.membro_nome(v_por), 'SOMA') end,
            tarefas = v_tar, mudanca = null, motivo_fim = null, fim = null, encerrado_em = null, retirar_ate = null, revisado_em = null, aviso_7_em = null, aviso_fim_em = null,
-           ciclo = a.ciclo + case when a.situacao = 'preparando' then 0 else 1 end, pos_no_grupo = v_pos or (a.pos_no_grupo and a.situacao = 'preparando'),
+           ciclo = a.ciclo + case when a.situacao = 'preparando' then 0 else 1 end, pos_no_grupo = v_pos or i.tipo = 'grupo' or (a.pos_no_grupo and a.situacao = 'preparando'),
            prov = case when a.situacao in ('preparando', 'retirando') then a.prov - 'reservada_ate' - 'proxima_em' else '{}'::jsonb end
      where id = a.id returning * into a;
   end if;
@@ -327,9 +334,9 @@ end $$;
 create or replace function public.acessos_de(p_reg integer)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'acessos', coalesce((select jsonb_agg(public.acesso_json(a) order by a.vence_em nulls last, a.concedido_em) from acessos_concedidos a where a.registro = p_reg and a.situacao in ('preparando', 'ativo', 'suspenso', 'retirando')), '[]'::jsonb),
+    'acessos', coalesce((select jsonb_agg(public.acesso_json(a) order by a.vence_em nulls last, a.concedido_em) from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id and i.tipo is distinct from 'grupo' where a.registro = p_reg and a.situacao in ('preparando', 'ativo', 'suspenso', 'retirando')), '[]'::jsonb),
     'pelo_grupo', public.pelo_grupo_json(p_reg),
-    'encerrados', coalesce((select jsonb_agg(public.acesso_json(x.a) order by x.quando desc nulls last) from (select a, coalesce(a.encerrado_em, a.revogado_em::timestamptz) as quando from acessos_concedidos a
+    'encerrados', coalesce((select jsonb_agg(public.acesso_json(x.a) order by x.quando desc nulls last) from (select a, coalesce(a.encerrado_em, a.revogado_em::timestamptz) as quando from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id and i.tipo is distinct from 'grupo'
          where a.registro = p_reg and a.situacao in ('revogado', 'vencido') order by 2 desc nulls last limit 50) x), '[]'::jsonb))
 $$;
 create or replace function public.acessos_meus()
@@ -363,7 +370,7 @@ begin
        fila as (select s.item_id, count(*) as n from portal_solicitacoes s where s.servico is not null and s.status in ('aberta', 'em_analise', 'aprovada') and s.item_id is not null group by 1),
        sis as (select i.id, i.nome, i.ordem, v_cuida or i.id = any(v_meus) as gere,
                       not exists (select 1 from membros m where m.registro = i.dono_registro and public.membro_na_equipe(m.status)) as sem_dono
-                 from itens_de_acesso i where coalesce(i.ativo, true) or v_cuida)
+                 from itens_de_acesso i where (coalesce(i.ativo, true) or v_cuida) and i.tipo is distinct from 'grupo')
   select coalesce(jsonb_agg(public.sistema_json(i) || jsonb_build_object('gere', x.gere, 'sem_dono', x.sem_dono,
       'tenho', coalesce((select jsonb_build_object('situacao', a.situacao, 'nivel', a.nivel, 'nivel_nome', public.nivel_nome(i.niveis, a.nivel), 'vence_em', a.vence_em)
                   from acessos_concedidos a where a.registro = v_reg and a.item_id = i.id and a.situacao in ('preparando', 'ativo', 'suspenso')),
@@ -413,7 +420,7 @@ declare v_b text := public.acesso_barrado(true, true); v_reg integer := public.p
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   v_cuida := public.eh_cuidador();
-  v_itens := case when v_cuida then array(select id from itens_de_acesso) else public.sistemas_da_pessoa(v_reg) end;
+  v_itens := array(select i.id from itens_de_acesso i where i.tipo is distinct from 'grupo' and (v_cuida or i.id = any(public.sistemas_da_pessoa(v_reg))));
   if v_itens = '{}' then return jsonb_build_object('status', case when v_cuida then 'ok' else 'sem_permissao' end); end if;
   select coalesce(jsonb_agg(jsonb_build_object('registro', x.registro, 'nome', m.nome, 'item_id', i.id, 'item', public.sistema_nome(i.id), 'chave', i.chave, 'nivel', x.nivel, 'nivel_nome', public.nivel_nome(i.niveis, x.nivel),
            'situacao', x.situacao, 'origem', x.origem, 'origem_nome', x.origem_nome, 'desde', x.desde, 'vence_em', x.vence_em) order by m.nome, i.nome), '[]'::jsonb) into r
@@ -440,10 +447,12 @@ begin
   if i.id is null or not coalesce(i.ativo, true) then return jsonb_build_object('status', 'invalido', 'campo', 'item_id'); end if;
   if not public.sistema_gere(i.id) then return jsonb_build_object('status', 'sem_permissao'); end if;
   if i.chave = 'labbio_biometria' then return jsonb_build_object('status', 'tela_propria', 'rota', '#/servicos/biometria'); end if;
+  -- grupo se inclui no Diretório, que confere se ele dá papel no portal
+  if i.tipo = 'grupo' then return jsonb_build_object('status', 'tela_propria', 'rota', '#/diretorio/grupos'); end if;
   if not exists (select 1 from membros where registro = v_para and public.membro_na_equipe(status)) then return jsonb_build_object('status', 'invalido', 'campo', 'registro'); end if;
   if v_para = v_reg and not v_adm then return jsonb_build_object('status', 'proprio_pedido'); end if;
   if i.sensibilidade = 'critico' and not v_adm then
-    return jsonb_build_object('status', 'usar_fluxo', 'protocolo', public.acesso_renovacao(v_para, i.id), 'motivo', 'Sistema crítico só entra por pedido, com duas confirmações.'); end if;
+    return jsonb_build_object('status', 'usar_fluxo', 'protocolo', public.acesso_renovacao(v_para, i.id), 'motivo', 'Sistema crítico só por solicitação, com duas confirmações.'); end if;
   if length(coalesce(v_motivo, '')) < 3 then return jsonb_build_object('status', 'invalido', 'campo', 'motivo', 'motivo', 'Diga por que, em uma frase.'); end if;
   v_nivel := coalesce(nullif(p ->> 'nivel', ''), i.niveis -> 0 ->> 'chave');
   if public.nivel_ordem(i.niveis, v_nivel) is null then return jsonb_build_object('status', 'invalido', 'campo', 'nivel'); end if;
@@ -485,7 +494,7 @@ begin
   v_quem := public.sistema_liberam(a.item_id, a.registro);
   a := public.acesso_encerrar(a.id, 'revogado', case when v_meu then 'Devolvido pelo titular' || coalesce(': ' || v_motivo, '') else v_motivo end);
   perform public.registrar_ato('acesso', case when v_meu then 'devolveu' else 'revogou' end,
-    format(case when v_meu then '%s devolveu o acesso a %s' else '%s deixa de usar %s' end, public.membro_nome(a.registro), v_nome) || case when not v_meu then ': ' || v_motivo else '' end,
+    format(case when (select tipo from itens_de_acesso where id = a.item_id) = 'grupo' then '%s saiu de %s' when v_meu then '%s devolveu o acesso a %s' else '%s deixa de usar %s' end, public.membro_nome(a.registro), v_nome) || case when not v_meu then ': ' || v_motivo else '' end,
     a.registro, a.item_id, null, jsonb_build_object('acesso_id', a.id, 'antes', jsonb_build_object('nivel', a.nivel, 'situacao', v_era), 'depois', jsonb_build_object('situacao', a.situacao), 'motivo', v_motivo));
   if v_meu then
     perform public.notificar(v_quem, 'pessoal_acesso', public.membro_nome(a.registro) || ' devolveu o acesso a ' || v_nome,
@@ -542,9 +551,11 @@ begin
   v_max := coalesce(i.prazo_maximo_dias, 3650);
   if v_dias is not null and v_dias not between 1 and v_max then return jsonb_build_object('status', 'invalido', 'campo', 'dias', 'motivo', format('O prazo vai de 1 a %s dias.', v_max)); end if;
   if a.registro = v_reg then
-    r := public.pedido_abrir(jsonb_strip_nulls(jsonb_build_object('servico', 'acesso', 'item_id', i.id, 'nivel', a.nivel, 'dias', coalesce(v_dias, a.dias), 'motivo', v_motivo)));
+    r := public.pedido_abrir(jsonb_strip_nulls(jsonb_build_object('servico', case when i.tipo = 'grupo' then 'grupo' else 'acesso' end, 'item_id', i.id, 'nivel', a.nivel, 'dias', coalesce(v_dias, a.dias), 'motivo', v_motivo)));
     return case when r ->> 'status' = 'ok' then jsonb_build_object('status', 'ok', 'protocolo', r ->> 'protocolo') else r end;
   end if;
+  if i.tipo = 'grupo' and public.grupo_da_papel(public.item_grupo(i)) and not public.eh_cuidador() then
+    return jsonb_build_object('status', 'usar_fluxo', 'motivo', 'Este grupo dá papel no portal. A renovação passa pelo Depto. de Pessoal.'); end if;
   a := public.acesso_abrir(a.registro, a.item_id, a.nivel, coalesce(v_dias, a.dias), a.origem);
   update acessos_concedidos set concedido_por = v_reg where id = a.id;
   perform public.notificar(array[a.registro], 'pessoal_acesso', 'Acesso renovado: ' || public.sistema_nome(i.id), 'Vale até ' || public.data_por_extenso(a.vence_em) || '.', '#/acessos');
@@ -568,7 +579,7 @@ begin
     v_nivel := coalesce(nullif(l ->> 'nivel', ''), i.niveis -> 0 ->> 'chave');
     select * into a from acessos_concedidos where registro = v_para and item_id = i.id;
     v_por := case when i.id is null or not coalesce(i.ativo, true) or not exists (select 1 from membros where registro = v_para and public.membro_na_equipe(status)) then 'nao_encontrado'
-      when i.chave = 'labbio_biometria' then 'tela_propria' when i.sensibilidade = 'critico' and not v_adm then 'usar_fluxo' when v_para = v_reg and not v_adm then 'proprio_pedido'
+      when i.chave = 'labbio_biometria' or i.tipo = 'grupo' then 'tela_propria' when i.sensibilidade = 'critico' and not v_adm then 'usar_fluxo' when v_para = v_reg and not v_adm then 'proprio_pedido'
       when a.situacao in ('preparando', 'ativo', 'suspenso') then 'ja_tem' when public.nivel_ordem(i.niveis, v_nivel) is null then 'invalido' end;
     if v_por is not null then v_rec := v_rec || jsonb_build_object('registro', l -> 'registro', 'item_id', l -> 'item_id', 'motivo', v_por); continue; end if;
     a := public.acesso_abrir(v_para, i.id, v_nivel, null, 'direto');
@@ -603,7 +614,7 @@ begin
       v_av := v_av + 1;
     elsif r.aviso_7_em is null then
       update acessos_concedidos set aviso_7_em = now() where id = r.id;
-      perform public.notificar(array[r.registro], 'pessoal_acesso', 'Vence logo: ' || public.sistema_nome(r.item_id), 'O seu acesso vale até ' || public.data_por_extenso(v_ate) || '. Se ainda precisa, peça a renovação.', '#/acessos');
+      perform public.notificar(array[r.registro], 'pessoal_acesso', 'Vence logo: ' || public.sistema_nome(r.item_id), 'O seu acesso vale até ' || public.data_por_extenso(v_ate) || '. Se ainda precisa, solicite a renovação.', '#/acessos');
       v_av := v_av + 1;
     end if;
   end loop;
@@ -618,7 +629,7 @@ begin
     continue when r.ren is not null and r.sensibilidade <> 'critico' and r.vence_em > now() - interval '5 days';
     a := public.acesso_encerrar(r.id, 'vencido', 'O prazo terminou', false);
     perform public.registrar_ato('acesso', 'venceu', format('O acesso de %s a %s venceu', public.membro_nome(r.registro), public.sistema_nome(r.item_id)), r.registro, r.item_id, null, jsonb_build_object('acesso_id', r.id, 'depois', jsonb_build_object('situacao', a.situacao)));
-    perform public.notificar(array[r.registro], 'pessoal_acesso', 'Acesso vencido: ' || public.sistema_nome(r.item_id), 'O prazo terminou. Se ainda precisa, peça de novo.', '#/acessos');
+    perform public.notificar(array[r.registro], 'pessoal_acesso', 'Acesso vencido: ' || public.sistema_nome(r.item_id), 'O prazo terminou. Se ainda precisa, solicite de novo.', '#/acessos');
     if a.situacao = 'retirando' then
       perform public.notificar(public.sistema_liberam(r.item_id, r.registro), 'pessoal_acesso', 'Falta tirar: ' || public.sistema_nome(r.item_id), 'O acesso de ' || public.membro_nome(r.registro) || ' venceu.', '#/acessos/sistemas/' || r.chave); end if;
     v_n := v_n + 1;
@@ -669,9 +680,9 @@ begin
             or new.tarefas is distinct from old.tarefas or new.prov is distinct from old.prov or new.ciclo is distinct from old.ciclo)) then
       raise exception using errcode = '42501', message = 'Nível, prazo e situação só mudam em Acessos.'; end if;
     if v_liga then
-      if new.registro = public.portal_registro_atual() and public.papel_atual() <> 'admin' then raise exception using errcode = '42501', message = 'Ninguém dá acesso a si: peça em Pedidos.', hint = 'proprio_pedido'; end if;
+      if new.registro = public.portal_registro_atual() and public.papel_atual() <> 'admin' then raise exception using errcode = '42501', message = 'O próprio acesso é decidido por outra pessoa: solicite em Solicitações.', hint = 'proprio_pedido'; end if;
       if public.item_restrito(new.item_id) then
-        raise exception using errcode = '42501', message = 'Este sistema é restrito: o acesso entra por pedido ou em Acessos.', hint = 'usar_fluxo'; end if;
+        raise exception using errcode = '42501', message = 'Este sistema é restrito: o acesso é liberado por solicitação ou em Acessos.', hint = 'usar_fluxo'; end if;
     end if;
   end if;
   return new;
@@ -740,8 +751,8 @@ create or replace function public.perfil_abrir(p_reg integer)
 returns integer language plpgsql volatile security definer set search_path = public as $$
 declare r record; n integer := 0; v_nome text := public.membro_nome(p_reg);
 begin
-  for r in select distinct on (i.id) i.id, i.chave, pi.nivel, pi.dias from perfil_itens pi join itens_de_acesso i on i.id = pi.item_id
-            where pi.perfil_id = any(public.perfis_de(p_reg)) and coalesce(i.ativo, true) and i.sensibilidade <> 'critico' and i.chave is distinct from 'labbio_biometria' and not public.item_automatico(i)
+  for r in select distinct on (i.id) i.id, i.chave, pi.nivel, pi.dias from perfil_itens pi join itens_de_acesso i on i.id = pi.item_id join perfis_de_acesso pf on pf.id = pi.perfil_id
+            where pi.perfil_id = any(public.perfis_de(p_reg)) and not public.item_pela_ligacao(pf.grupo_id, i) and coalesce(i.ativo, true) and i.sensibilidade <> 'critico' and i.chave is distinct from 'labbio_biometria' and not public.item_automatico(i)
               and not exists (select 1 from acessos_concedidos a where a.registro = p_reg and a.item_id = i.id and a.situacao in ('preparando', 'ativo', 'suspenso'))
               and public.acesso_renovacao(p_reg, i.id) is null
             order by i.id, public.nivel_ordem(i.niveis, pi.nivel) desc nulls last loop
@@ -753,6 +764,25 @@ begin
   return n;
 end $$;
 
+-- Quem entra num grupo pela ficha, por projeto ou pela tela ganha a linha da
+-- participação: desde quando, por quem e, se houver, até quando.
+create or replace function public.grupo_participacao(p_reg integer, p_ganhou text[])
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare r record; v_por integer := public.portal_registro_atual(); n integer;
+begin
+  if coalesce(p_ganhou, '{}') = '{}' or coalesce(current_setting('soma.grupo_pelo_acesso', true), '') = '1' then return; end if;
+  for r in select i.id, g.nome from grupos g join itens_de_acesso i on i.id = g.item_id where g.nome = any(p_ganhou) loop
+    insert into acessos_concedidos as x (registro, item_id, ativo, situacao, origem, nivel, concedido_em, concedido_por, responsavel, ciclo, pos_no_grupo)
+    values (p_reg, r.id, true, 'ativo', 'direto', 'membro', current_date, v_por, coalesce(public.membro_nome(v_por), 'SOMA'), 1, true)
+    on conflict (registro, item_id) do update set situacao = 'ativo', origem = 'direto', nivel = 'membro', dias = null, vence_em = null, solicitacao_id = null, concedido_em = current_date, revogado_em = null,
+      concedido_por = v_por, responsavel = excluded.responsavel, motivo_fim = null, fim = null, encerrado_em = null, retirar_ate = null, revisado_em = null, aviso_7_em = null, aviso_fim_em = null,
+      ciclo = x.ciclo + 1, pos_no_grupo = true
+      where x.situacao not in ('ativo', 'preparando', 'suspenso');
+    get diagnostics n = row_count;
+    if n > 0 then perform public.registrar_ato('acesso', 'concedeu', format('%s agora está em %s', public.membro_nome(p_reg), r.nome), p_reg, r.id); end if;
+  end loop;
+end $$;
+
 -- A ficha mudou (tela de grupos, projeto, ficha, importação, dispensa…).
 create or replace function public.membro_acessos()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -760,6 +790,8 @@ declare v_era boolean; v_esta boolean := public.membro_na_equipe(new.status); r 
 begin
   v_era := tg_op = 'UPDATE' and public.membro_na_equipe(old.status);
   if v_era and not v_esta then   -- saiu da equipe, por qualquer caminho
+    -- a ficha guarda em que grupos a pessoa esteve; quem saiu já não conta em nenhum
+    update acessos_concedidos a set pos_no_grupo = false from itens_de_acesso i where i.id = a.item_id and i.tipo = 'grupo' and a.registro = new.registro and a.pos_no_grupo;
     for r in select id, item_id from acessos_concedidos where registro = new.registro and situacao in ('preparando', 'ativo', 'suspenso') loop
       perform public.acesso_encerrar(r.id, 'revogado', 'Saiu da equipe');
       perform public.registrar_ato('acesso', 'revogou', format('%s deixa de usar %s: saiu da equipe', new.nome, public.sistema_nome(r.item_id)), new.registro, r.item_id, null, jsonb_build_object('acesso_id', r.id));
@@ -768,24 +800,28 @@ begin
       perform public.pedido_desfazer(r.id, 'A pessoa saiu da equipe.');
     end loop;
     perform public.pedidos_reatribuir(null, new.registro);
+    perform public.ligacoes_tocar(coalesce(old.grupos, '{}') || coalesce(new.grupos, '{}'));   -- e sai dos grupos do Google e do GitHub
     perform public.conta_desligar(new.registro);            -- sessões, avisos no aparelho, link da agenda, agentes
     perform public.saida_acompanhar(new.registro, new.status);  -- e o que precisa passar adiante
     return null;
   end if;
   if not v_esta then return null; end if;
-  v_perdeu := case when tg_op = 'UPDATE' then array(select x from unnest(coalesce(old.grupos, '{}')) x where not x = any(coalesce(new.grupos, '{}'))) else '{}' end;
+  -- nome que não existe mais é grupo renomeado: ninguém saiu
+  v_perdeu := case when tg_op = 'UPDATE' then array(select x from unnest(coalesce(old.grupos, '{}')) x where not x = any(coalesce(new.grupos, '{}')) and exists (select 1 from grupos where nome = x)) else '{}' end;
   v_ganhou := array(select x from unnest(coalesce(new.grupos, '{}')) x where tg_op = 'INSERT' or not v_era or not x = any(coalesce(old.grupos, '{}')));
   if v_perdeu = '{}' and v_ganhou = '{}' and tg_op = 'UPDATE' and v_era and new.cargo is not distinct from old.cargo then return null; end if;
   v_perfis := public.perfis_de(new.registro);
   -- o que o perfil dava cai junto com o grupo; e quem saiu do grupo não está mais no sistema que é o grupo
-  for r in select a.id, a.item_id, a.origem from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id
+  for r in select a.id, a.item_id, a.origem, i.tipo from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id
             where a.registro = new.registro and a.situacao in ('preparando', 'ativo', 'suspenso')
               and ((a.origem = 'perfil' and not exists (select 1 from perfil_itens pi where pi.item_id = a.item_id and pi.perfil_id = any(v_perfis)))
                 or (i.provisao = 'grupo' and a.situacao = 'ativo' and exists (select 1 from grupos g where g.id::text = i.provisao_cfg ->> 'grupo_id' and g.nome = any(v_perdeu)
-                      and not new.grupos && public.grupo_nomes(g.id)))) loop
+                      and (i.tipo = 'grupo' or not new.grupos && public.grupo_nomes(g.id))))) loop
     perform public.acesso_encerrar(r.id, 'revogado', 'Mudou de grupo');
-    perform public.registrar_ato('acesso', 'revogou', format('%s deixa de usar %s: mudou de grupo', new.nome, public.sistema_nome(r.item_id)), new.registro, r.item_id, null, jsonb_build_object('acesso_id', r.id));
+    perform public.registrar_ato('acesso', 'revogou', format(case when r.tipo = 'grupo' then '%s saiu de %s' else '%s deixa de usar %s: mudou de grupo' end, new.nome, public.sistema_nome(r.item_id)), new.registro, r.item_id, null, jsonb_build_object('acesso_id', r.id));
   end loop;
+  perform public.grupo_participacao(new.registro, v_ganhou);
+  perform public.ligacoes_tocar(v_perdeu || v_ganhou);
   perform public.perfil_abrir(new.registro);
   -- o que a pessoa pediu por conta própria: os donos conferem em 7 dias
   if v_perdeu <> '{}' and coalesce(current_setting('soma.grupo_pelo_acesso', true), '') <> '1' then
@@ -801,10 +837,10 @@ create trigger membro_acessos after insert or update of grupos, cargo, status on
 do $$
 declare f text;
 begin
-  foreach f in array array['grupo_da_papel(integer)', 'item_automatico(public.itens_de_acesso)', 'grupo_nomes(integer)', 'perfis_de(integer)', 'pelo_grupo_todos(integer,uuid)', 'pelo_grupo(integer)', 'origem_nome(text)',
+  foreach f in array array['grupo_da_papel(integer)', 'item_automatico(public.itens_de_acesso)', 'item_pela_ligacao(integer,public.itens_de_acesso)', 'grupo_nomes(integer)', 'perfis_de(integer)', 'pelo_grupo_todos(integer,uuid)', 'pelo_grupo(integer)', 'origem_nome(text)',
     'acesso_renovacao(integer,uuid)', 'acesso_linha(public.acessos_concedidos,public.itens_de_acesso,boolean,integer,boolean,boolean)', 'acesso_json(public.acessos_concedidos)', 'pelo_grupo_json(integer)',
     'acesso_tarefas(public.itens_de_acesso,integer,boolean)', 'acesso_no_grupo(integer,integer,boolean)', 'acesso_abrir(integer,uuid,text,integer,text,uuid)', 'acesso_concluir(uuid,text)',
-    'acesso_encerrar(uuid,text,text,boolean)', 'acessos_de(integer)', 'acesso_retirado(uuid,text)', 'acessos_vencer()', 'acessos_avisar(date)', 'acesso_sincronizar()', 'acesso_anotar()', 'labbio_revogacao_fecha()', 'membro_so_gente()', 'membro_acessos()', 'perfil_abrir(integer)'] loop
+    'acesso_encerrar(uuid,text,text,boolean)', 'acessos_de(integer)', 'acesso_retirado(uuid,text)', 'acessos_vencer()', 'acessos_avisar(date)', 'acesso_sincronizar()', 'acesso_anotar()', 'labbio_revogacao_fecha()', 'membro_so_gente()', 'membro_acessos()', 'perfil_abrir(integer)', 'grupo_participacao(integer,text[])'] loop
     execute format('revoke execute on function public.%s from public, anon, authenticated', f);
   end loop;
   -- as que o gatilho da tabela chama rodam como quem escreve: precisam do grant, e não dizem nada além de sim ou não

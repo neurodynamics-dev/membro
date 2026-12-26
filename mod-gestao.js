@@ -1,8 +1,7 @@
 /* ============================================================
-   A FICHA DA PESSOA E A TRILHA DE AUDITORIA
-   Carregado sob demanda por mod-pessoas.js (#/pessoas/<registro>) e pela
-   Administração (#/admin/auditoria). Script clássico: os botões chamam
-   funções globais.
+   A FICHA DA PESSOA
+   Carregado sob demanda por mod-pessoas.js (#/pessoas/<registro>). Script
+   clássico: os botões chamam funções globais.
 
      #/pessoas/<registro>                resumo              de todos
      #/pessoas/<registro>/dados          vínculo e contato   quem vê a ficha
@@ -95,7 +94,7 @@ async function pageFicha(reg, parte){
   } catch(e){
     if (!ficAqui(f)) return;
     console.error('ficha', e);
-    $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m?.nome || 'Ficha' }) + UI.nota('erro', `<b>A ficha não abriu.</b><p>${esc(e.message || 'Confira a conexão e tente de novo.')}</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="pesDeNovo()">Tentar de novo</button></div>`);
+    $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m?.nome || 'Ficha' }) + UI.nota('erro', `<b>Não foi possível carregar a ficha.</b><p>${esc(e.message || 'Confira a conexão e tente de novo.')}</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="pesDeNovo()">Tentar de novo</button></div>`);
     return;
   }
   if (!ficAqui(f)) return;
@@ -120,7 +119,7 @@ const ficSaiu = m => ['Desligado', 'Egresso'].includes(m?.status);
 function renderFicha(){
   const f = gestao.ficha, m = membroAtual();
   if (!m || (!pesNaEquipe(m) && !podeVerFicha() && f.v?.status === 'nao_encontrado')){
-    $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:'Ficha não encontrada' }) + UI.vazio({ titulo:'Ninguém da equipe com este registro', texto:'A pessoa pode ter saído, ou o link veio cortado.', acaoHtml:'<a class="btn solid" href="#/pessoas">Ver o diretório</a>' });
+    $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:'Ficha não encontrada' }) + UI.vazio({ titulo:'Nenhuma pessoa com este registro.', acaoHtml:'<a class="btn solid" href="#/pessoas">Ver diretório</a>' });
     return;
   }
   const v = f.v || {}, ve = podeVerFicha(), eu = m.registro === pesEu();
@@ -144,8 +143,8 @@ function renderFicha(){
 /* quem é, em uma olhada: a única pintura da tela */
 function ficCapa(m, v){
   const onde = pesOndeHtml(m), jor = (v.jornadas || []).find(j => ['aberta', 'marcada'].includes(j.estado));
-  return `<section class="fic-capa noite tom-${m.status === 'Ativo' ? 'cortex' : ficSaiu(m) ? 'neuron' : 'ion'}" aria-label="Quem é">${UI.pintura('seda', { noite:true, semente:1 + m.registro * 7 % 23 / 4 })}
-    <span class="fic-foto">${pesRetrato(m, 'gg')}${podeFotoDe(m.registro) ? `<button type="button" class="fic-camera" onclick="modalFoto(${m.registro})" aria-label="${m.foto_url ? 'Trocar a foto' : 'Enviar foto'}">${UI.ic('camera')}</button>` : ''}</span>
+  return `<section class="fic-capa noite tom-${m.status === 'Ativo' ? 'cortex' : ficSaiu(m) ? 'neuron' : 'ion'}" aria-label="Identificação">${UI.pintura('seda', { noite:true, semente:1 + m.registro * 7 % 23 / 4 })}
+    <span class="fic-foto">${pesRetrato(m, 'gg')}${podeFotoDe(m.registro) ? `<button type="button" class="fic-camera" onclick="modalFoto(${m.registro})" aria-label="${m.foto_url ? 'Trocar foto' : 'Enviar foto'}">${UI.ic('camera')}</button>` : ''}</span>
     <div class="fic-quem"><p class="fic-cargo">${esc(m.cargo || 'Sem cargo')}</p><p>${esc(m.departamento || 'Sem departamento')}</p></div>
     <div class="fic-hoje">${onde}${m.status !== 'Ativo' || !onde ? pesEstado(m) : ''}${ehTrainee(m) ? '<span class="n-tag pes-trainee">Trainee</span>' : ''}
       ${jor ? `<a class="fic-jor" href="#/pessoas/entrada/${esc(jor.id)}">${esc(PES_JORNADA[jor.tipo][0])}, ${jor.feitos} de ${jor.total}</a>` : ''}</div></section>`;
@@ -153,13 +152,13 @@ function ficCapa(m, v){
 function ficMais(bt){
   const m = membroAtual(), p = ficPosso(), v = gestao.ficha.v || {}, ir = h => () => { location.hash = h; };
   NRO.menu(bt, [{ texto:'Ver no organograma', icone:'organograma', fazer:() => { state.orgFoco = m.registro; location.hash = '#/pessoas/organograma'; } },
-    m.email_nro && { texto:'Copiar o e-mail', icone:'copiar', fazer:() => copiar(m.email_nro) },
-    podeFotoDe(m.registro) && { texto:m.foto_url ? 'Trocar a foto' : 'Enviar foto', icone:'camera', fazer:() => modalFoto(m.registro) },
+    m.email_nro && { texto:'Copiar e-mail', icone:'copiar', fazer:() => copiar(m.email_nro) },
+    podeFotoDe(m.registro) && { texto:m.foto_url ? 'Trocar foto' : 'Enviar foto', icone:'camera', fazer:() => modalFoto(m.registro) },
     can() && { texto:'Registrar ocorrência', icone:'registro', fazer:() => modalOcorrencia(m.registro) },
     p.convidar && !v.conta?.tem && { texto:'Convidar para o portal', icone:'email', fazer:() => pesConvidar(m.registro, ficReler) },
     p.conceder && pesNaEquipe(m) && { texto:'Conceder acesso', icone:'chave', fazer:() => ficConceder() },
-    p.jornada && pesNaEquipe(m) && { texto:'Abrir a chegada', icone:'pessoa-mais', fazer:ir(`#/pessoas/entrada/nova?tipo=entrada&para=${m.registro}`) },
-    p.jornada && pesNaEquipe(m) && { texto:'Abrir a saída', icone:'sair', perigo:true, fazer:ir(`#/pessoas/entrada/nova?tipo=saida&para=${m.registro}`) }].filter(Boolean), { rotulo:`Ações sobre ${m.nome}` });
+    p.jornada && pesNaEquipe(m) && { texto:'Registrar entrada', icone:'pessoa-mais', fazer:ir(`#/pessoas/entrada/nova?tipo=entrada&para=${m.registro}`) },
+    p.jornada && pesNaEquipe(m) && { texto:'Registrar saída', icone:'sair', perigo:true, fazer:ir(`#/pessoas/entrada/nova?tipo=saida&para=${m.registro}`) }].filter(Boolean), { rotulo:`Ações sobre ${m.nome}` });
 }
 
 /* ---------- resumo ---------- */
@@ -169,24 +168,24 @@ function ficResumo(){
   const pjs = projetosDe(m).filter(p => p.status !== 'encerrado'), tbs = trabalhosDe(m).filter(TRB_ABERTO), jor = (v.jornadas || []).filter(j => ['aberta', 'marcada'].includes(j.estado));
   const vivos = v.acessos ? v.acessos.filter(a => ['ativo', 'suspenso', 'preparando', 'retirando'].includes(a.situacao)) : null, vence = (vivos || []).filter(a => a.vence_em && new Date(a.vence_em) < Date.now() + 14 * 864e5).length;
   const obrig = (f.treinos || []).filter(t => t.obrigatorio), emDia = obrig.filter(t => t.situacao === 'concluido').length;
-  const met = [vivos && [vivos.length + (v.pelo_grupo?.length || 0), 'Acessos', { href:ficHref('acessos'), sub:vence ? `${vence} ${vence === 1 ? 'vence' : 'vencem'} em duas semanas` : v.pelo_grupo?.length ? `${v.pelo_grupo.length} pelos grupos` : 'nenhum perto de vencer' }],
-    f.treinos && [obrig.length ? emDia : 0, 'Treinamentos em dia', { href:ficHref('treinamentos'), un:obrig.length ? `de ${obrig.length}` : '', sub:obrig.length ? emDia === obrig.length ? 'tudo em dia' : `${obrig.length - emDia} por fazer` : 'nenhum obrigatório' }],
+  const met = [vivos && [vivos.length + (v.pelo_grupo?.length || 0), 'Acessos', { href:ficHref('acessos'), sub:vence ? `${vence} ${vence === 1 ? 'vence' : 'vencem'} em até duas semanas` : v.pelo_grupo?.length ? `${v.pelo_grupo.length} pelos grupos` : 'nenhum vencimento próximo' }],
+    f.treinos && [obrig.length ? emDia : 0, 'Treinamentos em dia', { href:ficHref('treinamentos'), un:obrig.length ? `de ${obrig.length}` : '', sub:obrig.length ? emDia === obrig.length ? 'todos em dia' : `${obrig.length - emDia} por fazer` : 'nenhum obrigatório' }],
     [pjs.length + tbs.length, 'Projetos e trabalhos', { href:ficHref('trabalho'), sub:tbs.length ? `${tbs.length} ${tbs.length === 1 ? 'trabalho aberto' : 'trabalhos abertos'}` : 'nenhum trabalho aberto' }],
-    ve && [f.avals.length, 'Avaliações', { href:ficHref('avaliacoes'), sub:f.avals[0] ? `última no ciclo ${f.avals[0].ciclo}` : 'nenhuma ainda' }]].filter(Boolean);
+    ve && [f.avals.length, 'Avaliações', { href:ficHref('avaliacoes'), sub:f.avals[0] ? `última no ciclo ${f.avals[0].ciclo}` : 'nenhuma no histórico' }]].filter(Boolean);
   const ativosDeQuemSaiu = ficSaiu(m) ? vivos ? vivos.length : f.acessos.filter(a => a.ativo).length : 0;
-  $('#ficha-body').innerHTML = `${ativosDeQuemSaiu ? UI.nota('erro', `<b>${esc(primeiroNome(m.nome))} saiu e ainda tem ${ativosDeQuemSaiu === 1 ? 'um acesso' : `${ativosDeQuemSaiu} acessos`}.</b><div class="n-acoes"><a class="btn solid" href="${ficHref('acessos')}">Ver e retirar</a></div>`) : ''}
+  $('#ficha-body').innerHTML = `${ativosDeQuemSaiu ? UI.nota('erro', `<b>Fora da equipe com ${ativosDeQuemSaiu} ${ativosDeQuemSaiu === 1 ? 'acesso ativo' : 'acessos ativos'}.</b><div class="n-acoes"><a class="btn solid" href="${ficHref('acessos')}">Ver acessos</a></div>`) : ''}
     ${met.length > 1 ? UI.metricas(met) : ''}
     <div class="n-objeto"><div class="fic-coluna">
       ${jor.length ? UI.secao({ titulo:'Em andamento', corpoHtml:UI.lista(jor.map(j => { const [nome, ic, tom] = PES_JORNADA[j.tipo]; return UI.item({ href:`#/pessoas/entrada/${j.id}`, iconeHtml:UI.quadro(ic, { tom }), titulo:nome, quebra:true,
-          detalhe:j.proximo ? `Agora: ${j.proximo.nome}${j.proximo.pessoas?.length ? `, com ${j.proximo.pessoas.map(p => primeiroNome(p.nome)).join(' e ')}` : ', sem dono'}` : 'Todos os passos feitos', fimHtml:`<span class="pes-fraco">${j.feitos} de ${j.total} passos</span>` }); })) }) : ''}
-      ${UI.secao({ titulo:'Trabalha em', acaoHtml:pjs.length + tbs.length ? `<a href="${ficHref('trabalho')}">Ver com habilidades</a>` : '', corpoHtml:UI.lista(ficTrabalhos(m, pjs, tbs), UI.vazio({ titulo:'Em nenhum projeto agora', texto:'Projetos e trabalhos entram pelo grupo: pôr a pessoa no grupo de um projeto a põe aqui.' })) })}
-      ${lid.length ? UI.secao({ titulo:`Lidera ${lid.length === 1 ? 'uma pessoa' : `${lid.length} pessoas`}`, corpoHtml:UI.lista(lid.map(x => pesItem(x, { fimHtml:pesOndeHtml(x) }))) }) : ''}
+          detalhe:j.proximo ? `Passo atual: ${j.proximo.nome}${j.proximo.pessoas?.length ? `, com ${j.proximo.pessoas.map(p => primeiroNome(p.nome)).join(' e ')}` : ', sem responsável'}` : 'Todos os passos concluídos', fimHtml:`<span class="pes-fraco">${j.feitos} de ${j.total} passos</span>` }); })) }) : ''}
+      ${UI.secao({ titulo:'Projetos e trabalhos', acaoHtml:pjs.length + tbs.length ? `<a href="${ficHref('trabalho')}">Ver habilidades</a>` : '', corpoHtml:UI.lista(ficTrabalhos(m, pjs, tbs), UI.vazio({ titulo:'Nenhum projeto ou trabalho em andamento.' })) })}
+      ${lid.length ? UI.secao({ titulo:`Equipe, ${lid.length} ${lid.length === 1 ? 'pessoa' : 'pessoas'}`, corpoHtml:UI.lista(lid.map(x => pesItem(x, { fimHtml:pesOndeHtml(x) }))) }) : ''}
       <div id="fic-bens"></div>
     </div><aside class="n-lateral">
-      ${UI.secao({ titulo:'Contato', corpoHtml:'<div class="fic-contato">' + UI.pares([['E-mail da NRO', m.email_nro ? `<a class="pes-ln" href="mailto:${esc(m.email_nro)}">${esc(m.email_nro)}</a>` : '<span class="pes-fraco">Ainda não tem</span>'],
+      ${UI.secao({ titulo:'Contato', corpoHtml:'<div class="fic-contato">' + UI.pares([['E-mail da NRO', m.email_nro ? `<a class="pes-ln" href="mailto:${esc(m.email_nro)}">${esc(m.email_nro)}</a>` : '<span class="pes-fraco">Sem e-mail</span>'],
         (ve || eu) && m.telefone && ['Telefone', `<a class="pes-ln" href="tel:${esc(String(m.telefone).replace(/[^\d+]/g, ''))}">${esc(m.telefone)}</a>`], (ve || eu) && m.email_pessoal && ['E-mail pessoal', `<a class="pes-ln" href="mailto:${esc(m.email_pessoal)}">${esc(m.email_pessoal)}</a>`]]) + '</div>' })}
-      ${UI.secao({ titulo:'Na equipe', corpoHtml:UI.pares([['Responde a', gestor ? `<a class="pes-liga" href="${pesHref(gestor)}">${pesPessoa(gestor, false, 'p')}</a>` : '<span class="pes-fraco">Ninguém</span>'],
-        sub && ['Quem decide no lugar', `<a class="pes-liga" href="${pesHref(sub)}">${pesPessoa(sub, false, 'p')}</a>`],
+      ${UI.secao({ titulo:'Vínculo', corpoHtml:UI.pares([['Gestor', gestor ? `<a class="pes-liga" href="${pesHref(gestor)}">${pesPessoa(gestor, false, 'p')}</a>` : '<span class="pes-fraco">Nenhum</span>'],
+        sub && ['Substituto', `<a class="pes-liga" href="${pesHref(sub)}">${pesPessoa(sub, false, 'p')}</a>`],
         ['Grupos', pesEtiquetas(m)], desde && ['Desde', esc(fmtD(desde))], ['Registro', `<span class="n-cod">${pad3(m.registro)}</span>`]]) })}
     </aside></div>`;
   if (can()) ficBens(f);
@@ -197,7 +196,7 @@ const ficTrabalhos = (m, pjs, tbs) => [...tbs.map(t => UI.item({ classe:'ficha-t
 async function ficBens(f){
   const r = await pesRpc('patrimonio_responsaveis_membro', { p_registro:f.reg }), el = $('#fic-bens'); if (!r.ok || !el || !ficAqui(f)) return;
   const l = r.itens || [], p = r.pessoais || []; if (!l.length && !p.length) return;
-  el.innerHTML = UI.secao({ titulo:'Sob a guarda da pessoa', corpoHtml:UI.lista([...l, ...p.map(i => ({ ...i, pessoal:true }))].slice(0, 8).map(i => UI.item({ iconeHtml:UI.quadro('patrimonio', { tom:'dendrito' }), titulo:i.descricao, detalhe:[i.codigo || 'Sem etiqueta', i.pessoal ? 'bem pessoal' : i.tipo === 'comodato' ? 'comodato' : 'bem da equipe', i.local].filter(Boolean).join(', ') }))) + (l.length + p.length > 8 ? `<p class="n-ajuda">E mais ${l.length + p.length - 8}, em Patrimônio.</p>` : '') });
+  el.innerHTML = UI.secao({ titulo:'Bens sob responsabilidade', corpoHtml:UI.lista([...l, ...p.map(i => ({ ...i, pessoal:true }))].slice(0, 8).map(i => UI.item({ iconeHtml:UI.quadro('patrimonio', { tom:'dendrito' }), titulo:i.descricao, detalhe:[i.codigo || 'Sem etiqueta', i.pessoal ? 'bem pessoal' : i.tipo === 'comodato' ? 'comodato' : 'bem da equipe', i.local].filter(Boolean).join(', ') }))) + (l.length + p.length > 8 ? `<p class="n-ajuda">Mais ${l.length + p.length - 8} em Patrimônio.</p>` : '') });
 }
 
 /* ============================================================
@@ -299,18 +298,18 @@ function pillsGrupos(val){
   const atuais = (val || []).filter(Boolean);
   return `<input type="hidden" id="f-grupos" value="${esc(atuais.join(', '))}" data-antes="${esc(atuais.join(', '))}">
     <div class="pills-ed" onclick="if(event.target===this)document.getElementById('pe-in').focus()"><span id="pe-lista">${pillsGruposLista(atuais)}</span>
-      <input id="pe-in" list="dl-grupos-ed" autocomplete="off" aria-describedby="pe-aj" placeholder="${atuais.length ? 'adicionar…' : 'digite o grupo e tecle Enter'}" onkeydown="grpTecla(event)" onblur="grpAdicionar()"></div>
+      <input id="pe-in" list="dl-grupos-ed" autocomplete="off" aria-describedby="pe-aj" placeholder="${atuais.length ? 'Adicionar grupo' : 'Nome do grupo'}" onkeydown="grpTecla(event)" onblur="grpAdicionar()"></div>
     <datalist id="dl-grupos-ed">${gruposConhecidos().map(g => `<option value="${esc(g)}"></option>`).join('')}</datalist>
-    <p class="n-ajuda" id="pe-aj">Enter ou vírgula adiciona. A lista sugere os grupos que já existem.</p><div id="grp-efeito" aria-live="polite"></div>`;
+    <p class="sr" id="pe-aj">Enter ou vírgula adiciona.</p><div id="grp-efeito" aria-live="polite"></div>`;
 }
-const pillsGruposLista = gs => gs.map((g, i) => `<span class="pill-ed">${esc(g)}<button type="button" onclick="grpRemover(${i})" aria-label="Tirar do grupo ${esc(g)}">${UI.ic('fechar')}</button></span>`).join('');
+const pillsGruposLista = gs => gs.map((g, i) => `<span class="pill-ed">${esc(g)}<button type="button" onclick="grpRemover(${i})" aria-label="Remover grupo ${esc(g)}">${UI.ic('fechar')}</button></span>`).join('');
 async function grpGravar(arr){
   const el = document.getElementById('f-grupos'); if (!el) return;
   el.value = arr.join(', ');
   const lista = document.getElementById('pe-lista'); if (lista) lista.innerHTML = pillsGruposLista(arr);
-  const inp = document.getElementById('pe-in'); if (inp) inp.placeholder = arr.length ? 'adicionar…' : 'digite o grupo e tecle Enter';
+  const inp = document.getElementById('pe-in'); if (inp) inp.placeholder = arr.length ? 'Adicionar grupo' : 'Nome do grupo';
   const antes = el.dataset.antes.split(',').map(x => x.trim()).filter(Boolean), perfis = await pesPerfis(), ef = document.getElementById('grp-efeito');
-  if (ef && el.value === arr.join(', ')) ef.innerHTML = antes.join() === arr.join() ? '' : pesEfeitoHtml(pesEfeito(antes, arr, perfis), 'Nada muda nos acessos, no papel nem nos quadros.');
+  if (ef && el.value === arr.join(', ')) ef.innerHTML = antes.join() === arr.join() ? '' : pesEfeitoHtml(pesEfeito(antes, arr, perfis), 'Sem efeito em acessos, papel e quadros.');
 }
 function grpRemover(i){ const arr = grpValores(); arr.splice(i, 1); grpGravar(arr); document.getElementById('pe-in')?.focus(); }
 /* o nome que já existe entra com a grafia do catálogo: o mesmo grupo não nasce duas vezes por acento */
@@ -335,13 +334,13 @@ function ficEditar(parte){
   renderFicha(); document.querySelector('#ficha-body input:not([type=hidden])')?.focus({ preventScroll:true });
 }
 function ficCancelar(){ gestao.ficha.editando = false; renderFicha(); }
-const ficBarra = salvar => `<div class="n-decisao"><p>Toda alteração fica na trilha de auditoria.</p><button type="button" class="btn ghost" onclick="ficCancelar()">Cancelar</button><button type="button" class="btn solid" onclick="${salvar}">Salvar</button></div>`;
+const ficBarra = salvar => `<div class="n-decisao"><button type="button" class="btn ghost dir" onclick="ficCancelar()">Cancelar</button><button type="button" class="btn solid" onclick="${salvar}">Salvar</button></div>`;
 function renderTabDados(){
   const m = membroAtual(), el = $('#ficha-body');
   if (gestao.ficha.editando && can()){
-    el.innerHTML = `<div class="n-coluna">${FIC_BLOCOS.map(([t, ks]) => UI.secao({ titulo:t, corpoHtml:`<div class="pes-campos">${ks.map(ficCampo).map(c => `<div class="${c.full ? 'todo' : ''}">${campoInput(c, m[c.k], m.registro)}</div>`).join('')}</div>${t === 'Vínculo' && pesNaEquipe(m)
-      ? `<p class="n-ajuda">Alguém vai sair? <a class="pes-ln" href="#/pessoas/entrada/nova?tipo=saida&para=${m.registro}">Abra a saída</a>: acessos, bens e tarefas viram passos com dono e prazo.</p>` : ''}` })).join('')}
-      <p class="n-ajuda">Mudar situação, cargo, departamento, gestor ou grupos também registra uma ocorrência.</p>${ficBarra('salvarMembro(this)')}</div>`;
+    el.innerHTML = `<div class="n-coluna">${FIC_BLOCOS.map(([t, ks]) => UI.secao({ titulo:t, info:t === 'Vínculo' ? 'Alterações de situação, cargo, departamento, gestor ou grupos também registram uma ocorrência.' : '', corpoHtml:`<div class="pes-campos">${ks.map(ficCampo).map(c => `<div class="${c.full ? 'todo' : ''}">${campoInput(c, m[c.k], m.registro)}</div>`).join('')}</div>${t === 'Vínculo' && pesNaEquipe(m)
+      ? `<p class="n-ajuda"><a class="pes-ln" href="#/pessoas/entrada/nova?tipo=saida&para=${m.registro}">Registrar saída</a></p>` : ''}` })).join('')}
+      ${ficBarra('salvarMembro(this)')}</div>`;
     return;
   }
   const valor = c => { const v = m[c.k]; return c.t === 'grupos' ? pesEtiquetas(m) : c.k === 'status' ? pesEstado(m) : c.t === 'date' ? v ? esc(fmtD(v)) : ficVazio : c.t === 'gestor' ? v ? `<a class="pes-liga" href="${pesHref(v)}">${pesPessoa(pesMembro(v) || { nome:nomeDe(v) }, false, 'p')}</a>` : ficVazio : v ? esc(v) : ficVazio; };
@@ -352,14 +351,14 @@ function renderTabDados(){
 async function salvarMembro(bt){
   grpAdicionar();
   const m = membroAtual(), novo = lerCampos(CAMPOS_MEMBRO);
-  if (!novo.nome) return UI.erroNoCampo('f-nome', 'Escreva o nome.');
+  if (!novo.nome) return UI.erroNoCampo('f-nome', 'Informe o nome.');
   if (ficSaiu({ status:novo.status }) && !novo.data_desligamento) novo.data_desligamento = hojeISO();
   if (!ficSaiu(m) && ficSaiu({ status:novo.status }) && gestao.patrimonioVisto !== m.registro){
     try {
       const { data, error } = await sb.rpc('patrimonio_responsaveis_membro', { p_registro:m.registro });
       if (error) throw error;
       if (data?.status === 'ok' && (data.itens?.length || data.pessoais?.length)) return modalTransferenciaPatrimonio(m, data.itens || [], data.pessoais || []);
-    } catch(e){ return falha(e, 'Antes de concluir o desligamento, verifique os itens de patrimônio desta pessoa'); }
+    } catch(e){ return falha(e, 'Não foi possível conferir os bens desta pessoa'); }
   }
   gestao.patrimonioVisto = null;
   await NRO.ocupado(bt, async () => {
@@ -377,7 +376,7 @@ async function salvarMembro(bt){
       Object.assign(m, novo); gestao.ficha.editando = false;
       if (add.length || rem.length) desenharMenu();
       await ficReler(); toast('Dados salvos.');
-    } catch(e){ falha(e, 'Erro ao salvar'); }
+    } catch(e){ falha(e, 'Não foi possível salvar'); }
   });
 }
 
@@ -385,13 +384,13 @@ async function salvarMembro(bt){
    bens pessoais só aparecem, para conferir: continuam da pessoa. A função
    agrupa os avisos: um e-mail por novo responsável, com todos os itens. */
 function modalTransferenciaPatrimonio(m, itens, pessoais){
-  const opcoes = [['', 'Escolha quem recebe'], ['externo', 'Pessoa de fora'], ...pesEquipe().filter(x => x.status === 'Ativo' && x.registro !== m.registro).map(x => [x.registro, x.nome])].map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
-  pesForma({ titulo:`O que está com ${primeiroNome(m.nome)}`, tamanho:'larga', guia:itens.length ? 'Escolha quem recebe cada item. Os acessórios seguem o item principal, e cada pessoa recebe um e-mail só, com tudo o que passa para ela.' : 'Nada da equipe para repassar.', botao:itens.length ? 'Transferir e concluir a saída' : 'Concluir a saída', classe:'confirma',
-    corpoHtml:`${itens.length > 1 ? `<div class="fld"><label for="pat-dl-todos">Para todos os itens</label><select id="pat-dl-todos" onchange="aplicarTransferenciaTodos(this)">${opcoes}</select></div>` : ''}
+  const opcoes = [['', 'Escolha o responsável'], ['externo', 'Pessoa de fora'], ...pesEquipe().filter(x => x.status === 'Ativo' && x.registro !== m.registro).map(x => [x.registro, x.nome])].map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
+  pesForma({ titulo:`Bens sob responsabilidade de ${primeiroNome(m.nome)}`, tamanho:'larga', info:itens.length ? 'Os acessórios seguem o item principal. Cada novo responsável recebe um e-mail com todos os itens.' : '', guia:itens.length ? '' : 'Nenhum bem da equipe para transferir.', botao:itens.length ? 'Transferir e concluir saída' : 'Concluir saída', classe:'confirma',
+    corpoHtml:`${itens.length > 1 ? `<div class="fld"><label for="pat-dl-todos">Responsável por todos os itens</label><select id="pat-dl-todos" onchange="aplicarTransferenciaTodos(this)">${opcoes}</select></div>` : ''}
       ${itens.length ? `<div class="pat-desligamento">${itens.map(i => `<div class="pat-dl-row" data-item="${esc(i.id)}"><div><b>${esc(i.codigo || 'Sem etiqueta')} ${esc(i.descricao)}</b><small>${esc([i.tipo === 'comodato' ? 'Comodato' : 'Bem da equipe', i.local || 'Sem local', i.acessorios ? `${i.acessorios} ${i.acessorios == 1 ? 'acessório' : 'acessórios'}` : ''].filter(Boolean).join(', '))}</small></div>
-        <select aria-label="Quem recebe ${esc(i.descricao)}" data-pat-reg onchange="preencherContatoTransferencia(this)">${opcoes}</select>
-        <input data-pat-nome placeholder="Nome de quem é de fora" aria-label="Nome da pessoa de fora" disabled><input data-pat-email type="email" placeholder="E-mail" aria-label="E-mail de quem recebe"><input data-pat-tel type="tel" placeholder="WhatsApp" aria-label="WhatsApp de quem recebe"></div>`).join('')}</div>` : ''}
-      ${pessoais.length ? `<h4 class="pat-subtitulo">Bens pessoais (${pessoais.length})</h4><p class="n-ajuda">Continuam em nome de ${esc(m.nome)}. Confira se ficam na equipe ou saem com a pessoa.</p><ul class="small">${pessoais.map(i => `<li>${esc((i.codigo ? i.codigo + ' ' : '') + i.descricao)}, ${esc(i.local || 'sem local')}</li>`).join('')}</ul>` : ''}`,
+        <select aria-label="Novo responsável por ${esc(i.descricao)}" data-pat-reg onchange="preencherContatoTransferencia(this)">${opcoes}</select>
+        <input data-pat-nome placeholder="Nome da pessoa de fora" aria-label="Nome da pessoa de fora" disabled><input data-pat-email type="email" placeholder="E-mail" aria-label="E-mail do novo responsável"><input data-pat-tel type="tel" placeholder="WhatsApp" aria-label="WhatsApp do novo responsável"></div>`).join('')}</div>` : ''}
+      ${pessoais.length ? `<h4 class="pat-subtitulo">Bens pessoais (${pessoais.length})</h4><p class="n-ajuda">Continuam em nome da pessoa.</p><ul class="small">${pessoais.map(i => `<li>${esc((i.codigo ? i.codigo + ' ' : '') + i.descricao)}, ${esc(i.local || 'sem local')}</li>`).join('')}</ul>` : ''}`,
     enviar:(f, bt) => confirmarTransferenciaPatrimonio(m.registro, itens.length, bt) });
 }
 function aplicarTransferenciaTodos(sel){ document.querySelectorAll('.pat-dl-row [data-pat-reg]').forEach(s => { s.value = sel.value; preencherContatoTransferencia(s); }); }
@@ -404,13 +403,13 @@ async function confirmarTransferenciaPatrimonio(registro, n, bt){
   if (n){
     const t = [...document.querySelectorAll('.pat-dl-row')].map(row => { const s = row.querySelector('[data-pat-reg]'), externo = s.value === 'externo', m = state.membros.find(x => String(x.registro) === s.value);
       return { item_id:row.dataset.item, responsavel_registro:m?.registro || null, responsavel_externo:externo ? row.querySelector('[data-pat-nome]').value.trim() : null, email:row.querySelector('[data-pat-email]').value.trim(), telefone:row.querySelector('[data-pat-tel]').value.trim() }; });
-    if (t.some(x => !x.responsavel_registro && !x.responsavel_externo)){ toast('Escolha quem recebe cada item.', true); return false; }
-    if (t.some(x => x.responsavel_externo && !x.email)){ toast('Escreva o e-mail de cada pessoa de fora.', true); return false; }
+    if (t.some(x => !x.responsavel_registro && !x.responsavel_externo)){ toast('Escolha o responsável por cada item.', true); return false; }
+    if (t.some(x => x.responsavel_externo && !x.email)){ toast('Informe o e-mail de cada pessoa de fora.', true); return false; }
     try {
       const { data, error } = await NRO.ocupado(bt, () => sb.rpc('patrimonio_desligamento_transferir', { p_registro:registro, p_transferencias:t }));
       if (error) throw error;
-      if (data?.status !== 'ok') throw new Error({ responsavel_invalido:'Uma das pessoas escolhidas não pode receber itens.', item_alterado:'Os itens mudaram. Abra a lista de novo.' }[data?.status] || 'Não foi possível transferir os itens.');
-    } catch(e){ falha(e, 'O repasse dos itens não terminou'); return false; }
+      if (data?.status !== 'ok') throw new Error({ responsavel_invalido:'Uma das pessoas escolhidas não pode receber itens. Escolha outra.', item_alterado:'Os itens foram alterados. Abra a lista de novo.' }[data?.status] || 'Não foi possível transferir os itens.');
+    } catch(e){ falha(e, 'Transferência não concluída'); return false; }
   }
   gestao.patrimonioVisto = registro; await salvarMembro();
 }
@@ -418,30 +417,30 @@ async function confirmarTransferenciaPatrimonio(registro, n, bt){
 /* ---------- pessoa nova ---------- */
 async function modalMembro(){
   if (!can()) return;
-  try { await gestaoCarregar(); } catch(e){ return falha(e, 'O cadastro não abriu'); }
+  try { await gestaoCarregar(); } catch(e){ return falha(e, 'Não foi possível abrir o cadastro'); }
   const prox = state.membros.length ? Math.max(...state.membros.map(x => x.registro)) + 1 : 1, inicial = { status:'Ativo', data_ingresso:hojeISO() };
   pesForma({ titulo:'Nova pessoa', tamanho:'larga', botao:'Cadastrar',
     corpoHtml:`<div class="pes-campos"><div>${UI.campo({ id:'f-registro', rotulo:'Número de registro', tipo:'number', valor:prox })}</div>${CAMPOS_MEMBRO.filter(c => !['foto_url', 'data_desligamento', 'data_encerramento', 'classificacao', 'projeto_fomento'].includes(c.k)).map(c => `<div class="${c.full ? 'todo' : ''}">${campoInput(c, inicial[c.k] ?? null, null)}</div>`).join('')}</div>
-      <label class="check pes-check"><input type="checkbox" id="f-chegada" checked><span><b>Abrir a chegada</b><small>Conta, acessos, crachá e apresentação viram passos, com dono e prazo.</small></span></label>${datalistsHTML()}`,
+      <label class="check pes-check"><input type="checkbox" id="f-chegada" checked><span><b>Registrar entrada</b><small>Conta, acessos, crachá e apresentação, com responsável e prazo.</small></span></label>${datalistsHTML()}`,
     enviar:(f, bt) => criarMembro(bt, f.querySelector('#f-chegada').checked) });
 }
 async function criarMembro(bt, chegada){
   grpAdicionar();
   const novo = lerCampos(CAMPOS_MEMBRO); novo.registro = parseInt(document.getElementById('f-registro').value, 10);
-  if (!novo.registro){ UI.erroNoCampo('f-registro', 'Escreva o número.'); return false; }
-  if (state.membros.some(x => x.registro === novo.registro)){ UI.erroNoCampo('f-registro', 'Este número já é de outra pessoa.'); return false; }
-  if (!novo.nome){ UI.erroNoCampo('f-nome', 'Escreva o nome.'); return false; }
+  if (!novo.registro){ UI.erroNoCampo('f-registro', 'Informe o número.'); return false; }
+  if (state.membros.some(x => x.registro === novo.registro)){ UI.erroNoCampo('f-registro', 'Número já usado por outra pessoa.'); return false; }
+  if (!novo.nome){ UI.erroNoCampo('f-nome', 'Informe o nome.'); return false; }
   try {
     await NRO.ocupado(bt, async () => {
       const { error } = await sb.from('membros').insert(novo); if (error) throw error;
       await sb.from('ocorrencias').insert({ registro:novo.registro, tipo:'Ingresso', descricao:`Ingresso via ${novo.forma_ingresso || 'cadastro manual'}.`, responsavel:quemSouEu(), data:novo.data_ingresso || hojeISO() });
       state.membros.push(novo); state.membros.sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     });
-  } catch(e){ falha(e, 'O cadastro não foi salvo'); return false; }
+  } catch(e){ falha(e, 'Não foi possível salvar o cadastro'); return false; }
   if (chegada){
     const r = await pesRpc('jornada_abrir', { p:{ tipo:'entrada', registro:novo.registro, data:novo.data_ingresso || hojeISO() } });
-    if (r.id){ toast('Pessoa cadastrada e chegada aberta.'); location.hash = '#/pessoas/entrada/' + r.id; return; }
-    if (r.status !== 'falta') toast(`Pessoa cadastrada. A chegada não abriu: ${pesMotivo(r)}`, true);
+    if (r.id){ toast('Pessoa cadastrada e entrada registrada.'); location.hash = '#/pessoas/entrada/' + r.id; return; }
+    if (r.status !== 'falta') toast(`Pessoa cadastrada. Entrada não registrada: ${pesMotivo(r)}`, true);
   } else toast('Pessoa cadastrada.');
   abrirFicha(novo.registro);
 }
@@ -457,9 +456,9 @@ function renderTabPess(){
   }
   const blocos = []; CAMPOS_PESS.filter(c => !c.k || c.so !== 'editar').forEach(c => c.g ? blocos.push([c.g, []]) : blocos.at(-1)[1].push(c));
   const valor = c => { const v = c.k === 'endereco' ? enderecoPess(p) : p[c.k]; return c.t === 'date' ? v ? esc(fmtD(v)) : ficVazio : c.t === 'bool' ? v === true ? 'Sim' : v === false ? 'Não' : ficVazio : v ? esc(v) : ficVazio; };
-  el.innerHTML = UI.nota('atencao', '<b>Protegido pela LGPD.</b><p>Só a Diretoria, o Depto. de Pessoal e a liderança leem isto. Não copie para relatórios nem mensagens.</p>')
+  el.innerHTML = UI.nota('atencao', '<b>Dados protegidos pela LGPD.</b><p>Não copie para relatórios nem mensagens.</p>')
     + UI.secao({ titulo:'Dados pessoais', acaoHtml:can() ? `<button type="button" class="btn ghost mini" onclick="ficEditar('pessoais')">${UI.ic('editar')}Editar</button>` : '',
-      corpoHtml:p ? `<div class="fic-pess">${blocos.map(([g, cs]) => `<div><h3 class="pess-grupo">${esc(g)}</h3>${UI.pares(cs.map(c => [c.l, valor(c)]))}</div>`).join('')}</div>` : UI.vazio({ titulo:'Nada preenchido ainda', texto:'A pessoa preenche no recadastro, em Minha conta. Quem cuida também pode escrever aqui.' }) });
+      corpoHtml:p ? `<div class="fic-pess">${blocos.map(([g, cs]) => `<div><h3 class="pess-grupo">${esc(g)}</h3>${UI.pares(cs.map(c => [c.l, valor(c)]))}</div>`).join('')}</div>` : UI.vazio({ titulo:'Nenhum dado pessoal preenchido.' }) });
 }
 async function salvarPess(bt){
   await NRO.ocupado(bt, async () => {
@@ -468,7 +467,7 @@ async function salvarPess(bt){
       if (o.end_logradouro) o.endereco = enderecoPess(o);   // a linha única acompanha as partes, como no recadastro
       const { error } = await sb.from('dados_pessoais').upsert(o, { onConflict:'registro' }); if (error) throw error;
       gestao.ficha.editando = false; await ficReler(); toast('Dados pessoais salvos.');
-    } catch(e){ falha(e, 'Erro ao salvar'); }
+    } catch(e){ falha(e, 'Não foi possível salvar'); }
   });
 }
 
@@ -479,7 +478,7 @@ async function salvarPess(bt){
    vem do grupo sai com o grupo, e a tela diz isso em vez de oferecer um
    botão que não funciona.
    ============================================================ */
-const FIC_SIT = { preparando:['andamento', 'Esperando liberar'], ativo:['aprovado', 'Ativo'], suspenso:['espera', 'Suspenso'], retirando:['andamento', 'Saindo'], revogado:['cancelado', 'Retirado'], vencido:['vencido', 'Venceu'] };
+const FIC_SIT = { preparando:['andamento', 'Aguarda liberação'], ativo:['aprovado', 'Ativo'], suspenso:['espera', 'Suspenso'], retirando:['andamento', 'Aguarda revogação'], revogado:['cancelado', 'Revogado'], vencido:['vencido', 'Vencido'] };
 const ficSit = a => { const [k, t] = FIC_SIT[a.situacao] || ['rascunho', a.situacao]; return UI.estado(k, t, { fraco:a.situacao === 'ativo' }); };
 async function ficAcessos(){
   const f = gestao.ficha, el = $('#ficha-body');
@@ -487,72 +486,72 @@ async function ficAcessos(){
   const r = f.acs, m = membroAtual();
   if (!r.ok) return r.status === 'falta' && podeVerFicha() ? ficAcessosAntigos(m) : void (el.innerHTML = pesSemLeitura(r, 'os acessos'));
   const vivos = r.acessos || [], tira = vivos.filter(a => a.posso?.revogar), po = ficPosso();
-  el.innerHTML = `${ficSaiu(m) && vivos.length ? UI.nota('erro', `<b>${esc(primeiroNome(m.nome))} não está mais na equipe e ainda entra em ${vivos.length === 1 ? 'um lugar' : `${vivos.length} lugares`}.</b>${tira.length ? `<div class="n-acoes"><button type="button" class="btn perigo" onclick="ficRetirarTodos()">Retirar ${tira.length === 1 ? 'o acesso' : `os ${tira.length} acessos`}</button></div>` : ''}`) : ''}
+  el.innerHTML = `${ficSaiu(m) && vivos.length ? UI.nota('erro', `<b>Fora da equipe com ${vivos.length} ${vivos.length === 1 ? 'acesso ativo' : 'acessos ativos'}.</b>${tira.length ? `<div class="n-acoes"><button type="button" class="btn perigo" onclick="ficRetirarTodos()">Revogar ${tira.length === 1 ? 'acesso' : `${tira.length} acessos`}</button></div>` : ''}`) : ''}
     ${UI.tabela({ id:'fic-acessos', rotulo:'Acessos', linhas:vivos, chave:a => a.id, conta:['acesso', 'acessos'], ordem:['nome', 1], lembrar:false,
-      colunas:[{ chave:'nome', nome:'Onde entra', valor:a => a.item.nome, html:a => `<span class="pes-onde-entra">${pesQuadro(a.item)}<span><b>${esc(a.item.nome)}</b>${a.nivel_nome ? `<small>${esc(a.nivel_nome)}</small>` : ''}</span></span>`, cel:'nome' },
-        { chave:'origem', nome:'Como veio', valor:a => a.origem_nome || '', html:a => `${esc(a.origem_nome || 'Direto')}${a.concedido_por ? `<small class="pes-sub">liberado por ${esc(primeiroNome(a.concedido_por.nome))}</small>` : ''}`, cel:'sub' },
+      colunas:[{ chave:'nome', nome:'Sistema', valor:a => a.item.nome, html:a => `<span class="pes-onde-entra">${pesQuadro(a.item)}<span><b>${esc(a.item.nome)}</b>${a.nivel_nome ? `<small>${esc(a.nivel_nome)}</small>` : ''}</span></span>`, cel:'nome' },
+        { chave:'origem', nome:'Origem', valor:a => a.origem_nome || '', html:a => `${esc(a.origem_nome || 'Direto')}${a.concedido_por ? `<small class="pes-sub">concedido por ${esc(primeiroNome(a.concedido_por.nome))}</small>` : ''}`, cel:'sub' },
         { chave:'desde', nome:'Desde', valor:a => a.desde || '', html:a => a.desde ? esc(UI.dataCurta(a.desde)) : '', cel:'nao' },
-        { chave:'vence', nome:'Vai até', valor:a => a.vence_em || '9999', html:a => a.renovacao ? 'Renovação pedida' : a.vence_em ? `<span class="${new Date(a.vence_em) < Date.now() + 14 * 864e5 ? 'pes-logo' : ''}">${esc(UI.dataCurta(a.vence_em))}</span>` : '<span class="pes-fraco">Sem prazo</span>', cel:'nao' },
+        { chave:'vence', nome:'Prazo', valor:a => a.vence_em || '9999', html:a => a.renovacao ? 'Renovação solicitada' : a.vence_em ? `<span class="${new Date(a.vence_em) < Date.now() + 14 * 864e5 ? 'pes-logo' : ''}">${esc(UI.dataCurta(a.vence_em))}</span>` : '<span class="pes-fraco">Sem prazo</span>', cel:'nao' },
         { chave:'situacao', nome:'Situação', valor:a => (FIC_SIT[a.situacao] || [])[1] || '', html:ficSit, cel:'fim' }],
-      acoes:a => [a.posso?.renovar && { texto:'Renovar', icone:'recalcular', fazer:() => ficRenovar(a) }, a.posso?.retirar && { texto:'Já retirei no sistema', icone:'visto', fazer:() => ficRetirado(a) },
-        a.pedido && { texto:'Ver o pedido', icone:'pedidos', href:`#/pedidos/${a.pedido.protocolo || a.pedido}`, fazer:() => { location.hash = `#/pedidos/${a.pedido.protocolo || a.pedido}`; } }, a.posso?.revogar && { texto:'Retirar', icone:'revogar', perigo:true, fazer:() => ficRetirar(a) }],
-      extraHtml:po.conceder && pesNaEquipe(m) ? `<button type="button" class="btn solid" onclick="ficConceder()">${UI.ic('chave')}Conceder acesso</button>` : m.registro === pesEu() ? '<a class="btn solid" href="#/acessos/sistemas">Pedir acesso</a>' : '',
-      vazio:{ titulo:'Nenhum acesso concedido', texto:(r.pelo_grupo || []).length ? 'O que esta pessoa usa vem dos grupos, logo abaixo.' : 'Quando alguém liberar um sistema, ele aparece aqui.' } })}
-    ${(r.pelo_grupo || []).length ? UI.secao({ titulo:'Vem dos grupos', corpoHtml:`<p class="n-ajuda">Entra e sai com o grupo: para tirar um destes, tire a pessoa do grupo.</p>${UI.lista(r.pelo_grupo.map(x => { const g = x.grupo && grupoPorId(x.grupo.id); return UI.item({ iconeHtml:pesQuadro(x.item), titulo:x.item.nome, detalhe:x.nivel_nome || '', fimHtml:x.grupo ? g?.prefixo ? `<a class="n-tag pes-g" href="#/pessoas/grupos/${encodeURIComponent(g.prefixo)}">${esc(x.grupo.nome)}</a>` : `<span class="n-tag">${esc(x.grupo.nome)}</span>` : '' }); }))}` }) : ''}
-    ${(f.v?.pedidos || []).length ? UI.secao({ titulo:'Pedidos recentes', corpoHtml:UI.lista(f.v.pedidos.slice(0, 6).map(q => UI.item({ href:`#/pedidos/${q.protocolo}`, iconeHtml:UI.quadro('pedidos', { tom:'nexo' }), titulo:q.titulo || q.item?.nome || q.protocolo, detalhe:[q.protocolo, q.criado_em && UI.quando(q.criado_em)].filter(Boolean).join(', '), fimHtml:q.estado_nome ? UI.estado(q.estado === 'concluido' ? 'aprovado' : ['recusado', 'cancelado'].includes(q.estado) ? q.estado : 'andamento', q.estado_nome, { fraco:true }) : '' }))) }) : ''}
-    ${(r.encerrados || []).length ? pesDobra('Já terminaram', r.encerrados.length, UI.lista(r.encerrados.map(a => UI.item({ iconeHtml:pesQuadro(a.item), titulo:a.item.nome, detalhe:[a.nivel_nome, a.motivo_fim].filter(Boolean).join('. '), quebra:true, fimHtml:ficSit(a) })))) : ''}`;
+      acoes:a => [a.posso?.renovar && { texto:'Renovar', icone:'recalcular', fazer:() => ficRenovar(a) }, a.posso?.retirar && { texto:'Confirmar revogação', icone:'visto', fazer:() => ficRetirado(a) },
+        a.pedido && { texto:'Ver solicitação', icone:'pedidos', href:`#/pedidos/${a.pedido.protocolo || a.pedido}`, fazer:() => { location.hash = `#/pedidos/${a.pedido.protocolo || a.pedido}`; } }, a.posso?.revogar && { texto:'Revogar', icone:'revogar', perigo:true, fazer:() => ficRetirar(a) }],
+      extraHtml:po.conceder && pesNaEquipe(m) ? `<button type="button" class="btn solid" onclick="ficConceder()">${UI.ic('chave')}Conceder acesso</button>` : m.registro === pesEu() ? '<a class="btn solid" href="#/acessos/sistemas">Solicitar acesso</a>' : '',
+      vazio:{ titulo:'Nenhum acesso concedido.' } })}
+    ${(r.pelo_grupo || []).length ? UI.secao({ titulo:'Acessos pelos grupos', info:'Estes acessos começam e terminam com a participação no grupo.', corpoHtml:`${UI.lista(r.pelo_grupo.map(x => { const g = x.grupo && grupoPorId(x.grupo.id); return UI.item({ iconeHtml:pesQuadro(x.item), titulo:x.item.nome, detalhe:x.nivel_nome || '', fimHtml:x.grupo ? g?.prefixo ? `<a class="n-tag pes-g" href="#/diretorio/grupos/${encodeURIComponent(g.prefixo)}">${esc(x.grupo.nome)}</a>` : `<span class="n-tag">${esc(x.grupo.nome)}</span>` : '' }); }))}` }) : ''}
+    ${(f.v?.pedidos || []).length ? UI.secao({ titulo:'Solicitações recentes', corpoHtml:UI.lista(f.v.pedidos.slice(0, 6).map(q => UI.item({ href:`#/pedidos/${q.protocolo}`, iconeHtml:UI.quadro('pedidos', { tom:'nexo' }), titulo:q.titulo || q.item?.nome || q.protocolo, detalhe:[q.protocolo, q.criado_em && UI.quando(q.criado_em)].filter(Boolean).join(', '), fimHtml:q.estado_nome ? UI.estado(q.estado === 'concluido' ? 'aprovado' : ['recusado', 'cancelado'].includes(q.estado) ? q.estado : 'andamento', q.estado_nome, { fraco:true }) : '' }))) }) : ''}
+    ${(r.encerrados || []).length ? pesDobra('Encerrados', r.encerrados.length, UI.lista(r.encerrados.map(a => UI.item({ iconeHtml:pesQuadro(a.item), titulo:a.item.nome, detalhe:[a.nivel_nome, a.motivo_fim].filter(Boolean).join('. '), quebra:true, fimHtml:ficSit(a) })))) : ''}`;
 }
 /* o banco ainda sem a 3.0: o que já estava concedido, só para ler */
 function ficAcessosAntigos(m){
   const f = gestao.ficha, por = new Map((state.itensAcesso || []).map(i => [i.id, i])), l = f.acessos.filter(a => a.ativo);
-  $('#ficha-body').innerHTML = UI.nota('atencao', '<b>Conceder e retirar chegam com a versão 3.0 do banco.</b><p>Até lá, a lista abaixo é só para consulta.</p>')
-    + UI.secao({ titulo:'Acessos concedidos', corpoHtml:UI.lista(l.map(a => UI.item({ iconeHtml:pesQuadro(por.get(a.item_id)), titulo:por.get(a.item_id)?.nome || 'Item fora do catálogo', detalhe:[a.concedido_em && `desde ${fmtD(a.concedido_em)}`, a.responsavel && `por ${a.responsavel}`].filter(Boolean).join(', ') })), UI.vazio({ titulo:'Nenhum acesso concedido' })) });
+  $('#ficha-body').innerHTML = UI.nota('atencao', '<b>Concessão e revogação indisponíveis até a atualização do banco.</b>')
+    + UI.secao({ titulo:'Acessos concedidos', corpoHtml:UI.lista(l.map(a => UI.item({ iconeHtml:pesQuadro(por.get(a.item_id)), titulo:por.get(a.item_id)?.nome || 'Item fora do catálogo', detalhe:[a.concedido_em && `desde ${fmtD(a.concedido_em)}`, a.responsavel && `por ${a.responsavel}`].filter(Boolean).join(', ') })), UI.vazio({ titulo:'Nenhum acesso concedido.' })) });
 }
-const ficMotivo = (rotulo = 'Por quê', ajuda = 'Fica no registro, com o seu nome.', valor = '') => UI.campo({ id:'fic-mot', rotulo, linhas:2, ajuda, valor });
+const ficMotivo = (rotulo = 'Motivo', ajuda = '', valor = '') => UI.campo({ id:'fic-mot', rotulo, linhas:2, ajuda, valor });
 /* lê o motivo e reclama no campo; devolve null quando falta */
-function ficLerMotivo(f){ const t = f.querySelector('#fic-mot').value.trim(); if (t.length < 3){ UI.erroNoCampo('fic-mot', 'Escreva o motivo em uma frase.'); return null; } return t; }
+function ficLerMotivo(f){ const t = f.querySelector('#fic-mot').value.trim(); if (t.length < 3){ UI.erroNoCampo('fic-mot', 'Informe o motivo.'); return null; } return t; }
 const FIC_DIAS = [['30', '30 dias'], ['90', '90 dias'], ['180', '6 meses'], ['365', '1 ano']];
-const ficPrazos = i => { const mx = i?.prazo_maximo_dias, l = FIC_DIAS.filter(([d]) => !mx || +d <= mx); if (mx && !l.some(([d]) => +d === mx)) l.push([String(mx), `${mx} dias, o máximo`]); return mx ? l : [['', 'Sem prazo'], ...l]; };
+const ficPrazos = i => { const mx = i?.prazo_maximo_dias, l = FIC_DIAS.filter(([d]) => !mx || +d <= mx); if (mx && !l.some(([d]) => +d === mx)) l.push([String(mx), `${mx} dias, prazo máximo`]); return mx ? l : [['', 'Sem prazo'], ...l]; };
 
 async function ficConceder(){
   const f = gestao.ficha, m = membroAtual(), r = await pesRpc('sistemas_lista');
   if (!r.ok) return toast(pesMotivo(r), true);
   const tem = new Set([...(f.v?.acessos || []), ...(f.v?.pelo_grupo || [])].map(a => a.item.id)), l = r.sistemas.filter(i => i.gere || souAdmin()), critico = i => i.sensibilidade === 'critico' && !souAdmin();
-  if (!l.length) return toast('Você não cuida de nenhum sistema.', true);
+  if (!l.length) return toast('Nenhum sistema sob sua responsabilidade.', true);
   const achar = v => l.find(i => String(i.id) === String(v));
-  const d = pesForma({ titulo:`Conceder acesso a ${primeiroNome(m.nome)}`, guia:'Vale na hora, sem passar por pedido. Se o sistema tem tarefa para liberar, ela vai para a sua caixa.', botao:'Conceder',
-    corpoHtml:`${UI.campo({ id:'fic-it', rotulo:'Sistema', opcoes:[['', 'Escolha'], ...l.map(i => [i.id, `${i.nome}${tem.has(i.id) ? ' (já tem)' : critico(i) ? ' (só por pedido)' : ''}`])] })}<div id="fic-det"></div>${ficMotivo()}`,
+  const d = pesForma({ titulo:`Conceder acesso a ${primeiroNome(m.nome)}`, info:'O acesso vale na hora, sem solicitação. Os passos de liberação, quando existem, vão para a sua caixa.', botao:'Conceder acesso',
+    corpoHtml:`${UI.campo({ id:'fic-it', rotulo:'Sistema', opcoes:[['', 'Escolha'], ...l.map(i => [i.id, `${i.nome}${tem.has(i.id) ? ' (já concedido)' : critico(i) ? ' (exige solicitação)' : ''}`])] })}<div id="fic-det"></div>${ficMotivo()}`,
     enviar:async (fm, bt) => {
       const i = achar(fm.querySelector('#fic-it').value); if (!i){ UI.erroNoCampo('fic-it', 'Escolha o sistema.'); return false; }
       const motivo = ficLerMotivo(fm); if (!motivo) return false;
       const x = await pesFazer(bt, 'acesso_conceder', { p:{ registro:m.registro, item_id:i.id, nivel:fm.querySelector('#fic-ni')?.value || null, dias:+fm.querySelector('#fic-di')?.value || null, motivo } },
-        { certo:y => y.situacao === 'preparando' ? `${i.nome}: falta liberar no sistema.` : `${primeiroNome(m.nome)} já entra em ${i.nome}.`, campos:{ item_id:'fic-it', nivel:'fic-ni', dias:'fic-di', motivo:'fic-mot', registro:'fic-it' } });
+        { certo:y => y.situacao === 'preparando' ? 'Acesso concedido. Falta liberar no sistema.' : 'Acesso concedido.', campos:{ item_id:'fic-it', nivel:'fic-ni', dias:'fic-di', motivo:'fic-mot', registro:'fic-it' } });
       if (!x.ok) return false; await ficReler();
     } });
   d.querySelector('#fic-it').onchange = ev => { const i = achar(ev.target.value), el = d.querySelector('#fic-det'); UI.erroNoCampo('fic-it', '', false);
-    el.innerHTML = !i ? '' : critico(i) ? UI.nota('atencao', `<b>${esc(i.nome)} é crítico.</b><p>Só entra por pedido: duas pessoas diferentes confirmam.</p>`) : `<div class="pes-campos">${i.niveis?.length ? `<div>${UI.campo({ id:'fic-ni', rotulo:'Nível', opcoes:i.niveis.map(n => [n.chave, n.nome]) })}</div>` : ''}<div>${UI.campo({ id:'fic-di', rotulo:'Por quanto tempo', valor:i.prazo_padrao_dias || '', opcoes:ficPrazos(i) })}</div></div>`; };
+    el.innerHTML = !i ? '' : critico(i) ? UI.nota('atencao', `<b>${esc(i.nome)} exige solicitação.</b><p>Sistema crítico, com confirmação de duas pessoas.</p>`) : `<div class="pes-campos">${i.niveis?.length ? `<div>${UI.campo({ id:'fic-ni', rotulo:'Nível', opcoes:i.niveis.map(n => [n.chave, n.nome]) })}</div>` : ''}<div>${UI.campo({ id:'fic-di', rotulo:'Prazo', valor:i.prazo_padrao_dias || '', opcoes:ficPrazos(i) })}</div></div>`; };
 }
 function ficRenovar(a){
-  pesForma({ titulo:`Renovar ${a.item.nome}`, guia:a.vence_em ? `Hoje vai até ${UI.dataCurta(a.vence_em)}.` : '', botao:'Renovar', corpoHtml:UI.campo({ id:'fic-di', rotulo:'Por mais quanto tempo', valor:'90', opcoes:FIC_DIAS }) + ficMotivo(),
+  pesForma({ titulo:`Renovar ${a.item.nome}`, guia:a.vence_em ? `Prazo atual: ${UI.dataCurta(a.vence_em)}.` : '', botao:'Renovar', corpoHtml:UI.campo({ id:'fic-di', rotulo:'Novo prazo', valor:'90', opcoes:FIC_DIAS }) + ficMotivo(),
     enviar:async (f, bt) => { const motivo = ficLerMotivo(f); if (!motivo) return false; const r = await pesFazer(bt, 'acesso_renovar', { p:{ id:a.id, dias:+f.querySelector('#fic-di').value, motivo } }, { certo:'Prazo renovado.', campos:{ dias:'fic-di', motivo:'fic-mot' } }); if (!r.ok) return false; await ficReler(); } });
 }
 function ficRetirar(a){
   const m = membroAtual();
-  pesForma({ titulo:`Retirar ${a.item.nome}?`, guia:`${primeiroNome(m.nome)} deixa de entrar. Se alguém precisa tirar à mão no sistema, a tarefa vai para quem cuida dele.`, botao:'Retirar', classe:'perigo', corpoHtml:ficMotivo('Por que retirar'),
-    enviar:async (f, bt) => { const motivo = ficLerMotivo(f); if (!motivo) return false; const r = await pesFazer(bt, 'acesso_revogar', { p:{ id:a.id, motivo } }, { certo:x => x.situacao === 'retirando' ? 'Falta tirar no sistema. A tarefa já está com quem cuida.' : 'Acesso retirado.', campos:{ motivo:'fic-mot' } }); if (!r.ok) return false; await ficReler(); } });
+  pesForma({ titulo:`Revogar o acesso de ${primeiroNome(m.nome)} a ${a.item.nome}?`, guia:'A pessoa recebe o motivo.', botao:'Revogar', classe:'perigo', corpoHtml:ficMotivo('Motivo da revogação'),
+    enviar:async (f, bt) => { const motivo = ficLerMotivo(f); if (!motivo) return false; const r = await pesFazer(bt, 'acesso_revogar', { p:{ id:a.id, motivo } }, { certo:x => x.situacao === 'retirando' ? 'Revogação registrada. Falta revogar no sistema.' : 'Acesso revogado.', campos:{ motivo:'fic-mot' } }); if (!r.ok) return false; await ficReler(); } });
 }
 function ficRetirado(a){
-  pesForma({ titulo:`Já saiu de ${a.item.nome}?`, guiaHtml:(a.tarefas || []).length ? `Confirme que foi feito: ${a.tarefas.map(t => esc(t.texto)).join('; ')}.` : 'Confirme que a pessoa não entra mais.', botao:'Confirmar', classe:'confirma', corpoHtml:UI.campo({ id:'fic-nota', rotulo:'Observação', opcional:true, linhas:2 }),
-    enviar:async (f, bt) => { const r = await pesFazer(bt, 'acesso_retirar_feito', { p:{ id:a.id, nota:f.querySelector('#fic-nota').value.trim() || null } }, { certo:'Retirada confirmada.' }); if (!r.ok) return false; await ficReler(); } });
+  pesForma({ titulo:`Confirmar revogação em ${a.item.nome}?`, guiaHtml:(a.tarefas || []).length ? `${a.tarefas.map(t => esc(t.texto)).join('. ')}.` : 'Confirme depois de revogar no próprio sistema.', botao:'Confirmar revogação', classe:'confirma', corpoHtml:UI.campo({ id:'fic-nota', rotulo:'Observação', opcional:true, linhas:2 }),
+    enviar:async (f, bt) => { const r = await pesFazer(bt, 'acesso_retirar_feito', { p:{ id:a.id, nota:f.querySelector('#fic-nota').value.trim() || null } }, { certo:'Revogação confirmada.' }); if (!r.ok) return false; await ficReler(); } });
 }
 /* quem saiu: um a um, com o mesmo motivo, para cada retirada ter a sua linha no registro */
 function ficRetirarTodos(){
   const m = membroAtual(), l = (gestao.ficha.acs?.acessos || []).filter(a => a.posso?.revogar);
-  pesForma({ titulo:`Retirar ${l.length === 1 ? 'o acesso' : `os ${l.length} acessos`} de ${primeiroNome(m.nome)}?`, guia:l.map(a => a.item.nome).join(', ') + '.', botao:'Retirar tudo', classe:'perigo', corpoHtml:ficMotivo('Por que retirar', 'Vale para todos e fica no registro.', 'Saída da equipe'),
+  pesForma({ titulo:`Revogar ${l.length === 1 ? 'o acesso' : `os ${l.length} acessos`} de ${primeiroNome(m.nome)}?`, guia:l.map(a => a.item.nome).join(', ') + '.', botao:'Revogar todos', classe:'perigo', corpoHtml:ficMotivo('Motivo da revogação', '', 'Saída da equipe'),
     enviar:async (f, bt) => {
       const motivo = ficLerMotivo(f); if (!motivo) return false; const ruins = [];
       await NRO.ocupado(bt, async () => { for (const a of l){ const r = await pesRpc('acesso_revogar', { p:{ id:a.id, motivo } }); if (!r.ok) ruins.push(`${a.item.nome}: ${pesMotivo(r)}`); } });
-      toast(ruins.length ? `Ficaram ${ruins.length}: ${ruins[0]}` : 'Acessos retirados.', !!ruins.length); await ficReler();
+      toast(ruins.length ? `${ruins.length} sem revogação. ${ruins[0]}` : 'Acessos revogados.', !!ruins.length); await ficReler();
     } });
 }
 
@@ -564,12 +563,12 @@ async function renderTabTrabalhos(){
   const f = gestao.ficha, m = membroAtual(), el = $('#ficha-body');
   if (typeof trbCarregar !== 'function') el.innerHTML = UI.esqueleto(4);
   try { await carregarModulo('trabalhos'); await trbCarregar(); }
-  catch(e){ if (ficAqui(f)) el.innerHTML = UI.nota('erro', `<b>Os trabalhos não chegaram.</b><p>${esc(e.message)}</p>`); return; }
+  catch(e){ if (ficAqui(f)) el.innerHTML = UI.nota('erro', `<b>Não foi possível carregar os trabalhos.</b><p>${esc(e.message)}</p>`); return; }
   if (!ficAqui(f) || f.tab !== 'trabalho') return;
   const pjs = projetosDe(m), tbs = trabalhosDe(m), pode = m.registro === pesEu() || can();
   el.innerHTML = `<div class="n-objeto"><div class="fic-coluna">
-      ${UI.secao({ titulo:'Trabalhos', acaoHtml:tbs.length ? `<span class="pes-fraco">${tbs.length}</span>` : '', corpoHtml:UI.lista(ficTrabalhos(m, [], tbs), UI.vazio({ titulo:'Em nenhum trabalho', texto:'Trabalhos são projetos curtos: a pessoa entra pela equipe de cada um.', acaoHtml:'<a class="btn ghost" href="#/projetos/alocacao">Ver quem está em quê</a>' })) })}
-      ${UI.secao({ titulo:'Projetos', acaoHtml:pjs.length ? `<span class="pes-fraco">${pjs.length}</span>` : '', corpoHtml:UI.lista(ficTrabalhos(m, pjs, []), UI.vazio({ titulo:'Em nenhum projeto' })) })}
+      ${UI.secao({ titulo:'Trabalhos', acaoHtml:tbs.length ? `<span class="pes-fraco">${tbs.length}</span>` : '', corpoHtml:UI.lista(ficTrabalhos(m, [], tbs), UI.vazio({ titulo:'Nenhum trabalho.', acaoHtml:'<a class="btn ghost" href="#/projetos/alocacao">Ver alocação</a>' })) })}
+      ${UI.secao({ titulo:'Projetos', acaoHtml:pjs.length ? `<span class="pes-fraco">${pjs.length}</span>` : '', corpoHtml:UI.lista(ficTrabalhos(m, pjs, []), UI.vazio({ titulo:'Nenhum projeto.' })) })}
     </div><aside class="n-lateral">${UI.secao({ titulo:'Habilidades', acaoHtml:pode ? `<button type="button" class="btn ghost mini" onclick="modalHabilidades(${m.registro}, renderTabTrabalhos)">${UI.ic('editar')}Editar</button>` : '', corpoHtml:trbHabilidadesHTML(m.registro) })}</aside></div>`;
 }
 
@@ -578,22 +577,22 @@ async function renderTabTrabalhos(){
    O que é obrigatório para ela, onde está e os certificados. O PDF quem
    desenha é mod-treinamentos.
    ============================================================ */
-const FIC_TREINO = { pendente:['rascunho', 'Não começado'], andamento:['andamento', 'Em andamento'], concluido:['aprovado', 'Concluído'], nova_revisao:['espera', 'Nova revisão'], vencido:['vencido', 'Vencido'] };
+const FIC_TREINO = { pendente:['rascunho', 'Não iniciado'], andamento:['andamento', 'Em andamento'], concluido:['aprovado', 'Concluído'], nova_revisao:['espera', 'Nova revisão'], vencido:['vencido', 'Vencido'] };
 function renderTabTreinos(){
   const f = gestao.ficha, ts = (f.treinos || []).filter(t => t.obrigatorio != null || t.situacao !== 'pendente'), obrig = ts.filter(t => t.obrigatorio), emDia = obrig.filter(t => t.situacao === 'concluido').length;
-  $('#ficha-body').innerHTML = `<p class="fic-resumo">${obrig.length ? `${emDia} de ${obrig.length} obrigatório${obrig.length === 1 ? '' : 's'} em dia` : 'Nenhum treinamento obrigatório para esta pessoa'}</p>
+  $('#ficha-body').innerHTML = `<p class="fic-resumo">${obrig.length ? `${emDia} de ${obrig.length} obrigatório${obrig.length === 1 ? '' : 's'} em dia` : 'Nenhum treinamento obrigatório'}</p>
     ${UI.tabela({ id:'fic-treinos', rotulo:'Treinamentos', linhas:ts, chave:t => t.codigo, conta:['treinamento', 'treinamentos'], lembrar:false,
       colunas:[{ chave:'titulo', nome:'Treinamento', valor:t => t.titulo, html:t => `<b>${esc(t.titulo)}</b><small class="pes-sub">${esc(t.codigo)}</small>`, cel:'nome' },
-        { chave:'atrib', nome:'Para esta pessoa', valor:t => t.obrigatorio ? 'Obrigatório' : t.obrigatorio === false ? 'Opcional' : 'Por conta própria', cel:'sub' },
+        { chave:'atrib', nome:'Exigência', valor:t => t.obrigatorio ? 'Obrigatório' : t.obrigatorio === false ? 'Opcional' : 'Livre', cel:'sub' },
         { chave:'feitos', nome:'Módulos', valor:t => t.situacao === 'concluido' ? t.n_modulos : t.feitos, html:t => `${t.situacao === 'concluido' ? t.n_modulos : t.feitos} de ${t.n_modulos}`, num:true, cel:'nao' },
         { chave:'quando', nome:'Concluído em', valor:t => t.concluido_em || '', html:t => t.concluido_em ? esc(fmtD(t.concluido_em)) : '', cel:'nao' },
         { chave:'sit', nome:'Situação', valor:t => (FIC_TREINO[t.situacao] || [])[1] || '', html:t => { const [k, n] = FIC_TREINO[t.situacao] || ['rascunho', t.situacao]; return UI.estado(k, n); }, cel:'fim' }],
-      vazio:{ titulo:'Nenhum treinamento', texto:'Nada atribuído aos grupos desta pessoa, e nada feito por conta própria.' } })}
+      vazio:{ titulo:'Nenhum treinamento.' } })}
     ${UI.secao({ titulo:'Certificados', corpoHtml:UI.lista(f.concl.map(c => UI.item({ classe:'fic-cert', iconeHtml:UI.quadro('certificado', { tom:'plexo' }), titulo:c.titulo, detalhe:`${c.codigo}, revisão ${c.revisao}. ${fmtD(c.concluido_em)}${c.nota != null ? `, nota ${c.nota}%` : ''}`,
-      fimHtml:`<span class="n-cod">${esc(c.certificado)}</span><button type="button" class="n-bic" aria-label="Baixar o certificado de ${esc(c.titulo)}" onclick="fichaCertificado('${esc(c.certificado)}', this)">${UI.ic('baixar')}</button>` })), UI.vazio({ titulo:'Nenhum certificado', texto:'Cada conclusão guarda o que foi concluído na época.' })) })}`;
+      fimHtml:`<span class="n-cod">${esc(c.certificado)}</span><button type="button" class="n-bic" aria-label="Baixar certificado de ${esc(c.titulo)}" onclick="fichaCertificado('${esc(c.certificado)}', this)">${UI.ic('baixar')}</button>` })), UI.vazio({ titulo:'Nenhum certificado.' })) })}`;
 }
 async function fichaCertificado(cod, bt){
-  try { await carregarModulo('treinamentos'); } catch(e){ return falha(e, 'Os treinamentos não carregaram'); }
+  try { await carregarModulo('treinamentos'); } catch(e){ return falha(e, 'Não foi possível carregar os treinamentos'); }
   treBaixarCertificado(cod, bt);
 }
 
@@ -606,24 +605,24 @@ function renderTabAvals(){
   const suf = v => v == null ? '<span class="pes-fraco">Sem nota</span>' : UI.estado(v === 'SUFICIENTE' ? 'aprovado' : 'recusado', v === 'SUFICIENTE' ? 'Suficiente' : 'Insuficiente', { fraco:true });
   const insuf = f.aponts.filter(a => a.assiduidade === 'INSUFICIENTE' || a.entregas === 'INSUFICIENTE').length;
   $('#ficha-body').innerHTML = UI.secao({ titulo:'Avaliações por ciclo', acaoHtml:can() ? `<button type="button" class="btn solid mini" onclick="modalAval(${f.reg})">Nova avaliação</button>` : '',
-      corpoHtml:UI.lista(f.avals.map(a => UI.item({ quebra:true, iconeHtml:UI.quadro('revisao', { tom:'iris' }), titulo:`Ciclo ${a.ciclo}`, detalheHtml:`${esc(fmtD(a.data))}, por ${esc(a.responsavel || 'alguém da gestão')}${a.apontamentos ? `<span class="fic-fala">${esc(a.apontamentos)}</span>` : ''}`,
-        fimHtml:`<span class="fic-notas">${nota(a.assiduidade, 'Assiduidade')}${nota(a.comprometimento, 'Comprometimento')}${a.encaminhar_pessoal ? UI.estado(a.tratado ? 'aprovado' : 'espera', a.tratado ? 'Tratado pelo Depto. de Pessoal' : 'Espera o Depto. de Pessoal', { fraco:true }) : ''}</span>` })), UI.vazio({ titulo:'Nenhuma avaliação ainda', texto:'Um registro por ciclo, a cada semestre.' })) })
+      corpoHtml:UI.lista(f.avals.map(a => UI.item({ quebra:true, iconeHtml:UI.quadro('revisao', { tom:'iris' }), titulo:`Ciclo ${a.ciclo}`, detalheHtml:`${esc(fmtD(a.data))}, por ${esc(a.responsavel || 'gestão')}${a.apontamentos ? `<span class="fic-fala">${esc(a.apontamentos)}</span>` : ''}`,
+        fimHtml:`<span class="fic-notas">${nota(a.assiduidade, 'Assiduidade')}${nota(a.comprometimento, 'Comprometimento')}${a.encaminhar_pessoal ? UI.estado(a.tratado ? 'aprovado' : 'espera', a.tratado ? 'Tratado pelo Depto. de Pessoal' : 'Aguarda o Depto. de Pessoal', { fraco:true }) : ''}</span>` })), UI.vazio({ titulo:'Nenhuma avaliação.' })) })
     + UI.tabela({ id:'fic-aponts', rotulo:'Reporte semanal', linhas:f.aponts, chave:a => a.id, conta:['semana', 'semanas'], ordem:['data', -1], lembrar:false,
       extraHtml:f.aponts.length ? `<span class="${insuf ? 'pes-logo' : 'pes-fraco'}">${insuf ? `${insuf} de ${f.aponts.length} com resultado insuficiente` : `Todas as ${f.aponts.length} com resultado suficiente`}</span>` : '',
       colunas:[{ chave:'data', nome:'Semana', valor:a => a.data, html:a => esc(fmtD(a.data)), cel:'nome' }, { chave:'grupo', nome:'Grupo', valor:a => a.apont?.grupo || '', cel:'sub' }, { chave:'assid', nome:'Assiduidade', valor:a => a.assiduidade || '', html:a => suf(a.assiduidade) }, { chave:'entregas', nome:'Entregas', valor:a => a.entregas || '', html:a => suf(a.entregas) },
         { chave:'sinal', nome:'Sinalização', valor:a => a.sinalizado ? a.tratado ? 'Tratada' : 'Pendente' : '', html:a => a.sinalizado ? UI.estado(a.tratado ? 'aprovado' : 'recusado', a.tratado ? 'Tratada' : 'Pendente', { fraco:a.tratado }) : '', cel:'fim' }, { chave:'resp', nome:'Liderança', valor:a => a.apont?.responsavel || '', cel:'nao' }],
-      vazio:{ titulo:'Nenhum reporte semanal', texto:'O reporte é feito pela liderança, em Reporte semanal.' } });
+      vazio:{ titulo:'Nenhum reporte semanal.' } });
 }
 function modalAval(reg){
   const notas = [['', 'Sem nota'], ...[1, 2, 3, 4, 5].map(n => [n, String(n)])];
   pesForma({ titulo:'Nova avaliação', botao:'Registrar', corpoHtml:`<div class="pes-campos"><div class="todo">${UI.campo({ id:'av-ciclo', rotulo:'Ciclo', valor:cicloAtual() })}</div><div>${UI.campo({ id:'av-assid', rotulo:'Assiduidade, de 1 a 5', opcoes:notas })}</div><div>${UI.campo({ id:'av-comp', rotulo:'Comprometimento, de 1 a 5', opcoes:notas })}</div></div>
-      ${UI.campo({ id:'av-apont', rotulo:'O que aconteceu', linhas:3, opcional:true })}<label class="check pes-check"><input type="checkbox" id="av-enc"><span><b>Pedir uma conversa ao Depto. de Pessoal</b></span></label>`,
+      ${UI.campo({ id:'av-apont', rotulo:'Observações', linhas:3, opcional:true })}<label class="check pes-check"><input type="checkbox" id="av-enc"><span><b>Encaminhar ao Depto. de Pessoal</b></span></label>`,
     enviar:async (f, bt) => {
       const n = id => { const x = f.querySelector(id).value; return x === '' ? null : parseInt(x, 10); };
       try {
         const { error } = await NRO.ocupado(bt, () => sb.from('avaliacoes').insert({ registro:reg, ciclo:f.querySelector('#av-ciclo').value.trim() || cicloAtual(), assiduidade:n('#av-assid'), comprometimento:n('#av-comp'), apontamentos:f.querySelector('#av-apont').value.trim() || null, encaminhar_pessoal:f.querySelector('#av-enc').checked, responsavel:quemSouEu() }));
         if (error) throw error;
-      } catch(e){ falha(e, 'A avaliação não foi salva'); return false; }
+      } catch(e){ falha(e, 'Não foi possível salvar a avaliação'); return false; }
       toast('Avaliação registrada.'); await ficReler();
     } });
 }
@@ -634,24 +633,24 @@ function modalAval(reg){
 function renderTabOcorr(){
   const f = gestao.ficha;
   $('#ficha-body').innerHTML = UI.secao({ titulo:'Ocorrências', acaoHtml:can() ? `<button type="button" class="btn solid mini" onclick="modalOcorrencia(${f.reg})">Registrar ocorrência</button>` : '',
-    corpoHtml:UI.lista(f.ocorr.map(o => UI.item({ classe:'fic-oc', quebra:true, iconeHtml:UI.quadro('registro', { tom:'glia' }), titulo:o.tipo, detalheHtml:`${esc(fmtD(o.data))}, por ${esc(o.responsavel || 'alguém da gestão')}${o.descricao ? `<span class="fic-fala">${esc(o.descricao)}</span>` : ''}`,
-      fimHtml:can() ? `<button type="button" class="n-bic" aria-label="Excluir a ocorrência ${esc(o.tipo)} de ${esc(fmtD(o.data))}" onclick="excluirOcorrencia('${esc(o.id)}')">${UI.ic('excluir')}</button>` : '' })), UI.vazio({ titulo:'Nenhuma ocorrência', texto:'Mudanças de cargo, grupo e situação entram aqui sozinhas.' })) });
+    corpoHtml:UI.lista(f.ocorr.map(o => UI.item({ classe:'fic-oc', quebra:true, iconeHtml:UI.quadro('registro', { tom:'glia' }), titulo:o.tipo, detalheHtml:`${esc(fmtD(o.data))}, por ${esc(o.responsavel || 'gestão')}${o.descricao ? `<span class="fic-fala">${esc(o.descricao)}</span>` : ''}`,
+      fimHtml:can() ? `<button type="button" class="n-bic" aria-label="Excluir ocorrência ${esc(o.tipo)} de ${esc(fmtD(o.data))}" onclick="excluirOcorrencia('${esc(o.id)}')">${UI.ic('excluir')}</button>` : '' })), UI.vazio({ titulo:'Nenhuma ocorrência.' })) });
 }
 function modalOcorrencia(reg){
   const tipos = gestao.tiposOcorrencia.map(t => t.nome);
-  pesForma({ titulo:'Registrar ocorrência', botao:'Registrar', corpoHtml:`<div class="pes-campos"><div>${UI.campo({ id:'oc-tipo', rotulo:'Tipo', opcoes:tipos.length ? tipos : ['Outro'] })}</div><div>${UI.campo({ id:'oc-data', rotulo:'Data', tipo:'date', valor:hojeISO() })}</div></div>${UI.campo({ id:'oc-desc', rotulo:'O que aconteceu', linhas:3, opcional:true, ajuda:'Só o Depto. de Pessoal e a administração leem.' })}`,
+  pesForma({ titulo:'Registrar ocorrência', botao:'Registrar', corpoHtml:`<div class="pes-campos"><div>${UI.campo({ id:'oc-tipo', rotulo:'Tipo', opcoes:tipos.length ? tipos : ['Outro'] })}</div><div>${UI.campo({ id:'oc-data', rotulo:'Data', tipo:'date', valor:hojeISO() })}</div></div>${UI.campo({ id:'oc-desc', rotulo:'Descrição', linhas:3, opcional:true, info:'Visível para o Depto. de Pessoal e a administração.' })}`,
     enviar:async (f, bt) => {
       try {
         const { error } = await NRO.ocupado(bt, () => sb.from('ocorrencias').insert({ registro:reg, tipo:f.querySelector('#oc-tipo').value, data:f.querySelector('#oc-data').value || hojeISO(), descricao:f.querySelector('#oc-desc').value.trim() || null, responsavel:quemSouEu() }));
         if (error) throw error;
-      } catch(e){ falha(e, 'A ocorrência não foi salva'); return false; }
+      } catch(e){ falha(e, 'Não foi possível salvar a ocorrência'); return false; }
       toast('Ocorrência registrada.'); await ficReler();
     } });
 }
 async function excluirOcorrencia(id){
-  if (!await NRO.perguntar({ titulo:'Excluir esta ocorrência?', texto:'Ela some da ficha. A exclusão fica na trilha de auditoria.', botao:'Excluir', perigo:true })) return;
+  if (!await NRO.perguntar({ titulo:'Excluir esta ocorrência?', texto:'A ocorrência sai da ficha em definitivo.', botao:'Excluir', perigo:true })) return;
   try { const { error } = await sb.from('ocorrencias').delete().eq('id', id); if (error) throw error; await ficReler(); toast('Ocorrência excluída.'); }
-  catch(e){ falha(e, 'A ocorrência não foi excluída'); }
+  catch(e){ falha(e, 'Não foi possível excluir a ocorrência'); }
 }
 /* o que o portal anotou sobre a pessoa e, para quem cuida, as ocorrências no meio */
 async function ficHistorico(mais){
@@ -664,8 +663,8 @@ async function ficHistorico(mais){
   }
   const fim = f.reg_ev.proximo && f.reg_ev.l.length ? f.reg_ev.l.at(-1).quando : '';
   const oc = f.ocorr.map(o => ({ quando:o.criado_em || o.data + 'T12:00:00', icone:'registro', textoHtml:`<b>${esc(o.tipo)}</b>`, fala:o.descricao, dia:o.data })).filter(o => !fim || o.quando >= fim);
-  const l = [...f.reg_ev.l.map(e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`<b>${esc(e.autor ? e.autor.registro === pesEu() ? 'Você' : e.autor.nome : 'O portal')}</b>: ${esc(e.texto)}` })), ...oc].sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
-  el.innerHTML = `${f.reg_ev.erro && f.reg_ev.erro.status !== 'falta' && !l.length ? pesSemLeitura(f.reg_ev.erro, 'a linha do tempo') : UI.secao({ titulo:'Linha do tempo', corpoHtml:l.length ? UI.tempo(l) : UI.vazio({ titulo:'Nada registrado ainda', texto:'Pedidos, acessos, grupos e mudanças da ficha aparecem aqui, do mais novo para o mais antigo.' }) })}
+  const l = [...f.reg_ev.l.map(e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`<b>${esc(e.autor ? e.autor.registro === pesEu() ? 'Você' : e.autor.nome : 'Portal')}</b>: ${esc(e.texto)}` })), ...oc].sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
+  el.innerHTML = `${f.reg_ev.erro && f.reg_ev.erro.status !== 'falta' && !l.length ? pesSemLeitura(f.reg_ev.erro, 'a linha do tempo') : UI.secao({ titulo:'Linha do tempo', corpoHtml:l.length ? UI.tempo(l) : UI.vazio({ titulo:'Nenhum registro.' }) })}
     ${f.reg_ev.proximo ? '<div class="n-acoes"><button type="button" class="btn ghost" onclick="NRO.ocupado(this, () => ficHistorico(true))">Ver mais antigos</button></div>' : ''}`;
 }
 
@@ -679,7 +678,7 @@ registrarBusca({ fonte:'quadro', rotulo:'Fichas', buscar:t => podeQuadro() ? fil
 async function relatorioDoMembro(bt){
   if (typeof gerarRelatorioMembro !== 'function'){
     try { await NRO.ocupado(bt, () => carregarModulo('relatorios')); }
-    catch(e){ return toast('O gerador de relatório não carregou. Tente de novo.', true); }
+    catch(e){ return toast('Não foi possível carregar o relatório. Tente de novo.', true); }
   }
   gerarRelatorioMembro();
 }

@@ -35,13 +35,13 @@ async function adpRpc(nome, args){
 
 async function pageAdmPainel(){
   const vez = ++adp.vez;
-  $('#main').innerHTML = admCab('', 'O que está parado, quanto se resolve, quem entra e sai, e os acessos que pedem cuidado.')
+  $('#main').innerHTML = admCab('')
     + `<div id="adp" aria-busy="true"><div class="n-widgets">${['w4', 'w8', 'w12'].map(w => `<div class="n-widget ${w}">${UI.esqueleto(3)}</div>`).join('')}</div></div>`;
   const d = await adpLer(); if (vez !== adp.vez || !$('#adp')) return;
   adp.dados = d;
   const el = $('#adp'); el.removeAttribute('aria-busy');
-  el.innerHTML = [['parado', 'O que está parado, e com quem', adpParado], ['resolve', 'Quanto a equipe resolve, e em quanto tempo', adpResolve],
-    ['gente', 'Quem entra e quem sai', adpGente], ['acessos', 'Quais acessos pedem cuidado', adpAcessos]]
+  el.innerHTML = [['parado', 'Pendências', adpParado], ['resolve', 'Vazão e tempo de resposta', adpResolve],
+    ['gente', 'Entradas e saídas', adpGente], ['acessos', 'Acessos', adpAcessos]]
     .map(([id, titulo, fn]) => UI.secao({ id:'adp-' + id, titulo, solta:true, corpoHtml:`<div class="n-widgets">${fn(d)}</div>` })).join('');
 }
 
@@ -74,7 +74,7 @@ async function adpLer(){
 const ADP_JORNADA = { entrada:'Entrada', mudanca:'Mudança', saida:'Saída' };
 /* tudo o que espera alguém, na mesma forma */
 function adpEspera(d){
-  const agora = Date.now(), l = (d.abertos || []).map(p => ({ id:p.id, tipo:'Pedido', titulo:p.titulo, detalhe:`${p.protocolo}, para ${p.para?.nome || 'a equipe'}`, com:p.com || [], desde:p.criado_em, vence:p.vence_em, tarde:!!p.atrasado, href:p.href }));
+  const agora = Date.now(), l = (d.abertos || []).map(p => ({ id:p.id, tipo:'Solicitação', titulo:p.titulo, detalhe:`${p.protocolo}, para ${p.para?.nome || 'a equipe'}`, com:p.com || [], desde:p.criado_em, vence:p.vence_em, tarde:!!p.atrasado, href:p.href }));
   if (d.jornadas.ok) (d.jornadas.jornadas || []).filter(j => ['aberta', 'marcada'].includes(j.estado) && j.proximo).forEach(j => l.push({ id:'j-' + j.id, tipo:ADP_JORNADA[j.tipo] || 'Entrada', titulo:j.proximo.nome, detalhe:`${ADP_JORNADA[j.tipo] || 'Entrada'} de ${j.pessoa?.nome || 'alguém'}`, com:j.proximo.pessoas || [], desde:j.criado_em,
     vence:j.proximo.vence_em, tarde:j.atrasados > 0 || (!!j.proximo.vence_em && new Date(j.proximo.vence_em) < agora), href:'#/pessoas/entrada/' + j.id }));
   if (d.revisoes.ok) (d.revisoes.revisoes || []).filter(r => r.estado === 'aberta' && r.feitos < r.total).forEach(r => l.push({ id:'r-' + r.id, tipo:'Revisão', titulo:r.nome, detalhe:`${r.feitos} de ${adpQtd(r.total, 'acesso conferido', 'acessos conferidos')}`, com:[], desde:r.aberta_em, vence:r.prazo, tarde:!!r.atrasada, href:'#/acessos/revisoes/' + r.id }));
@@ -101,7 +101,7 @@ function adpPorServico(l){
   const m = new Map(); l.filter(adpDecidido).forEach(p => { const k = p.servico?.chave || 'outro', x = m.get(k) || { nome:adpServico(p.servico), dias:[] }; x.dias.push(adpDias(p)); m.set(k, x); });
   return [...m.values()].map(x => ({ nome:x.nome, n:x.dias.length, v:adpMediana(x.dias) })).sort((a, b) => b.v - a.v);
 }
-const adpServico = s => ({ acesso:'Acesso', outro:'Outro pedido' })[s?.chave] || s?.nome || 'Outro pedido';
+const adpServico = s => ({ acesso:'Acesso', outro:'Outra solicitação' })[s?.chave] || s?.nome || 'Outra solicitação';
 /* por mês, do que está escrito na ficha */
 function adpMeses(l){
   const h = new Date(), m = Array.from({ length:ADP_MESES }, (_, i) => new Date(h.getFullYear(), h.getMonth() - (ADP_MESES - 1 - i), 1)), k = v => { const x = adpZero(v); return ADP_MESES - 1 - ((h.getFullYear() - x.getFullYear()) * 12 + h.getMonth() - x.getMonth()); };
@@ -121,61 +121,61 @@ function adpVencimentos(l, n = 8){
    DESENHAR
    ============================================================ */
 /* dentro de uma seção com título, o do bloco desce um nível */
-const adpBloco = o => UI.widget(o).replace('<h2>', '<h3>').replace('</h2>', '</h3>');
-const adpFalta = (r, oque) => UI.vazio({ titulo:'Falta o dado', texto:r?.status === 'falta' ? `${oque} quando o banco receber a versão 3.0.` : r?.status === 'sem_permissao' ? 'O banco não entrega esta conta ao seu papel.' : 'Não foi possível ler agora. Abra o Painel de novo em alguns minutos.' });
+const adpBloco = ({ info, ...o }) => UI.widget(o).replace(/<h2>(.*?)<\/h2>/, (_, t) => info ? `<div class="n-tit"><h3>${t}</h3>${UI.info(info, `Sobre ${o.titulo}`)}</div>` : `<h3>${t}</h3>`);
+const adpFalta = r => UI.vazio({ titulo:r?.status === 'falta' ? 'Indisponível até a atualização do banco.' : r?.status === 'sem_permissao' ? 'Sem permissão para estes dados.' : 'Não foi possível carregar: abra o Painel de novo em alguns minutos.' });
 
 /* ---------- 1. o que está parado, e com quem ---------- */
 function adpParado(d){
-  if (!d.abertos && !d.jornadas.ok) return adpBloco({ titulo:'Fora do prazo', tam:'w12', corpoHtml:adpFalta({ status:d.porque }, 'A conta aparece') });
+  if (!d.abertos && !d.jornadas.ok) return adpBloco({ titulo:'Fora do prazo', tam:'w12', corpoHtml:adpFalta({ status:d.porque }) });
   const l = adpEspera(d), tarde = l.filter(x => x.tarde), por = adpPorPessoa(l), tipo = (n, nome, href) => [n, nome, href, ''];
   const de = t => tarde.filter(t).length, pri = tarde.find(x => x.vence), ha = pri ? Math.max(1, Math.round((adpZero(Date.now()) - adpZero(pri.vence)) / ADP_DIA)) : 0;
   const luz = `<section class="n-widget w4 luz adp-luz">${UI.pintura('seda', { noite:true })}<header><h3>${d.antigo ? 'Em aberto' : 'Fora do prazo'}</h3></header><div class="n-widget-corpo">
-    <p class="n-mz-n">${d.antigo ? `${l.length}<small>${l.length === 1 ? 'pedido' : 'pedidos'}</small>` : `${tarde.length}<small>de ${adpQtd(l.length, 'coisa em aberto', 'coisas em aberto')}</small>`}</p>
-    <p class="adp-frase">${d.antigo ? 'Quantos passaram do prazo, o portal ainda não sabe: os pedidos ganham prazo quando o banco receber a versão 3.0.' : !tarde.length ? 'Nada passou do prazo.' : pri ? `O mais antigo venceu há ${adpQtd(ha, 'dia', 'dias')}${pri.com.length ? ` e está com ${esc(adpLista(pri.com.map(p => p.nome)))}` : ''}.` : ''}</p>
-    ${UI.tipos([tipo(de(x => x.tipo === 'Pedido'), 'dos pedidos', '#/pedidos/atendimento'), tipo(de(x => ['Entrada', 'Mudança', 'Saída'].includes(x.tipo)), 'das entradas e saídas', '#/pessoas/entrada'), tipo(de(x => x.tipo === 'Revisão'), 'das revisões', '#/acessos/revisoes')])}</div></section>`;
+    <p class="n-mz-n">${d.antigo ? `${l.length}<small>${l.length === 1 ? 'solicitação' : 'solicitações'}</small>` : `${tarde.length}<small>de ${adpQtd(l.length, 'pendência', 'pendências')}</small>`}</p>
+    <p class="adp-frase">${d.antigo ? 'Prazos indisponíveis até a atualização do banco.' : !tarde.length ? 'Nenhuma pendência fora do prazo.' : pri ? `A mais antiga venceu há ${adpQtd(ha, 'dia', 'dias')}${pri.com.length ? ` e está com ${esc(adpLista(pri.com.map(p => p.nome)))}` : ''}.` : ''}</p>
+    ${UI.tipos([tipo(de(x => x.tipo === 'Solicitação'), 'solicitações', '#/pedidos/atendimento'), tipo(de(x => ['Entrada', 'Mudança', 'Saída'].includes(x.tipo)), 'entradas e saídas', '#/pessoas/entrada'), tipo(de(x => x.tipo === 'Revisão'), 'revisões', '#/acessos/revisoes')])}</div></section>`;
   const semDono = l.filter(x => !x.com.length && x.tipo !== 'Revisão').length, mais = por.slice(6);
-  const quem = adpBloco({ titulo:'Com quem está o que espera?', tam:'w8', corpoHtml:!por.length ? UI.vazio(d.antigo ? { titulo:'Falta o dado', texto:'O portal passa a dizer com quem está cada pedido quando o banco receber a versão 3.0.' } : { titulo:'Ninguém com nada em aberto', texto:'Quando um pedido ou uma entrada esperar alguém, o nome aparece aqui.' })
-    : UI.barras(por.slice(0, 6).map(x => ({ nome:x.pessoa.nome, v:x.n, sub:x.tarde ? `${x.tarde} fora do prazo` : '', href:'#/pessoas/' + x.pessoa.registro })), { un:'em aberto', rotulo:'Coisas em aberto com cada pessoa' })
-      + `<p class="n-ajuda">${[mais.length ? `Mais ${adpQtd(mais.length, 'pessoa tem', 'pessoas têm')} algo em aberto.` : '', semDono ? `${adpQtd(semDono, 'está', 'estão')} sem responsável.` : '', 'O que espera duas pessoas conta para as duas.', d.vejoTodos ? '' : 'Aqui entram só os pedidos que passam por você.'].filter(Boolean).join(' ')}</p>` });
-  const tabela = UI.tabela({ id:'adp-espera', rotulo:'O que está em aberto', linhas:l, chave:x => x.id, conta:['em aberto', 'em aberto'], href:x => x.href, nomeDe:x => x.titulo, porVez:8, ordem:null,
-    inicial:{ filtros:{ prazo:tarde.length ? 'tarde' : '' } }, busca:{ exemplo:'Buscar pedido ou pessoa', texto:x => `${x.titulo} ${x.detalhe} ${x.com.map(p => p.nome).join(' ')}` },
-    filtros:[{ chave:'prazo', nome:'Prazo', opcoes:[['', 'Todos'], ['tarde', 'Fora do prazo']], passa:(x, v) => v === 'tarde' ? x.tarde : true }, { chave:'tipo', nome:'O que é', opcoes:[['', 'Tudo'], ...[...new Set(l.map(x => x.tipo))].map(t => [t, t])], valor:x => x.tipo }],
-    colunas:[{ chave:'titulo', nome:'O que espera', largura:'38%', valor:x => x.titulo, html:x => `<span class="adp-tit"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe)}</small></span>` },
-      { chave:'com', nome:'Com quem', valor:x => x.com.map(p => p.nome).join(', '), html:x => x.com.length === 1 ? UI.pessoa(x.com[0], false, 'p') : x.com.length ? `<span class="adp-com">${UI.pessoas(x.com, 3)}<span>${esc(adpLista(x.com.map(p => p.nome)))}</span></span>` : `<span class="adp-fraco">${x.tipo === 'Revisão' ? 'Quem cuida de cada sistema' : 'Sem responsável'}</span>` },
+  const quem = adpBloco({ titulo:'Pendências por pessoa', tam:'w8', info:`A pendência com duas pessoas conta para as duas.${d.vejoTodos ? '' : ' Só entram as solicitações que passam por você.'}`, corpoHtml:!por.length ? UI.vazio({ titulo:d.antigo ? 'Indisponível até a atualização do banco.' : 'Nenhuma pendência com responsável.' })
+    : UI.barras(por.slice(0, 6).map(x => ({ nome:x.pessoa.nome, v:x.n, sub:x.tarde ? `${x.tarde} fora do prazo` : '', href:'#/pessoas/' + x.pessoa.registro })), { un:'em aberto', rotulo:'Pendências por pessoa' })
+      + (mais.length || semDono ? `<p class="n-ajuda">${[mais.length ? `Mais ${adpQtd(mais.length, 'pessoa', 'pessoas')} com pendências.` : '', semDono ? `${adpQtd(semDono, 'pendência', 'pendências')} sem responsável.` : ''].filter(Boolean).join(' ')}</p>` : '') });
+  const tabela = UI.tabela({ id:'adp-espera', rotulo:'Pendências', linhas:l, chave:x => x.id, conta:['pendência', 'pendências'], href:x => x.href, nomeDe:x => x.titulo, porVez:8, ordem:null,
+    inicial:{ filtros:{ prazo:tarde.length ? 'tarde' : '' } }, busca:{ exemplo:'Solicitação ou pessoa', texto:x => `${x.titulo} ${x.detalhe} ${x.com.map(p => p.nome).join(' ')}` },
+    filtros:[{ chave:'prazo', nome:'Prazo', opcoes:[['', 'Todos'], ['tarde', 'Fora do prazo']], passa:(x, v) => v === 'tarde' ? x.tarde : true }, { chave:'tipo', nome:'Tipo', opcoes:[['', 'Todos'], ...[...new Set(l.map(x => x.tipo))].map(t => [t, t])], valor:x => x.tipo }],
+    colunas:[{ chave:'titulo', nome:'Pendência', largura:'38%', valor:x => x.titulo, html:x => `<span class="adp-tit"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe)}</small></span>` },
+      { chave:'com', nome:'Responsável', valor:x => x.com.map(p => p.nome).join(', '), html:x => x.com.length === 1 ? UI.pessoa(x.com[0], false, 'p') : x.com.length ? `<span class="adp-com">${UI.pessoas(x.com, 3)}<span>${esc(adpLista(x.com.map(p => p.nome)))}</span></span>` : `<span class="adp-fraco">${x.tipo === 'Revisão' ? 'Responsáveis dos sistemas' : 'Sem responsável'}</span>` },
       { chave:'desde', nome:'Desde', cel:'nao', valor:x => x.desde, html:x => esc(UI.dataCurta(x.desde)) },
       { chave:'vence', nome:'Prazo', cel:'fim', valor:x => x.vence, html:x => !x.vence ? '<span class="adp-fraco">Sem prazo</span>' : x.tarde ? `<span class="adp-tarde">${esc(maiuscula(UI.prazo(x.vence)))}</span>` : esc(maiuscula(UI.prazo(x.vence))) }],
-    vazio:{ titulo:'Nada em aberto', texto:'Pedidos, entradas, saídas e revisões aparecem aqui enquanto esperam alguém.' } });
-  return luz + quem + adpBloco({ titulo:'O que espera, do mais atrasado ao mais recente', tam:'w12', acaoHtml:d.antigo ? '<a href="#/admin/solicitacoes">Abrir as solicitações</a>' : '<a href="#/pedidos/atendimento">Abrir o atendimento</a>', corpoHtml:tabela });
+    vazio:{ titulo:'Nenhuma pendência.' } });
+  return luz + quem + adpBloco({ titulo:'Todas as pendências', tam:'w12', acaoHtml:d.antigo ? '<a href="#/admin/solicitacoes">Solicitações</a>' : '<a href="#/pedidos/atendimento">Atendimento</a>', corpoHtml:tabela });
 }
 
 /* ---------- 2. quanto a equipe resolve, e em quanto tempo ---------- */
 function adpResolve(d){
-  if (!d.abertos || !d.fim) return adpBloco({ titulo:'Pedidos resolvidos', tam:'w12', corpoHtml:adpFalta({ status:d.abertos ? 'erro' : d.porque }, 'A conta aparece') });
+  if (!d.abertos || !d.fim) return adpBloco({ titulo:'Solicitações resolvidas', tam:'w12', corpoHtml:adpFalta({ status:d.abertos ? 'erro' : d.porque }) });
   const s = adpSemanas(d), dec = s.dentro.filter(adpDecidido), entrou = s.entraram.reduce((a, b) => a + b, 0), q = [...s.dias].sort((a, b) => a - b), p90 = q.length >= 10 ? q[Math.ceil(q.length * .9) - 1] : null, med = adpMediana(q);
-  if (!dec.length) return adpBloco({ titulo:'Pedidos resolvidos', tam:'w12', corpoHtml:UI.vazio({ titulo:'Nenhum pedido resolvido ainda', texto:'Com o primeiro pedido decidido, as semanas e o tempo de resposta aparecem aqui.' }) });
-  const jan = `Nas últimas ${s.n} semanas`, teto = d.teto ? ` O banco entrega os ${ADP_TETO} últimos encerrados, por isso a conta começa em ${s.pontos[0]}.` : '';
-  const como = [['concluido', 'Atendidos', 'ok'], ['recusado', 'Recusados', 'erro'], ['cancelado', 'Cancelados por quem pediu', 'neutro'], ['expirado', 'Encerrados por falta de resposta', 'atencao']].map(([k, nome, tom]) => ({ nome, tom, v:s.dentro.filter(p => p.estado === k).length })).filter(x => x.v);
+  if (!dec.length) return adpBloco({ titulo:'Solicitações resolvidas', tam:'w12', corpoHtml:UI.vazio({ titulo:'Nenhuma solicitação resolvida.' }) });
+  const jan = `Nas últimas ${s.n} semanas`, teto = d.teto ? `Considera as ${ADP_TETO} últimas encerradas, desde ${s.pontos[0]}.` : '';
+  const como = [['concluido', 'Atendidas', 'ok'], ['recusado', 'Recusadas', 'erro'], ['cancelado', 'Canceladas pelo solicitante', 'neutro'], ['expirado', 'Encerradas sem resposta', 'atencao']].map(([k, nome, tom]) => ({ nome, tom, v:s.dentro.filter(p => p.estado === k).length })).filter(x => x.v);
   const serv = adpPorServico(s.dentro);
-  return adpBloco({ titulo:'Quantos pedidos entram e quantos se resolvem por semana?', tam:'w7', corpoHtml:`<p class="adp-frase">${jan}, ${adpQtd(entrou, 'entrou', 'entraram')} e ${adpQtd(dec.length, 'foi resolvido', 'foram resolvidos')}.${teto}</p>`
-      + UI.colunas({ rotulo:'Pedidos por semana, pela segunda-feira', pontos:s.pontos, un:'pedidos', series:[{ nome:'Entraram', valores:s.entraram, cor:3 }, { nome:'Resolvidos', valores:s.resolvidos, cor:1 }] }) })
-    + adpBloco({ id:'adp-tempo', titulo:'Em quantos dias um pedido se resolve?', tam:'w5', corpoHtml:`<p class="adp-frase">Metade sai em até ${adpTempo(med)}${p90 != null ? `, e nove em cada dez em até ${adpTempo(p90)}` : ''}.</p>`
-      + UI.linhas({ rotulo:'Tempo do meio, por semana em que o pedido foi resolvido', pontos:s.pontos, un:'dias', area:true, series:[{ nome:'Tempo do meio', valores:s.tempo, cor:1 }] }) + '<p class="n-ajuda">Dias corridos. Semana sem pedido resolvido fica sem ponto.</p>' })
-    + adpBloco({ titulo:'Que pedido demora mais?', tam:'w7', corpoHtml:UI.barras(serv.slice(0, 6).map(x => ({ nome:x.nome, v:Math.round(x.v * 10) / 10, texto:adpTempo(x.v), sub:adpQtd(x.n, 'pedido', 'pedidos') })), { rotulo:'Tempo do meio de cada tipo de pedido' }) })
-    + adpBloco({ titulo:'Como os pedidos terminam?', tam:'w5', corpoHtml:UI.fatias(como, { rotulo:`Como terminaram os ${s.dentro.length} pedidos encerrados`, un:'pedidos' }) });
+  return adpBloco({ titulo:'Solicitações por semana', tam:'w7', info:teto, corpoHtml:`<p class="adp-frase">${jan}, ${adpQtd(entrou, 'entrou', 'entraram')} e ${adpQtd(dec.length, 'foi resolvida', 'foram resolvidas')}.</p>`
+      + UI.colunas({ rotulo:'Solicitações por semana, pela segunda-feira', pontos:s.pontos, un:'solicitações', series:[{ nome:'Recebidas', valores:s.entraram, cor:3 }, { nome:'Resolvidas', valores:s.resolvidos, cor:1 }] }) })
+    + adpBloco({ id:'adp-tempo', titulo:'Tempo de resolução', tam:'w5', info:'Mediana por semana, em dias corridos. Semana sem solicitação resolvida fica sem ponto.', corpoHtml:`<p class="adp-frase">Metade resolvida em até ${adpTempo(med)}${p90 != null ? `, e 9 em cada 10 em até ${adpTempo(p90)}` : ''}.</p>`
+      + UI.linhas({ rotulo:'Mediana do tempo de resolução, por semana', pontos:s.pontos, un:'dias', area:true, series:[{ nome:'Mediana', valores:s.tempo, cor:1 }] }) })
+    + adpBloco({ titulo:'Tempo por tipo', tam:'w7', info:'Mediana do tempo de resolução de cada tipo de solicitação.', corpoHtml:UI.barras(serv.slice(0, 6).map(x => ({ nome:x.nome, v:Math.round(x.v * 10) / 10, texto:adpTempo(x.v), sub:adpQtd(x.n, 'solicitação', 'solicitações') })), { rotulo:'Mediana por tipo de solicitação' }) })
+    + adpBloco({ titulo:'Resultado', tam:'w5', corpoHtml:UI.fatias(como, { rotulo:`Resultado das ${s.dentro.length} solicitações encerradas`, un:'solicitações' }) });
 }
 
 /* ---------- 3. quem entra e quem sai ---------- */
 function adpGente(d){
   let html = '';
-  if (!d.datas) html += adpBloco({ titulo:'Quantas pessoas entram e saem por mês?', tam:'w7', corpoHtml:adpFalta({ status:'erro' }) });
-  else { const m = adpMeses(d.datas), ent = m.entraram.reduce((a, b) => a + b, 0), sai = m.sairam.reduce((a, b) => a + b, 0), faltam = [m.semEntrada ? `${adpQtd(m.semEntrada, 'ficha está', 'fichas estão')} sem a data de entrada` : '', m.semSaida ? `${adpQtd(m.semSaida, 'está', 'estão')} sem a data de saída` : ''].filter(Boolean);
-    html += adpBloco({ titulo:'Quantas pessoas entram e saem por mês?', tam:'w7', acaoHtml:'<a href="#/pessoas">Ver as pessoas</a>', corpoHtml:`<p class="adp-frase">${m.hoje} na equipe hoje. Em 12 meses, ${adpQtd(ent, 'entrou', 'entraram')} e ${adpQtd(sai, 'saiu', 'saíram')}.</p>`
-      + (ent + sai ? UI.colunas({ rotulo:'Pessoas por mês, pelas datas da ficha', pontos:m.pontos, un:'pessoas', series:[{ nome:'Entraram', valores:m.entraram, cor:5 }, { nome:'Saíram', valores:m.sairam, cor:2 }] }) : UI.vazio({ titulo:'Nenhuma entrada ou saída com data', texto:'As datas vêm da ficha de cada pessoa.' }))
-      + (faltam.length ? `<p class="n-ajuda">Fora da conta: ${adpLista(faltam)}. Escreva a data na ficha para elas entrarem.</p>` : '') }); }
+  if (!d.datas) html += adpBloco({ titulo:'Entradas e saídas por mês', tam:'w7', corpoHtml:adpFalta({ status:'erro' }) });
+  else { const m = adpMeses(d.datas), ent = m.entraram.reduce((a, b) => a + b, 0), sai = m.sairam.reduce((a, b) => a + b, 0), faltam = [m.semEntrada ? `${adpQtd(m.semEntrada, 'ficha', 'fichas')} sem data de entrada` : '', m.semSaida ? `${adpQtd(m.semSaida, 'ficha', 'fichas')} sem data de saída` : ''].filter(Boolean);
+    html += adpBloco({ titulo:'Entradas e saídas por mês', tam:'w7', acaoHtml:'<a href="#/pessoas">Pessoas</a>', corpoHtml:`<p class="adp-frase">${m.hoje} na equipe hoje. Em 12 meses, ${adpQtd(ent, 'entrou', 'entraram')} e ${adpQtd(sai, 'saiu', 'saíram')}.</p>`
+      + (ent + sai ? UI.colunas({ rotulo:'Pessoas por mês, pelas datas da ficha', pontos:m.pontos, un:'pessoas', series:[{ nome:'Entradas', valores:m.entraram, cor:5 }, { nome:'Saídas', valores:m.sairam, cor:2 }] }) : UI.vazio({ titulo:'Nenhuma entrada ou saída com data.' }))
+      + (faltam.length ? `<p class="n-ajuda">Fora da conta: ${adpLista(faltam)}.</p>` : '') }); }
   const j = d.jornadas, l = j.ok ? (j.jornadas || []).filter(x => ['aberta', 'marcada'].includes(x.estado)) : [];
-  return html + adpBloco({ titulo:'Quem está entrando ou saindo agora?', tam:'w5', acaoHtml:j.ok ? '<a href="#/pessoas/entrada">Ver todas</a>' : '', corpoHtml:!j.ok ? adpFalta(j, 'As entradas e saídas aparecem') : !l.length ? UI.vazio({ titulo:'Ninguém entrando nem saindo', texto:'Uma entrada, uma mudança de grupo ou uma saída aberta aparece aqui, com o próximo passo.' })
+  return html + adpBloco({ titulo:'Em andamento', tam:'w5', acaoHtml:j.ok ? '<a href="#/pessoas/entrada">Ver todas</a>' : '', corpoHtml:!j.ok ? adpFalta(j) : !l.length ? UI.vazio({ titulo:'Nenhuma entrada ou saída em andamento.' })
     : UI.lista(l.slice(0, 5).map(x => UI.item({ href:'#/pessoas/entrada/' + x.id, iconeHtml:UI.retrato(x.pessoa), titulo:x.pessoa.nome, quebra:true,
-        detalheHtml:`<span class="${x.atrasados ? 'adp-tarde' : ''}">${esc(ADP_JORNADA[x.tipo] || 'Entrada')} em ${esc(UI.dataCurta(x.data))}${x.atrasados ? `, ${adpQtd(x.atrasados, 'passo atrasado', 'passos atrasados')}` : ''}</span>${x.proximo ? `<span class="adp-passo">Agora: ${esc(x.proximo.nome)}, com ${esc(adpLista((x.proximo.pessoas || []).map(p => p.nome)) || 'ninguém definido')}</span>` : ''}${adpAndou(x.feitos, x.total, 'passos')}` }))) }) + '';
+        detalheHtml:`<span class="${x.atrasados ? 'adp-tarde' : ''}">${esc(ADP_JORNADA[x.tipo] || 'Entrada')} em ${esc(UI.dataCurta(x.data))}${x.atrasados ? `, ${adpQtd(x.atrasados, 'passo atrasado', 'passos atrasados')}` : ''}</span>${x.proximo ? `<span class="adp-passo">Agora: ${esc(x.proximo.nome)}, ${x.proximo.pessoas?.length ? `com ${esc(adpLista(x.proximo.pessoas.map(p => p.nome)))}` : 'sem responsável'}</span>` : ''}${adpAndou(x.feitos, x.total, 'passos')}` }))) }) + '';
 }
 const adpAndou = (feitos, total, un) => `<span class="adp-andou">${UI.partes([[feitos, ''], [total - feitos, 'falta']], `${feitos} de ${total} ${un}`)}<span>${feitos} de ${total}</span></span>`;
 
@@ -186,26 +186,26 @@ function adpCuidados(d){
   if (d.acessos){
     const ex = d.acessos.filter(a => a.situacao === 'ativo' && saiu(a.registro)), ret = d.acessos.filter(a => a.situacao === 'retirando');
     if (ex.length) poe('alerta', `${adpQtd(ex.length, 'acesso ativo de quem já saiu', 'acessos ativos de quem já saiu')}`, nomes(ex.map(a => nomeDe(a.registro))), `#/pessoas/${ex[0].registro}/acessos`);
-    if (ret.length) poe('chave', `${adpQtd(ret.length, 'acesso espera ser retirado', 'acessos esperam ser retirados')}`, nomes(ret.map(a => `${nomeDe(a.registro)} em ${nomeSis(a.item_id)}`)), '#/acessos/sistemas');
+    if (ret.length) poe('chave', `${adpQtd(ret.length, 'acesso revogado a confirmar', 'acessos revogados a confirmar')}`, nomes(ret.map(a => `${nomeDe(a.registro)} em ${nomeSis(a.item_id)}`)), '#/acessos/sistemas');
   }
-  sis.filter(s => s.sem_dono).forEach(s => poe('sistema', `${s.nome} está sem dono`, s.pessoas ? `${adpQtd(s.pessoas, 'pessoa entra', 'pessoas entram')}, e ninguém responde pelo sistema` : 'Ninguém responde pelo sistema', '#/acessos/sistemas/' + (s.chave || s.id)));
+  sis.filter(s => s.sem_dono).forEach(s => poe('sistema', `${s.nome} sem responsável`, s.pessoas ? adpQtd(s.pessoas, 'pessoa com acesso', 'pessoas com acesso') : '', '#/acessos/sistemas/' + (s.chave || s.id)));
   if (d.agentes.ok){ const v = (d.agentes.agentes || []).filter(a => a.situacao === 'vencido'), sem = d.agentes.sem_cadastro || [];
-    if (sem.length) poe('agente', `${adpQtd(sem.length, 'agente entra', 'agentes entram')} sem cadastro`, 'Diga de quem é e o que ele pode fazer, ou desconecte', '#/acessos/agentes');
-    if (v.length) poe('agente', `${adpQtd(v.length, 'agente está', 'agentes estão')} com o prazo vencido`, nomes(v.map(a => a.nome)), '#/acessos/agentes'); }
-  if (d.contas.ok && d.contas.contas?.length) poe('conta', `${adpQtd(d.contas.contas.length, 'conta', 'contas')} sem ficha`, 'Alguém entrou e ainda não está ligado a uma pessoa da equipe', '#/acessos/contas');
+    if (sem.length) poe('agente', `${adpQtd(sem.length, 'agente', 'agentes')} sem cadastro`, 'Cadastre ou desconecte', '#/acessos/agentes');
+    if (v.length) poe('agente', `${adpQtd(v.length, 'agente', 'agentes')} com prazo vencido`, nomes(v.map(a => a.nome)), '#/acessos/agentes'); }
+  if (d.contas.ok && d.contas.contas?.length) poe('conta', `${adpQtd(d.contas.contas.length, 'conta', 'contas')} sem ficha`, '', '#/acessos/contas');
   return l;
 }
 function adpAcessos(d){
-  if (!d.sistemas.ok && !d.acessos && !d.revisoes.ok) return adpBloco({ titulo:'Acessos', tam:'w12', corpoHtml:adpFalta(d.sistemas, 'Donos, prazos e revisões aparecem') });
+  if (!d.sistemas.ok && !d.acessos && !d.revisoes.ok) return adpBloco({ titulo:'Pendências de acesso', tam:'w12', corpoHtml:adpFalta(d.sistemas) });
   const c = adpCuidados(d), v = d.acessos && adpVencimentos(d.acessos), total = v ? v.valores.reduce((a, b) => a + b, 0) : 0;
   const sens = d.sistemas.ok ? (d.sistemas.sistemas || []).filter(s => s.ativo !== false && !s.pai && ['critico', 'restrito'].includes(s.sensibilidade) && s.pessoas).sort((a, b) => (b.sensibilidade === 'critico') - (a.sensibilidade === 'critico') || b.pessoas - a.pessoas) : [];
   const rev = d.revisoes.ok ? (d.revisoes.revisoes || []).filter(r => r.estado === 'aberta') : [], ultima = d.revisoes.ok ? (d.revisoes.revisoes || []).filter(r => r.estado !== 'aberta').map(r => r.prazo).sort().at(-1) : null;
-  return adpBloco({ titulo:'O que alguém precisa resolver?', tam:'w5', corpoHtml:UI.lista(c.map(x => UI.item({ href:x.href, iconeHtml:UI.quadro(x.icone), titulo:x.titulo, detalhe:x.detalhe, quebra:true })), UI.vazio({ titulo:'Nada pede cuidado', texto:'Sistema sem dono, conta sem ficha, agente vencido e acesso de quem saiu aparecem aqui.' }))
-      + (d.agentes.ok && d.sistemas.ok ? '' : `<p class="n-ajuda">${[!d.sistemas.ok && 'Sistemas sem dono', !d.agentes.ok && 'Agentes vencidos'].filter(Boolean).join(' e ')} aparecem quando o banco receber a versão 3.0.</p>`) })
-    + adpBloco({ titulo:'Quantos acessos vencem nas próximas semanas?', tam:'w7', corpoHtml:!v ? adpFalta({ status:'falta' }, 'Os acessos passam a ter prazo') : `<p class="adp-frase">${total ? `${adpQtd(total, 'acesso vence', 'acessos vencem')} em até ${v.valores.length} semanas.` : `Nenhum acesso vence em até ${v.valores.length} semanas.`}${v.passou ? ` ${adpQtd(v.passou, 'já passou', 'já passaram')} da data e ${v.passou === 1 ? 'espera' : 'esperam'} a baixa.` : ''}</p>`
-      + UI.colunas({ rotulo:'Acessos que vencem, pela segunda-feira da semana', pontos:v.pontos, un:'acessos', series:[{ nome:'Vencem', valores:v.valores, previsto:0, cor:6 }] }) + `<p class="n-ajuda">${[v.depois ? `${adpQtd(v.depois, 'vence', 'vencem')} depois disso` : '', v.sem ? `${adpQtd(v.sem, 'não tem', 'não têm')} prazo` : ''].filter(Boolean).join(' e ') || 'Todos os acessos com prazo estão no gráfico'}.</p>` })
-    + adpBloco({ titulo:'Quanto falta conferir?', tam:'w5', acaoHtml:d.revisoes.ok ? '<a href="#/acessos/revisoes">Ver as revisões</a>' : '', corpoHtml:!d.revisoes.ok ? adpFalta(d.revisoes, 'As revisões aparecem') : !rev.length ? UI.vazio({ titulo:'Nenhuma revisão aberta', texto:ultima ? `A última terminou em ${UI.dataCurta(ultima)}.` : 'Uma revisão pergunta, acesso por acesso, se ele fica ou sai.' })
+  return adpBloco({ titulo:'Pendências de acesso', tam:'w5', corpoHtml:UI.lista(c.map(x => UI.item({ href:x.href, iconeHtml:UI.quadro(x.icone), titulo:x.titulo, detalhe:x.detalhe, quebra:true })), UI.vazio({ titulo:'Nenhuma pendência de acesso.' }))
+      + (d.agentes.ok && d.sistemas.ok ? '' : `<p class="n-ajuda">${[!d.sistemas.ok && 'Sistemas', !d.agentes.ok && 'Agentes'].filter(Boolean).join(' e ')} indisponíveis até a atualização do banco.</p>`) })
+    + adpBloco({ titulo:'Vencimentos por semana', tam:'w7', corpoHtml:!v ? adpFalta({ status:'falta' }) : `<p class="adp-frase">${total ? `${adpQtd(total, 'acesso vence', 'acessos vencem')} em até ${v.valores.length} semanas.` : `Nenhum acesso vence em até ${v.valores.length} semanas.`}${v.passou ? ` ${adpQtd(v.passou, 'vencido', 'vencidos')} sem baixa.` : ''}</p>`
+      + UI.colunas({ rotulo:'Acessos que vencem, pela segunda-feira da semana', pontos:v.pontos, un:'acessos', series:[{ nome:'Vencem', valores:v.valores, previsto:0, cor:6 }] }) + (v.depois || v.sem ? `<p class="n-ajuda">${[v.depois ? `${adpQtd(v.depois, 'vence', 'vencem')} depois disso` : '', v.sem ? `${adpQtd(v.sem, 'não tem', 'não têm')} prazo` : ''].filter(Boolean).join(' e ')}.</p>` : '') })
+    + adpBloco({ titulo:'Revisões abertas', tam:'w5', acaoHtml:d.revisoes.ok ? '<a href="#/acessos/revisoes">Revisões</a>' : '', corpoHtml:!d.revisoes.ok ? adpFalta(d.revisoes) : !rev.length ? UI.vazio({ titulo:`Nenhuma revisão aberta${ultima ? `, a última em ${UI.dataCurta(ultima)}` : ''}.` })
       : UI.lista(rev.map(r => UI.item({ href:'#/acessos/revisoes/' + r.id, titulo:r.nome, quebra:true, detalheHtml:`<span class="${r.atrasada ? 'adp-tarde' : ''}">${esc(maiuscula(UI.prazo(r.prazo)))}</span>${adpAndou(r.feitos, r.total, 'acessos conferidos')}` }))) })
-    + adpBloco({ titulo:'Quantas pessoas entram no que é mais sensível?', tam:'w7', acaoHtml:'<a href="#/acessos/sistemas">Ver os sistemas</a>', corpoHtml:!d.sistemas.ok ? adpFalta(d.sistemas, 'A lista aparece') : !sens.length ? UI.vazio({ titulo:'Nenhum sistema crítico ou restrito', texto:'A sensibilidade de cada sistema é escolhida na ficha dele.' })
+    + adpBloco({ titulo:'Pessoas em sistemas sensíveis', tam:'w7', acaoHtml:'<a href="#/acessos/sistemas">Sistemas</a>', corpoHtml:!d.sistemas.ok ? adpFalta(d.sistemas) : !sens.length ? UI.vazio({ titulo:'Nenhum sistema crítico ou restrito.' })
       : UI.barras(sens.slice(0, 7).map(s => ({ nome:s.nome, v:s.pessoas, sub:s.sensibilidade === 'critico' ? 'crítico' : 'restrito', tom:'serie-6', href:'#/acessos/sistemas/' + (s.chave || s.id) })), { un:'pessoas', rotulo:'Pessoas em cada sistema crítico ou restrito' }) });
 }

@@ -36,14 +36,14 @@ async function registrarCheckin(token){
   let pos = null;
   if (folha){
     /* 2.19.2: a folha só vale no LABBIO. A posição vai para o banco, que confere e não a guarda. */
-    telaCheckin(`<div class="carregando"><span class="spin"></span> Conferindo onde você está…</div>
-      <div class="ck-info" style="margin-top:14px">Usamos a sua posição só para saber se você está no LABBIO. Ela não fica guardada.</div>`);
+    telaCheckin(`<div class="carregando"><span class="spin"></span> Conferindo a localização…</div>
+      <div class="ck-info" style="margin-top:14px">A sua posição só confirma a presença no LABBIO e não fica guardada.</div>`);
     try { pos = await posicaoAtual(); }
     catch(e){
-      const por = { 1:['Libere a localização', 'O check-in pela folha precisa saber se você está no LABBIO. Libere a localização deste site no navegador (o cadeado ao lado do endereço) e tente de novo.'],
-        2:['Sem sinal de localização', 'Não conseguimos achar a sua posição. Ligue o GPS do celular, vá para perto de uma janela e tente de novo.'],
-        3:['A localização demorou', 'O celular não respondeu a tempo. Ligue o GPS, vá para perto de uma janela e tente de novo.'],
-        0:['Localização indisponível', 'Este navegador não consegue informar a posição. Use o QR da tela da entrada ou outro navegador.'] }[e?.code ?? 0] || ['Sem sinal de localização', 'Não conseguimos achar a sua posição. Tente de novo.'];
+      const por = { 1:['Localização bloqueada', 'Libere a localização deste site no navegador, no cadeado ao lado do endereço, e tente de novo.'],
+        2:['Sem sinal de localização', 'Ligue o GPS do celular, vá para perto de uma janela e tente de novo.'],
+        3:['Localização sem resposta', 'Ligue o GPS do celular, vá para perto de uma janela e tente de novo.'],
+        0:['Localização indisponível', 'Use o QR da tela da entrada ou outro navegador.'] }[e?.code ?? 0] || ['Sem sinal de localização', 'Não foi possível obter a posição. Tente de novo.'];
       tela('warn', pinI, por[0], esc(por[1]), outra + volta.replace('margin-top:24px', 'margin-top:12px'));
       return;
     }
@@ -51,30 +51,30 @@ async function registrarCheckin(token){
   const { data, error } = folha
     ? await sb.rpc('registrar_checkin_folha', { p_token: token.slice(2), p_lat: pos.coords.latitude, p_lon: pos.coords.longitude, p_precisao: pos.coords.accuracy })
     : await sb.rpc('registrar_checkin', { p_token: token });
-  if (error){ tela('warn', wI, 'Algo falhou', esc(error.message)); return; }
+  if (error){ tela('warn', wI, 'Check-in não registrado', `Leia o QR de novo. Erro: ${esc(error.message)}`); return; }
   if (data?.status === 'ok'){
     const mes = new Date().toLocaleDateString('pt-BR',{month:'long'});
-    tela('', okI, `Bem-vindo, ${esc(primeiroNome(data.nome))}!`,
+    tela('', okI, `Boas-vindas, ${esc(primeiroNome(data.nome))}`,
       `Check-in registrado no LABBIO.<br><b>${data.visitas_mes}ª visita</b> em ${mes}.<br>` +
       (data.anterior ? `Último check-in: ${esc(data.anterior)}.` : 'Primeira visita do mês.'));
   } else if (data?.status === 'repetido'){
-    tela('', okI, 'Check-in já registrado', `Seu check-in já foi registrado há pouco, ${esc(primeiroNome(data.nome))}.`);
+    tela('', okI, 'Check-in já registrado', `${esc(primeiroNome(data.nome))}, o registro anterior continua válido.`);
   } else if (data?.status === 'token_expirado'){
     tela('warn', wI, 'QR expirado', 'Leia de novo o QR da tela da entrada.');
   } else if (data?.status === 'folha_invalida'){
-    tela('warn', wI, 'Folha sem validade', 'Esta folha de check-in foi revogada. Use o QR da tela da entrada.');
+    tela('warn', wI, 'Folha revogada', 'Use o QR da tela da entrada.');
   } else if (data?.status === 'fora_do_local'){
     const d = data.distancia_m >= 1000 ? (data.distancia_m / 1000).toFixed(1).replace('.', ',') + ' km' : data.distancia_m + ' m';
-    tela('warn', pinI, 'Você não está no LABBIO', `Pelo GPS, você está a cerca de <b>${d}</b> do laboratório, e o check-in vale até ${data.raio_m} m. Chegue ao LABBIO e tente de novo.`, outra + volta.replace('margin-top:24px', 'margin-top:12px'));
+    tela('warn', pinI, 'Fora do LABBIO', `Distância de <b>${d}</b> pelo GPS, com limite de ${data.raio_m} m. Tente de novo no LABBIO.`, outra + volta.replace('margin-top:24px', 'margin-top:12px'));
   } else if (data?.status === 'localizacao_imprecisa'){
-    tela('warn', pinI, 'O sinal está fraco', `O GPS informou uma margem de erro maior que ${data.precisao_max_m} m. Ligue a localização precisa, vá para perto de uma janela e tente de novo.`, outra + volta.replace('margin-top:24px', 'margin-top:12px'));
+    tela('warn', pinI, 'Sinal de localização fraco', `Margem de erro do GPS acima de ${data.precisao_max_m} m. Ligue a localização precisa, vá para perto de uma janela e tente de novo.`, outra + volta.replace('margin-top:24px', 'margin-top:12px'));
   } else if (data?.status === 'sem_localizacao'){
-    tela('warn', pinI, 'Falta a localização', 'O check-in pela folha precisa da sua posição. Libere a localização e tente de novo.', outra + volta.replace('margin-top:24px', 'margin-top:12px'));
+    tela('warn', pinI, 'Localização necessária', 'Libere a localização e tente de novo.', outra + volta.replace('margin-top:24px', 'margin-top:12px'));
   } else if (data?.status === 'sem_vinculo'){
     tela('warn', wI, 'Conta sem vínculo',
-      'Sua conta ainda não está associada a um registro de membro. Fale com o Depto. de Pessoal.');
+      'A conta não está vinculada a uma ficha. Fale com o Depto. de Pessoal.');
   } else {
-    tela('warn', wI, 'Sessão inválida', 'Entre novamente e escaneie outra vez.');
+    tela('warn', wI, 'Sessão inválida', 'Entre de novo e leia o QR outra vez.');
   }
 }
 async function sairDoCheckin(){

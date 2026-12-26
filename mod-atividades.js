@@ -55,7 +55,7 @@ const COLUNAS = [
 const ATV_MARCA = { backlog:'rascunho', a_fazer:'aberto', fazendo:'andamento2', revisao:'espera', concluida:'aprovado' };
 const PRIORIDADES = [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['urgente', 'Urgente']];
 /* de onde o cartão veio */
-const ROTULO_ORIGEM = { reporte:'reporte', newsletter:'newsletter', solicitacao:'pedido', apontamento:'apontamento', ocorrencia:'ocorrência' };
+const ROTULO_ORIGEM = { reporte:'reporte', newsletter:'newsletter', solicitacao:'solicitação', apontamento:'apontamento', ocorrencia:'ocorrência' };
 const rotuloStatus = s => (COLUNAS.find(c => c[0] === s) || [,s])[1];
 const rotuloPrioridade = p => (PRIORIDADES.find(x => x[0] === p) || [,p])[1];
 const atvN = (n, um, varios) => n === 1 ? um : `${n} ${varios}`;
@@ -154,8 +154,8 @@ function grupoPadrao(){
 }
 
 function avisoSemMigracao(){
-  return UI.nota('erro', `<b>Atividades ainda não está disponível.</b>
-    A migração <span class="mono">db/v15_atividades.sql</span> precisa ser aplicada no Supabase.
+  return UI.nota('erro', `<b>Atividades indisponíveis.</b>
+    Falta aplicar a migração <span class="mono">db/v15_atividades.sql</span>.
     ${atividades.erro ? `<br>Detalhe: ${esc(atividades.erro.message)}` : ''}`);
 }
 const MIGRACAO_217 = 'Falta aplicar a migração db/2.17.0_notas_fotos_e_cartoes.sql.';
@@ -186,7 +186,7 @@ async function pageAtividades(sub, sub2){
   const gs = meusGrupos();
   if (!gs.length){
     $('#main').innerHTML = cabecalho({ titulo:'Atividades' })
-      + `<div class="n-superficie">${UI.vazio({ titulo:'Nenhum quadro', texto:'Os quadros são por grupo. Quem cria é a Administração, em Grupos.' })}</div>`;
+      + `<div class="n-superficie">${UI.vazio({ titulo:'Nenhum quadro de atividades.' })}</div>`;
     return;
   }
   if (!sub || sub === 'minhas') return telaMinhas();
@@ -203,13 +203,13 @@ const atvQuadroDaNavegacao = () => atividades.grupoAtual || grupoPadrao();
 function atvSecoes(atual){
   const n = atividades.itens.filter(a => a.status !== 'concluida' && noCartao(a, state.perfil?.registro)).length;
   return '<div class="atv-secoes">' + UI.secoes([['minhas', 'Minhas', '#/atividades', n || ''], ['quadros', 'Quadros', '#/atividades/' + (atvQuadroDaNavegacao()?.prefixo || '')],
-    ['equipe', 'Da equipe', '#/atividades/equipe'], ['carga', 'Carga da equipe', '#/atividades/carga']], atual, 'Atividades') + '</div>';
+    ['equipe', 'Equipe', '#/atividades/equipe'], ['carga', 'Carga da equipe', '#/atividades/carga']], atual, 'Atividades') + '</div>';
 }
-/* "Doze abertas, duas atrasadas e uma sinalizada", em uma frase */
+/* "12 abertas, 2 atrasadas e 1 sinalizada", em uma frase */
 function atvResumo(l){
   const ab = l.filter(a => a.status !== 'concluida'), at = ab.filter(atvAtrasada).length, hj = ab.filter(a => a.prazo && atvDias(a.prazo) === 0).length, si = ab.filter(a => a.sinalizada).length;
-  if (!ab.length) return 'Nada aberto agora.';
-  const p = [atvN(ab.length, 'Uma aberta', 'abertas'), at && atvN(at, 'uma atrasada', 'atrasadas'), hj && atvN(hj, 'uma vence hoje', 'vencem hoje'), si && atvN(si, 'uma sinalizada', 'sinalizadas')].filter(Boolean);
+  if (!ab.length) return 'Nenhuma aberta.';
+  const p = [atvN(ab.length, '1 aberta', 'abertas'), at && atvN(at, '1 atrasada', 'atrasadas'), hj && atvN(hj, '1 vence hoje', 'vencem hoje'), si && atvN(si, '1 sinalizada', 'sinalizadas')].filter(Boolean);
   return p.length > 1 ? `${p.slice(0, -1).join(', ')} e ${p.at(-1)}.` : p[0] + '.';
 }
 /* a frase do cabeçalho acompanha o que muda no quadro */
@@ -227,12 +227,12 @@ function atvCartao(a, gid){
     href:'#/atividades/card/' + a.codigo, codigo:a.codigo, titulo:a.titulo, apagado:feita,
     de: gid == null ? a.grupo : a.origem_tipo ? 'de ' + (ROTULO_ORIGEM[a.origem_tipo] || a.origem_tipo) : '',
     nivel: !feita && ['alta', 'urgente'].includes(a.prioridade) ? { texto:rotuloPrioridade(a.prioridade), tom:a.prioridade === 'urgente' ? 'erro' : 'atencao' } : null,
-    alerta: a.sinalizada && !feita ? a.sinalizada_motivo || 'Precisa de atenção' : '',
+    alerta: a.sinalizada && !feita ? a.sinalizada_motivo || 'Sinalizada' : '',
     etiquetas: (a.etiquetas || []).map(e => ({ nome:e, tom:tomEtiqueta(e) })),
     pessoasHtml: ps.length ? rostosHTML(ps, 3, 24) : feita ? '' : '<span class="atv-sem">sem responsável</span>',
     prazo: atvPrazo(a),
     sinais: [ck ? { icone:'checklist', texto:`${ckf}/${ck}`, dica:`Checklist: ${ckf} de ${ck}` } : null,
-      a.comentarios ? { icone:'conversa', texto:a.comentarios, dica:atvN(a.comentarios, 'Um comentário', 'comentários') } : null,
+      a.comentarios ? { icone:'conversa', texto:a.comentarios, dica:atvN(a.comentarios, '1 comentário', 'comentários') } : null,
       gid != null && outros.length ? { icone:'camadas', texto:'', dica:'Também em ' + outros.join(', ') } : null]
   };
 }
@@ -246,11 +246,11 @@ const atvAgrupar = {
     if (!a.prazo) return { chave:'sem', nome:'Sem prazo', ordem:5 };
     const d = atvDias(a.prazo);
     return d < 0 ? { chave:'atrasadas', nome:'Atrasadas', ordem:1 } : d === 0 ? { chave:'hoje', nome:'Hoje', ordem:2 }
-      : d < 7 ? { chave:'semana', nome:'Nos próximos sete dias', ordem:3 } : { chave:'depois', nome:'Depois', ordem:4 }; } },
+      : d < 7 ? { chave:'semana', nome:'Próximos 7 dias', ordem:3 } : { chave:'depois', nome:'Depois', ordem:4 }; } },
   pessoa: { chave:'pessoa', nome:'Pessoa', move:true, ordenar:atvPorPrazo, de:(a, lista) => { if (lista && a.status === 'concluida') return ATV_FEITAS; const p = a.responsavel != null ? atvPessoa(a.responsavel) : null;
     return p ? { chave:p.registro, nome:p.nome, ordem:p.registro === state.perfil?.registro ? 0 : 1, html:`${avatarFoto(p, 24, 9)}<b>${esc(p.nome)}</b>` } : { chave:'', nome:'Sem responsável', ordem:9 }; } },
   quadro: { chave:'quadro', nome:'Quadro', ordenar:atvPorPrazo, de:(a, lista) => lista && a.status === 'concluida' ? ATV_FEITAS : ({ chave:a.grupo_id, nome:a.grupo, ordem:quadroAtv(a.grupo_id)?.ordem || 0 }) },
-  origem: { chave:'origem', nome:'Origem', ordenar:atvPorPrazo, de:a => a.origem_tipo ? { chave:a.origem_tipo, nome:'De ' + (ROTULO_ORIGEM[a.origem_tipo] || a.origem_tipo), ordem:1 } : { chave:'', nome:'Criadas aqui', ordem:2 } },
+  origem: { chave:'origem', nome:'Origem', ordenar:atvPorPrazo, de:a => a.origem_tipo ? { chave:a.origem_tipo, nome:'De ' + (ROTULO_ORIGEM[a.origem_tipo] || a.origem_tipo), ordem:1 } : { chave:'', nome:'Criadas no quadro', ordem:2 } },
   etiqueta: { chave:'etiqueta', nome:'Etiqueta', ordenar:atvPorPrazo, de:a => { const e = (a.etiquetas || [])[0]; return e ? { chave:norm(e), nome:e, ordem:1, html:etiquetaHTML(e) } : { chave:'', nome:'Sem etiqueta', ordem:9 }; } }
 };
 
@@ -299,7 +299,7 @@ async function atvMover(a, d, gid){
   if (Object.keys(p).length === 1) return false;
   const { data, error } = await sb.rpc('atividade_editar', { p });
   if (error || data?.status !== 'ok'){
-    toast(data?.status === 'sem_permissao' ? 'Só quem está no grupo move as atividades dele.' : 'Não foi possível mover' + (error ? ': ' + error.message : '.'), true);
+    toast(data?.status === 'sem_permissao' ? 'Só quem está no grupo move as atividades.' : 'Não foi possível mover' + (error ? ': ' + error.message : '.'), true);
     return false;
   }
   await atvCarregar(true); atvRefazer(); carregarNotificacoes();
@@ -320,7 +320,7 @@ function telaMinhas(){
     filtros:[{ chave:'quadro', nome:'Quadro', todos:'Todos', opcoes:atvQuadrosDe(l()), valor:a => a.grupo_id }],
     atalhos:[{ chave:'atrasadas', nome:'Atrasadas', passa:atvAtrasada, tom:'erro' }, { chave:'sinalizadas', nome:'Sinalizadas', passa:a => a.sinalizada && a.status !== 'concluida', tom:'atencao' }],
     criar: destino && atvCriarNoQuadro(null, { responsavel:eu }),
-    vazio:{ titulo:'Nada com você agora', texto:'O que for atribuído a você em qualquer quadro aparece aqui.' } });
+    vazio:{ titulo:'Nenhuma atividade com você.' } });
 }
 const atvQuadrosDe = l => meusGrupos().filter(g => l.some(a => a.grupo_id === g.id)).map(g => [g.id, g.nome]);
 
@@ -328,13 +328,13 @@ const atvQuadrosDe = l => meusGrupos().filter(g => l.some(a => a.grupo_id === g.
 function telaEquipe(){
   const l = () => atividades.itens, pessoa = atividades.verPessoa; atividades.verPessoa = null;
   const com = new Map(); l().forEach(a => pessoasDoCartao(a).forEach(p => com.set(p.registro, p.nome)));
-  $('#main').innerHTML = cabecalho({ titulo:'Da equipe', lead:atvLead(l()), acoes:[atvDestino() ? atvAcaoNova : ''], secoes:atvSecoes('equipe') }) + '<div id="atv-q"></div>';
+  $('#main').innerHTML = cabecalho({ titulo:'Atividades da equipe', lead:atvLead(l()), acoes:[atvDestino() ? atvAcaoNova : ''], secoes:atvSecoes('equipe') }) + '<div id="atv-q"></div>';
   atvQuadro($('#atv-q'), { id:'atv-equipe', rotulo:'Atividades da equipe', itens:l, inicial:{ modo:'lista', agrupar:'pessoa', filtros:pessoa ? { pessoa:String(pessoa) } : {} },
     agrupar:[atvAgrupar.pessoa, atvAgrupar.prazo, atvAgrupar.quadro, atvAgrupar.origem],
     filtros:[{ chave:'pessoa', nome:'Pessoa', todos:'Todas', opcoes:[...com].sort((a, b) => a[1].localeCompare(b[1], 'pt')), valor:a => pessoasDoCartao(a).map(p => p.registro) },
       { chave:'quadro', nome:'Quadro', todos:'Todos', opcoes:atvQuadrosDe(l()), valor:a => a.grupo_id }],
     criar: atvDestino() && atvCriarNoQuadro(null, {}),
-    vazio:{ titulo:'Nenhuma atividade aberta na equipe' } });
+    vazio:{ titulo:'Nenhuma atividade na equipe.' } });
 }
 function atvVerPessoa(reg){ atividades.verPessoa = reg; location.hash = '#/atividades/equipe'; }
 
@@ -342,7 +342,7 @@ function atvVerPessoa(reg){ atividades.verPessoa = reg; location.hash = '#/ativi
 const atvDoQuadro = gid => atividades.itens.filter(a => noQuadro(a, gid)).sort((a, b) => ordemNo(a, gid) - ordemNo(b, gid));
 function topoQuadro(g, visivel){
   const edito = posso.editar(g);
-  return cabecalho({ titulo:g.nome, meta: visivel && !edito ? [`<span class="atv-leitura">${UI.ic('ver', 'p')}Você acompanha este quadro, sem mexer</span>`] : [],
+  return cabecalho({ titulo:g.nome, meta: visivel && !edito ? [`<span class="atv-leitura">${UI.ic('ver', 'p')}Somente leitura</span>`] : [],
     lead: visivel ? atvLead(atvDoQuadro(g.id)) : '', secoes:atvSecoes('quadros'),
     acoes:[`<button type="button" class="btn ghost" id="atv-trocar" onclick="atvTrocar(this)" aria-haspopup="menu" aria-label="${esc(g.prefixo)} Trocar de quadro">${UI.ic('quadro')}<span class="atv-pf">${esc(g.prefixo)}</span> <span class="atv-largo">Trocar de quadro</span></button>`,
       visivel ? `<button type="button" class="n-bic" onclick="atvMaisQuadro(this)" aria-haspopup="menu" aria-label="Mais do quadro" data-dica="Mais">${UI.ic('opcoes')}</button>` : '',
@@ -354,7 +354,7 @@ function atvTrocar(bt){
   NRO.menu(bt, meusGrupos().map(g => ({ texto:g.nome, detalhe:posso.ver(g) ? posso.editar(g) ? g.prefixo : g.prefixo + ', só leitura' : g.prefixo + ', fechado', marcado:g.id === eu, href:'#/atividades/' + g.prefixo })), { rotulo:'Trocar de quadro' });
 }
 const atvMaisQuadro = bt => { const g = atividades.grupoAtual;
-  NRO.menu(bt, [posso.editar(g) && { texto:'Nova atividade com todos os campos', icone:'mais', fazer:() => modalNovaAtividade() },
+  NRO.menu(bt, [posso.editar(g) && { texto:'Nova atividade detalhada', icone:'mais', fazer:() => modalNovaAtividade() },
     { texto:'Arquivadas', icone:'arquivar', href:`#/atividades/${g.prefixo}/arquivadas` },
     { texto:'Copiar o link do quadro', icone:'link', fazer:() => copiar(`${location.origin}${location.pathname}#/atividades/${g.prefixo}`) }].filter(Boolean), { rotulo:'Mais do quadro' }); };
 
@@ -363,9 +363,8 @@ function telaQuadro(){
   /* Quadro que eu não posso abrir: a tela diz o que é, de quem é e a quem
      pedir. Sumir seria pior: ninguém pede acesso ao que não sabe que existe. */
   if (!posso.ver(g)){
-    $('#main').innerHTML = topoQuadro(g, false) + `<div class="n-superficie atv-fechado">${UI.vazio({ titulo:`${g.nome} é um quadro fechado`,
-      texto:`${atvN(g.pessoas || 0, 'Uma pessoa trabalha', 'pessoas trabalham')} nele. Para acompanhar, peça acesso: é uma permissão por quadro, sem entrar no grupo.`,
-      acaoHtml:`<a class="btn solid" href="#/pedidos/novo/outro?texto=${encodeURIComponent(`Acompanhar o quadro ${g.nome} em Atividades`)}">Pedir acesso</a>` })}</div>`;
+    $('#main').innerHTML = topoQuadro(g, false) + `<div class="n-superficie atv-fechado">${UI.vazio({ titulo:`Quadro fechado, com ${atvN(g.pessoas || 0, '1 pessoa', 'pessoas')}.`,
+      acaoHtml:`<a class="btn solid" href="#/pedidos/novo/outro?texto=${encodeURIComponent(`Acompanhar o quadro ${g.nome} em Atividades`)}">Solicitar acesso</a>${UI.info('O acesso vale só para este quadro e não inclui a entrada no grupo.', 'Sobre o acesso ao quadro')}` })}</div>`;
     return;
   }
   $('#main').innerHTML = topoQuadro(g, true) + '<div id="kanban"></div>';
@@ -399,30 +398,30 @@ const pessoasDoGrupo = () => pessoasDoGrupoDe(atividades.grupoAtual?.id);
 /* ---- os arquivados: arquivar tira o cartão do quadro, não do portal ---- */
 async function telaArquivadas(){
   const g = atividades.grupoAtual, edito = posso.editar(g);
-  $('#main').innerHTML = cabecalho({ titulo:'Arquivadas', voltar:[g.nome, '#/atividades/' + g.prefixo], lead:'Restaurar devolve o cartão à etapa em que ele estava.' })
+  $('#main').innerHTML = cabecalho({ titulo:'Arquivadas', voltar:[g.nome, '#/atividades/' + g.prefixo] })
     + `<div id="arq-lista" class="n-superficie">${UI.esqueleto(4)}</div>`;
   atividades.base = { hash:location.hash, el:$('#arq-lista') }; atividades.quadro = null;
   const { data, error } = await sb.from('atividades_quadro').select('*').eq('grupo_id', g.id).eq('arquivada', true)
     .order('atualizado_em', { ascending:false }).limit(200);
   const el = $('#arq-lista'); if (!el) return;
-  if (error){ el.innerHTML = UI.nota('erro', `Não foi possível ler os arquivados: ${esc(error.message)} <div class="n-acoes"><button class="btn ghost mini" onclick="telaArquivadas()">Tentar de novo</button></div>`); return; }
+  if (error){ el.innerHTML = UI.nota('erro', `Não foi possível carregar as arquivadas: ${esc(error.message)} <div class="n-acoes"><button class="btn ghost mini" onclick="telaArquivadas()">Tentar de novo</button></div>`); return; }
   const lista = (data || []).filter(a => a.grupo_id === g.id && a.arquivada);
   el.innerHTML = UI.lista(lista.map(a => UI.item({ href:'#/atividades/card/' + a.codigo, titulo:a.titulo, classe:'arq',
     detalheHtml:`<span class="n-cod">${esc(a.codigo)}</span> ${esc(rotuloStatus(a.status))}, arquivada ${esc(fmtQuando(a.atualizado_em || a.criado_em))}`,
     fimHtml: edito ? `<button type="button" class="btn ghost mini" onclick="restaurarAtividade('${a.id}','${esc(a.codigo)}',true)">Restaurar</button>` : '' })),
-    UI.vazio({ titulo:'Nenhuma atividade arquivada neste quadro' }));
+    UI.vazio({ titulo:'Nenhuma atividade arquivada.' }));
 }
 async function restaurarAtividade(id, codigo, naLista){
   const { data, error } = await sb.rpc('atividade_editar', { p:{ id, arquivada:false } });
   if (error || data?.status !== 'ok') return toast(motivoRPC(data, error, 'Não foi possível restaurar'), true);
-  toast(`${codigo} de volta ao quadro.`);
+  toast(`${codigo} restaurada.`);
   await atvCarregar(true);
   if (naLista) telaArquivadas(); else telaCard(codigo);
 }
 
 /* ---- a carga da equipe: quem está com muito e quem tem folga ---- */
 async function telaCarga(){
-  $('#main').innerHTML = cabecalho({ titulo:'Carga da equipe', lead:'O que está aberto com cada pessoa, como responsável ou incluída.', secoes:atvSecoes('carga') })
+  $('#main').innerHTML = cabecalho({ titulo:'Carga da equipe', secoes:atvSecoes('carga') })
     + `<div class="n-superficie" id="atv-carga">${UI.esqueleto(5)}</div>`;
   atividades.base = { hash:location.hash, el:$('#atv-carga') }; atividades.quadro = null;
   const { data, error } = await sb.from('atividades_carga').select('*').order('abertas', { ascending:false }), el = $('#atv-carga'); if (!el) return;
@@ -430,9 +429,9 @@ async function telaCarga(){
   const l = (data || []).filter(x => x.abertas > 0 || x.atrasadas > 0), max = Math.max(1, ...l.map(x => x.abertas));
   el.innerHTML = l.length ? `<ul class="atv-carga" role="list">${l.map(x => { const at = Math.min(x.abertas, x.atrasadas || 0), resto = x.abertas - at, h = Number(x.horas_abertas) || 0, p = x.registro != null ? atvPessoa(x.registro) : x;
       return `<li>${avatarFoto({ ...p, nome:x.nome }, 32, 11)}<div class="q"><button type="button" class="n-cobre" onclick="atvVerPessoa(${Number(x.registro)})">${esc(x.nome)}</button>
-        <small>${[atvN(x.abertas, 'uma aberta', 'abertas'), at && `<b class="erro">${atvN(at, 'uma atrasada', 'atrasadas')}</b>`, x.sinalizadas && `<b class="atencao">${atvN(x.sinalizadas, 'uma sinalizada', 'sinalizadas')}</b>`, h && `${String(h).replace('.', ',')} h estimadas`].filter(Boolean).join(', ')}</small></div>
+        <small>${[atvN(x.abertas, '1 aberta', 'abertas'), at && `<b class="erro">${atvN(at, '1 atrasada', 'atrasadas')}</b>`, x.sinalizadas && `<b class="atencao">${atvN(x.sinalizadas, '1 sinalizada', 'sinalizadas')}</b>`, h && `${String(h).replace('.', ',')} h estimadas`].filter(Boolean).join(', ')}</small></div>
         <span class="atv-carga-b" style="--v:${Math.round(x.abertas / max * 100)}%">${UI.partes([[at, 'erro', 'atrasadas'], [resto, '', 'em dia']])}</span></li>`; }).join('')}</ul>`
-    : UI.vazio({ titulo:'Ninguém com atividade aberta' });
+    : UI.vazio({ titulo:'Nenhuma atividade aberta.' });
 }
 
 /* ============================================================
@@ -472,15 +471,15 @@ function atvPrevia(texto, gid, padrao = {}){
     pz ? `<span class="n-kan-prazo ${pz.tom}">${esc(pz.texto)}</span>` : '', l.prioridade !== 'media' ? `<span>prioridade ${esc(rotuloPrioridade(l.prioridade).toLowerCase())}</span>` : '', ...l.etiquetas.map(e => etiquetaHTML(e))].join('');
 }
 const atvCriarNoQuadro = (gid, padrao) => ({ texto:'Nova atividade', exemplo:'O que precisa ser feito', coluna:'a_fazer',
-  ajuda:'No fim da frase: @pessoa, #etiqueta, !alta e uma data' + (gid == null ? '. Comece com SIN: para outro quadro' : ''),
+  ajuda:'Aceita @pessoa, #etiqueta, !alta e data no fim' + (gid == null ? ', e SIN: no início para outro quadro' : ''),
   previa: s => atvPrevia(s, gid, padrao),
   mais: (s, { coluna }) => modalNovaAtividade(coluna, s, gid, padrao),
   aoCriar: async (s, { coluna, grupo }) => {
-    const l = atvLerLinha(s, gid), porPessoa = atividades.quadro?.ctl.estado.agrupar === 'pessoa' && grupo ? +grupo : null; if (!l.titulo){ toast('Falta dizer o que precisa ser feito.', true); return false; }
+    const l = atvLerLinha(s, gid), porPessoa = atividades.quadro?.ctl.estado.agrupar === 'pessoa' && grupo ? +grupo : null; if (!l.titulo){ toast('Informe o que precisa ser feito.', true); return false; }
     const p = { grupo_id:l.grupo_id, titulo:l.titulo, descricao:null, responsavel:l.responsavel ?? porPessoa ?? padrao.responsavel ?? null, prazo:l.prazo, prioridade:l.prioridade, status:coluna };
     if (l.pessoas.length) p.pessoas = l.pessoas; if (l.etiquetas.length) p.etiquetas = l.etiquetas;
     const { data, error } = await sb.rpc('atividade_criar', { p });
-    if (error || data?.status !== 'ok'){ toast(data?.status === 'sem_permissao' ? 'Só quem está no grupo cria atividades nele.' : 'Não foi possível criar' + (error ? ': ' + error.message : '.'), true); return false; }
+    if (error || data?.status !== 'ok'){ toast(data?.status === 'sem_permissao' ? 'Só quem está no grupo cria atividades.' : 'Não foi possível criar' + (error ? ': ' + error.message : '.'), true); return false; }
     toast(`${data.codigo} criada.`); await atvCarregar(true); atvRefazer(); carregarNotificacoes(); return true; } });
 
 /* ============================================================
@@ -493,10 +492,10 @@ function modalNovaAtividade(status, texto, gid, padrao = {}){
   const dono = l.responsavel ?? padrao.responsavel ?? state.perfil?.registro, ets = etiquetasDoQuadro(grupo.id);
   abreModal(`<h3>Nova atividade</h3>
     <div class="form-grid atv-form">
-      ${escolher ? `<div class="fld full"><label for="na-grupo">Quadro</label><select id="na-grupo" onchange="naGrupoMudou(+this.value)">${meusGrupos().filter(posso.editar).map(x => `<option value="${x.id}"${x.id === grupo.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>` : `<p class="n-ajuda full">Em ${esc(grupo.nome)}. O código sai na hora de salvar.</p>`}
-      <div class="fld full"><label for="na-tit">O que precisa ser feito</label>
+      ${escolher ? `<div class="fld full"><label for="na-grupo">Quadro</label><select id="na-grupo" onchange="naGrupoMudou(+this.value)">${meusGrupos().filter(posso.editar).map(x => `<option value="${x.id}"${x.id === grupo.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>` : `<p class="n-ajuda full">Quadro: ${esc(grupo.nome)}</p>`}
+      <div class="fld full"><label for="na-tit">Título</label>
         <input id="na-tit" value="${esc(l.titulo || '')}" placeholder="Calibrar o encoder do protótipo"></div>
-      <div class="fld full"><label for="na-desc">Detalhes (opcional)</label>${mdBarra('na-desc')}
+      <div class="fld full"><label for="na-desc">Descrição (opcional)</label>${mdBarra('na-desc')}
         <textarea id="na-desc" rows="4" placeholder="Contexto, critério de pronto, links"></textarea></div>
       <div class="fld"><label for="na-resp">Responsável</label>
         <select id="na-resp">${naPessoasHTML(grupo.id, dono)}</select></div>
@@ -505,7 +504,7 @@ function modalNovaAtividade(status, texto, gid, padrao = {}){
         <select id="na-pri">${PRIORIDADES.map(([k, r]) => `<option value="${k}" ${k === (l.prioridade || 'media') ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
       <div class="fld"><label for="na-status">Etapa</label>
         <select id="na-status">${COLUNAS.map(([k, r]) => `<option value="${k}" ${k === (status || 'a_fazer') ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
-      <fieldset class="fld full"><legend class="n-rot">Outras pessoas ${dica('Além do responsável. Quem entra é avisado, segue o cartão e o vê em Minhas.')}</legend>
+      <fieldset class="fld full"><legend class="n-rot">Outras pessoas ${dica('Quem entra é avisado, segue a atividade e a vê em Minhas.', 'Sobre outras pessoas')}</legend>
         <div id="na-pes" class="atv-outras">${naOutrasHTML(grupo.id, l.pessoas)}</div></fieldset>
       <div class="fld full"><label for="na-ets-in">Etiquetas</label>
         <div class="atv-ets" onclick="if(event.target===this)document.getElementById('na-ets-in').focus()">
@@ -521,14 +520,14 @@ function modalNovaAtividade(status, texto, gid, padrao = {}){
   naEtDesenhar();
   setTimeout(() => $('#na-tit')?.focus(), 50);
 }
-const naPessoasHTML = (gid, dono) => `<option value="">Ninguém ainda</option>${pessoasDoGrupoDe(gid, dono).map(m => `<option value="${m.registro}" ${m.registro === dono ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}`;
+const naPessoasHTML = (gid, dono) => `<option value="">Sem responsável</option>${pessoasDoGrupoDe(gid, dono).map(m => `<option value="${m.registro}" ${m.registro === dono ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}`;
 const naOutrasHTML = (gid, marcadas = []) => UI.escolhas({ nome:'na-pes', varias:true, rotulo:'Outras pessoas', valor:marcadas, itens:pessoasMencionaveis(gid).map(m => [m.registro, m.nome]) });
 function naGrupoMudou(gid){ const dono = +$('#na-resp').value; atividades.novaEm = gid; $('#na-resp').innerHTML = naPessoasHTML(gid, dono); $('#na-pes').innerHTML = naOutrasHTML(gid); }
 /* as etiquetas da atividade nova: Enter (ou vírgula) põe, o x tira, e a
    sugestão do quadro entra com a grafia de lá */
 function naEtDesenhar(){
   const l = $('#na-ets-lista'); if (!l) return;
-  l.innerHTML = atividades.novasEtiquetas.map((e, i) => etiquetaHTML(e, `<button type="button" class="x" onclick="naEtTirar(${i})" aria-label="Tirar a etiqueta ${esc(e)}">${UI.ic('fechar')}</button>`)).join('');
+  l.innerHTML = atividades.novasEtiquetas.map((e, i) => etiquetaHTML(e, `<button type="button" class="x" onclick="naEtTirar(${i})" aria-label="Remover a etiqueta ${esc(e)}">${UI.ic('fechar')}</button>`)).join('');
   document.querySelectorAll('#na-ets-sug [data-et]').forEach(b => { b.hidden = atividades.novasEtiquetas.some(x => norm(x) === norm(b.dataset.et)); });
 }
 function naEtAdicionar(valor){
@@ -548,7 +547,7 @@ function naEtTecla(ev){
 }
 async function salvarNovaAtividade(){
   const tit = $('#na-tit').value.trim();
-  if (!tit){ $('#na-erro').textContent = 'Diga o que precisa ser feito.'; $('#na-tit').focus(); return; }
+  if (!tit){ $('#na-erro').textContent = 'Informe o título.'; $('#na-tit').focus(); return; }
   naEtAdicionar();   /* o que ficou digitado sem Enter também vale */
   const pessoas = [...document.querySelectorAll('#na-pes input:checked')].map(x => +x.value), etiquetas = [...atividades.novasEtiquetas];
   $('#na-btn').disabled = true;
@@ -560,7 +559,7 @@ async function salvarNovaAtividade(){
     if (etiquetas.length) p.etiquetas = etiquetas;
     const { data, error } = await sb.rpc('atividade_criar', { p });
     if (error || data?.status !== 'ok'){
-      $('#na-erro').textContent = data?.status === 'sem_permissao' ? 'Só quem está no grupo cria atividades nele.' : 'Não foi possível criar' + (error ? ': ' + error.message : '.');
+      $('#na-erro').textContent = data?.status === 'sem_permissao' ? 'Só quem está no grupo cria atividades.' : 'Não foi possível criar' + (error ? ': ' + error.message : '.');
       return;
     }
     fechaModal(); toast(`${data.codigo} criada.`);
@@ -601,7 +600,7 @@ async function telaCard(codigo){
   if (!a){
     atvFecharFolha();
     $('#main').innerHTML = cabecalho({ titulo:codigo + ' não encontrada', voltar:['Atividades', '#/atividades'],
-      lead:'O código não existe, ou você não tem acesso ao quadro dela.' });
+      lead:'O código não existe, ou você não tem acesso ao quadro.' });
     return;
   }
   /* aberto por um link: o quadro do cartão fica por baixo */
@@ -655,8 +654,8 @@ function cdEtapasHTML(a, edito){
 function cdAgoraHTML(a){
   if (a.arquivada) return '';
   const p = a.responsavel != null ? atvPessoa(a.responsavel) : null, pz = atvPrazo(a), t = (atividades.checks || []).flatMap(l => l.itens), falta = t.filter(i => !i.feito).length, eu = p?.registro === state.perfil?.registro;
-  const quem = a.status === 'concluida' ? 'Concluída' + (p ? `, por ${eu ? 'você' : esc(p.nome)}` : '') : p ? (eu ? 'Está com você' : `Está com ${esc(p.nome)}`) : 'Ninguém é responsável ainda';
-  return `${p ? avatarFoto(p, 28, 10) : ''}<span>${quem}${pz ? `, <b class="${pz.tom}">${esc(pz.texto)}</b>` : ''}.${falta && a.status !== 'concluida' ? ` ${falta === 1 ? 'Falta um item' : `Faltam ${falta} itens`} da checklist.` : ''}</span>`;
+  const quem = a.status === 'concluida' ? 'Concluída' + (p ? `, por ${eu ? 'você' : esc(p.nome)}` : '') : p ? (eu ? 'Com você' : `Com ${esc(p.nome)}`) : 'Sem responsável';
+  return `${p ? avatarFoto(p, 28, 10) : ''}<span>${quem}${pz ? `, <b class="${pz.tom}">${esc(pz.texto)}</b>` : ''}.${falta && a.status !== 'concluida' ? ` ${falta === 1 ? 'Falta 1 item' : `Faltam ${falta} itens`} da checklist.` : ''}</span>`;
 }
 /* o próximo passo: um botão cheio, e no máximo um ao lado */
 function cdPassos(a, o){
@@ -665,7 +664,7 @@ function cdPassos(a, o){
   if (a.origem_tipo === 'newsletter') return [{ t:'Revisar newsletter', cls:'solid', href:'#/servicos/newsletter/' + a.origem_id }];
   if (a.status === 'concluida') return [ir('fazendo', 'Reabrir', 'ghost', 'desfazer')];
   if (a.status === 'revisao') return [ir('concluida', 'Concluir', 'confirma', 'visto'), ir('fazendo', 'Devolver', 'ghost')];
-  if (a.status === 'fazendo') return [ir('revisao', 'Mandar para revisão', 'solid'), ir('concluida', 'Concluir', 'ghost')];
+  if (a.status === 'fazendo') return [ir('revisao', 'Enviar para revisão', 'solid'), ir('concluida', 'Concluir', 'ghost')];
   return [ir('fazendo', 'Começar', 'solid'), a.responsavel == null ? { t:'Assumir', cls:'ghost', onclick:`mudarCampo('responsavel',${state.perfil?.registro})` } : null].filter(Boolean);
 }
 function cdPeHTML(a, edito){
@@ -675,11 +674,11 @@ function cdPeHTML(a, edito){
 }
 function cdMais(bt){
   const a = atividades.card, edito = editoCartao(a), dono = posso.editar(grupoDoCartao(a)), sigo = atividades.sigo;
-  NRO.menu(bt, [edito && !a.arquivada && { texto:'Mudar o título', icone:'editar', fazer:editarTitulo },
-    { texto:sigo ? 'Deixar de seguir' : 'Seguir', icone:'sino', detalhe:sigo ? 'Você é avisado do que muda aqui' : 'Receber aviso do que mudar aqui', fazer:() => alternarSeguir(sigo) },
-    edito && !a.arquivada && { texto:a.sinalizada ? 'Tirar a sinalização' : 'Sinalizar', icone:'bandeira', detalhe:a.sinalizada ? '' : 'Avisa quem segue e o gestor', fazer:modalSinalizar },
+  NRO.menu(bt, [edito && !a.arquivada && { texto:'Editar título', icone:'editar', fazer:editarTitulo },
+    { texto:sigo ? 'Deixar de seguir' : 'Seguir', icone:'sino', fazer:() => alternarSeguir(sigo) },
+    edito && !a.arquivada && { texto:a.sinalizada ? 'Retirar sinalização' : 'Sinalizar', icone:'bandeira', fazer:modalSinalizar },
     { texto:'Copiar link', icone:'link', fazer:() => copiarLinkCartao() },
-    a.pessoas !== undefined && dono && !a.arquivada && { texto:'Espelhar ou mover de quadro', icone:'trocar', fazer:modalOutroQuadro },
+    a.pessoas !== undefined && dono && !a.arquivada && { texto:'Espelhar ou mover', icone:'trocar', fazer:modalOutroQuadro },
     dono && !a.arquivada && '-', dono && !a.arquivada && { texto:'Arquivar', icone:'arquivar', fazer:arquivarAtividade }].filter(Boolean), { rotulo:'Mais ações' });
 }
 /* o que muda de lugar quando um campo é salvo, sem tocar no resto da folha */
@@ -698,18 +697,18 @@ function desenhaCard(a, comentarios, log, seguidores, origem){
 
   f.querySelector('.n-folha-topo>div').innerHTML = cdTopoHTML(a);
   corpo.innerHTML = `
-    ${a.arquivada ? `<div class="n-nota atencao"><b>Arquivada.</b> Está fora do quadro.${dono ? `<div class="n-acoes"><button type="button" class="btn ghost mini" onclick="restaurarAtividade('${a.id}','${esc(a.codigo)}')">Restaurar</button></div>` : ''}</div>` : ''}
-    ${a.sinalizada ? `<div class="n-nota atencao"><b>Precisa de atenção.</b> ${esc(a.sinalizada_motivo || '')}${edito ? '<div class="n-acoes"><button type="button" class="btn ghost mini" onclick="salvarSinal(false)">Resolvido</button></div>' : ''}</div>` : ''}
+    ${a.arquivada ? `<div class="n-nota atencao"><b>Arquivada.</b>${dono ? `<div class="n-acoes"><button type="button" class="btn ghost mini" onclick="restaurarAtividade('${a.id}','${esc(a.codigo)}')">Restaurar</button></div>` : ''}</div>` : ''}
+    ${a.sinalizada ? `<div class="n-nota atencao"><b>Sinalizada.</b> ${esc(a.sinalizada_motivo || '')}${edito ? '<div class="n-acoes"><button type="button" class="btn ghost mini" onclick="salvarSinal(false)">Resolvido</button></div>' : ''}</div>` : ''}
     <p class="cd-agora" id="cd-agora">${cdAgoraHTML(a)}</p>
     <div id="cd-etapas">${cdEtapasHTML(a, edito)}</div>
     <div class="cd-grade">
       <div class="cd-principal">
         ${blocoOrigem(a, origem)}
         ${cdSecao('cd-sec-desc', 'Descrição', edito ? `<button type="button" class="btn mini" onclick="editarDescricao()">${a.descricao ? 'Editar' : 'Escrever'}</button>` : '',
-          `<div id="cd-desc" class="cd-desc md${edito ? ' editavel' : ''}" ${edito ? 'onclick="editarDescricao(event)"' : ''}>${a.descricao ? md(a.descricao) : `<span class="muted">${edito ? 'O que precisa sair, e como saber que ficou pronto.' : 'Sem descrição.'}</span>`}</div>`)}
+          `<div id="cd-desc" class="cd-desc md${edito ? ' editavel' : ''}" ${edito ? 'onclick="editarDescricao(event)"' : ''}>${a.descricao ? md(a.descricao) : `<span class="muted">Sem descrição.</span>`}</div>`)}
         ${ckCartaoHTML(a, edito)}
-        ${cdSecao('cd-sec-conversa', 'Conversa', '', `<div class="cd-coments" id="cd-coments">${comentarios.map(comentarioHTML).join('')}</div>
-          <div class="cd-novo"><textarea id="cd-coment" rows="2" aria-label="Comentário" placeholder="Escreva um comentário. Com @ você marca alguém, que é avisado">${esc(atividades.rascunhos[a.codigo] || '')}</textarea>
+        ${cdSecao('cd-sec-conversa', 'Comentários', '', `<div class="cd-coments" id="cd-coments">${comentarios.map(comentarioHTML).join('')}</div>
+          <div class="cd-novo"><textarea id="cd-coment" rows="2" aria-label="Comentário" placeholder="Escreva um comentário. Use @ para marcar uma pessoa">${esc(atividades.rascunhos[a.codigo] || '')}</textarea>
             <div class="cd-novo-pe"><button type="button" class="btn mini" onclick="mencaoIniciar('cd-coment')">${UI.ic('mencao')}Marcar</button>
               <button type="button" class="btn solid mini" id="cd-btn" onclick="enviarComentario()">Comentar</button></div></div>`)}
       </div>
@@ -728,11 +727,11 @@ function cdFichaHTML(a, edito, copias){
   if (a.pessoas !== undefined) extras.push(`<div class="cd-bloco"><span class="n-rot">Outras pessoas</span><div class="cd-linha" id="cd-pessoas">${pessoasChipsHTML(a, edito)}</div></div>`,
     `<div class="cd-bloco"><span class="n-rot">Etiquetas</span><div class="cd-linha" id="cd-etiquetas">${etiquetasChipsHTML(a, edito)}</div></div>`);
   const campos = edito ? `<div class="cd-campos">
-      <label><span>Responsável</span><select id="cd-responsavel" onchange="mudarCampo('responsavel', this.value)"><option value="">Ninguém</option>${pes.map(m => `<option value="${m.registro}" ${m.registro === a.responsavel ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>
+      <label><span>Responsável</span><select id="cd-responsavel" onchange="mudarCampo('responsavel', this.value)"><option value="">Sem responsável</option>${pes.map(m => `<option value="${m.registro}" ${m.registro === a.responsavel ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>
       <label><span>Prazo</span><input type="date" id="cd-prazo" value="${esc(a.prazo || '')}" onchange="mudarCampo('prazo', this.value)"></label>
       <label><span>Prioridade</span><select id="cd-prioridade" onchange="mudarCampo('prioridade', this.value)">${PRIORIDADES.map(([k, l]) => `<option value="${k}" ${k === a.prioridade ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label><span>Estimativa</span><span class="cd-h"><input type="number" id="cd-estimativa" step="0.5" min="0" value="${h ?? ''}" oninput="cdEstimativa(this)" onblur="cdEstimativa(this, true)"> horas</span></label></div>`
-    : UI.pares([['Responsável', a.responsavel != null ? esc(atvPessoa(a.responsavel).nome) : 'Ninguém'], ['Prazo', a.prazo ? fmtD(a.prazo) : 'Sem prazo'], ['Prioridade', esc(rotuloPrioridade(a.prioridade))], h != null && ['Estimativa', `${String(h).replace('.', ',')} horas`]]);
+    : UI.pares([['Responsável', a.responsavel != null ? esc(atvPessoa(a.responsavel).nome) : 'Sem responsável'], ['Prazo', a.prazo ? fmtD(a.prazo) : 'Sem prazo'], ['Prioridade', esc(rotuloPrioridade(a.prioridade))], h != null && ['Estimativa', `${String(h).replace('.', ',')} horas`]]);
   return `${campos}${extras.join('')}${quadrosHTML(a)}
     <p class="cd-copia">${a.criado_por_nome ? `Criada por ${esc(a.criado_por_nome)} em ` : 'Criada em '}${fmtD(String(a.criado_em).slice(0, 10))}.${
       a.copia_de_codigo ? ` Cópia de <a href="#/atividades/card/${esc(a.copia_de_codigo)}">${esc(a.copia_de_codigo)}</a>.` : ''}${
@@ -754,24 +753,24 @@ async function cdHistorico(){
    ============================================================ */
 /* rótulos dos campos que cada tipo de solicitação guarda em "dados" */
 const ROTULO_DADOS = {
-  item:'Item pedido', justificativa:'Justificativa', tempo_necessario:'Por quanto tempo',
+  item:'Item solicitado', justificativa:'Justificativa', tempo_necessario:'Prazo',
   observacoes:'Observações', data_inicio:'Início', data_fim:'Fim', motivo:'Motivo',
   data_prevista:'Data prevista', gestor_registro:'Gestor', tema:'Tema',
   preferencia:'Preferência', urgencia:'Urgência', descricao:'Descrição'
 };
-const cdOrigem = (titulo, corpo, acao) => `<section class="cd-origem" id="cd-origem"><div class="cd-sec-topo"><h3>${titulo}</h3>${acao || ''}</div>${corpo}</section>`;
+const cdOrigem = (titulo, corpo, acao, sobre) => `<section class="cd-origem" id="cd-origem"><div class="cd-sec-topo">${sobre ? `<div class="n-tit"><h3>${titulo}</h3>${UI.info(sobre, 'Sobre a origem')}</div>` : `<h3>${titulo}</h3>`}${acao || ''}</div>${corpo}</section>`;
 function blocoOrigem(a, o){
   if (!a.origem_tipo) return '';
-  if (a.origem_tipo === 'newsletter') return cdOrigem('Newsletter para revisar', '<p>A edição está na revisão da newsletter, com o texto e a prévia.</p>', `<a href="#/servicos/newsletter/${esc(a.origem_id)}">Abrir</a>`);
-  if (a.origem_tipo === 'reporte') return cdOrigem('Sinalização do reporte semanal', '<p>Acompanhe o caso neste cartão. Ocorrência se registra na ficha da pessoa.</p>');
-  if (!o) return cdOrigem('De onde veio', `<p>Este cartão nasceu de ${esc(ROTULO_ORIGEM[a.origem_tipo] || a.origem_tipo)}, mas o registro de origem não foi encontrado.</p>`);
-  if (o.status === 'sem_permissao') return cdOrigem('De onde veio', '<p>Você não tem acesso ao conteúdo da origem.</p>');
+  if (a.origem_tipo === 'newsletter') return cdOrigem('Revisão da newsletter', '', `<a href="#/servicos/newsletter/${esc(a.origem_id)}">Abrir</a>`);
+  if (a.origem_tipo === 'reporte') return cdOrigem('Sinalização do reporte semanal', '', '', 'Ocorrências se registram na ficha da pessoa.');
+  if (!o) return cdOrigem('Origem', `<p>Registro de ${esc(ROTULO_ORIGEM[a.origem_tipo] || a.origem_tipo)} não encontrado.</p>`);
+  if (o.status === 'sem_permissao') return cdOrigem('Origem', '<p>Você não tem acesso ao registro de origem.</p>');
   return { solicitacao:origemSolicitacao, ocorrencia:origemOcorrencia, apontamento:origemApontamento }[o.tipo]?.(o) || '';
 }
 const cdFechado = o => ['aprovada', 'recusada', 'concluida', 'cancelada'].includes(o.status);
 const cdMeuPedido = o => o.registro === state.perfil?.registro && state.perfil?.papel !== 'admin';
 /* o texto do botão que decide, ou '' quando esta pessoa não decide aqui */
-const cdDecide = o => o?.tipo === 'solicitacao' && o.protocolo && !cdFechado(o) && can() && !cdMeuPedido(o) && !(o.dados || {}).labbio_pedido_id ? 'Decidir o pedido' : '';
+const cdDecide = o => o?.tipo === 'solicitacao' && o.protocolo && !cdFechado(o) && can() && !cdMeuPedido(o) && !(o.dados || {}).labbio_pedido_id ? 'Decidir solicitação' : '';
 function cdDecidir(){
   const o = atividades.origem, a = atividades.card; if (!o?.protocolo || !a) return;
   abrirDecisao(o.protocolo, () => { carregarNotificacoes(); if (atividades.card?.codigo === a.codigo) telaCard(a.codigo); });
@@ -782,21 +781,21 @@ function origemSolicitacao(o){
   const campos = Object.keys(dados).filter(k => !['item_id', 'labbio_pedido_id'].includes(k) && dados[k] != null && String(dados[k]).trim() !== '')
     .map(k => [ROTULO_DADOS[k] || k, esc(String(dados[k]))]);
   return cdOrigem(`${esc(TIPOS_SOL[o.especie] || o.especie)}`, `
-    ${UI.pares([['Quem pediu', cdPessoa(o)], ['Pedido', `<span class="n-cod">${esc(o.protocolo || '')}</span>, de ${fmtD(String(o.criado_em).slice(0, 10))}`], ['Situação', esc(STATUS_SOL[o.status]?.l || o.status)], ...campos,
+    ${UI.pares([['Solicitante', cdPessoa(o)], ['Solicitação', `<span class="n-cod">${esc(o.protocolo || '')}</span>, de ${fmtD(String(o.criado_em).slice(0, 10))}`], ['Situação', esc(STATUS_SOL[o.status]?.l || o.status)], ...campos,
       o.resposta && ['Resposta', `${esc(o.resposta)}${o.respondido_por ? `<br><small>${esc(o.respondido_por)}${o.respondido_em ? ', ' + fmtD(String(o.respondido_em).slice(0, 10)) : ''}</small>` : ''}`]])}
-    ${!fechada && cdMeuPedido(o) ? '<p class="n-ajuda">Este pedido é seu: outra pessoa do Depto. de Pessoal decide.</p>'
-      : bio ? blocoBiometria(bio) : !fechada && !can() ? '<p class="n-ajuda">Só o Depto. de Pessoal decide este pedido.</p>' : ''}`,
-    o.protocolo && !bio && (fechada || !cdDecide(o)) ? `<button type="button" class="btn mini" onclick="cdDecidir()">${fechada ? 'Ver a decisão' : 'Ver o pedido'}</button>` : '');
+    ${!fechada && cdMeuPedido(o) ? '<p class="n-ajuda">Solicitação sua: outra pessoa do Depto. de Pessoal decide.</p>'
+      : bio ? blocoBiometria(bio) : !fechada && !can() ? '<p class="n-ajuda">Decisão com o Depto. de Pessoal.</p>' : ''}`,
+    o.protocolo && !bio && (fechada || !cdDecide(o)) ? `<button type="button" class="btn mini" onclick="cdDecidir()">${fechada ? 'Ver decisão' : 'Ver solicitação'}</button>` : '');
 }
 /* pedido de acesso biométrico (2.19.1): o Pessoal vê os dados e a foto e encaminha ao LABBIO */
 function blocoBiometria(id){
-  if (!can()) return '<p class="n-ajuda">Só o Depto. de Pessoal decide este pedido.</p>';
+  if (!can()) return '<p class="n-ajuda">Decisão com o Depto. de Pessoal.</p>';
   carregarModulo('biometria').then(() => bioPessoalBloco(id)).catch(() => {
-    const el = document.getElementById('bio-pessoal'); if (el) el.innerHTML = UI.nota('erro', 'Não foi possível carregar o pedido de biometria.'); });
+    const el = document.getElementById('bio-pessoal'); if (el) el.innerHTML = UI.nota('erro', 'Não foi possível carregar a solicitação de biometria.'); });
   return `<div id="bio-pessoal" class="cd-bio">${estado.carregando()}</div>`;
 }
-const origemOcorrencia = o => cdOrigem('Ocorrência registrada na ficha', UI.pares([['Pessoa', cdPessoa(o)], ['Tipo', esc(o.especie || 'Sem tipo')], ['Data', o.data ? fmtD(String(o.data).slice(0, 10)) : 'Sem data'],
-  ['Registrada por', esc(o.responsavel || 'Sem registro')], o.descricao && ['Descrição', esc(o.descricao)]]), `<a href="#/pessoas/${o.registro}">Abrir a ficha</a>`);
+const origemOcorrencia = o => cdOrigem('Ocorrência', UI.pares([['Pessoa', cdPessoa(o)], ['Tipo', esc(o.especie || 'Sem tipo')], ['Data', o.data ? fmtD(String(o.data).slice(0, 10)) : 'Sem data'],
+  ['Registrada por', esc(o.responsavel || 'Sem registro')], o.descricao && ['Descrição', esc(o.descricao)]]), `<a href="#/pessoas/${o.registro}">Abrir ficha</a>`);
 function origemApontamento(o){
   const itens = o.itens || [], sin = itens.filter(i => i.sinalizado).length;
   return cdOrigem(`Apontamento semanal de ${esc(o.grupo || 'um grupo')}`, `
@@ -839,23 +838,23 @@ function frasesLog(e){
     case 'atribuiu':     return e.para ? `Atribuiu a ${e.para}` : 'Removeu o responsável';
     case 'incluiu':      return `Incluiu ${e.para}`;
     case 'retirou':      return `Retirou ${e.para}`;
-    case 'etiquetas':    return e.para ? `Etiquetas: ${e.para}` : 'Tirou as etiquetas';
+    case 'etiquetas':    return e.para ? `Etiquetas: ${e.para}` : 'Removeu as etiquetas';
     case 'prazo':        return e.para ? `Prazo para ${fmtD(e.para)}` : 'Removeu o prazo';
     case 'prioridade':   return `Mudou a prioridade de ${rotuloPrioridade(e.de).toLowerCase()} para ${rotuloPrioridade(e.para).toLowerCase()}`;
     case 'sinalizou':    return e.para ? `Sinalizou: ${e.para}` : 'Sinalizou como precisando de atenção';
-    case 'dessinalizou': return 'Tirou a sinalização';
+    case 'dessinalizou': return 'Retirou a sinalização';
     case 'comentou':     return 'Comentou';
-    case 'apagou_comentario': return 'Apagou um comentário';
+    case 'apagou_comentario': return 'Excluiu um comentário';
     case 'checklist':    return `Criou a checklist "${e.para}"`;
     case 'checklist_excluida': return `Excluiu a checklist "${e.para}"`;
     case 'concluiu_item':return `Concluiu "${e.para}"`;
     case 'copiou_de':    return `Copiada de ${e.para}`;
     case 'copiou_para':  return `Copiada para ${e.para}`;
     case 'espelhou':     return `Espelhou no quadro ${e.para}`;
-    case 'tirou_espelho':return `Tirou o espelho do quadro ${e.para}`;
+    case 'tirou_espelho':return `Removeu o espelho do quadro ${e.para}`;
     case 'arquivou':     return e.para ? `Arquivou (a cópia seguiu em ${e.para})` : 'Arquivou';
     case 'restaurou':    return 'Restaurou ao quadro';
-    case 'decidiu':      return `Decidiu o pedido: de ${e.de || 'aberta'} para ${e.para}`;
+    case 'decidiu':      return `Decidiu a solicitação: de ${e.de || 'aberta'} para ${e.para}`;
     case 'concedeu':     return `Concedeu acesso: ${e.para}`;
     case 'editou':       return e.campo === 'grupo' ? `Mudou de quadro, de ${e.de} para ${e.para}` : 'Editou o conteúdo';
     default:             return e.tipo;
@@ -886,7 +885,7 @@ function editarDescricao(ev){
   $('#cd-sec-desc .cd-sec-topo .btn')?.remove();
   el.innerHTML = `${mdBarra('cd-desc-in')}
     <textarea id="cd-desc-in" rows="8" aria-label="Descrição"
-      placeholder="Contexto, critério de pronto, links. **negrito**, - lista, - [ ] tarefa">${esc(a.descricao||'')}</textarea>
+      placeholder="Contexto, critério de pronto, links. **negrito**, - lista, - [ ] item">${esc(a.descricao||'')}</textarea>
     <div class="md md-ver" id="cd-desc-ver" hidden></div>
     <div class="acts">
       <button type="button" class="btn solid mini" onclick="salvarDescricao()">Salvar</button>
@@ -924,7 +923,7 @@ async function mudarCampo(campo, valor, opc = {}){
   const ativo = atividades.card === a;
   if (error || data?.status !== 'ok'){
     toast(data?.status === 'sem_permissao'
-      ? 'Só quem está no grupo edita as atividades dele.'
+      ? 'Só quem está no grupo edita as atividades.'
       : 'Não foi possível salvar' + (error ? ': ' + error.message : '.'), true);
     if (ativo && !opc.quieto) telaCard(a.codigo);
     return false;
@@ -959,13 +958,13 @@ function cdAutoSalvar(campo, el, aoSair){
 function pessoasChipsHTML(a, edito){
   const ps = (a.pessoas || []).map(r => (state.membros || []).find(m => m.registro === r) || { registro:r, nome:'Registro ' + r });
   return ps.map(m => `<span class="pessoa-chip">${avatarFoto(m, 20, 8)}<span class="nm">${esc(m.nome)}</span>${
-      edito ? `<button type="button" onclick="pessoaTirar(${m.registro})" aria-label="Tirar ${esc(m.nome)} do cartão">${UI.ic('fechar')}</button>` : ''}</span>`).join('')
+      edito ? `<button type="button" onclick="pessoaTirar(${m.registro})" aria-label="Remover ${esc(m.nome)} da atividade">${UI.ic('fechar')}</button>` : ''}</span>`).join('')
     + (edito ? `<button type="button" class="cd-add" id="cd-add-pessoa" onclick="seletorPessoas(event)">${UI.ic('mais')}Pessoa</button>`
-             : (ps.length ? '' : '<span class="small muted">Ninguém além do responsável.</span>'));
+             : (ps.length ? '' : '<span class="small muted">Nenhuma.</span>'));
 }
 function etiquetasChipsHTML(a, edito){
   const ets = a.etiquetas || [];
-  return ets.map(e => etiquetaHTML(e, edito ? `<button type="button" class="x" onclick="etiquetaTirar(this.parentNode.dataset.et)" aria-label="Tirar a etiqueta ${esc(e)}">${UI.ic('fechar')}</button>` : '',
+  return ets.map(e => etiquetaHTML(e, edito ? `<button type="button" class="x" onclick="etiquetaTirar(this.parentNode.dataset.et)" aria-label="Remover a etiqueta ${esc(e)}">${UI.ic('fechar')}</button>` : '',
       ` data-et="${esc(e)}"`)).join('')
     + (edito ? `<button type="button" class="cd-add" id="cd-add-etiqueta" onclick="seletorEtiquetas(event)">${UI.ic('mais')}Etiqueta</button>`
              : (ets.length ? '' : '<span class="small muted">Nenhuma.</span>'));
@@ -976,7 +975,7 @@ async function cartaoSalvar(p, desfaz){
   if (error || data?.status !== 'ok'){
     desfaz?.();
     toast(semMigracao217(error) ? MIGRACAO_217 : data?.status === 'sem_permissao'
-      ? 'Só quem está no grupo edita as atividades dele.' : motivoRPC(data, error, 'Não foi possível salvar'), true);
+      ? 'Só quem está no grupo edita as atividades.' : motivoRPC(data, error, 'Não foi possível salvar'), true);
     return false;
   }
   atividades.mudouPessoas = true;
@@ -1071,7 +1070,7 @@ function seletorPessoas(ev){
   const a = atividades.card, g = grupoDoCartao(a);
   const doGrupo = new Set(pessoasDoGrupoDe(a.grupo_id).map(m => m.registro));
   seletorAbrir(ev.currentTarget, {
-    titulo:'Outras pessoas', busca:'Buscar pessoa', vazio:'Ninguém com esse nome.',
+    titulo:'Outras pessoas', busca:'Buscar pessoa', vazio:'Nenhuma pessoa encontrada.',
     itens: () => pessoasMencionaveis(a.grupo_id).filter(m => m.registro !== a.responsavel).map(m => ({
       id:m.registro, rotulo:m.nome, sub:m.cargo || '', pre:avatarFoto(m, 22, 9),
       grupo: g?.reservado ? null : (doGrupo.has(m.registro) ? 'Do grupo ' + g?.nome : 'Outras pessoas') })),
@@ -1094,13 +1093,13 @@ function seletorEtiquetas(ev){
   const alternar = async (e) => {
     const antes = [...(a.etiquetas || [])];
     const tem = antes.some(x => norm(x) === norm(e));
-    if (!tem && antes.length >= 10) return toast('Até dez etiquetas por cartão.', true);
+    if (!tem && antes.length >= 10) return toast('Máximo de 10 etiquetas por atividade.', true);
     a.etiquetas = tem ? antes.filter(x => norm(x) !== norm(e)) : [...antes, e];
     pessoasRedesenhar();
     await cartaoSalvar({ etiquetas:a.etiquetas }, () => { a.etiquetas = antes; pessoasRedesenhar(); seletorDesenhar(); });
   };
   seletorAbrir(ev.currentTarget, {
-    titulo:'Etiquetas', busca:'Buscar ou criar etiqueta', vazio:'Digite para criar a primeira.',
+    titulo:'Etiquetas', busca:'Buscar ou criar etiqueta', vazio:'Nenhuma etiqueta.',
     itens: () => [...new Set([...(a.etiquetas || []), ...doQuadro, ...outras])].map(e => ({
       id:e, rotulo:e, pre:`<span class="atv-cor tom-${tomEtiqueta(e)}"></span>`,
       grupo: doQuadro.includes(e) || (a.etiquetas || []).includes(e) ? 'Deste quadro' : 'De outros quadros' })),
@@ -1129,12 +1128,12 @@ async function ckCarregar(a){
 function ckCartaoHTML(a, edito){
   const ls = atividades.checks;
   if (!ls || (!ls.length && !edito)) return '';
-  return `<section class="cd-sec" id="cd-checks"><div class="cd-sec-topo head"><h3>Checklist</h3>${edito ? `<button type="button" class="btn mini" onclick="ckNovaLista()">Nova lista</button>` : ''}</div>
+  return `<section class="cd-sec" id="cd-checks"><div class="cd-sec-topo head"><h3>Checklist</h3>${edito ? `<button type="button" class="btn mini" onclick="ckNovaLista()">Nova checklist</button>` : ''}</div>
     <div id="ck-corpo">${ckListasHTML(edito)}</div></section>`;
 }
 function ckListasHTML(edito){
   const ls = atividades.checks || [];
-  if (!ls.length) return '<p class="n-ajuda">Nenhuma lista. Serve para dividir o cartão em passos.</p>';
+  if (!ls.length) return '<p class="n-ajuda">Nenhuma checklist.</p>';
   return ls.map(l => {
     const t = l.itens.length, f = l.itens.filter(i => i.feito).length, pct = t ? Math.round(100 * f / t) : 0;
     return `<div class="ck-lista" data-lista="${l.id}">
@@ -1167,7 +1166,7 @@ async function ckAcao(p, msg){
   const { data, error } = await sb.rpc('atividade_checklist', { p });
   if (error || data?.status !== 'ok'){
     toast(semMigracao217(error) ? MIGRACAO_217 : data?.status === 'sem_permissao'
-      ? 'Só quem está no grupo mexe na checklist.' : motivoRPC(data, error, msg || 'Não foi possível salvar'), true);
+      ? 'Só quem está no grupo altera a checklist.' : motivoRPC(data, error, msg || 'Não foi possível salvar'), true);
     return null;
   }
   return data;
@@ -1178,7 +1177,7 @@ async function ckNovaLista(){
   abreModal(`<h3>Nova checklist</h3>
     <div class="form-grid">
       <div class="fld full"><label for="ckn-tit">Título</label><input id="ckn-tit" maxlength="80" placeholder="Checklist"></div>
-      <div class="fld full"><label for="ckn-itens">Itens (opcional) ${dica('Um por linha. Uma lista colada em Markdown também serve: "- [x]" entra marcado.')}</label>
+      <div class="fld full"><div class="n-tit"><label for="ckn-itens">Itens, um por linha (opcional)</label>${UI.info('Aceita uma lista em Markdown: "- [x]" entra marcado.', 'Sobre os itens')}</div>
         <textarea id="ckn-itens" rows="5" placeholder="Conferir a fonte&#10;Aterrar a bancada"></textarea></div>
     </div>
     <div class="acts"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
@@ -1216,7 +1215,7 @@ async function ckExcluirItem(itemId){
 }
 async function ckExcluirLista(listaId){
   const l = (atividades.checks || []).find(x => x.id === listaId); if (!l) return;
-  if (!await confirma(`Excluir a checklist <b>${esc(l.titulo)}</b>${l.itens.length ? ` e os ${l.itens.length} itens dela` : ''}?`, 'Excluir')) return;
+  if (!await confirma(`Excluir a checklist <b>${esc(l.titulo)}</b>${l.itens.length ? `, com ${atvN(l.itens.length, '1 item', 'itens')}` : ''}?`, 'Excluir')) return;
   if (await ckAcao({ acao:'lista_excluir', checklist_id:listaId })) telaCard(atividades.card.codigo);
 }
 function ckEditarTexto(el, valor, salvar){
@@ -1247,7 +1246,7 @@ function ckMoverItem(bt, itemId){
   const ir = async (lista, ordem) => { if (await ckAcao({ acao:'item_mover', item_id:itemId, checklist_id:lista, ordem })) await ckRecarregar(); };
   const entre = (p, q) => p && q ? (p.ordem + q.ordem) / 2 : p ? p.ordem + 1 : q.ordem - 1;
   NRO.menu(bt, [k > 0 && { texto:'Subir', icone:'cima', fazer:() => ir(l.id, entre(n[k - 2], n[k - 1])) }, k < n.length - 1 && { texto:'Descer', icone:'baixo', fazer:() => ir(l.id, entre(n[k + 1], n[k + 2])) },
-    ...ls.filter(x => x !== l).map(x => ({ texto:`Levar para ${x.titulo}`, icone:'trocar', fazer:() => ir(x.id, (x.itens.at(-1)?.ordem || 0) + 1) }))].filter(Boolean).concat(n.length < 2 && ls.length < 2 ? [{ titulo:'É o único item' }] : []), { rotulo:'Mover o item' });
+    ...ls.filter(x => x !== l).map(x => ({ texto:`Mover para ${x.titulo}`, icone:'trocar', fazer:() => ir(x.id, (x.itens.at(-1)?.ordem || 0) + 1) }))].filter(Boolean).concat(n.length < 2 && ls.length < 2 ? [{ titulo:'Nenhum destino' }] : []), { rotulo:'Mover o item' });
 }
 /* arrastar um item: solta antes do item de baixo, ou no fim da lista */
 function ckLigarArraste(edito){
@@ -1359,7 +1358,7 @@ async function comentarioSalvar(id){
   telaCard(atividades.card.codigo);
 }
 async function comentarioExcluir(id){
-  if (!await confirma('Excluir este comentário?', 'Excluir')) return;
+  if (!await confirma('Excluir o comentário?', 'Excluir')) return;
   const { data, error } = await sb.rpc('atividade_comentario_excluir', { p:{ id } });
   if (error || data?.status !== 'ok')
     return toast(semMigracao217(error) ? MIGRACAO_217 : motivoRPC(data, error, 'Não foi possível excluir o comentário'), true);
@@ -1399,7 +1398,7 @@ function mencaoAtualizar(ta, grupoId){
     ativo: mencao.ta === ta && mencao.el ? Math.min(mencao.ativo, lista.length - 1) : 0 });
   if (!mencao.el){
     mencao.el = document.createElement('div');
-    mencao.el.className = 'menc-pop'; mencao.el.setAttribute('role', 'listbox'); mencao.el.setAttribute('aria-label', 'Marcar alguém');
+    mencao.el.className = 'menc-pop'; mencao.el.setAttribute('role', 'listbox'); mencao.el.setAttribute('aria-label', 'Marcar uma pessoa');
     atvPorCima(mencao.el, ta);
   }
   mencaoDesenhar(); mencaoPousar(); mencaoSeguir(mencao.el);
@@ -1477,21 +1476,21 @@ function quadrosHTML(a){
   const qs = quadrosDoCartao(a);
   if (qs.length < 2) return '';
   const tiro = q => q.id !== a.grupo_id && !a.arquivada && (posso.editar(q) || posso.editar(grupoDoCartao(a)));
-  return `<div class="cd-bloco"><span class="n-rot">Quadros ${dica('O mesmo cartão em todos: o que muda em um muda nos outros. O código vem do primeiro, o quadro dono.')}</span>
+  return `<div class="cd-bloco"><span class="n-rot">Quadros ${dica('A mesma atividade em todos: o que muda em um muda nos outros. O código é o do quadro principal.', 'Sobre os quadros')}</span>
     <div class="cd-linha" id="cd-quadros">${qs.map(q => `<span class="cd-quadro">
-      <a href="#/atividades/${esc(q.prefixo)}">${esc(q.prefixo)} ${esc(q.nome)}</a>${q.id === a.grupo_id ? '<span class="muted">, dono</span>' : ''}
-      ${tiro(q) ? `<button type="button" class="x" onclick="espelhoTirar(${q.id})" aria-label="Tirar de ${esc(q.nome)}">${UI.ic('fechar')}</button>` : ''}</span>`).join(' ')}</div></div>`;
+      <a href="#/atividades/${esc(q.prefixo)}">${esc(q.prefixo)} ${esc(q.nome)}</a>${q.id === a.grupo_id ? '<span class="muted">, principal</span>' : ''}
+      ${tiro(q) ? `<button type="button" class="x" onclick="espelhoTirar(${q.id})" aria-label="Remover de ${esc(q.nome)}">${UI.ic('fechar')}</button>` : ''}</span>`).join(' ')}</div></div>`;
 }
 function modalOutroQuadro(){
   const a = atividades.card;
   const destinos = meusGrupos().filter(x => posso.editar(x) && !noQuadro(a, x.id));
-  if (!destinos.length) return toast('Nenhum outro quadro com edição.', true);
+  if (!destinos.length) return toast('Você não edita nenhum outro quadro.', true);
   abreModal(`<h3>${esc(a.codigo)} em outro quadro</h3>
     <div class="form-grid">
       <div class="fld full"><label for="cp-grupo">Quadro</label>
         <select id="cp-grupo">${destinos.map(x => `<option value="${x.id}">${esc(x.prefixo)} ${esc(x.nome)}</option>`).join('')}</select></div>
-      <div class="fld full"><label>Como ${dica('Espelhar: o mesmo cartão nos dois quadros, sincronizado. Mover: o cartão passa para o outro quadro com outro código, e este fica arquivado.')}</label>
-        <div class="seg" role="radiogroup" aria-label="Como">
+      <div class="fld full"><div class="n-tit"><span class="n-rot">Modo</span>${UI.info('Espelhar mantém a mesma atividade nos dois quadros. Mover arquiva esta e cria outra, com novo código, no quadro escolhido.', 'Sobre o modo')}</div>
+        <div class="seg" role="radiogroup" aria-label="Modo">
           <label class="check"><input type="radio" name="cp-modo" id="cp-modo-espelhar" value="espelhar" checked> Espelhar</label>
           <label class="check"><input type="radio" name="cp-modo" id="cp-modo-mover" value="mover"> Mover</label></div></div>
     </div>
@@ -1509,9 +1508,9 @@ async function outroQuadroSalvar(){
     const { data, error } = await sb.rpc(mover ? 'atividade_mover' : 'atividade_espelhar', { p:{ id:a.id, grupo_id:gid } });
     if (error || data?.status !== 'ok'){
       $('#cp-erro').textContent = /does not exist|schema cache/i.test(error?.message || '')
-        ? 'O banco ainda não tem a versão 2.18.0.'
-        : data?.status === 'sem_permissao' ? 'Sem edição num dos dois quadros.'
-        : motivoRPC(data, error, mover ? 'Cartão não movido' : 'Cartão não espelhado');
+        ? 'Falta aplicar a versão 2.18.0 do banco.'
+        : data?.status === 'sem_permissao' ? 'É preciso editar os dois quadros.'
+        : motivoRPC(data, error, mover ? 'Atividade não movida' : 'Atividade não espelhada');
       return;
     }
     fechaModal();
@@ -1527,9 +1526,9 @@ async function outroQuadroSalvar(){
 }
 async function espelhoTirar(gid){
   const a = atividades.card, q = quadroAtv(gid);
-  if (!await confirma(`Tirar ${esc(a.codigo)} do quadro ${esc(q?.nome || '')}? O cartão continua nos outros.`, 'Tirar')) return;
+  if (!await confirma(`Remover ${esc(a.codigo)} do quadro ${esc(q?.nome || '')}? A atividade continua nos outros.`, 'Remover')) return;
   const { data, error } = await sb.rpc('atividade_espelho_remover', { p:{ id:a.id, grupo_id:gid } });
-  if (error || data?.status !== 'ok') return toast(motivoRPC(data, error, 'Espelho não retirado'), true);
+  if (error || data?.status !== 'ok') return toast(motivoRPC(data, error, 'Espelho não removido'), true);
   toast(`${a.codigo} saiu de ${q?.nome || 'um quadro'}.`);
   await atvCarregar(true);
   telaCard(a.codigo);
@@ -1540,16 +1539,15 @@ const copiarLinkCartao = () => atvCopiarLink(atividades.card.codigo);
 function modalSinalizar(){
   const a = atividades.card;
   if (a.sinalizada){
-    abreModal(`<h3>Tirar a sinalização</h3>
+    abreModal(`<h3>Retirar sinalização</h3>
       <p class="n-ajuda">${esc(a.sinalizada_motivo || '')}</p>
       <div class="acts">
         <button class="btn ghost" onclick="fechaModal()">Voltar</button>
-        <button class="btn solid" onclick="salvarSinal(false)">Resolvido</button></div>`);
+        <button class="btn solid" onclick="salvarSinal(false)">Retirar</button></div>`);
     return;
   }
-  abreModal(`<h3>Sinalizar</h3>
-    <p class="n-ajuda">Quem segue a atividade é avisado e, se houver responsável, o gestor dele também. É assim que se escala um problema.</p>
-    <div class="fld"><label for="sn-motivo">O que está acontecendo</label>
+  abreModal(`<div class="n-tit"><h3>Sinalizar atividade</h3>${UI.info('Avisa quem segue a atividade e o gestor do responsável.', 'Sobre a sinalização')}</div>
+    <div class="fld"><label for="sn-motivo">Motivo</label>
       <textarea id="sn-motivo" rows="3" placeholder="Bloqueada pelo fornecedor, sem resposta há uma semana"></textarea></div>
     <div class="acts">
       <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
@@ -1567,7 +1565,7 @@ async function salvarSinal(ligar){
 async function alternarSeguir(sigoAgora){
   const a = atividades.card;
   const { data, error } = await sb.rpc('atividade_seguir', { p: { id: a.id, seguir: !sigoAgora }});
-  if (error || (data?.status && data.status !== 'ok')) return toast(motivoRPC(data, error, 'Não foi possível mudar'), true);
+  if (error || (data?.status && data.status !== 'ok')) return toast(motivoRPC(data, error, 'Não foi possível alterar'), true);
   toast(sigoAgora ? `Você deixou de seguir ${a.codigo}.` : `Você segue ${a.codigo}.`);
   telaCard(a.codigo);
 }

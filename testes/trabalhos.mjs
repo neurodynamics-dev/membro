@@ -67,18 +67,17 @@ try{
   console.log('Projetos › Trabalhos: a lista');
   {
     const t = await abrir('#/projetos/trabalhos'), { p } = t;
-    await p.waitForSelector('.trb-card');
-    confere('as seções de Projetos, com Trabalhos aceso', (await p.locator('.cab + .nav1 a').allInnerTexts()).join() === 'Projetos,Trabalhos,Pessoas e trabalhos'
-      && (await p.locator('.nav1 a.on').innerText()) === 'Trabalhos');
-    const cards = await p.locator('.trb-card').evaluateAll(cs => cs.map(c => [c.querySelector('.trb-num').textContent, c.querySelector('.ref').textContent]));
-    confere('um cartão por trabalho aberto, o número em destaque', JSON.stringify(cards) === JSON.stringify([['3', 'Estande NRO'], ['5', 'Projeto Calima (firmware)']]), cards);
-    confere('o TRB-5 com a equipe, a convidada e o responsável', await p.locator('.trb-card:has-text("Calima") .pj-rostos .avx').count() === 3
-      && /Bruno Tavares/.test(await p.locator('.trb-card:has-text("Calima") .rodape').innerText()));
-    await p.fill('#trb-q', 'estande'); await p.waitForTimeout(400);
-    confere('a busca filtra', await p.locator('.trb-card').count() === 1);
-    confere('o menu lista Trabalhos e Pessoas e trabalhos em Projetos',
-      await p.locator('#lt-nav .lt-sec[data-r="projetos"] .lt-filho[data-sub="trabalhos"]').count() === 1
-      && await p.locator('#lt-nav .lt-sec[data-r="projetos"] .lt-filho[data-sub="alocacao"]').count() === 1);
+    const linhas = () => p.locator('#n-tab-trabalhos tbody tr[data-l]');
+    await p.waitForSelector('#n-tab-trabalhos tbody tr[data-l]');
+    const menu = await p.evaluate(() => [...document.querySelectorAll('#lt-sub-projetos > a')].map(a => [(a.querySelector('.rot') || a).firstChild.textContent.trim(), a.getAttribute('aria-current')]));
+    confere('os lugares de Projetos no menu, com Trabalhos aceso', menu.map(x => x[0]).join() === 'Carteira,Trabalhos,Pessoas e trabalhos,Objetivos'
+      && menu.filter(x => x[1] === 'page').map(x => x[0]).join() === 'Trabalhos', menu);
+    const cards = await linhas().evaluateAll(cs => cs.map(c => [c.querySelector('.trb-num').textContent, c.querySelector('.trb-ref b').textContent]));
+    confere('uma linha por trabalho aberto, o número em destaque', JSON.stringify(cards) === JSON.stringify([['3', 'Estande NRO'], ['5', 'Projeto Calima (firmware)']]), cards);
+    confere('o TRB-5 com a equipe, a convidada e o responsável', await p.locator('#n-tab-trabalhos tr:has-text("Calima") .pj-rostos .avx').count() === 3
+      && /Bruno Tavares/.test(await p.locator('#n-tab-trabalhos tr:has-text("Calima")').innerText()));
+    await p.fill('#n-tab-trabalhos .n-busca input', 'estande'); await p.waitForTimeout(400);
+    confere('a busca filtra', await linhas().count() === 1);
     await fechar(t);
   }
 
@@ -86,47 +85,49 @@ try{
   {
     const t = await abrir('#/projetos/TRB-5'), { p } = t;
     await p.waitForSelector('.trb-sec');
-    confere('o título é o número; a referência vem embaixo', (await p.locator('.cab h1').innerText()) === 'Trabalho 5'
-      && /Projeto Calima \(firmware\)/.test(await p.locator('.cab-lead').innerText()) && (await p.locator('.cab-cod').innerText()) === 'TRB-5');
+    confere('o título é o número; a referência vem embaixo', (await p.locator('.n-cab h1').innerText()) === 'Trabalho 5'
+      && /Projeto Calima \(firmware\)/.test(await p.locator('.n-cab .n-guia').innerText()) && /TRB-5/.test(await p.locator('.n-cab-meta').innerText()));
     confere('as seções da ficha e o cenário em quadrantes',
-      (await p.locator('.trb-sec h3').allInnerTexts()).join('|') === 'Escopo do trabalho|Justificativa|Entregáveis|Necessidades e dependências|Critérios de sucesso|Cenário'
+      (await p.locator('.trb-sec h2').allInnerTexts()).join('|') === 'Escopo do trabalho|Justificativa|Entregáveis|Necessidades e dependências|Critérios de sucesso|Cenário'
       && await p.locator('.trb-swot .q').count() === 4);
     confere('TRB-3 no texto vira link para o trabalho', await p.locator('.trb-sec a.md-cod[href="#/projetos/TRB-3"]').count() === 1);
-    confere('a equipe: o responsável, o trainee e a convidada', /responsável/i.test(await p.locator('.pj-membro:has(.nm:text-is("Bruno Tavares"))').innerText())
-      && await p.locator('.pj-membro:has-text("Pedro Lima")').count() === 1 && /Convidado/.test(await p.locator('.pj-membro:has-text("Lucía")').innerText()));
-    confere('o projeto aparece na ficha', await p.locator('.cab-meta a[href="#/projetos/NEBULA"]').count() === 1);
+    confere('a equipe: o responsável, o trainee e a convidada', /responsável/i.test(await p.locator('#trb-equipe .n-item:has-text("Bruno Tavares"):not(:has-text("Lucía"))').innerText())
+      && await p.locator('#trb-equipe .n-item:has-text("Pedro Lima")').count() === 1 && /De fora/.test(await p.locator('#trb-equipe .n-item:has-text("Lucía")').innerText()));
+    confere('o projeto aparece na ficha', await p.locator('.n-cab-meta a[href="#/projetos/NEBULA"]').count() === 1);
 
-    await p.click('.nav1 a:has-text("Quadro")');
-    await p.waitForSelector('#kanban .kb-col');
-    confere('o quadro é o do grupo T5, com as colunas de Atividades', await p.locator('#kanban .kb-col').count() === 5
-      && await p.locator('#kanban .kb-card .cod').allInnerTexts().then(x => x.sort().join()) === 'T5-1,T5-2');
+    await p.click('.n-secoes a:has-text("Quadro")');
+    await p.waitForSelector('#kanban .n-kan-col');
+    confere('o quadro é o do grupo T5, com as colunas de Atividades', await p.locator('#kanban .n-kan-col').count() === 5
+      && await p.locator('#kanban .n-kan-cartao').allInnerTexts().then(x => x.map(t => t.match(/T5-\d+/)?.[0]).sort().join()) === 'T5-1,T5-2');
     confere('e leva a Atividades', await p.locator('a[href="#/atividades/T5"]').count() === 1);
-    await p.locator('#kanban .kb-col[data-st="a_fazer"] .kb-add').click();
-    await p.waitForSelector('#na-tit');
-    confere('criar atividade no quadro do trabalho já sabe o grupo', /NRO_TRABALHO_5/.test(await p.locator('#modal').innerText()));
-    await p.keyboard.press('Escape'); await p.evaluate(() => fechaModal());
+    await p.locator('#kanban .n-kan-col[data-col="a_fazer"] .n-bic[data-n-cria]').click();
+    await p.locator('#kanban [data-n-compor] textarea').fill('Medir o ângulo na bancada');
+    await p.keyboard.press('Enter');
+    await p.waitForFunction(() => (window.__rpcs || []).some(x => x.nome === 'atividade_criar'));
+    const nova = (await rpcs(p, 'atividade_criar')).at(-1).p;
+    confere('criar atividade no quadro do trabalho já sabe o grupo e a coluna', nova.p?.grupo_id === 21 && nova.p?.status === 'a_fazer' || nova.grupo_id === 21 && nova.status === 'a_fazer', nova);
 
-    await p.click('.nav1 a:has-text("Documentos")');
-    await p.waitForSelector('.arq-grade .arq-item');
-    confere('o arquivo do rol com o ícone do formato, e o link de fora',
-      await p.locator('.arq-item[href="#/arquivos/NRO-PRO-003"] .arqv.vidro .ext').innerText() === 'DOCX'
-      && await p.locator('.arq-item[href^="https://drive.google.com"]').count() === 1);
-    await p.click('button:has-text("Pôr arquivo do rol")');
+    await p.click('.n-secoes a:has-text("Documentos")');
+    await p.waitForSelector('#trb-docs .trb-doc');
+    const doRol = cod => p.locator(`.trb-doc:has(a[href="#/arquivos/${cod}"])`);
+    confere('o arquivo do rol com o formato, e o link de fora',
+      await doRol('NRO-PRO-003').locator('.trb-fmt').innerText() === 'DOCX'
+      && await p.locator('.trb-doc a[href^="https://drive.google.com"]').count() === 1);
+    await p.click('#trb-docs button:has-text("Pôr arquivo")');
     await p.waitForSelector('.trd-op');
     await p.fill('#trd-q', 'PES-005'); await p.waitForTimeout(200);
     await p.locator('.trd-op').first().click();
-    await p.waitForSelector('.arq-item[href="#/arquivos/NRO-PES-005"]');
+    await doRol('NRO-PES-005').waitFor();
     const doc = (await rpcs(p, 'trabalho_documento_salvar')).at(-1)?.p;
     confere('pôr um arquivo chama a função com o arquivo', doc?.arquivo_id === 'a-pes5' && doc?.trabalho_id === 'tb5', doc);
-    confere('a planilha ganha o ícone de XLSX', await p.locator('.arq-item[href="#/arquivos/NRO-PES-005"] .ext').innerText() === 'XLSX');
-    await p.click('button:has-text("Pôr link")');
+    confere('a planilha se diz XLSX', await doRol('NRO-PES-005').locator('.trb-fmt').innerText() === 'XLSX');
+    await p.click('#trb-docs button:has-text("Pôr link")');
     await p.fill('#trl-tit', 'Vídeos'); await p.fill('#trl-url', 'javascript:alert(1)');
     await p.click('#modal button:has-text("Pôr")');
-    confere('link que não é http não entra', /https/.test(await toastTxt(p)) && (await rpcs(p, 'trabalho_documento_salvar')).length === 1);
+    confere('link que não é http não entra', /https/.test(await p.locator('#trl-url-er').innerText()) && (await rpcs(p, 'trabalho_documento_salvar')).length === 1);
     await p.evaluate(() => fechaModal());
-    await p.locator('.arq-item[href="#/arquivos/NRO-PES-005"]').hover();
-    await p.locator('.arq-item[href="#/arquivos/NRO-PES-005"] .trb-doc-x').click();
-    await p.waitForFunction(() => !document.querySelector('.arq-item[href="#/arquivos/NRO-PES-005"]'));
+    await doRol('NRO-PES-005').locator('.trb-doc-tira').click();
+    await p.waitForFunction(() => !document.querySelector('.trb-doc a[href="#/arquivos/NRO-PES-005"]'));
     confere('e tirar', (await rpcs(p, 'trabalho_documento_tirar')).length === 1);
     await fechar(t);
   }
@@ -145,15 +146,15 @@ try{
     confere('as seções viram listas, e "trabalho 1" vira TRB-1', v.justificativa === '- Sem aprovação do CEP não há testes.\n- Forma talentos na área clínica.'
       && v.dependencias === '- Parâmetros técnicos vêm do trabalho TRB-1 (software e firmware).', v);
     confere('o cenário, um item por linha', v['c-forcas'] === 'Projetos semelhantes aprovados.\nApoio da Nádia.' && v['c-ameacas'] === 'Capacidade insuficiente.', v);
-    confere('o responsável e o suporte viram membros', (await p.locator('#te-resp .pill-ed').allInnerTexts()).map(x => x.replace(/[×\s]+$/, '')).join('|')
-      === 'Bruno Tavares (principal)|Nádia Rocha');
+    confere('o responsável e o suporte viram membros', (await p.locator('#te-resp .pill-ed').allInnerTexts()).map(x => x.trim()).join('|')
+      === 'Bruno Tavares, principal|Nádia Rocha');
     await p.click('#te-btn');
     await p.waitForFunction(() => location.hash === '#/projetos/TRB-2');
     const s = (await rpcs(p, 'trabalho_salvar')).at(-1)?.p;
     confere('salvar manda a ficha inteira', s?.numero === 2 && s?.referencia === 'Projeto Équio (clínica)' && JSON.stringify(s?.responsaveis) === '[11,62]'
       && s?.cenario?.fraquezas?.[0] === 'Conhecimento muito específico.' && s?.complexidade === '5', s);
-    await p.waitForSelector('.cab h1:has-text("Trabalho 2")');
-    confere('e abre o trabalho novo', /Projeto Équio/.test(await p.locator('.cab-lead').innerText()));
+    await p.waitForSelector('.n-cab h1:has-text("Trabalho 2")');
+    confere('e abre o trabalho novo', /Projeto Équio/.test(await p.locator('.n-cab .n-guia').innerText()));
     await fechar(t);
   }
 
@@ -161,7 +162,7 @@ try{
   {
     const t = await abrir('#/projetos/alocacao'), { p } = t;
     await p.waitForSelector('.aloc-linha');
-    confere('uma linha por trabalho aberto', (await p.locator('.aloc-linha .num').allInnerTexts()).join() === '3,5');
+    confere('uma linha por trabalho aberto', (await p.locator('.aloc-linha .trb-num').allInnerTexts()).join() === '3,5');
     confere('a galeria começa pelos trainees', (await p.locator('.aloc-pessoa .nm').allInnerTexts()).join() === 'Pedro Lima,Sarah Costa');
     await p.locator('.aloc-pessoa[data-k="m:61"]').hover();
     await p.waitForSelector('#aloc-pop:not([hidden])');
@@ -171,23 +172,23 @@ try{
     await p.waitForSelector('.aloc-linha[data-t="tb3"] .aloc-rosto');
     const r1 = (await rpcs(p, 'trabalho_pessoas')).at(-1)?.p;
     confere('arrastar a Sarah para o 3 a põe no trabalho', r1?.trabalho_id === 'tb3' && JSON.stringify(r1?.adicionar) === '[61]', r1);
-    confere('e o toast oferece desfazer', /Sarah Costa no trabalho 3/.test(await toastTxt(p)) && await p.locator('.toast .toast-acao').count() >= 1);
-    confere('o contador da Sarah sobe', (await p.locator('.aloc-pessoa[data-k="m:61"] .foto .n').innerText()) === '1');
+    confere('e o toast oferece desfazer', /Sarah Costa entrou no trabalho 3/.test(await toastTxt(p)) && await p.locator('.toast button:has-text("Desfazer")').count() >= 1);
+    confere('o contador da Sarah sobe', (await p.locator('.aloc-pessoa[data-k="m:61"] .cg').innerText()) === '1 trabalho');
     /* sem mouse: escolher o rosto e "Pôr aqui" */
     await p.locator('.aloc-pessoa[data-k="m:60"]').click();
     await p.waitForSelector('.aloc-linha[data-t="tb3"] .aloc-por');
     confere('escolhido o Pedro, só a linha em que ele não está oferece "Pôr aqui"', await p.locator('.aloc-linha[data-t="tb5"] .aloc-por').count() === 0
-      && /Pôr Pedro Lima aqui/.test(await p.locator('.aloc-linha[data-t="tb3"] .aloc-por').innerText()));
+      && /Pôr Pedro aqui/.test(await p.locator('.aloc-linha[data-t="tb3"] .aloc-por').innerText()));
     await p.locator('.aloc-linha[data-t="tb3"] .aloc-por').click();
     await p.waitForFunction(() => document.querySelectorAll('.aloc-linha[data-t="tb3"] .aloc-rosto').length === 2);
     confere('e o Pedro entra no 3', JSON.stringify((await rpcs(p, 'trabalho_pessoas')).at(-1)?.p?.adicionar) === '[60]');
     await p.locator('.aloc-linha[data-t="tb3"] .aloc-rosto:has-text("Sarah") .x').click();
     await p.waitForFunction(() => document.querySelectorAll('.aloc-linha[data-t="tb3"] .aloc-rosto').length === 1);
-    confere('o × tira', JSON.stringify((await rpcs(p, 'trabalho_pessoas')).at(-1)?.p?.remover) === '[61]');
+    confere('o botão de tirar tira', JSON.stringify((await rpcs(p, 'trabalho_pessoas')).at(-1)?.p?.remover) === '[61]');
 
-    await p.click('.seg button:has-text("Convidados")');
+    await p.click('.aloc-gente .n-recorte button:has-text("De fora")');
     confere('os convidados na galeria, com anel tracejado', (await p.locator('.aloc-pessoa.conv .nm').allInnerTexts()).join() === 'Lucía Gómez');
-    await p.click('button:has-text("Convidado de fora")');
+    await p.click('.n-cab button:has-text("Convidar de fora")');
     await p.waitForSelector('#cv-nome');
     confere('o responsável por um convidado só pode ser membro efetivo', !(await p.locator('#cv-resp option').allInnerTexts()).some(x => /Pedro|Sarah/.test(x))
       && (await p.locator('#cv-resp option').allInnerTexts()).includes('Bruno Tavares'));
@@ -198,13 +199,13 @@ try{
     const cv = (await rpcs(p, 'convidado_salvar')).at(-1)?.p;
     confere('convidar manda o responsável e as habilidades', cv?.responsavel === 11 && JSON.stringify(cv?.habilidades) === '["Matlab","Simulink"]', cv);
 
-    await p.click('.seg button:has-text("Toda a equipe")');
-    await p.click('.seg button:has-text("Por pessoa")');
-    await p.waitForSelector('.aloc-tab');
-    const pedro = await p.locator('.aloc-tab tr:has(.aloc-quem .nm:text-is("Pedro Lima"))').innerText();
-    confere('a outra visão: cada pessoa com os trabalhos', /TRB-5/.test(pedro) && /TRB-3/.test(pedro), pedro);
-    confere('e o Bruno com os projetos e a responsabilidade', /TRB-5[\s\S]*Responsável/i.test(await p.locator('.aloc-tab tr:has(.aloc-quem .nm:text-is("Bruno Tavares"))').innerText())
-      && /Nebula/.test(await p.locator('.aloc-tab tr:has(.aloc-quem .nm:text-is("Bruno Tavares"))').innerText()));
+    await p.click('.aloc-barra button:has-text("Por pessoa")');
+    await p.waitForSelector('#n-tab-aloc');
+    await p.selectOption('#n-tab-aloc .n-filtro select[data-n-filtro="quem"]', '');
+    const pedro = await p.locator('#n-tab-aloc tbody tr:has(.n-pessoa b:text-is("Pedro Lima"))').innerText();
+    confere('a outra visão: cada pessoa com os trabalhos', /5\s*Projeto Calima/.test(pedro) && /3\s*Estande NRO/.test(pedro), pedro);
+    confere('e o Bruno com os projetos e a responsabilidade', /5\s*Projeto Calima[\s\S]*Responsável/i.test(await p.locator('#n-tab-aloc tbody tr:has(.n-pessoa b:text-is("Bruno Tavares"))').innerText())
+      && /Nebula/.test(await p.locator('#n-tab-aloc tbody tr:has(.n-pessoa b:text-is("Bruno Tavares"))').innerText()));
 
     await p.click('button:has-text("Minhas habilidades")');
     await p.waitForSelector('#hab-tem');
@@ -232,8 +233,8 @@ try{
     confere('o organograma mostra os projetos e trabalhos da pessoa em foco',
       await p.locator('.org-foco .pt-chips a[href="#/projetos/NEBULA"]').count() === 1 && await p.locator('.org-foco .pt-chips a[href="#/projetos/TRB-5"]').count() === 1);
     await ir(p, '#/projetos/NEBULA');
-    await p.waitForSelector('.pj-cols');
-    confere('o projeto lista os trabalhos ligados a ele', await p.locator('a.pj-membro[href="#/projetos/TRB-5"]').count() === 1);
+    await p.waitForSelector('#pj-trabalhos');
+    confere('o projeto lista os trabalhos ligados a ele', await p.locator('#pj-trabalhos .pj-trb').count() === 1 && await p.locator('#pj-trabalhos a[href="#/projetos/TRB-5"]').count() === 1);
     await fechar(t);
   }
 
@@ -242,8 +243,8 @@ try{
     const t = await abrir('#/arquivos'), { p } = t;
     await p.waitForSelector('#arq-pastas .pasta-it');
     confere('a primeira tela são as pastas dos emissores', (await p.locator('.pasta-it .tt').allInnerTexts()).join() === 'Geral,Pessoal,Pesquisa e Desenvolvimento');
-    confere('cada emissor na sua cor: a escolhida ou a da ordem', /--ion-primary/.test(await p.getAttribute('.pasta-it[href="#/arquivos/PES"] .pasta', 'style'))
-      && /--retina-primary/.test(await p.getAttribute('.pasta-it[href="#/arquivos/PUB"] .pasta', 'style')));
+    confere('cada emissor na sua cor: a escolhida ou a da ordem', /var\(--ion\)/.test(await p.getAttribute('.pasta-it[href="#/arquivos/PES"] .pasta', 'style'))
+      && /var\(--retina\)/.test(await p.getAttribute('.pasta-it[href="#/arquivos/PUB"] .pasta', 'style')));
     confere('a pasta com revisão pendente diz quantas', (await p.locator('.pasta-it[href="#/arquivos/PES"] .pend').innerText()) === '1');
     const cols = await p.evaluate(() => getComputedStyle(document.querySelector('.arq-grade')).gridTemplateColumns.split(' ').length);
     confere('cinco a sete colunas na tela larga', cols >= 5 && cols <= 7, cols);
@@ -257,12 +258,12 @@ try{
     confere('na pasta da série, o template primeiro e os PNs', (await p.locator('.arq-item .cd').allInnerTexts()).join() === 'NRO-PUB-003,NRO-PUB-003-1'
       && await p.locator('.arq-item').first().locator('.arqv.vidro').count() === 1);
     confere('o PDF do registro escrito no portal', (await p.locator('.arq-item[href="#/arquivos/NRO-PUB-003-1"] .ext').innerText()) === 'PDF');
-    confere('a trilha volta', (await p.locator('.arq-migalha a').allInnerTexts()).join('|') === 'Arquivos|NRO-PUB Geral');
+    confere('a trilha volta', (await p.locator('.n-cab .n-trilha a').allInnerTexts()).join('|') === 'Arquivos|NRO-PUB Geral');
     await ir(p, '#/arquivos');
     await p.fill('#arq-pq', 'quadro'); await p.waitForTimeout(400);
     confere('a busca fica plana e acha em qualquer pasta', (await p.locator('.arq-item .cd').allInnerTexts()).join() === 'NRO-PES-005');
-    await p.click('.arq-barra .seg button:has-text("Lista")');
-    await p.waitForSelector('.arq-tab');
+    await p.click('.arq-barra .n-recorte button:has-text("Lista")');
+    await p.waitForSelector('#n-tab-arq-rol');
     confere('a lista continua a um clique, e a escolha fica', await p.evaluate(() => localStorage.getItem('nd.arq.visao')) === 'lista');
     await ir(p, '#/arquivos/config/emissores');
     await p.waitForSelector('#em-f-PRO');

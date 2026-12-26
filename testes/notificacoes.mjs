@@ -106,7 +106,7 @@ console.log('\nO aparelho');
   confere('o carteiro (sw.js) se registra ao abrir', await p.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())));
   await p.click('#topo-avisos'); await p.waitForSelector('#cx-avisos');
   confere('a lista não convida a receber no aparelho', await p.locator('#cx-avisos #pn-ativar').count() === 0
-    && !(await p.textContent('#main')).includes('mesmo com o SOMA fechado'));
+    && !(await p.textContent('#main')).includes('Notificações desligadas'));
   await p.click('#cx-avisos a[href="#/conta/avisos"]');
   await p.waitForSelector('#pn-ativar');
   confere('as preferências abrem com o aparelho e os assuntos', (await p.textContent('#main')).includes('Neste aparelho')
@@ -119,14 +119,15 @@ console.log('\nO aparelho');
   const ins = await rpcs(p, 'push_inscrever');
   confere('a inscrição vai ao banco, com as chaves e o nome do aparelho', ins.length === 1 && ins[0].p.p.endpoint.includes('fcm.googleapis.com')
     && ins[0].p.p.p256dh.length === 87 && ins[0].p.p.auth.length === 22 && /Chrome no Linux|Chrome/.test(ins[0].p.p.aparelho), ins);
-  confere('e a tela diz que está ativo', (await p.textContent('#pn-push')).includes('Ao sair da conta, ele deixa de receber'));
-  await p.locator('#pn-push button', { hasText:'Enviar um teste' }).click();
+  confere('e a tela diz que está ativo, e o (i) que sair da conta para os avisos', (await p.textContent('#pn-push')).includes('Ligadas neste aparelho')
+    && (await p.locator('#main .n-info').evaluateAll(l => l.map(x => x.dataset.dica).join(' '))).includes('param quando você sai da conta'));
+  await p.locator('#pn-push button', { hasText:'Enviar teste' }).click();
   await p.waitForTimeout(500);
   confere('o teste cria o aviso do aparelho', (await rpcs(p, 'push_teste')).length === 1);
   const inv = await invocacoes(p);
   confere('e acorda a fila como teste', inv.some(i => i.nome === 'notificar-email' && i.corpo?.origem === 'teste'), inv);
   await p.locator('#pn-push button', { hasText:'Desligar' }).click();
-  await p.waitForFunction(() => document.querySelector('#pn-push')?.textContent.includes('mesmo com o SOMA fechado'), null, { timeout:5000 });
+  await p.waitForFunction(() => document.querySelector('#pn-push')?.textContent.includes('Notificações desligadas'), null, { timeout:5000 });
   const can = await rpcs(p, 'push_cancelar');
   confere('desativar tira a inscrição do banco, pelo endereço', can.length === 1 && can[0].p.p_endpoint.includes('aparelho-de-teste'), can);
   confere('e do navegador', await p.evaluate(() => window.__desinscreveu === true));
@@ -164,9 +165,9 @@ console.log('\nPor assunto');
   confere('a escolha salva aparece', linhas[0].email === 'instantaneo' && linhas[3].email === 'nunca' && !linhas[3].push, linhas);
   confere('o e-mail tem as quatro frequências', (await p.$$eval('#pn-canais [data-cat]:nth-child(2) option', os => os.map(o => o.value))).join('|') === 'nunca|instantaneo|diario|semanal',
     await p.$$eval('#pn-canais [data-cat]:nth-child(2) option', os => os.map(o => o.value)));
-  const t = await p.textContent('#pn-canais');
-  confere('convites e pílulas não são configuráveis: só uma linha informa', !/Convites|Pílulas/.test(linhas.map(l => l.tipo).join(' '))
-    && /Convites de evento e pílulas de conhecimento chegam sempre por e-mail, na hora\./.test(t));
+  const t = [await p.textContent('#pn-canais'), await p.locator('#main .n-info').evaluateAll(l => l.map(x => x.dataset.dica).join(' '))].join(' ');
+  confere('convites e pílulas não são configuráveis: só o (i) informa', !/Convites|Pílulas/.test(linhas.map(l => l.tipo).join(' '))
+    && /Convites de evento e pílulas de conhecimento chegam sempre por e-mail/.test(t));
   confere('sem travessão nem ponto médio no texto', !/ — |·/.test(t), t);
   await p.selectOption('#pn-canais [data-cat="documentos"] select', 'diario');
   await p.click('#pn-canais [data-cat="agenda"] .n-chave');
@@ -199,7 +200,7 @@ console.log('\nPor assunto');
   await p.click('#pn-ativar');
   await p.waitForFunction(() => document.querySelector('#pn-aps')?.textContent.includes('Safari no iPhone'), null, { timeout:8000 });
   const t = await p.textContent('#pn-aps');
-  confere('os outros aparelhos da conta aparecem, sem o deste', t.includes('Também recebem') && t.includes('Safari no iPhone')
+  confere('os outros aparelhos da conta aparecem, sem o deste', t.includes('Outros aparelhos') && t.includes('Safari no iPhone')
     && await p.locator('#pn-aps .n-item').count() === 1, t);
   await p.locator('#pn-aps .n-item button', { hasText:'Remover' }).click();
   await p.waitForTimeout(700);

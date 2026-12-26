@@ -94,8 +94,9 @@ begin
     for x in select * from jsonb_array_elements(p -> 'itens') loop
       i := public.item_achar(x ->> 'item_id');
       if i.id is null or not coalesce(i.ativo, true) then return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', 'Um dos sistemas não existe mais.'); end if;
-      if i.sensibilidade = 'critico' then return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', 'Sistema crítico só entra por pedido.'); end if;
-      if i.chave = 'labbio_biometria' then return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', 'A biometria é pedida em Serviços.'); end if;
+      if i.tipo = 'grupo' then return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', 'Um grupo não dá outro grupo: use subgrupos.'); end if;
+      if i.sensibilidade = 'critico' then return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', 'Sistema crítico só por solicitação.'); end if;
+      if i.chave = 'labbio_biometria' then return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', 'A biometria é solicitada em Serviços.'); end if;
       v_nivel := coalesce(nullif(x ->> 'nivel', ''), i.niveis -> 0 ->> 'chave'); v_dias := nullif(x ->> 'dias', '')::integer;
       if public.nivel_ordem(i.niveis, v_nivel) is null then return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', i.nome || ' não tem esse nível.'); end if;
       if v_dias is not null and v_dias not between 1 and coalesce(i.prazo_maximo_dias, 3650) then
@@ -185,7 +186,8 @@ begin
     v_itens := array(select (public.item_achar(x)).id from jsonb_array_elements_text(p -> 'itens') x);
   else
     v_sens := coalesce(case when jsonb_typeof(p -> 'sensibilidade') = 'array' then array(select jsonb_array_elements_text(p -> 'sensibilidade')) end, array['restrito', 'critico']);
-    v_itens := array(select id from itens_de_acesso where sensibilidade = any(v_sens));
+    -- grupo só entra quando se pede: são todas as participações da equipe
+    v_itens := array(select id from itens_de_acesso where sensibilidade = any(v_sens) and (tipo is distinct from 'grupo' or coalesce((p ->> 'grupos')::boolean, false)));
   end if;
   if not exists (select 1 from acessos_concedidos where item_id = any(v_itens) and situacao in ('ativo', 'suspenso')) then
     return jsonb_build_object('status', 'invalido', 'campo', 'itens', 'motivo', 'Ninguém tem acesso ativo ao que você escolheu.'); end if;
@@ -202,13 +204,13 @@ create or replace function public.revisao_automatica(p_reg integer, p_perdeu tex
 returns uuid language plpgsql volatile security definer set search_path = public as $$
 declare v_id uuid; n integer;
 begin
-  if not exists (select 1 from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id where a.registro = p_reg and a.situacao in ('ativo', 'suspenso') and a.origem in ('pedido', 'direto') and i.chave is distinct from 'labbio_biometria') then return null; end if;
+  if not exists (select 1 from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id where a.registro = p_reg and a.situacao in ('ativo', 'suspenso') and a.origem in ('pedido', 'direto') and i.tipo is distinct from 'grupo' and i.chave is distinct from 'labbio_biometria') then return null; end if;
   insert into revisoes_acesso (nome, prazo, automatica, registro) values (split_part(public.membro_nome(p_reg), ' ', 1) || ' mudou de grupo', (now() at time zone 'America/Sao_Paulo')::date + 7, true, p_reg)
   on conflict (registro) where automatica and estado = 'aberta' do nothing returning id into v_id;
   if v_id is null then select id into v_id from revisoes_acesso where registro = p_reg and automatica and estado = 'aberta'; end if;
   insert into revisao_itens (revisao_id, acesso_id)
   select v_id, a.id from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id
-   where a.registro = p_reg and a.situacao in ('ativo', 'suspenso') and a.origem in ('pedido', 'direto') and i.chave is distinct from 'labbio_biometria' on conflict do nothing;
+   where a.registro = p_reg and a.situacao in ('ativo', 'suspenso') and a.origem in ('pedido', 'direto') and i.tipo is distinct from 'grupo' and i.chave is distinct from 'labbio_biometria' on conflict do nothing;
   get diagnostics n = row_count;
   if n > 0 then
     perform public.registrar_ato('revisao', 'abriu', format('%s saiu de %s: %s acessos para conferir', public.membro_nome(p_reg), array_to_string(p_perdeu, ', '), n), p_reg, null, null, jsonb_build_object('revisao_id', v_id, 'saiu_de', p_perdeu));

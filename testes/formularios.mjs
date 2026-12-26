@@ -69,7 +69,7 @@ async function previa(p, ctx){
   console.log('\nA ata de reunião, escrita no portal');
   const { ctx, p, erros } = await abrir({ hash:'#/arquivos/NRO-PUB-003' });
   await p.waitForTimeout(600);
-  confere('o template diz que os PNs se escrevem no portal', /são escritos no portal/.test(await texto(p, '.arq-frm-nota')));
+  confere('o template diz que os PNs se escrevem no portal', /Escritos no portal/.test(await texto(p, '.arq-frm-nota')));
   await p.click('button:has-text("Novo PN")'); await p.waitForTimeout(300);
   await p.fill('#apn-tit', 'rascunho'); await p.click('#apn-btn'); await p.waitForTimeout(2000);
   confere('criar o PN leva direto a escrever', await p.evaluate(() => location.hash) === '#/arquivos/NRO-PUB-003-2/escrever' && /rascunho é salvo automaticamente/.test(await toasts(p)));

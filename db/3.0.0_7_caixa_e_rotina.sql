@@ -9,7 +9,7 @@
 --     venceu, lembra e escala. Nenhuma pessoa a chama.
 --   . A PROVISÃO: o que as funções de borda perguntam (o que falta fazer no
 --     Google e no GitHub?) e respondem (feito). Só a chave de serviço.
---   . A SEMENTE: os cinco caminhos de aprovação e a lista de serviços. O
+--   . A SEMENTE: os sete caminhos de aprovação e a lista de serviços. O
 --     que já existir com a mesma chave fica como está.
 --
 -- Pré-requisito: 3.0.0_6. Idempotente.
@@ -53,13 +53,13 @@ begin
       select s, e from solicitacao_etapas e join portal_solicitacoes s on s.id = e.solicitacao_id and s.status in ('aberta', 'em_analise')
        where e.estado = 'aberta' and e.aprovadores @> array[p_reg] and not e.decididos @> array[p_reg]),
     linhas as (
-      select public.caixa_item('ped-' || (s).id, 'pedido', 'Decidir', 80, (s).titulo, coalesce(public.membro_nome(coalesce((s).para_registro, (s).registro)) || ' pede o nível ' || public.nivel_nome(i.niveis, (s).nivel), 'Pedido de ' || public.membro_nome(coalesce((s).para_registro, (s).registro))),
+      select public.caixa_item('ped-' || (s).id, 'pedido', 'Decidir', 80, (s).titulo, coalesce(public.membro_nome(coalesce((s).para_registro, (s).registro)) || ' solicita o nível ' || public.nivel_nome(i.niveis, (s).nivel), 'Solicitação de ' || public.membro_nome(coalesce((s).para_registro, (s).registro))),
                '#/pedidos/' || (s).protocolo, coalesce((s).para_registro, (s).registro), (s).criado_em, (e).vence_em,
                jsonb_build_object('tipo', 'decidir', 'solicitacao_id', (s).id, 'protocolo', (s).protocolo, 'etapa', (e).chave,
                  'lote', v_hum and coalesce(i.sensibilidade in ('aberto', 'interno'), false) and coalesce(p_reg <> (s).registro and p_reg <> (s).para_registro, true) and public.pedido_alertas(s, i) = '{}'), public.servico_breve(c)) as j
         from decido left join itens_de_acesso i on i.id = (s).item_id left join servicos_catalogo c on c.chave = (s).servico
       union all   -- o pedido à antiga espera pelo Depto. de Pessoal
-      select public.caixa_item('ped-' || s.id, 'pedido', 'Decidir', 80, s.titulo, 'Pedido de ' || public.membro_nome(s.registro), '#/pedidos/' || s.protocolo, s.registro, s.criado_em, public.horas_uteis(s.criado_em, 48),
+      select public.caixa_item('ped-' || s.id, 'pedido', 'Decidir', 80, s.titulo, 'Solicitação de ' || public.membro_nome(s.registro), '#/pedidos/' || s.protocolo, s.registro, s.criado_em, public.horas_uteis(s.criado_em, 48),
                jsonb_build_object('tipo', 'decidir', 'solicitacao_id', s.id, 'protocolo', s.protocolo, 'etapa', 'pessoal', 'lote', false), public.pedido_servico(null, s.tipo))
         from portal_solicitacoes s where v_dp and s.servico is null and s.status in ('aberta', 'em_analise') and not s.aguarda_info and s.registro <> p_reg
          and not exists (select 1 from labbio_pedidos l where l.solicitacao_id = s.id and l.etapa <> 'pessoal')
@@ -83,7 +83,7 @@ begin
         from portal_solicitacoes s left join lateral (select x.texto, x.autor, x.criado_em from solicitacao_eventos x where x.solicitacao_id = s.id and x.tipo = 'pediu_info' order by x.id desc limit 1) e on true
        where s.aguarda_info and s.status in ('aberta', 'em_analise') and p_reg in (s.registro, s.para_registro)
       union all
-      select public.caixa_item('ven-' || a.id, 'acesso_vencendo', 'Renovar', 50, i.nome, 'O seu acesso vence', '#/acessos', null, null, a.vence_em)
+      select public.caixa_item('ven-' || a.id, 'acesso_vencendo', 'Renovar', 50, i.nome, case when i.tipo = 'grupo' then 'Participação no grupo' else 'Acesso' end || ' a renovar', case when i.tipo = 'grupo' then '#/diretorio' else '#/acessos' end, null, null, a.vence_em)
         from acessos_concedidos a join itens_de_acesso i on i.id = a.item_id
        where a.registro = p_reg and a.situacao = 'ativo' and a.vence_em < now() + interval '8 days' and public.acesso_renovacao(a.registro, a.item_id) is null
       union all
@@ -96,8 +96,12 @@ begin
                case when x.quem = 'pessoa' or j.registro = p_reg then coalesce(x.href, '#/pessoas/entrada/' || j.id) else '#/pessoas/entrada/' || j.id end, j.registro, j.criado_em, x.vence_em)
         from jornadas j join jornada_passos x on x.jornada_id = j.id where j.estado in ('aberta', 'marcada') and x.feito_em is null and not x.automatico and p_reg = any(public.jornada_quem(j.registro, x.quem)) and (j.tipo <> 'saida' or j.registro <> p_reg)
       union all
-      select public.caixa_item('dono-' || i.id, 'sistema_sem_dono', 'Escolher', 52, i.nome || ' está sem dono', public.membro_nome(i.dono_registro) || ' saiu da equipe', '#/acessos/sistemas/' || i.chave)
-        from itens_de_acesso i where v_adm and coalesce(i.ativo, true) and not exists (select 1 from membros m where m.registro = i.dono_registro and public.membro_na_equipe(m.status)))
+      select public.caixa_item('dono-' || i.id, 'sistema_sem_dono', 'Escolher', 52, i.nome || ' está sem responsável', public.membro_nome(i.dono_registro) || ' saiu da equipe', '#/acessos/sistemas/' || i.chave)
+        from itens_de_acesso i where v_adm and coalesce(i.ativo, true) and i.tipo is distinct from 'grupo' and not exists (select 1 from membros m where m.registro = i.dono_registro and public.membro_na_equipe(m.status))
+      union all
+      select public.caixa_item('lig-' || l.id, 'conexao', 'Revisar', case l.estado when 'travada' then 64 else 54 end, g.nome || case l.provedor when 'google' then ' no Google' else ' no GitHub' end,
+               case l.estado when 'travada' then 'Retirada em massa a confirmar' else coalesce(l.detalhe, 'A sincronização falhou') end, '#/diretorio/conexoes/' || l.id, null, l.sincronizada_em)
+        from grupo_ligacoes l join grupos g on g.id = l.grupo_id where v_dp and l.estado in ('travada', 'erro'))
   select coalesce(jsonb_agg(j), '[]'::jsonb) into r from linhas;
   if v_dp then
     select r || case when count(*) = 0 then '[]'::jsonb else jsonb_build_array(public.caixa_item('contas', 'conta_pendente', 'Ver', 65, case when count(*) = 1 then 'Uma conta sem ficha' else count(*) || ' contas sem ficha' end, 'Alguém entrou e ainda não dissemos quem é', '#/acessos/contas', null, min(c.criada_em))) end into r from public.contas_sem_ficha() c;
@@ -185,7 +189,7 @@ begin
   return jsonb_build_object('status', 'ok', 'itens', coalesce((select jsonb_agg(y.j || jsonb_build_object('resolvido_em', y.em, 'resultado', y.res, 'peso', 0) order by y.em desc) from (
     select * from (
       (select e.decidida_em as em, case when e.estado = 'recusada' then 'Recusado' else 'Aprovado' end as res, public.caixa_item('res-' || s.id || '-' || e.chave, 'pedido', 'Ver', 0, s.titulo,
-           coalesce(public.membro_nome(coalesce(s.para_registro, s.registro)) || ' pediu o nível ' || public.nivel_nome(i.niveis, s.nivel), 'Pedido de ' || public.membro_nome(coalesce(s.para_registro, s.registro))), '#/pedidos/' || s.protocolo, coalesce(s.para_registro, s.registro), s.criado_em, null, null, public.pedido_servico(s.servico, s.tipo)) as j
+           coalesce(public.membro_nome(coalesce(s.para_registro, s.registro)) || ' solicitou o nível ' || public.nivel_nome(i.niveis, s.nivel), 'Solicitação de ' || public.membro_nome(coalesce(s.para_registro, s.registro))), '#/pedidos/' || s.protocolo, coalesce(s.para_registro, s.registro), s.criado_em, null, null, public.pedido_servico(s.servico, s.tipo)) as j
          from solicitacao_etapas e join portal_solicitacoes s on s.id = e.solicitacao_id left join itens_de_acesso i on i.id = s.item_id where e.decidida_por = v_reg and e.estado in ('aprovada', 'recusada') and not e.repetida order by e.decidida_em desc limit v_lim)
       union all
       (select v.criado_em, 'Liberado', public.caixa_item('lib-' || v.id, 'concessao', 'Ver', 0, s.titulo, 'Liberado para ' || public.membro_nome(coalesce(s.para_registro, s.registro)), '#/pedidos/' || s.protocolo, coalesce(s.para_registro, s.registro), s.criado_em, null, null, public.pedido_servico(s.servico, s.tipo))
@@ -293,31 +297,34 @@ end $$;
 -- 4. A SEMENTE
 -- ============================================================
 insert into public.fluxos_aprovacao (chave, nome, descricao, etapas) values
-  ('gestor', 'Gestor', 'Quem lidera a pessoa decide', '[{"chave":"gestor","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":48}]'),
-  ('dono', 'Dono do sistema', 'O gestor concorda e quem cuida do sistema decide o nível', '[{"chave":"gestor","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":48},{"chave":"dono","nome":"Dono do sistema","quem":{"tipo":"dono"},"regra":"um","sla_horas":48}]'),
-  ('critico', 'Crítico: dono e DP', 'Duas pessoas diferentes confirmam', '[{"chave":"dono","nome":"Dono do sistema","quem":{"tipo":"dono"},"regra":"um","sla_horas":24},{"chave":"pessoal","nome":"Depto. de Pessoal","quem":{"tipo":"papel","valor":"pessoal"},"regra":"um","sla_horas":24}]'),
-  ('gestor_pessoal', 'Gestor e DP', 'O gestor concorda e o Pessoal registra', '[{"chave":"gestor","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":48},{"chave":"pessoal","nome":"Depto. de Pessoal","quem":{"tipo":"papel","valor":"pessoal"},"regra":"um","sla_horas":48}]'),
-  ('pessoal', 'Depto. de Pessoal', 'O Pessoal atende sozinho', '[{"chave":"pessoal","nome":"Depto. de Pessoal","quem":{"tipo":"papel","valor":"pessoal"},"regra":"um","sla_horas":48}]')
+  ('gestor', 'Gestor', 'Decisão do gestor da pessoa', '[{"chave":"gestor","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":48}]'),
+  ('dono', 'Responsável pelo sistema', 'Gestor, depois responsável pelo sistema', '[{"chave":"gestor","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":48},{"chave":"dono","nome":"Responsável pelo sistema","quem":{"tipo":"dono"},"regra":"um","sla_horas":48}]'),
+  ('critico', 'Crítico: responsável e DP', 'Duas confirmações, de pessoas diferentes', '[{"chave":"dono","nome":"Responsável pelo sistema","quem":{"tipo":"dono"},"regra":"um","sla_horas":24},{"chave":"pessoal","nome":"Depto. de Pessoal","quem":{"tipo":"papel","valor":"pessoal"},"regra":"um","sla_horas":24}]'),
+  ('grupo', 'Inclusão em grupo', 'Gestor, depois responsável pelo grupo', '[{"chave":"gestor","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":48},{"chave":"responsavel","nome":"Responsável pelo grupo","quem":{"tipo":"dono"},"regra":"um","sla_horas":48}]'),
+  ('grupo_papel', 'Inclusão em grupo com papel no portal', 'Responsável pelo grupo, depois Depto. de Pessoal', '[{"chave":"responsavel","nome":"Responsável pelo grupo","quem":{"tipo":"dono"},"regra":"um","sla_horas":48},{"chave":"pessoal","nome":"Depto. de Pessoal","quem":{"tipo":"papel","valor":"pessoal"},"regra":"um","sla_horas":48}]'),
+  ('gestor_pessoal', 'Gestor e DP', 'Gestor, depois Depto. de Pessoal', '[{"chave":"gestor","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":48},{"chave":"pessoal","nome":"Depto. de Pessoal","quem":{"tipo":"papel","valor":"pessoal"},"regra":"um","sla_horas":48}]'),
+  ('pessoal', 'Depto. de Pessoal', 'Decisão do Depto. de Pessoal', '[{"chave":"pessoal","nome":"Depto. de Pessoal","quem":{"tipo":"papel","valor":"pessoal"},"regra":"um","sla_horas":48}]')
 on conflict (chave) do nothing;
 
 insert into public.servicos_catalogo (chave, nome, grupo, resumo, tipo, icone, prazo_tipico_horas, ordem, rota, fluxo_id, campos)
 select x.chave, x.nome, x.grupo, x.resumo, x.tipo, x.icone, x.prazo, x.ordem, x.rota, (select id from public.fluxos_aprovacao where chave = x.fluxo), x.campos::jsonb from (values
-  ('acesso', 'Pedir um acesso', 'Entrar em um sistema ou lugar', 'Repositório, pasta, sistema, conta ou sala', 'acesso', 'acessos', 48, 10, null, null, '[]'),
-  ('biometria', 'Biometria do LABBIO', 'Entrar em um sistema ou lugar', 'A porta do laboratório pela digital, com foto', 'outro', 'biometria', 48, 20, '#/servicos/biometria', null, '[]'),
-  ('cofre', 'Senha de uma conta da equipe', 'Entrar em um sistema ou lugar', 'Usuário, senha e código de duas etapas, no cofre', 'outro', 'cofre', 48, 30, '#/acessos/cofre', null, '[]'),
-  ('declaracao', 'Declaração de vínculo', 'Comprovar o que faço aqui', 'Sai na hora, em PDF, com código verificador', 'outro', 'certificado', 48, 40, '#/servicos/declaracao', null, '[]'),
-  ('eventos', 'Participação em evento', 'Comprovar o que faço aqui', 'Congresso, feira ou palestra, com declaração para cada um', 'outro', 'evento', 48, 50, '#/servicos/eventos/novo', null, '[]'),
-  ('aproveitamento', 'Aproveitamento de AACC', 'Comprovar o que faço aqui', 'A participação na equipe como atividade complementar do curso', 'outro', 'capelo', 48, 60, '#/servicos/aproveitamento', null, '[]'),
-  ('afastamento', 'Afastamento temporário', 'Mudar algo no meu vínculo', 'Provas, viagem, saúde: um período fora', 'afastamento', 'pausar', 96, 70, null, 'gestor_pessoal',
-    '[{"chave":"data_inicio","nome":"De","tipo":"data","obrigatorio":true},{"chave":"data_fim","nome":"Até","tipo":"data","obrigatorio":true,"depois_de":"data_inicio"},{"chave":"motivo","nome":"O que está acontecendo?","tipo":"paragrafo","obrigatorio":true,"minimo":5,"ajuda":"Só quem decide lê."},{"chave":"observacoes","nome":"O que precisa ser coberto enquanto isso?","tipo":"paragrafo","obrigatorio":false}]'),
-  ('reuniao_1_1', 'Conversa com o gestor', 'Mudar algo no meu vínculo', 'Uma reunião só dos dois, marcada para você', 'reuniao_1_1', 'conversa', 48, 80, null, 'pessoal',
-    '[{"chave":"tema","nome":"Sobre o que você quer conversar?","tipo":"paragrafo","obrigatorio":true,"minimo":5},{"chave":"urgencia","nome":"Para quando?","tipo":"escolha","obrigatorio":false,"opcoes":["Esta semana","Próximas 2 semanas","Sem pressa"]},{"chave":"preferencia","nome":"Melhores horários","tipo":"texto","obrigatorio":false,"ajuda":"Por exemplo: terças e quintas à tarde."}]'),
-  ('desligamento', 'Sair da equipe', 'Mudar algo no meu vínculo', 'Formaliza a saída e começa a transição', 'desligamento', 'sair', 48, 90, null, 'gestor_pessoal',
-    '[{"chave":"data_prevista","nome":"Até que dia você fica?","tipo":"data","obrigatorio":true},{"chave":"motivo","nome":"O que levou à decisão?","tipo":"paragrafo","obrigatorio":true,"minimo":5},{"chave":"confirmo","nome":"Este pedido formaliza a minha intenção de sair.","tipo":"sim_nao","obrigatorio":true}]'),
-  ('outro', 'Outro assunto com o Pessoal', 'Falar com quem cuida', 'O que não está nesta lista', 'outro', 'conversa', 48, 100, null, 'pessoal',
-    '[{"chave":"titulo","nome":"Em poucas palavras","tipo":"texto","obrigatorio":false},{"chave":"descricao","nome":"O que você precisa?","tipo":"paragrafo","obrigatorio":true,"minimo":5}]'),
-  ('ouvidoria', 'Ouvidoria anônima', 'Falar com quem cuida', 'Ninguém fica sabendo quem escreveu', 'outro', 'ocultar', 48, 110, '#/pedidos/novo/ouvidoria', null, '[]'),
-  ('indicar', 'Indicar um contato ou evento', 'Falar com quem cuida', 'Alguém que pode ajudar a NRO, ou onde vale estar', 'outro', 'rede', 48, 120, '#/servicos/indicar', null, '[]')
+  ('acesso', 'Solicitar acesso', 'Acessos', 'Sistema, repositório, pasta, conta ou sala', 'acesso', 'acessos', 48, 10, null, null, '[]'),
+  ('grupo', 'Inclusão em grupo', 'Acessos', 'Equipe, projeto ou departamento', 'acesso', 'grupo', 48, 15, null, null, '[]'),
+  ('biometria', 'Biometria do LABBIO', 'Acessos', 'Entrada no laboratório', 'outro', 'biometria', 48, 20, '#/servicos/biometria', null, '[]'),
+  ('cofre', 'Senha de conta da equipe', 'Acessos', 'Usuário, senha e código de duas etapas', 'outro', 'cofre', 48, 30, '#/acessos/cofre', null, '[]'),
+  ('declaracao', 'Declaração de vínculo', 'Declarações e participação', 'PDF com código verificador', 'outro', 'certificado', 48, 40, '#/servicos/declaracao', null, '[]'),
+  ('eventos', 'Participação em evento', 'Declarações e participação', 'Congresso, feira ou palestra, com declaração', 'outro', 'evento', 48, 50, '#/servicos/eventos/novo', null, '[]'),
+  ('aproveitamento', 'Aproveitamento de AACC', 'Declarações e participação', 'Atividade complementar do curso', 'outro', 'capelo', 48, 60, '#/servicos/aproveitamento', null, '[]'),
+  ('afastamento', 'Afastamento temporário', 'Vínculo', 'Provas, viagem ou saúde', 'afastamento', 'pausar', 96, 70, null, 'gestor_pessoal',
+    '[{"chave":"data_inicio","nome":"De","tipo":"data","obrigatorio":true},{"chave":"data_fim","nome":"Até","tipo":"data","obrigatorio":true,"depois_de":"data_inicio"},{"chave":"motivo","nome":"Motivo","tipo":"paragrafo","obrigatorio":true,"minimo":5,"ajuda":"Visível só para quem decide."},{"chave":"observacoes","nome":"Atividades a cobrir no período","tipo":"paragrafo","obrigatorio":false}]'),
+  ('reuniao_1_1', 'Reunião com o gestor', 'Vínculo', 'Conversa individual', 'reuniao_1_1', 'conversa', 48, 80, null, 'pessoal',
+    '[{"chave":"tema","nome":"Assunto","tipo":"paragrafo","obrigatorio":true,"minimo":5},{"chave":"urgencia","nome":"Prazo","tipo":"escolha","obrigatorio":false,"opcoes":["Esta semana","Próximas 2 semanas","Sem pressa"]},{"chave":"preferencia","nome":"Horários","tipo":"texto","obrigatorio":false,"ajuda":"Exemplo: terças e quintas à tarde."}]'),
+  ('desligamento', 'Desligamento', 'Vínculo', 'Saída da equipe', 'desligamento', 'sair', 48, 90, null, 'gestor_pessoal',
+    '[{"chave":"data_prevista","nome":"Último dia","tipo":"data","obrigatorio":true},{"chave":"motivo","nome":"Motivo","tipo":"paragrafo","obrigatorio":true,"minimo":5},{"chave":"confirmo","nome":"Confirmo a saída da equipe na data informada","tipo":"sim_nao","obrigatorio":true}]'),
+  ('outro', 'Outra solicitação', 'Contato', 'Assunto fora desta lista', 'outro', 'pedido', 48, 100, null, 'pessoal',
+    '[{"chave":"titulo","nome":"Assunto","tipo":"texto","obrigatorio":false},{"chave":"descricao","nome":"Descrição","tipo":"paragrafo","obrigatorio":true,"minimo":5}]'),
+  ('ouvidoria', 'Ouvidoria anônima', 'Contato', 'Mensagem sem identificação', 'outro', 'ocultar', 48, 110, '#/pedidos/novo/ouvidoria', null, '[]'),
+  ('indicar', 'Indicar contato ou evento', 'Contato', 'Parceiro, patrocinador ou evento', 'outro', 'rede', 48, 120, '#/servicos/indicar', null, '[]')
 ) x(chave, nome, grupo, resumo, tipo, icone, prazo, ordem, rota, fluxo, campos)
 on conflict (chave) do nothing;
 
@@ -344,6 +351,6 @@ insert into public.migracoes (id, descricao) values
   ('3.0.0_7_caixa_e_rotina', 'SOMA 3.0.0: a Caixa que junta tudo o que espera por alguém, a rotina de prazos, a provisão só para a chave de serviço, e os caminhos e serviços de saída')
 on conflict (id) do nothing;
 
--- CONFERIR: cinco caminhos, doze serviços, e nenhum serviço com formulário sem caminho
+-- CONFERIR: sete caminhos, treze serviços, e nenhum serviço com formulário sem caminho
 select (select count(*) from public.fluxos_aprovacao) as caminhos, (select count(*) from public.servicos_catalogo) as "serviços",
-       (select count(*) from public.servicos_catalogo where rota is null and fluxo_id is null and chave <> 'acesso') as "sem caminho (deve ser 0)";
+       (select count(*) from public.servicos_catalogo where rota is null and fluxo_id is null and chave not in ('acesso', 'grupo')) as "sem caminho (deve ser 0)";

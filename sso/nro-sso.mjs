@@ -4,4 +4,4 @@ import './nro-sso.js';
 
 const NROSSO = globalThis.NROSSO;
 export default NROSSO;
-export const { VERSAO, PADRAO, iniciar, ligar, armazem, opcoesDeAuth, destino, enderecoDaEntrada, irParaEntrada, lerToken } = NROSSO;
+export const { VERSAO, PADRAO, iniciar, cliente, ligar, armazem, opcoesDeAuth, destino, enderecoDaEntrada, irParaEntrada, lerToken } = NROSSO;

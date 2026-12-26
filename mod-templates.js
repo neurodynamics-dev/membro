@@ -1,100 +1,78 @@
 /* ============================================================
-   #/dev/templates: o catálogo vivo dos templates de tela
-   (PLANO-DESIGN-SYSTEM.md, seção 3). Fora do menu, só admin. Cada
-   seção monta uma tela de mentira com as funções da casca
-   (cabecalho, ferramentas, layoutObjeto, spec, etapas, layoutFluxo,
-   layoutLeitura, ajuste, estado). Ao refatorar uma tela: ache aqui
-   o template dela, copie a forma, troque os dados.
-   testes/templates.mjs fotografa cada seção nos dois temas.
+   #/dev/templates: as telas-modelo, montadas com a biblioteca (UI.*, NRO.*).
+   Fora do menu, só admin. Para uma tela nova: ache aqui a que tem a mesma
+   forma, copie a composição e troque os dados. Nenhum CSS é daqui.
+   As pessoas e os números são fictícios.
    ============================================================ */
-const TPL_SECOES = [
-  ['', 'L, Lista'], ['objeto', 'O, Objeto'], ['fluxo', 'F, Fluxo'], ['painel', 'P, Painel'],
-  ['leitura', 'E, Leitura'], ['ajustes', 'A, Ajustes'], ['trabalho', 'T, Área de trabalho'], ['estados', 'Estados']
-];
-const tplNav = atual => navNivel1(TPL_SECOES.map(([k, l]) => [k, l, '#/dev/templates' + (k ? '/' + k : '')]), atual, 'Templates');
-const tplPill = (t, c) => `<span class="pill ${c || ''}"><span class="dt dt-${c === 'p-ok' ? 'ok' : c === 'p-warn' ? 'warn' : 'idle'}"></span>${esc(t)}</span>`;
-const TPL_PESSOAS = [['004', 'Ana Figueiredo', 'Engenharia', 'Gerente de projeto', 'Ativo'],
-  ['011', 'Bruno Tavares', 'Pesquisa', 'Pesquisador', 'Ativo'], ['017', 'Carla Mendonça', 'Engenharia', 'Desenvolvedora', 'Em pausa']];
+const TPL_SECOES = [['', 'Lista'], ['objeto', 'Objeto'], ['fluxo', 'Formulário'], ['painel', 'Painel'], ['leitura', 'Leitura'], ['ajustes', 'Ajustes'], ['trabalho', 'Quadro'], ['estados', 'Estados']];
+const tplNav = atual => UI.secoes(TPL_SECOES.map(([k, l]) => [k, l, '#/dev/templates' + (k ? '/' + k : '')]), atual, 'Telas-modelo');
+const TPL_PESSOAS = [['004', 'Ana Figueiredo', 'Engenharia', 'Gerente de projeto', 'Ativo'], ['011', 'Bruno Tavares', 'Pesquisa', 'Pesquisador', 'Ativo'], ['017', 'Carla Mendonça', 'Engenharia', 'Desenvolvedora', 'Em pausa']]
+  .map(([registro, nome, departamento, cargo, situacao]) => ({ registro, nome, departamento, cargo, situacao }));
+const tplSituacao = p => UI.estado(p.situacao === 'Ativo' ? 'aprovado' : 'espera', p.situacao);
 
 /* #/dev/templates[/<seção>]: a rota é dev, o sub é "templates", o sub2 a seção */
 function pageDevTemplates(sub, sub2){
   if (sub !== 'templates'){ location.hash = '#/dev/templates'; return; }
   const k = sub2 || '';
-  const desenho = { '': tplLista, objeto: tplObjeto, fluxo: tplFluxo, painel: tplPainel, leitura: tplLeitura,
-    ajustes: tplAjustes, trabalho: tplTrabalho, estados: tplEstados }[k] || tplLista;
-  $('#main').innerHTML = desenho(k);
+  const [topo, corpo, depois] = ({ '':tplLista, objeto:tplObjeto, fluxo:tplFluxo, painel:tplPainel, leitura:tplLeitura, ajustes:tplAjustes, trabalho:tplTrabalho, estados:tplEstados }[k] || tplLista)();
+  $('#main').innerHTML = UI.cab(topo) + tplNav(k) + corpo;
+  depois?.();
 }
 
-function tplLista(k){
-  return cabecalho({ espaco: 'Equipe', titulo: 'Quadro de pessoal',
-    acoes: [`<button class="btn ghost">Exportar planilha</button>`, `<button class="btn solid">${ic('plus')}Novo membro</button>`],
-    secoes: tplNav(k) })
-  + ferramentas({ busca: { id: 'tpl-busca', rotulo: 'Buscar', exemplo: 'Nome, e-mail ou registro' },
-      filtros: `<div class="seg" role="group" aria-label="Situação"><button class="on">Ativos</button><button>Em pausa</button><button>Todos</button></div>`,
-      total: 3 })
-  + `<div class="card" style="padding:0"><div class="wrap"><table class="tabela trabalho"><thead><tr><th>Reg.</th><th>Nome</th><th>Departamento</th><th>Cargo</th><th>Situação</th></tr></thead><tbody>${
-      TPL_PESSOAS.map(([r, n, d, c, st]) => `<tr><td class="num">${r}</td><td><a href="#/dev/templates/objeto">${esc(n)}</a></td><td>${esc(d)}</td><td>${esc(c)}</td><td>${tplPill(st, st === 'Ativo' ? 'p-ok' : 'p-warn')}</td></tr>`).join('')
-    }</tbody></table></div></div>`;
+function tplLista(){
+  return [{ titulo:'Quadro de pessoal', guia:'3 pessoas, 1 em pausa.', acoes:[`<button type="button" class="btn solid">${UI.ic('mais')}Novo membro</button>`] },
+    UI.tabela({ id:'tpl-pessoas', rotulo:'Pessoas', linhas:TPL_PESSOAS, chave:p => p.registro, conta:['pessoa', 'pessoas'], ordem:['nome', 1], lembrar:false, nomeDe:p => p.nome, href:() => '#/dev/templates/objeto',
+      busca:{ exemplo:'Nome, cargo ou registro', texto:p => Object.values(p).join(' ') }, filtros:[{ chave:'situacao', nome:'Situação', opcoes:[['Ativo', 'Ativos'], ['Em pausa', 'Em pausa']], valor:p => p.situacao }],
+      colunas:[{ chave:'nome', nome:'Pessoa', valor:p => p.nome, html:p => UI.pessoa({ nome:p.nome, registro:p.registro }) }, { chave:'departamento', nome:'Departamento', valor:p => p.departamento },
+        { chave:'cargo', nome:'Cargo', valor:p => p.cargo }, { chave:'situacao', nome:'Situação', valor:p => p.situacao, html:tplSituacao }], vazio:'Nenhuma pessoa com esse filtro.' })];
 }
 
-function tplObjeto(k){
-  return cabecalho({ espaco: 'Equipe', titulo: 'Ana Figueiredo', voltar: ['Quadro de pessoal', '#/dev/templates'],
-    codigo: '004', meta: [tplPill('Ativo', 'p-ok'), 'Engenharia, gerente de projeto'],
-    acoes: [`<button class="btn ghost">Declaração</button>`, `<button class="btn solid">Editar ficha</button>`],
-    secoes: navNivel1([['dados', 'Dados', '#/dev/templates/objeto'], ['historico', 'Histórico', '#/dev/templates/objeto'], ['acessos', 'Acessos', '#/dev/templates/objeto']], 'dados', 'Ficha') })
-  + layoutObjeto(
-      `<section class="card"><h3>Sobre</h3><p class="small muted" style="margin-top:6px">O corpo do objeto: texto, listas, o que é dele. A lateral guarda os pares de chave e valor.</p></section>
-       <section class="card" style="margin-top:16px"><h3>Ocorrências recentes</h3>${estado.vazio({ texto: 'Nenhuma ocorrência neste ano.', acao: '<button class="btn ghost mini">Registrar ocorrência</button>' })}</section>`,
-      `<section class="card">${spec([['Registro', '004', true], ['Entrada', '03/02/2025', true], ['Departamento', 'Engenharia'], ['Gestor', '<a href="#/dev/templates/objeto">Bruno Tavares</a>'], ['E-mail', 'ana@neurodynamics.dev']])}</section>`);
+function tplObjeto(){
+  return [{ titulo:'Ana Figueiredo', voltar:['Quadro de pessoal', '#/dev/templates'], meta:['<span class="n-cod">004</span>', UI.estado('aprovado', 'Ativo'), 'Engenharia, gerente de projeto'],
+      acoes:['<button type="button" class="btn ghost">Declaração</button>', '<button type="button" class="btn solid">Editar ficha</button>'] },
+    `<div class="n-objeto"><div class="tpl-principal">${UI.secao({ titulo:'Ocorrências', acaoHtml:'<button type="button" class="btn ghost mini">Registrar</button>', corpoHtml:UI.vazio({ titulo:'Nenhuma ocorrência neste ano.' }) })}
+      ${UI.secao({ titulo:'Histórico', corpoHtml:UI.tempo([{ autor:{ nome:'Bruno Tavares' }, textoHtml:'registrou a entrada', quando:'2025-02-03T09:10:00-03:00', icone:'pessoa-mais' }, { autor:{ nome:'Ana Figueiredo' }, textoHtml:'atualizou o endereço', quando:'2025-03-12T14:32:00-03:00', icone:'editar' }]) })}</div>
+     <aside class="n-lateral">${UI.pares([['Entrada', '03/02/2025'], ['Departamento', 'Engenharia'], ['Gestor', '<a href="#/dev/templates/objeto">Bruno Tavares</a>'], ['E-mail', 'ana@neurodynamics.dev']])}</aside></div>`];
 }
 
-function tplFluxo(k){
-  const membros = TPL_PESSOAS.map(([r, n], i) => `<div class="ajuste"><div><h3>${esc(n)}</h3><p>Registro ${r}</p></div><div class="controle">
-    <div class="seg" role="group" aria-label="Assiduidade"><button class="${i !== 1 ? 'on' : ''}">Suficiente</button><button class="${i === 1 ? 'on' : ''}">Insuficiente</button></div>
-    ${i === 1 ? `<div class="fld" style="width:100%"><label for="tpl-j">Justificativa</label><textarea id="tpl-j" rows="2" placeholder="Duas faltas sem aviso na semana."></textarea></div>` : ''}</div></div>`).join('');
-  return cabecalho({ espaco: 'Equipe', titulo: 'Frente de Órteses', voltar: ['Reporte semanal', '#/dev/templates'],
-    meta: ['Semana de 06/10', tplPill('Prazo em 1 dia', 'p-warn')], secoes: tplNav(k) })
-  + layoutFluxo({
-      passos: etapas([['apontamentos', 'Apontamentos'], ['escalonamentos', 'Escalonamentos'], ['feed', 'Publicações no feed'], ['revisao', 'Revisão e envio']], 'apontamentos', e => '#/dev/templates/fluxo'),
-      corpo: `<div class="ajustes">${membros}</div>`,
-      salvo: '<span class="salvo ok">Salvo às 14:32</span>',
-      acoes: '<button class="btn ghost">Salvar rascunho</button><button class="btn solid">Continuar</button>' });
+function tplFluxo(){
+  return [{ titulo:'Reporte semanal', voltar:['Reportes', '#/dev/templates'], guia:'Semana de 06/10, prazo em 1 dia.' },
+    `<div class="n-coluna tpl-f">${UI.secao({ corpoHtml:UI.caminho([{ nome:'Apontamentos', situacao:'agora' }, { nome:'Escalonamentos', situacao:'falta' }, { nome:'Revisão e envio', situacao:'falta' }], 'Etapas do reporte') })}
+     ${UI.secao({ titulo:'Carla Mendonça', corpoHtml:UI.opcoes({ nome:'tpl-as', rotulo:'Assiduidade', valor:'i', info:'Duas semanas seguidas insuficientes abrem uma conversa com a liderança.', itens:[{ valor:'s', nome:'Suficiente' }, { valor:'i', nome:'Insuficiente' }] })
+       + UI.campo({ id:'tpl-j', rotulo:'Justificativa', linhas:3, exemplo:'Duas faltas sem aviso na semana.' }) })}
+     <div class="n-decisao"><p role="status">Salvo às 14:32</p><button type="button" class="btn ghost">Salvar rascunho</button><button type="button" class="btn solid">Continuar</button></div></div>`];
 }
 
-function tplPainel(k){
-  const m = (r, v, d) => `<div class="card"><div class="small muted" style="font-family:var(--fd);font-weight:600;font-size:10.5px;letter-spacing:var(--tr-label);text-transform:uppercase">${r}</div><div style="font-family:var(--fd);font-weight:300;font-size:40px;line-height:1.1;margin-top:10px">${v}</div><div class="small muted">${d}</div></div>`;
-  return cabecalho({ espaco: 'Equipe', titulo: 'Presença', secoes: tplNav(k) })
-  + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">${m('No LABBIO agora', '14', 'de 40 lugares')}${m('Chegada média', '09:12', 'nesta semana')}${m('Sequência mais longa', '12', 'dias úteis')}</div>`;
+function tplPainel(){
+  return [{ titulo:'Presença' }, `<div class="n-widgets">
+    ${UI.widget({ titulo:'Agora', tam:'w12', corpoHtml:UI.metricas([['14', 'no LABBIO', { un:'de 40' }], ['09:12', 'chegada média', { sub:'Nesta semana' }], ['12', 'dias seguidos', { sub:'Maior sequência' }]]) })}
+    ${UI.widget({ titulo:'Chegadas por dia', tam:'w7', corpoHtml:UI.colunas({ rotulo:'Chegadas por dia', pontos:['Seg', 'Ter', 'Qua', 'Qui', 'Sex'], series:[{ nome:'Pessoas', valores:[18, 21, 16, 24, 14] }] }) })}
+    ${UI.widget({ titulo:'Presentes', tam:'w5', corpoHtml:UI.lista(TPL_PESSOAS.map(p => UI.item({ iconeHtml:UI.retrato({ nome:p.nome, registro:p.registro }), titulo:p.nome, detalhe:p.cargo }))) })}</div>`];
 }
 
-function tplLeitura(k){
-  const art = (a, t, sub) => `<article class="artigo"><div class="artigo-meta"><span>${a}</span><time>10/10/2026, 09:40</time></div><h2>${t}</h2><p class="sub">${sub}</p>
-    <div class="md"><p>O texto do post, em Markdown. A coluna tem a largura de leitura do design system: linhas curtas leem melhor.</p></div></article>`;
-  return cabecalho({ espaco: 'Equipe', titulo: 'Feed da equipe', secoes: tplNav(k) })
-  + layoutLeitura(art('Bruno Tavares', 'Bancada de testes da órtese montada', 'A primeira rodada de medições sai na sexta.')
-    + art('Ana Figueiredo', 'Três pessoas chegaram ao time', 'Boas-vindas a Carla, Diego e Sofia.')
-    + '<button class="btn ghost" style="margin-top:28px;width:100%;justify-content:center">Carregar mais</button>');
+function tplLeitura(){
+  const artigo = (autor, quando, titulo, texto) => UI.secao({ titulo, corpoHtml:`<p class="n-ajuda">${autor}, ${quando}</p><p>${texto}</p>` });
+  return [{ titulo:'Publicações' }, `<div class="n-coluna tpl-leitura">${artigo('Bruno Tavares', '10 de outubro', 'Bancada de testes da órtese montada', 'A primeira rodada de medições sai na sexta.')}${artigo('Ana Figueiredo', '8 de outubro', 'Três pessoas chegaram ao time', 'Boas-vindas a Carla, Diego e Sofia.')}
+    <button type="button" class="btn ghost">Carregar mais</button></div>`];
 }
 
-function tplAjustes(k){
-  return cabecalho({ espaco: 'Agenda', titulo: 'Configurações', secoes: tplNav(k) })
-  + navNivel2([['geral', 'Geral', '#/dev/templates/ajustes'], ['predefinidos', 'Predefinidos', '#/dev/templates/ajustes'], ['google', 'Google Agenda', '#/dev/templates/ajustes']], 'geral', 'Configurações')
-  + `<div class="card"><div class="ajustes">
-      ${ajuste({ titulo: 'Início da semana', dica: 'O primeiro dia na visão de semana e de mês.', controle: `<div class="seg"><button class="on">Segunda</button><button>Domingo</button></div>` })}
-      ${ajuste({ titulo: 'Lembrete padrão', dica: 'Vale para eventos novos; cada evento pode mudar o seu.', controle: `<div class="fld"><label for="tpl-lem">Antecedência</label><select id="tpl-lem"><option>15 minutos</option><option>1 hora</option></select></div>` })}
-    </div><div class="ajustes-pe"><button class="btn solid">Salvar</button></div></div>`;
+function tplAjustes(){
+  const ajuste = (titulo, info, controle) => `<div class="n-ajuste"><div><h3>${esc(titulo)}${UI.info(info, `Sobre ${titulo}`)}</h3></div><div>${controle}</div></div>`;
+  return [{ titulo:'Configurações da agenda' }, `<div class="n-ajustes">${ajuste('Início da semana', '', UI.escolhas({ nome:'tpl-sem', rotulo:'Início da semana', itens:[['s', 'Segunda'], ['d', 'Domingo']], valor:'s' }))}
+    ${ajuste('Lembrete padrão', 'Vale para eventos novos. Cada evento pode mudar o seu.', '<select aria-label="Antecedência do lembrete"><option>15 minutos</option><option>1 hora</option></select>')}</div>
+    <div class="n-acoes"><button type="button" class="btn solid">Salvar</button></div>`];
 }
 
-function tplTrabalho(k){
-  const col = (t, n) => `<div class="kb-col" style="min-width:230px"><div class="kb-top"><b>${t}</b> <span class="small muted">${n}</span></div></div>`;
-  return cabecalho({ espaco: 'Atividades', titulo: 'Órteses', acoes: [`<button class="btn solid">${ic('plus')}Nova atividade</button>`], secoes: tplNav(k) })
-  + `<div style="display:flex;gap:12px;overflow-x:auto">${col('A fazer', 4)}${col('Fazendo', 2)}${col('Revisão', 1)}${col('Concluída', 9)}</div>`;
+function tplTrabalho(){
+  const cartoes = [['a', 'fazer', 'Desenhar o suporte do sensor', 'Ana Figueiredo'], ['b', 'fazer', 'Revisar o protocolo de medição', 'Bruno Tavares'], ['c', 'fazendo', 'Montar a bancada', 'Carla Mendonça'], ['d', 'feito', 'Comprar os eletrodos', 'Ana Figueiredo']]
+    .map(([id, coluna, titulo, pessoa]) => ({ id, coluna, titulo, pessoa }));
+  return [{ titulo:'Órteses', guia:'3 abertas, 1 concluída.', acoes:[`<button type="button" class="btn solid">${UI.ic('mais')}Nova atividade</button>`] }, '<div id="tpl-quadro"></div>',
+    () => NRO.quadro($('#tpl-quadro'), { id:'tpl-quadro', rotulo:'Órteses', cartoes, chave:c => c.id, coluna:c => c.coluna, barra:false, colunas:[{ chave:'fazer', nome:'A fazer', estado:'aberto' }, { chave:'fazendo', nome:'Fazendo', estado:'andamento' }, { chave:'feito', nome:'Concluída', estado:'aprovado' }],
+      cartao:c => ({ titulo:c.titulo, href:'#/dev/templates/trabalho', pessoas:[{ nome:c.pessoa }] }), podeMover:() => true, aoMover:async (c, { coluna }) => { c.coluna = coluna; return true; } })];
 }
 
-function tplEstados(k){
-  return cabecalho({ espaco: 'Arquivos', titulo: 'Estados de tela', lead: 'Os quatro, sempre os mesmos (PADROES, seção 6). Sem permissão volta ao início.', secoes: tplNav(k) })
-  + `<h3 style="margin:22px 0 10px">Carregando, forma conhecida</h3>${estado.carregando('lista')}
-     <h3 style="margin:22px 0 10px">Carregando, forma desconhecida</h3>${estado.carregando()}
-     <h3 style="margin:22px 0 10px">Vazio</h3>${estado.vazio({ texto: 'Nenhuma atividade com esse filtro.', acao: '<button class="btn ghost mini">Limpar filtros</button>' })}
-     <h3 style="margin:22px 0 10px">Erro</h3>${estado.erro({ texto: 'Os arquivos não carregaram. Confira a conexão.', acao: '<button class="btn ghost mini">Tentar de novo</button>' })}`;
+function tplEstados(){
+  return [{ titulo:'Estados de tela' }, UI.secao({ titulo:'Carregando', corpoHtml:UI.esqueleto(3) })
+    + UI.secao({ titulo:'Vazio', corpoHtml:UI.vazio({ titulo:'Nenhuma atividade com esse filtro.', acaoHtml:'<button type="button" class="btn ghost">Limpar filtros</button>' }) })
+    + UI.secao({ titulo:'Erro', corpoHtml:UI.nota('erro', '<b>Os arquivos não carregaram.</b><p>Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost">Tentar de novo</button></div>') })];
 }

@@ -19,8 +19,8 @@ begin
   r := como(511, 'pedido_abrir(''{"servico":"acesso","item_id":"forja","nivel":"leitura","motivo":"Ver o ensaio"}'')'); v_id := r ->> 'id'; v_p := '#/pedidos/' || (r ->> 'protocolo');
   i := na_caixa(501, 'pedido', v_p);
   perform ok(i ->> 'verbo' = 'Decidir' and i #>> '{acao,tipo}' = 'decidir' and i #>> '{acao,etapa}' = 'gestor' and i #>> '{acao,lote}' = 'true' and i #>> '{de,registro}' = '511', 'o gestor tem o que decidir, e dá para decidir dali');
-  perform ok(i -> 'servico' = '{"chave":"acesso","nome":"Pedir um acesso","icone":"acessos"}'::jsonb, 'com o serviço do pedido: chave, nome e ícone');
-  perform ok(position('pede o nível' in i ->> 'detalhe') > 0 and (select array_agg(k order by k) from jsonb_object_keys(i) k) = array['acao', 'atrasado', 'de', 'desde', 'detalhe', 'href', 'id', 'peso', 'servico', 'tipo', 'titulo', 'vence_em', 'verbo'], 'a forma do contrato');
+  perform ok(i -> 'servico' = '{"chave":"acesso","nome":"Solicitar acesso","icone":"acessos"}'::jsonb, 'com o serviço do pedido: chave, nome e ícone');
+  perform ok(position('solicita o nível' in i ->> 'detalhe') > 0 and (select array_agg(k order by k) from jsonb_object_keys(i) k) = array['acao', 'atrasado', 'de', 'desde', 'detalhe', 'href', 'id', 'peso', 'servico', 'tipo', 'titulo', 'vence_em', 'verbo'], 'a forma do contrato');
   perform ok(na_caixa(511, 'pedido', v_p) is null and na_caixa(521, 'pedido', v_p) is null and na_caixa(531, 'pedido', v_p) is null and na_caixa(17, 'pedido', v_p) is null, 'quem pediu, a dona, outra equipe e o Pessoal não têm nada ali');
   perform como(501, format('pedido_decidir(%L)', jsonb_build_object('id', v_id, 'etapa', 'gestor', 'decisao', 'pedir_info', 'nota', 'Qual ensaio?')));
   i := na_caixa(511, 'responder', v_p);

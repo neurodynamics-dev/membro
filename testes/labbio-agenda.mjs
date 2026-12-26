@@ -78,7 +78,7 @@ try{
   confere(`${leitura?'leitura':'organizador'}: informa consulta sem resposta e só o horário sobreposto`,texto.includes('sem resposta')&&texto.includes('das 10:30 às 11:30')&&!texto.includes('Banca'));
   confere('o portal usa o evento correto',(await rpcs(p,'labbio_consulta_do_evento')).at(-1).p.p_evento==='ev1');
   await p.evaluate(()=>{window.__lbEv[0].consulta={situacao:'conflito',motivo:'Bancada indisponível'};return agConsultaLabbioCarregar(agenda.ev);});
-  confere('conflito preserva o evento marcado',await p.locator('#ag-labbio-consulta').innerText().then(s=>s.includes('O LABBIO apontou conflito: Bancada indisponível.')&&s.includes('O evento continua marcado; ajuste se precisar.')));
+  confere('conflito preserva o evento marcado',await p.locator('#ag-labbio-consulta').innerText().then(s=>s.includes('Conflito apontado pelo LABBIO: Bancada indisponível.')&&s.includes('O evento continua marcado.')));
   await p.evaluate(()=>{window.__lbEv[0].consulta={situacao:'disponivel'};return agConsultaLabbioCarregar(agenda.ev);});
   confere('disponível aparece como resposta consultiva',await p.locator('#ag-labbio-consulta').innerText().then(s=>s.includes('LABBIO: disponível.')));await fechar(t);
  }

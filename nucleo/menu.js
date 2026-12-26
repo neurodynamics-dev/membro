@@ -50,17 +50,17 @@ function espacosDoMenu(){
       { k:'home', rot:'Início', ic:'inicio', href:'#/', casa:'^$' },
       { k:'caixa', rot:'Caixa', ic:'caixa', href:'#/caixa', casa:'^caixa', n:c.caixa, filhos:[
         f('Para decidir', '#/caixa', null, c.decidir), f('Para fazer', '#/caixa/fazer', null, c.fazer),
-        f('Avisos', '#/caixa/avisos', null, c.avisos), f('Resolvidos', '#/caixa/resolvidos')] },
+        f('Avisos', '#/caixa/avisos', null, c.avisos), f('Encerradas', '#/caixa/resolvidos')] },
       { k:'agenda', rot:'Agenda', ic:'agenda', href:'#/agenda', casa:'^agenda', filhos:[
         f('Calendário', '#/agenda', '^agenda(?!/config)'), f('Configurações', '#/agenda/config', '^agenda/config')] },
       { k:'atividades', rot:'Atividades', ic:'atividades', href:'#/atividades', casa:'^atividades', filhos:[
         f('Minhas', '#/atividades', '^atividades$'), ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] }] },
-    { nome:'A equipe', itens:[
-      { k:'pedidos', rot:'Pedidos', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
-        f('Pedir', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),
-        f('Meus pedidos', '#/pedidos/meus', '^(pedidos/(?!novo|atendimento|fluxos)|servicos/pedidos)'),
+    { nome:'Equipe', itens:[
+      { k:'pedidos', rot:'Solicitações', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
+        f('Nova solicitação', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),
+        f('Minhas solicitações', '#/pedidos/meus', '^(pedidos/(?!novo|atendimento|fluxos)|servicos/pedidos)'),
         ...(gere || adm || c.atender ? [f('Atendimento', '#/pedidos/atendimento', null, c.atender)] : []),
-        ...(gere || adm ? [f('Fluxos', '#/pedidos/fluxos', '^pedidos/fluxos')] : [])] },
+        ...(gere || adm ? [f('Fluxos de aprovação', '#/pedidos/fluxos', '^pedidos/fluxos')] : [])] },
       { k:'pessoas', rot:'Pessoas', ic:'pessoas', href:'#/pessoas', casa:'^(pessoas|equipe|treinamentos|servicos/feed)', filhos:[
         f('Diretório', '#/pessoas', '^(pessoas/\\d+|equipe/(quadro|\\d+))'), f('Organograma', '#/pessoas/organograma', '^equipe$'),
         f('Grupos', '#/pessoas/grupos', '^pessoas/grupos'), f('Presença', '#/pessoas/presenca', '^equipe/presenca'),
@@ -84,12 +84,12 @@ function espacosDoMenu(){
 }
 /* Os outros sistemas do ecossistema: mesma conta, mesma linguagem. */
 const PLATAFORMAS = [
-  { nome:'SOMA', texto:'Pessoas, acessos, pedidos e bens', aqui:true },
-  { nome:'Projects', texto:'Projetos, do escopo à entrega', href:'https://projects.neurodynamics.dev' },
+  { nome:'SOMA', texto:'Pessoas, acessos e solicitações', aqui:true },
+  { nome:'Projects', texto:'Gestão de projetos', href:'https://projects.neurodynamics.dev' },
   { nome:'Studio', texto:'Publicações e banco de imagens', href:'#/studio', se:() => podeStudio() },
-  { nome:'LABBIO', texto:'O laboratório e a sala', href:'https://membro.neurodynamics.dev/labbio' },
+  { nome:'LABBIO', texto:'Laboratório e sala', href:'https://membro.neurodynamics.dev/labbio' },
   { nome:'Brand', texto:'Manual e peças da marca', href:'https://brand.neurodynamics.dev' },
-  { nome:'Auth', texto:'Conferir documentos emitidos', href:'https://auth.neurodynamics.dev' },
+  { nome:'Auth', texto:'Verificação de documentos', href:'https://auth.neurodynamics.dev' },
   { nome:'Site', texto:'neurodynamics.dev', href:'https://neurodynamics.dev' }];
 
 /* OE1 → acende também em OT1.2 e OP1.2.3, que é como o código sugerido

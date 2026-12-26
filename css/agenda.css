@@ -144,7 +144,7 @@
 .agc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:var(--vao);align-items:start}
 .agc-grid.dois{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
 .agc-grid .card{margin:0!important;height:100%}
-.agc-grid .card>h3{margin-bottom:12px}.agc-grid .card>.small{margin-top:10px}
+.agc-grid .card>:is(h3,.n-tit){margin-bottom:12px}.agc-grid .card>.small{margin-top:10px}
 #agc-corpo>.acts{margin-top:var(--e4)}
 .agc-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:var(--e3)}.agc-topo p{margin:0}
 .agc-pt{display:inline-block;width:12px;height:12px;margin-right:10px;border-radius:4px;background:var(--cc);vertical-align:-1px}

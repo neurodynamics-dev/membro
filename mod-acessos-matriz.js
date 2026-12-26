@@ -1,5 +1,5 @@
 /* ============================================================
-   ACESSOS · QUEM TEM O QUÊ
+   ACESSOS · MATRIZ
    Pessoas por sistemas, para conferir a equipe inteira de uma vez. Tudo sai
    de uma leitura só (acessos_exportar), que o banco registra: a barra do
    alto filtra as três formas.
@@ -10,30 +10,30 @@
      lista     uma linha por acesso, a que vai para a planilha
    ============================================================ */
 const acsM = { linhas:[], sis:new Map(), busca:'', grupos:[], sens:'', ver:'', forma:null };
-const ACS_VER = { vence:['Vencem em duas semanas', l => l.situacao === 'ativo' && !!l.vence_em && acsDias(l.vence_em) <= ACS_LOGO], retirando:['Falta retirar', l => l.situacao === 'retirando'], preparando:['Falta liberar', l => l.situacao === 'preparando'],
-  critico:['Em sistema crítico', l => acsM.sis.get(l.chave)?.sensibilidade === 'critico'], direto:['Dados sem pedido', l => l.origem === 'direto'], semprazo:['Sem prazo', l => !l.vence_em && l.origem !== 'grupo'] };
+const ACS_VER = { vence:['Vencem em até duas semanas', l => l.situacao === 'ativo' && !!l.vence_em && acsDias(l.vence_em) <= ACS_LOGO], retirando:['Para revogar', l => l.situacao === 'retirando'], preparando:['Para liberar', l => l.situacao === 'preparando'],
+  critico:['Em sistema crítico', l => acsM.sis.get(l.chave)?.sensibilidade === 'critico'], direto:['Concedidos sem solicitação', l => l.origem === 'direto'], semprazo:['Sem prazo', l => !l.vence_em && l.origem !== 'grupo'] };
 const acsEstreito = () => matchMedia('(max-width:760px)').matches;
 
 async function pageAcsMatriz(){
-  const vez = acs.vez, calmo = acs.calmo, q = new URLSearchParams(location.hash.split('?')[1] || ''), cab = guia => UI.cab({ titulo:'Quem tem o quê', guia, acoes:[`<button type="button" class="btn ghost" onclick="acsMatrizBaixar()">${UI.ic('baixar')}Baixar planilha</button>`] });
-  acsEspera(cab('Lendo os acessos da equipe.') + acsSecoes('matriz', true) + UI.esqueleto(6));
+  const vez = acs.vez, calmo = acs.calmo, q = new URLSearchParams(location.hash.split('?')[1] || ''), cab = guia => UI.cab({ titulo:'Matriz de acessos', guia, info:acsEstreito() ? '' : 'Selecione um cruzamento para ver o motivo, a origem e o prazo do acesso.', acoes:[`<button type="button" class="btn ghost" onclick="acsMatrizBaixar()">${UI.ic('baixar')}Baixar planilha</button>`] });
+  acsEspera(cab() + acsSecoes('matriz', true) + UI.esqueleto(6));
   const [e, s] = await Promise.all([acsRpc('acessos_exportar'), acsRpc('sistemas_lista')]); if (!acsAqui(vez)) return;
   let r = e, nota = '';
-  if (e.status === 'falta'){ r = await acsMatrizDeAntes(); if (!acsAqui(vez)) return; nota = UI.nota('atencao', 'Níveis, prazos e grupos aparecem quando o banco receber a versão 3.0.'); }
-  if (!r.ok){ $('#main').innerHTML = UI.cab({ titulo:'Quem tem o quê' }) + acsSecoes('matriz', !!s.ok && s.sistemas.some(x => x.gere)) + acsSemLeitura(r, 'a lista de quem tem o quê'); return; }
+  if (e.status === 'falta'){ r = await acsMatrizDeAntes(); if (!acsAqui(vez)) return; nota = UI.nota('atencao', 'Níveis, prazos e grupos indisponíveis até a atualização do banco.'); }
+  if (!r.ok){ $('#main').innerHTML = UI.cab({ titulo:'Matriz de acessos' }) + acsSecoes('matriz', !!s.ok && s.sistemas.some(x => x.gere)) + acsSemLeitura(r, 'a matriz de acessos'); return; }
   acsM.sis = new Map((s.ok ? s.sistemas : r.sistemas || []).map(x => [x.chave, x])); acsM.linhas = r.linhas.map(l => ({ ...l, id:`${l.registro}:${l.chave}` }));
   acsM.linhas.forEach(l => { if (!acsM.sis.has(l.chave)) acsM.sis.set(l.chave, { chave:l.chave, id:l.item_id, nome:l.item, niveis:[] }); });
   acs.sistemas = new Map([...acsM.sis.values()].map(x => [x.id, x]));
   if (!calmo) Object.assign(acsM, { ver:ACS_VER[q.get('ver')] ? q.get('ver') : '', busca:'', grupos:[], sens:'' });
   const n = k => acsM.linhas.filter(ACS_VER[k][1]).length, gente = new Set(acsM.linhas.map(l => l.registro)).size, criticas = new Set(acsM.linhas.filter(ACS_VER.critico[1]).map(l => l.registro)).size;
   const grupos = [...new Set(acsM.linhas.flatMap(l => acsGruposDe(l.registro)))].sort((a, b) => a.localeCompare(b, 'pt'));
-  $('#main').innerHTML = cab(`${acsNumero(gente, 'pessoa', 'pessoas', true)} e ${acsM.linhas.length} acessos${acsCuida() ? '' : ', nos sistemas de que você cuida'}. ${acsEstreito() ? 'Abra uma pessoa ou um sistema para ver por quê.' : 'Clique em um cruzamento para ver por quê.'}`) + nota + acsSecoes('matriz', true)
-    + `<div class="acs-tiles">${UI.metricas([[n('vence'), 'Vencem em duas semanas', { href:'#vence' }], [n('retirando'), 'Falta retirar', { href:'#retirando' }], [n('preparando'), 'Falta liberar', { href:'#preparando' }], [criticas, 'Pessoas em sistema crítico', { href:'#critico' }]])}</div>
+  $('#main').innerHTML = cab(`${gente} ${gente === 1 ? 'pessoa' : 'pessoas'}, ${acsM.linhas.length} ${acsM.linhas.length === 1 ? 'acesso' : 'acessos'}${acsCuida() ? '' : ' sob sua responsabilidade'}.`) + nota + acsSecoes('matriz', true)
+    + `<div class="acs-tiles">${UI.metricas([[n('vence'), 'Vencem em até duas semanas', { href:'#vence' }], [n('retirando'), 'Para revogar', { href:'#retirando' }], [n('preparando'), 'Para liberar', { href:'#preparando' }], [criticas, 'Pessoas em sistema crítico', { href:'#critico' }]])}</div>
     <section class="n-superficie" id="acs-mat"><div class="n-barra">
       <div class="n-busca">${UI.ic('buscar')}<input type="search" id="acs-mat-q" placeholder="Pessoa ou sistema" aria-label="Buscar pessoa ou sistema" autocomplete="off" value="${esc(acsM.busca)}"></div>
-      ${grupos.length ? `<button type="button" class="n-filtro acs-grupos" id="acs-mat-g" aria-expanded="${!!acsM.grupos.length}" aria-controls="acs-mat-gs" onclick="acsMatrizGrupos(this)">Grupos <b></b>${UI.ic('baixo')}</button>` : ''}${UI.filtro({ id:'acs-mat-s', nome:'Cuidado', valor:acsM.sens, opcoes:[['', 'Todos'], ...Object.entries(ACS_SENS).map(([k, v]) => [k, v[1]])] })}
+      ${grupos.length ? `<button type="button" class="n-filtro acs-grupos" id="acs-mat-g" aria-expanded="${!!acsM.grupos.length}" aria-controls="acs-mat-gs" onclick="acsMatrizGrupos(this)">Grupos <b></b>${UI.ic('baixo')}</button>` : ''}${UI.filtro({ id:'acs-mat-s', nome:'Sensibilidade', valor:acsM.sens, opcoes:[['', 'Todos'], ...Object.entries(ACS_SENS).map(([k, v]) => [k, v[1]])] })}
       ${UI.filtro({ id:'acs-mat-v', nome:'Mostrar', valor:acsM.ver, opcoes:[['', 'Tudo'], ...Object.entries(ACS_VER).map(([k, v]) => [k, v[0]])] })}
-      <span id="acs-mat-f"></span><span class="total" id="acs-mat-n" aria-live="polite"></span></div><div id="acs-mat-gs"${acsM.grupos.length ? '' : ' hidden'}>${UI.escolhas({ nome:'acs-mat-gr', varias:true, rotulo:'Mostrar quem está em', valor:acsM.grupos, itens:grupos.map(g => [g, g]), aoMudar:'acsMatrizEscolhe()' })}</div><div id="acs-mat-c"></div></section>`;
+      <span id="acs-mat-f"></span><span class="total" id="acs-mat-n" aria-live="polite"></span></div><div id="acs-mat-gs"${acsM.grupos.length ? '' : ' hidden'}>${UI.escolhas({ nome:'acs-mat-gr', varias:true, rotulo:'Grupos', valor:acsM.grupos, itens:grupos.map(g => [g, g]), aoMudar:'acsMatrizEscolhe()' })}</div><div id="acs-mat-c"></div></section>`;
   const liga = (id, k) => { $(id).addEventListener(k === 'busca' ? 'input' : 'change', ev => { acsM[k] = ev.target.value; acsMatrizDesenha(); }); };
   liga('#acs-mat-q', 'busca'); liga('#acs-mat-s', 'sens'); liga('#acs-mat-v', 'ver');
   $('.acs-tiles').addEventListener('click', ev => { const a = ev.target.closest('a'); if (!a) return; ev.preventDefault(); const k = a.getAttribute('href').slice(1); acsM.ver = acsM.ver === k ? '' : k; $('#acs-mat-v').value = acsM.ver; acsMatrizDesenha(); });
@@ -61,7 +61,7 @@ function acsMatrizDesenha(){
   $('#acs-mat-f').innerHTML = UI.recorte(formas, acsM.forma, 'acsMatrizForma', 'Forma'); $('#acs-mat-n').textContent = `${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}, ${l.length} ${l.length === 1 ? 'acesso' : 'acessos'}`;
   document.querySelectorAll('#acs-mat .n-filtro select').forEach(f => f.parentElement.classList.toggle('on', !!f.value)); const bg = $('#acs-mat-g'); if (bg){ bg.classList.toggle('on', !!acsM.grupos.length); bg.querySelector('b').textContent = acsM.grupos.length > 1 ? `${acsM.grupos.length} escolhidos` : acsM.grupos[0] || 'Todos'; }
   document.querySelectorAll('.acs-tiles a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + acsM.ver));
-  if (!l.length){ c.innerHTML = UI.vazio({ titulo:acsM.linhas.length ? 'Nada com estes filtros' : 'Ninguém tem acesso ainda', texto:acsM.linhas.length ? 'Tire um filtro para voltar a ver a equipe.' : 'Os acessos aparecem aqui conforme os pedidos forem aprovados.', acaoHtml:acsM.linhas.length ? '<button type="button" class="btn ghost" onclick="acsMatrizLimpa()">Limpar</button>' : '' }); return; }
+  if (!l.length){ c.innerHTML = UI.vazio({ titulo:acsM.linhas.length ? 'Nenhum acesso com estes filtros.' : 'Nenhum acesso concedido.', acaoHtml:acsM.linhas.length ? '<button type="button" class="btn ghost" onclick="acsMatrizLimpa()">Limpar filtros</button>' : '' }); return; }
   c.innerHTML = { matriz:acsMatrizCruza, lista:acsMatrizLista, pessoa:acsMatrizPessoas, sistema:acsMatrizSistemas }[acsM.forma](l);
 }
 function acsMatrizLimpa(){ Object.assign(acsM, { busca:'', grupos:[], sens:'', ver:'' }); ['q', 's', 'v'].forEach(k => { $('#acs-mat-' + k).value = ''; }); document.querySelectorAll('[name=acs-mat-gr]').forEach(c => { c.checked = false; }); acsMatrizDesenha(); }
@@ -75,21 +75,21 @@ function acsMatrizColunas(l){
   return { colunas:todos.sort((a, b) => (filhos.get(raiz(b)) > 1) - (filhos.get(raiz(a)) > 1) || peso(b) - peso(a) || (acsM.sis.get(raiz(a))?.nome || a.nome).localeCompare(acsM.sis.get(raiz(b))?.nome || b.nome, 'pt') || !!a.pai - !!b.pai || a.nome.localeCompare(b.nome, 'pt')), faixa:s => filhos.get(raiz(s)) > 1 ? acsM.sis.get(raiz(s))?.nome || s.pai?.nome || '' : '' };
 }
 const acsMarca = l => l.situacao === 'preparando' ? 'prep' : l.situacao === 'retirando' ? 'sai' : l.situacao === 'suspenso' ? 'susp' : ACS_VER.vence[1](l) ? 'logo' : l.origem === 'grupo' ? 'grupo' : '';
-const ACS_SITUACAO = { preparando:'falta liberar', retirando:'falta retirar', suspenso:'suspenso' };
+const ACS_SITUACAO = { preparando:'aguarda liberação', retirando:'aguarda revogação', suspenso:'suspenso' };
 const acsLinhaFrase = l => [l.nivel_nome || 'Tem acesso', ACS_SITUACAO[l.situacao] || (l.vence_em ? UI.prazo(l.vence_em) : l.origem === 'grupo' ? 'com o grupo' : 'sem prazo')].join(', ');
 function acsMatrizCruza(l){
   const por = new Map(l.map(x => [x.id, x])), { colunas, faixa } = acsMatrizColunas(l), gente = [...new Map(l.map(x => [x.registro, x])).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), n = (k, v) => l.filter(x => x[k] === v).length;
-  return UI.cruzar({ rotulo:'Pessoas por sistemas. Role para os lados para ver o resto.', linhas:gente, colunas, chaveL:x => x.registro, chaveC:s => s.chave, faixa, canto:'Pessoa', aoClicar:'acsAbrirAcesso',
+  return UI.cruzar({ rotulo:'Pessoas por sistemas', linhas:gente, colunas, chaveL:x => x.registro, chaveC:s => s.chave, faixa, canto:'Pessoa', aoClicar:'acsAbrirAcesso',
       linhaHtml:x => `<a class="acs-gente" href="#/pessoas/${x.registro}">${UI.retrato(acsPessoaDe(x), 'p')}<span>${esc(x.nome)}</span></a>`, colunaHtml:s => `<a href="${acsHref(s)}">${esc(s.nome)}</a>`,
       celulaHtml:(x, s) => { const a = por.get(`${x.registro}:${s.chave}`); return a ? `<span class="acs-cel ${acsMarca(a)}">${acsNivel(s, a.nivel, a.nivel_nome)}</span>` : ''; }, dicaDe:(x, s) => { const a = por.get(`${x.registro}:${s.chave}`); return `${x.nome}, ${s.nome}: ${acsLinhaFrase(a)}`; },
       totalL:x => n('registro', x.registro), totalC:s => n('chave', s.chave) })
-    + `<ul class="acs-legenda"><li>${UI.medida(2, 4, 'Quanto a pessoa pode, do menor ao maior nível')}</li><li><i class="acs-cel logo"></i>Vence em duas semanas</li><li><i class="acs-cel prep"></i>Falta liberar</li><li><i class="acs-cel sai"></i>Falta retirar</li><li><i class="acs-cel grupo"></i>Vem do grupo</li></ul>`;
+    + `<ul class="acs-legenda"><li>${UI.medida(2, 4, 'Nível, do menor ao maior')}</li><li><i class="acs-cel logo"></i>Vence em até duas semanas</li><li><i class="acs-cel prep"></i>Aguarda liberação</li><li><i class="acs-cel sai"></i>Aguarda revogação</li><li><i class="acs-cel grupo"></i>Pelo grupo</li></ul>`;
 }
 const acsAteLinha = l => ACS_SITUACAO[l.situacao] ? UI.estado(l.situacao === 'suspenso' ? 'cancelado' : 'espera', maiuscula(ACS_SITUACAO[l.situacao])) : acsAte(l.vence_em, l.origem === 'grupo' ? 'Com o grupo' : 'Sem prazo');
 const acsMatrizLista = l => UI.tabela({ id:'acs-lista', rotulo:'Acessos', linhas:l, chave:x => x.id, ordem:['nome', 1], lembrar:false, nomeDe:x => `${x.nome}, ${x.item}`, abrir:x => acsAbrirAcesso(x.registro, x.chave), colunas:[
-  { chave:'nome', nome:'Pessoa', valor:x => x.nome, html:x => UI.pessoa(acsPessoaDe(x)) }, { chave:'item', nome:'Onde', valor:x => x.item, html:x => { const s = acsM.sis.get(x.chave); return `${esc(x.item)}${s?.pai ? `<small>${esc(s.pai.nome)}</small>` : ''}`; } },
-  { chave:'nivel', nome:'O que pode', valor:x => acsOrdem(acsM.sis.get(x.chave), x.nivel), html:x => acsNivel(acsM.sis.get(x.chave), x.nivel, x.nivel_nome) }, { chave:'origem', nome:'Por quê', valor:x => x.origem_nome || '' },
-  { chave:'desde', nome:'Desde', valor:x => x.desde, html:x => esc(UI.dataCurta(x.desde)) }, { chave:'ate', nome:'Até quando', valor:x => x.vence_em, html:acsAteLinha }] });
+  { chave:'nome', nome:'Pessoa', valor:x => x.nome, html:x => UI.pessoa(acsPessoaDe(x)) }, { chave:'item', nome:'Sistema', valor:x => x.item, html:x => { const s = acsM.sis.get(x.chave); return `${esc(x.item)}${s?.pai ? `<small>${esc(s.pai.nome)}</small>` : ''}`; } },
+  { chave:'nivel', nome:'Nível', valor:x => acsOrdem(acsM.sis.get(x.chave), x.nivel), html:x => acsNivel(acsM.sis.get(x.chave), x.nivel, x.nivel_nome) }, { chave:'origem', nome:'Origem', valor:x => x.origem_nome || '' },
+  { chave:'desde', nome:'Desde', valor:x => x.desde, html:x => esc(UI.dataCurta(x.desde)) }, { chave:'ate', nome:'Prazo', valor:x => x.vence_em, html:acsAteLinha }] });
 /* no celular: uma pessoa por linha, com o que ela tem na folha */
 const acsMatrizPessoas = l => { const por = new Map(); l.forEach(x => (por.get(x.registro) || por.set(x.registro, []).get(x.registro)).push(x));
   return UI.tabela({ id:'acs-por-p', rotulo:'Pessoas', linhas:[...por.values()], chave:g => g[0].registro, ordem:['nome', 1], lembrar:false, abrir:g => acsFolhaPessoa(g[0].registro), colunas:[
@@ -97,16 +97,16 @@ const acsMatrizPessoas = l => { const por = new Map(); l.forEach(x => (por.get(x
 const acsMatrizSistemas = l => { const { colunas } = acsMatrizColunas(l);
   return UI.tabela({ id:'acs-por-s', rotulo:'Sistemas', linhas:colunas, chave:s => s.chave, lembrar:false, href:acsHref, colunas:[
     { chave:'nome', nome:'Sistema', ordena:false, valor:s => s.nome, html:s => `<span class="acs-onde">${acsQuadro(s)}<span><b>${esc(acsNome(s))}</b><small>${esc(acsResumoLinhas(l.filter(x => x.chave === s.chave)))}</small></span></span>` }, { chave:'n', nome:'Pessoas', cel:'fim', ordena:false, html:s => String(l.filter(x => x.chave === s.chave).length) }] }); };
-const acsResumoLinhas = g => { const n = k => g.filter(ACS_VER[k][1]).length, p = [n('retirando') && `${n('retirando')} para retirar`, n('preparando') && `${n('preparando')} para liberar`, n('vence') && (n('vence') === 1 ? '1 vence logo' : `${n('vence')} vencem logo`)].filter(Boolean); return p.length ? maiuscula(p.join(', ')) : 'Em dia'; };
+const acsResumoLinhas = g => { const n = k => g.filter(ACS_VER[k][1]).length, p = [n('retirando') && `${n('retirando')} para retirar`, n('preparando') && `${n('preparando')} para liberar`, n('vence') && (n('vence') === 1 ? '1 vence em breve' : `${n('vence')} vencem em breve`)].filter(Boolean); return p.length ? maiuscula(p.join(', ')) : 'Em dia'; };
 function acsFolhaPessoa(reg){
   const l = acsMatrizLinhas().filter(x => x.registro === reg).sort((a, b) => a.item.localeCompare(b.item, 'pt')); if (!l.length) return; const p = acsPessoaDe(l[0]);
-  const d = NRO.folha({ titulo:p.nome, subtitulo:p.cargo, corpoHtml:UI.lista(l.map(x => { const s = acsM.sis.get(x.chave); return UI.item({ onclick:`acsAbrirAcesso(${x.registro},'${esc(x.chave)}')`, iconeHtml:acsQuadro(s), titulo:acsNome(s), detalheHtml:`${esc(x.nivel_nome || '')}. ${acsAte(x.vence_em, x.origem === 'grupo' ? 'Com o grupo' : 'Sem prazo')}`, fimHtml:UI.ic('ir', 'n-seta') }); })), peHtml:`<a class="btn ghost" href="#/pessoas/${p.registro}">Ver a ficha da pessoa</a>` });
+  const d = NRO.folha({ titulo:p.nome, subtitulo:p.cargo, corpoHtml:UI.lista(l.map(x => { const s = acsM.sis.get(x.chave); return UI.item({ onclick:`acsAbrirAcesso(${x.registro},'${esc(x.chave)}')`, iconeHtml:acsQuadro(s), titulo:acsNome(s), detalheHtml:`${esc(x.nivel_nome || '')}. ${acsAte(x.vence_em, x.origem === 'grupo' ? 'Com o grupo' : 'Sem prazo')}`, fimHtml:UI.ic('ir', 'n-seta') }); })), peHtml:`<a class="btn ghost" href="#/pessoas/${p.registro}">Ver a ficha</a>` });
   d.addEventListener('click', ev => { if (ev.target.closest('a[href^="#/"]')) d.close(); });
 }
 /* a planilha leva o que está na tela: com filtro, só o filtrado */
 function acsMatrizBaixar(){
-  const l = acsMatrizLinhas(); if (!l.length) return toast('Não há nada para baixar com estes filtros.', true);
+  const l = acsMatrizLinhas(); if (!l.length) return toast('Nenhum acesso com estes filtros.', true);
   const c = (nome, valor) => ({ nome, valor }), dia = v => v ? new Date(v).toLocaleDateString('pt-BR') : '';
-  NRO.baixar(`acessos-${hojeISO()}.csv`, UI.csv([c('Registro', x => x.registro), c('Pessoa', x => x.nome), c('Grupos', x => acsGruposDe(x.registro)), c('Sistema', x => x.item), c('Dentro de', x => acsM.sis.get(x.chave)?.pai?.nome || ''), c('Cuidado', x => ACS_SENS[acsM.sis.get(x.chave)?.sensibilidade]?.[1] || ''),
-    c('Nível', x => x.nivel_nome), c('Situação', x => maiuscula(ACS_SITUACAO[x.situacao] || 'ativo')), c('Origem', x => x.origem_nome), c('Desde', x => dia(x.desde)), c('Até', x => dia(x.vence_em))], l)); toast(`Planilha com ${l.length} ${l.length === 1 ? 'acesso' : 'acessos'}.`);
+  NRO.baixar(`acessos-${hojeISO()}.csv`, UI.csv([c('Registro', x => x.registro), c('Pessoa', x => x.nome), c('Grupos', x => acsGruposDe(x.registro)), c('Sistema', x => x.item), c('Pertence a', x => acsM.sis.get(x.chave)?.pai?.nome || ''), c('Sensibilidade', x => ACS_SENS[acsM.sis.get(x.chave)?.sensibilidade]?.[1] || ''),
+    c('Nível', x => x.nivel_nome), c('Situação', x => maiuscula(ACS_SITUACAO[x.situacao] || 'ativo')), c('Origem', x => x.origem_nome), c('Desde', x => dia(x.desde)), c('Prazo', x => dia(x.vence_em))], l)); toast(`Planilha com ${l.length} ${l.length === 1 ? 'acesso' : 'acessos'}.`);
 }

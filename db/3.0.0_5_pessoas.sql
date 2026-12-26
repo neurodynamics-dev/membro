@@ -88,7 +88,7 @@ begin
   update membros set substituto_registro = v_reg where registro = v_eu and substituto_registro is distinct from v_reg;
   if found then
     perform public.registrar_ato('conta', 'mudou', case when v_reg is null then public.membro_nome(v_eu) || ' ficou sem substituto' else format('%s decide no lugar de %s quando ele estiver fora', public.membro_nome(v_reg), public.membro_nome(v_eu)) end, v_eu, null, null, jsonb_build_object('substituto', v_reg));
-    perform public.notificar(array[v_reg], 'pessoal_acesso', 'Você é substituto de ' || public.membro_nome(v_eu), 'Quando ele estiver fora, os pedidos dele chegam a você.', '#/caixa'); end if;
+    perform public.notificar(array[v_reg], 'pessoal_acesso', 'Você é substituto de ' || public.membro_nome(v_eu), 'Nas ausências, as solicitações chegam a você.', '#/caixa'); end if;
   return jsonb_build_object('status', 'ok', 'substituto', public.pessoa_json(v_reg));
 end $$;
 
@@ -294,7 +294,7 @@ begin
     ('entrada', 5, 'Equipe', 'treinamentos', 'Fazer os treinamentos obrigatórios', 'pessoa', false, '#/treinamentos', 240),
     ('entrada', 6, 'Equipe', 'conversa', 'Primeira conversa com o gestor', 'gestor', false, null, 120),
     ('mudanca', 1, 'Grupo', 'grupo', 'Mudar de grupo', 'pessoal', false, null, 48),
-    ('mudanca', 2, 'Acessos', 'revisao', 'Conferir o que foi pedido no grupo antigo', 'pessoal', false, '#/acessos/revisoes', 168),
+    ('mudanca', 2, 'Acessos', 'revisao', 'Conferir os acessos do grupo antigo', 'pessoal', false, '#/acessos/revisoes', 168),
     ('mudanca', 3, 'Equipe', 'conversa', 'Conversa com o gestor novo', 'gestor', false, null, 120),
     ('saida', 1, 'Passar adiante', 'sistemas', 'Dizer quem cuida dos sistemas', 'pessoal', false, '#/acessos/sistemas', 24),
     ('saida', 2, 'Passar adiante', 'agentes', 'Dizer quem responde pelos agentes', 'pessoal', false, '#/acessos/agentes', 24),

@@ -26,18 +26,18 @@ function buscarNaPaleta(){
     junta('Ir para', filtrarSimples(acoesDaCasca(), termo, 6)); grupos.at(-1) && (grupos.at(-1).ordem ??= 3);
     grupos.sort((a, b) => (a.ordem ?? 5) - (b.ordem ?? 5));
   } else {
-    junta('Abertos por último', lerRecentes().filter(x => x && /^#\//.test(x.h)).slice(0, 5).map(x => ({ titulo:x.t, sub:x.s, href:x.h, ic:'historico' })));
-    junta('Fazer', [
-      { titulo:'Pedir um acesso', sub:'Sistema, pasta, repositório ou sala', href:'#/pedidos', ic:'pedido', faz:'Pedir' },
-      { titulo:'Ver o que espera por mim', href:'#/caixa', ic:'caixa' },
-      { titulo:'Marcar um compromisso', href:'#/agenda/novo', ic:'agenda', faz:'Criar' },
-      { titulo:'Achar uma pessoa', href:'#/pessoas', ic:'pessoas' }]);
+    junta('Recentes', lerRecentes().filter(x => x && /^#\//.test(x.h)).slice(0, 5).map(x => ({ titulo:x.t, sub:x.s, href:x.h, ic:'historico' })));
+    junta('Ações', [
+      { titulo:'Solicitar acesso', sub:'Sistema, pasta, repositório ou sala', href:'#/pedidos/novo/acesso', ic:'pedido', faz:'Solicitar' },
+      { titulo:'Caixa', href:'#/caixa', ic:'caixa' },
+      { titulo:'Novo evento', href:'#/agenda/novo', ic:'agenda', faz:'Criar' },
+      { titulo:'Pessoas', href:'#/pessoas', ic:'pessoas' }]);
   }
   plItens = grupos.flatMap(g => g.itens); plSel = 0;
   const el = $('#pl-res');
   if (!plItens.length){
-    el.innerHTML = `<div style="padding:18px 12px">${UI.vazio({ titulo:'Nada com esse nome', texto:`Não achei “${termo}”. Tente o nome do sistema, da pessoa ou do que você quer fazer.`,
-      acaoHtml:'<a class="btn ghost" href="#/pedidos" onclick="fecharPaleta()">Ver tudo o que dá para pedir</a>' })}</div>`;
+    el.innerHTML = `<div style="padding:18px 12px">${UI.vazio({ titulo:`Nenhum resultado para “${termo}”.`,
+      acaoHtml:'<a class="btn ghost" href="#/pedidos" onclick="fecharPaleta()">Solicitações</a>' })}</div>`;
     $('#pl-q').removeAttribute('aria-activedescendant'); return;
   }
   let i = 0;
@@ -120,8 +120,8 @@ registrarBusca({
 
 /* os sistemas que se pedem: achar pelo nome já abre o pedido preenchido */
 registrarBusca({
-  fonte:'acessos', rotulo:'Pedir acesso', ordem:1,
+  fonte:'acessos', rotulo:'Solicitar acesso', ordem:1,
   buscar: (t) => filtrarSimples((state.itensAcesso || []).map(i => ({
-    titulo: i.nome, sub: i.descricao || i.categoria, ic:'acessos', faz:'Pedir',
+    titulo: i.nome, sub: i.descricao || i.categoria, ic:'acessos', faz:'Solicitar',
     href: '#/pedidos/novo/acesso/' + encodeURIComponent(i.chave || i.id) })), t, 6)
 });

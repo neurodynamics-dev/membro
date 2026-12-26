@@ -7,7 +7,7 @@
      #/pessoas/organograma            quem responde a quem             mod-pessoas-organograma.js
      #/pessoas/grupos[/<prefixo>]     a árvore e o que cada grupo dá   mod-pessoas-grupos.js
      #/pessoas/presenca               quem está no LABBIO              mod-presenca.js
-     #/pessoas/entrada[/<id>]         chegada, mudança e saída         mod-pessoas-entrada.js
+     #/pessoas/entrada[/<id>]         entrada, mudança e saída         mod-pessoas-entrada.js
      #/pessoas/publicacoes            ainda na tela de antes (nucleo/rotas.js)
 
    O diretório é de todos. O que cada um vê a mais é decidido no banco:
@@ -27,7 +27,7 @@ async function pagePessoas(sub, sub2, ...mais){
   if (typeof window[parte[1]] !== 'function'){
     $('#main').innerHTML = UI.cab({ titulo:ficha ? pesMembro(+sub)?.nome || 'Ficha' : parte[2] }) + UI.esqueleto(5);
     try { await carregarModulo(parte[0]); }
-    catch(e){ if (pesAqui(vez)) $('#main').innerHTML = UI.cab({ titulo:'Não carregou' }) + UI.nota('erro', `Esta parte do portal não chegou (${esc(e.message)}). Confira a conexão e recarregue a página.`); return; }
+    catch(e){ if (pesAqui(vez)) $('#main').innerHTML = UI.cab({ titulo:'Tela indisponível' }) + UI.nota('erro', `<b>Não foi possível carregar esta tela.</b><p>${esc(e.message)}. Confira a conexão e recarregue a página.</p>`); return; }
     if (!pesAqui(vez)) return;
   }
   return ficha ? window[parte[1]](+sub, sub2) : window[parte[1]](sub2, ...mais);
@@ -43,12 +43,12 @@ async function pesRpc(nome, args){
   return { ...(r.data || {}), ok:r.data?.status === 'ok', status:r.data?.status || 'erro' };
 }
 const PES_MOTIVO = {
-  sem_sessao:'A sua sessão terminou. Entre de novo.', conta_bloqueada:'A sua conta está bloqueada. Fale com o Depto. de Pessoal.', sem_ficha:'A sua conta ainda não está ligada a uma ficha da equipe.',
-  sem_permissao:'Só o Depto. de Pessoal ou a administração faz isto.', so_no_portal:'Um agente de IA não faz isto. Entre no portal com a sua conta.', precisa_aal2:'Este ato pede a segunda etapa de verificação.',
-  nao_encontrado:'Isto não existe mais. Recarregue a página.', proprio:'Isto não se faz com a própria ficha.', proprio_pedido:'Ninguém decide sobre o próprio acesso. Peça como todo mundo.',
-  ultimo_admin:'Esta é a única conta de administração. Escolha outra pessoa antes.', usar_fluxo:'Sistema crítico só entra por pedido: duas pessoas confirmam.', ja_pedido:'Isto já está em andamento.', ja_tem:'A pessoa já tem exatamente este acesso.',
-  ja_vinculada:'Esta pessoa já tem uma conta ligada à ficha.', encerrado:'Isto já terminou.', ciclo:'Este grupo está abaixo do outro e não pode ficar por cima dele.', em_uso:'Ainda está em uso.',
-  falta:'O banco ainda não tem esta função. Ela chega com a versão 3.0.', invalido:'Confira os campos.', erro:'Não deu certo agora. Tente de novo.' };
+  sem_sessao:'Sessão encerrada. Entre de novo.', conta_bloqueada:'Conta bloqueada. Fale com o Depto. de Pessoal.', sem_ficha:'Conta sem vínculo com uma ficha. Fale com o Depto. de Pessoal.',
+  sem_permissao:'Ato restrito ao Depto. de Pessoal e à administração.', so_no_portal:'Ato vedado a agentes de IA. Entre no portal com a sua conta.', precisa_aal2:'Este ato exige a segunda etapa de verificação.',
+  nao_encontrado:'Registro não encontrado. Recarregue a página.', proprio:'Este ato não se aplica à própria ficha.', proprio_pedido:'Ninguém decide sobre o próprio acesso. Abra uma solicitação.',
+  ultimo_admin:'Esta é a única conta de administração. Defina outra antes.', usar_fluxo:'Sistema crítico exige solicitação, com duas confirmações.', ja_pedido:'Já existe um registro em andamento.', ja_tem:'A pessoa já tem este acesso.',
+  ja_vinculada:'Já existe uma conta vinculada a esta ficha.', encerrado:'Registro já encerrado.', ciclo:'Um grupo não pode ficar dentro de um subgrupo dele.', em_uso:'Registro ainda em uso.',
+  falta:'Indisponível até a atualização do banco.', invalido:'Confira os campos.', erro:'Não foi possível concluir. Tente de novo.' };
 const pesMotivo = r => r?.motivo || PES_MOTIVO[r?.status] || PES_MOTIVO.erro;
 /* um ato: trava o botão, chama e diz o que aconteceu. Devolve a resposta.
    campos liga o nome do campo no banco ao id dele na tela */
@@ -63,10 +63,10 @@ async function pesFazer(bt, nome, args, { certo, campos = {}, calado } = {}){
 }
 /* a tela que não pôde ler: diz por quê e o próximo passo */
 function pesSemLeitura(r, oque){
-  if (r.status === 'sem_permissao') return UI.nota('neutra', `<b>${esc(maiuscula(oque))}: só para quem cuida.</b><p>Precisa de algo daqui? Fale com o Depto. de Pessoal.</p>`);
-  if (r.status === 'precisa_aal2') return UI.nota('atencao', `<b>${esc(maiuscula(oque))} pede a segunda etapa de verificação.</b><div class="n-acoes"><a class="btn solid" href="#/conta/seguranca">Verificar</a></div>`);
-  if (r.status === 'falta') return UI.nota('atencao', `<b>O banco ainda não responde por ${esc(oque)}.</b><p>A função chega com a versão 3.0 do SOMA. Até lá, o que já existia continua valendo.</p>`);
-  return UI.nota('erro', `<b>Não deu para ler ${esc(oque)}.</b><p>Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="pesDeNovo()">Tentar de novo</button></div>`);
+  if (r.status === 'sem_permissao') return UI.nota('neutra', '<b>Acesso restrito à administração.</b>');
+  if (r.status === 'precisa_aal2') return UI.nota('atencao', `<b>Segunda etapa de verificação necessária.</b><div class="n-acoes"><a class="btn solid" href="#/conta/seguranca">Verificar</a></div>`);
+  if (r.status === 'falta') return UI.nota('atencao', '<b>Indisponível até a atualização do banco.</b>');
+  return UI.nota('erro', `<b>Não foi possível carregar ${esc(oque)}.</b><p>Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="pesDeNovo()">Tentar de novo</button></div>`);
 }
 
 /* ---------- a gente ---------- */
@@ -98,7 +98,7 @@ function pesGrupos(m){
   return [...gruposEfetivos(m)].map(nome => ({ nome, direto:(m.grupos || []).includes(nome), via:viaDoGrupo(m, nome), prefixo:grupoPorNome(nome)?.prefixo }))
     .sort((a, b) => b.direto - a.direto || (ordem.get(a.nome) ?? 1e6) - (ordem.get(b.nome) ?? 1e6) || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
-const pesEtiqueta = g => `<${g.prefixo ? `a href="#/pessoas/grupos/${encodeURIComponent(g.prefixo)}"` : 'span'} class="n-tag pes-g${g.direto ? '' : ' herdado'}" data-dica="${esc(g.direto ? 'Na ficha' : `Por estar em ${g.via}`)}">${esc(g.nome)}</${g.prefixo ? 'a' : 'span'}>`;
+const pesEtiqueta = g => `<${g.prefixo ? `a href="#/diretorio/grupos/${encodeURIComponent(g.prefixo)}"` : 'span'} class="n-tag pes-g${g.direto ? '' : ' herdado'}" data-dica="${esc(g.direto ? 'Na ficha' : `Pelo grupo ${g.via}`)}">${esc(g.nome)}</${g.prefixo ? 'a' : 'span'}>`;
 const pesEtiquetas = (m, vazio = 'Sem grupo') => { const l = pesGrupos(m); return l.length ? `<span class="pes-gs">${l.map(pesEtiqueta).join('')}</span>` : `<span class="pes-fraco">${esc(vazio)}</span>`; };
 
 /* ---------- onde cada um está hoje ----------
@@ -137,15 +137,15 @@ const pesEstado = m => { const [k, t] = PES_ESTADO[m.status] || ['rascunho', m.s
 
 /* ---------- as peças que as telas do espaço dividem ---------- */
 /* um formulário numa janela. enviar(form, botao) devolve false para ficar aberta */
-function pesForma({ titulo, guia, guiaHtml, corpoHtml, botao = 'Salvar', classe = 'solid', tamanho, antesHtml = '', enviar }){
-  const d = NRO.janela(`<h3>${esc(titulo)}</h3>${guiaHtml || guia ? `<p>${guiaHtml || esc(guia)}</p>` : ''}<form class="pes-forma" novalidate>${corpoHtml}
+function pesForma({ titulo, info, guia, guiaHtml, corpoHtml, botao = 'Salvar', classe = 'solid', tamanho, antesHtml = '', enviar }){
+  const d = NRO.janela(`${info ? `<div class="n-tit"><h3>${esc(titulo)}</h3>${UI.info(info, `Sobre ${titulo}`)}</div>` : `<h3>${esc(titulo)}</h3>`}${guiaHtml || guia ? `<p>${guiaHtml || esc(guia)}</p>` : ''}<form class="pes-forma" novalidate>${corpoHtml}
     <div class="n-acoes">${antesHtml}<button type="button" class="btn" data-fecha="">Cancelar</button><button class="btn ${classe}">${esc(botao)}</button></div></form>`, { tamanho });
   const f = d.querySelector('form');
   f.onsubmit = async ev => { ev.preventDefault(); if (await enviar(f, f.querySelector('.n-acoes .btn:last-child')) !== false) d.close(); };
   return d;
 }
 const pesDobra = (titulo, n, corpo) => `<details class="n-superficie pes-dobra"><summary><h2>${esc(titulo)}</h2><span class="n-n">${n}</span>${UI.ic('baixo', 'p')}</summary>${corpo}</details>`;
-const PES_JORNADA = { entrada:['Chegada', 'pessoa-mais', 'cortex'], mudanca:['Mudança', 'recalcular', 'ion'], saida:['Saída', 'sair', 'ritmo'] };
+const PES_JORNADA = { entrada:['Entrada', 'pessoa-mais', 'cortex'], mudanca:['Mudança', 'recalcular', 'ion'], saida:['Saída', 'sair', 'ritmo'] };
 /* o quadro de um sistema, no tom do tipo dele */
 const PES_TIPO = { sistema:['sistema', 'nexo'], repositorio:['codigo', 'iris'], pasta:['pasta', 'glia'], local:['local', 'ritmo'], documento:['documento', 'glia'], conta:['conta', 'nexo'] };
 const pesQuadro = i => { const [ic, tom] = PES_TIPO[i?.tipo] || PES_TIPO.sistema; return UI.quadro(window.NRO_ICONES?.[i?.icone] ? i.icone : ic, { tom }); };
@@ -175,7 +175,7 @@ const PES_DA = { acesso:x => pesQuadro(x.item), papel:() => UI.quadro('escudo', 
 const pesDaLinha = x => `<li>${PES_DA[x.tipo](x)}<span><b>${esc(x.nome)}</b>${x.detalhe ? `<small>${esc(x.detalhe)}</small>` : ''}</span></li>`;
 function pesEfeitoHtml({ ganha, perde }, vazio = ''){
   const lado = (t, l, c) => l.length ? `<div class="${c}"><h4>${t}</h4><ul class="pes-da">${l.map(pesDaLinha).join('')}</ul></div>` : '';
-  return ganha.length || perde.length ? `<div class="pes-efeito">${lado('Passa a ter', ganha, 'mais')}${lado('Deixa de ter', perde, 'menos')}</div>${perde.some(x => x.tipo === 'acesso') ? '<p class="n-ajuda">O que veio por pedido próprio continua.</p>' : ''}` : vazio && `<p class="pes-fraco">${esc(vazio)}</p>`;
+  return ganha.length || perde.length ? `<div class="pes-efeito">${lado('Passa a ter', ganha, 'mais')}${lado(`Deixa de ter${perde.some(x => x.tipo === 'acesso') ? ' ' + UI.info('Acessos concedidos por solicitação continuam.', 'Sobre os acessos') : ''}`, perde, 'menos')}</div>` : vazio && `<p class="pes-fraco">${esc(vazio)}</p>`;
 }
 /* uma árvore pelo teclado: setas andam, direita abre, esquerda fecha ou sobe */
 function pesTeclas(ev, alternar){
@@ -195,13 +195,13 @@ async function pesReler(){
 /* o convite aparece uma vez só: o portal não guarda o link */
 function pesConvidar(reg, depois){
   const m = pesMembro(reg); if (!m) return;
-  pesForma({ titulo:`Convidar ${primeiroNome(m.nome)} para o portal`, guia:'O link vale por sete dias, só funciona com este e-mail e já entra ligado à ficha.', botao:'Criar o convite',
+  pesForma({ titulo:`Convidar ${primeiroNome(m.nome)} para o portal`, info:'O link vale por sete dias, só funciona com este e-mail e já vincula a conta à ficha.', botao:'Criar convite',
     corpoHtml:UI.campo({ id:'pes-cv', rotulo:'E-mail', tipo:'email', valor:m.email_nro || m.email_pessoal || '', extra:{ autocomplete:'off' } }),
     enviar:async (f, bt) => {
-      const email = f.querySelector('#pes-cv').value.trim(); if (!/^[^@\s]+@[^@\s]+\.\w+$/.test(email)){ UI.erroNoCampo('pes-cv', 'Escreva um e-mail completo.'); return false; }
+      const email = f.querySelector('#pes-cv').value.trim(); if (!/^[^@\s]+@[^@\s]+\.\w+$/.test(email)){ UI.erroNoCampo('pes-cv', 'Informe um e-mail completo.'); return false; }
       const r = await pesFazer(bt, 'convite_criar', { p:{ registro:reg, email } }, { campos:{ email:'pes-cv', registro:'pes-cv' } }); if (!r.ok) return false;
-      const d = NRO.janela(`<h3>Convite de ${esc(m.nome)}</h3><p>Mande este link para ${esc(email)}. Ele aparece só agora. ${esc(maiuscula(UI.prazo(r.vence_em)))}.</p><div class="n-miolo pes-link"><code>${esc(r.link)}</code></div>
-        <div class="n-acoes"><button type="button" class="btn" data-fecha="">Fechar</button><button type="button" class="btn solid">${UI.ic('copiar')}Copiar o link</button></div>`);
+      const d = NRO.janela(`<h3>Convite de ${esc(m.nome)}</h3><p>Envie o link para ${esc(email)}. Ele aparece só agora e ${esc(UI.prazo(r.vence_em))}.</p><div class="n-miolo pes-link"><code>${esc(r.link)}</code></div>
+        <div class="n-acoes"><button type="button" class="btn" data-fecha="">Fechar</button><button type="button" class="btn solid">${UI.ic('copiar')}Copiar link</button></div>`);
       d.querySelector('.btn.solid').onclick = () => copiar(r.link); if (depois) d.addEventListener('close', depois, { once:true });
     } });
 }
@@ -218,7 +218,7 @@ async function pagePesDiretorio(){
   pes.termo = null;
   $('#main').innerHTML = UI.cab({ titulo:'Pessoas', id:'pes-tit', guiaHtml:`<span id="pes-guia">${esc(pesGuia())}</span>`,
       acoes:[gere && `<button type="button" class="btn ghost" onclick="pesPlanilha()">${UI.ic('baixar')}Baixar planilha</button>`, can() && `<button type="button" class="btn solid" onclick="pesNova(this)">${UI.ic('pessoa-mais')}Nova pessoa</button>`].filter(Boolean) })
-    + (gere ? UI.secoes([['equipe', 'Na equipe', '#/pessoas', pesEquipe().length], ['fora', 'Fora da equipe', '#/pessoas?quem=fora', (state.membros || []).filter(m => !pesNaEquipe(m)).length]], pes.quem, 'Quem mostrar') : '')
+    + (gere ? UI.secoes([['equipe', 'Na equipe', '#/pessoas', pesEquipe().length], ['fora', 'Fora da equipe', '#/pessoas?quem=fora', (state.membros || []).filter(m => !pesNaEquipe(m)).length]], pes.quem, 'Pessoas') : '')
     + `${pes.quem === 'fora' ? '' : `<div id="pes-topo" class="n-widgets pes-topo">${pesTopo()}</div>`}${pesTabela(q)}${can() ? '<div id="pes-ocorr"></div>' : ''}`;
   pesPorCartoes();
   if (pes.deFicha){ const y = pes.rola; pes.deFicha = false; pes.rola = 0; requestAnimationFrame(() => window.scrollTo({ top:y, behavior:'instant' })); }
@@ -229,7 +229,7 @@ async function pagePesDiretorio(){
 const pesTodos = () => (state.membros || []).filter(m => pes.quem === 'fora' ? !pesNaEquipe(m) : pesNaEquipe(m));
 function pesGuia(){
   const n = pesEquipe().length, a = pes.agora, lab = a ? pesEquipe().filter(m => pesOnde(m)?.chave === 'lab').length : null, fora = a ? pesEquipe().filter(m => pesOnde(m)?.chave === 'fora').length : 0;
-  return `${n === 1 ? 'Uma pessoa' : `${n} pessoas`} na equipe${lab == null ? '' : lab ? `, ${lab} no LABBIO agora` : ', ninguém no LABBIO agora'}${fora ? ` e ${fora} fora` : ''}.`;
+  return `${n} ${n === 1 ? 'pessoa' : 'pessoas'} na equipe${lab == null ? '' : `, ${lab || 'nenhuma'} no LABBIO agora`}${fora ? `, ${fora} fora` : ''}.`;
 }
 
 /* ---------- no alto: quem está lá, quem está fora, o que espera ---------- */
@@ -240,8 +240,8 @@ function pesTopo(){
   return UI.widget({ titulo:'No LABBIO agora', tam:'w5', luz:true, acaoHtml:'<a href="#/pessoas/presenca">Presença</a>', corpoHtml:!a ? UI.esqueleto(1)
       : lab.length ? `<div class="pes-lab"><b>${lab.length}<i>${lab.length === 1 ? 'pessoa' : 'pessoas'}</i></b><ul class="pes-rostos">${lab.slice(0, 6).map(rosto).join('')}${lab.length > 6 ? `<li><button type="button" class="pes-rosto mais" onclick="pesFiltrar('situacao','lab')"><span class="n-retrato g">${lab.length - 6}</span><b>e mais</b></button></li>` : ''}</ul></div>`
       : '<p class="pes-nada">Nenhum check-in nas últimas quatro horas.</p>' })
-    + UI.widget({ titulo:'Longe hoje', tam:'w3', corpoHtml:!a ? UI.esqueleto(1) : fora.length ? `<ul class="pes-longe">${fora.slice(0, 4).map(m => `<li><button type="button" onclick="pesEspiar(${m.registro})">${pesRetrato(m, 'p')}<b>${esc(primeiroNome(m.nome))}</b><span>${esc(pesOnde(m).chave === 'remoto' ? `remoto ${pesOnde(m).nota}` : pesOnde(m).nota)}</span></button></li>`).join('')}</ul>${fora.length > 4 ? `<p class="fim pes-nada">E mais ${fora.length - 4}.</p>` : ''}`
-      : '<p class="pes-nada">Ninguém marcou ausência para hoje.</p>' })
+    + UI.widget({ titulo:'Fora do LABBIO hoje', tam:'w3', corpoHtml:!a ? UI.esqueleto(1) : fora.length ? `<ul class="pes-longe">${fora.slice(0, 4).map(m => `<li><button type="button" onclick="pesEspiar(${m.registro})">${pesRetrato(m, 'p')}<b>${esc(primeiroNome(m.nome))}</b><span>${esc(pesOnde(m).chave === 'remoto' ? `remoto ${pesOnde(m).nota}` : pesOnde(m).nota)}</span></button></li>`).join('')}</ul>${fora.length > 4 ? `<p class="fim pes-nada">E mais ${fora.length - 4}.</p>` : ''}`
+      : '<p class="pes-nada">Nenhuma ausência marcada.</p>' })
     + UI.widget({ titulo:'Por departamento', tam:'w4', corpoHtml:`<ul class="pes-deps">${deps.slice(0, 6).map(([d, n]) => `<li><button type="button" onclick="pesFiltrar('departamento',${esc(JSON.stringify(d))})"><span>${esc(d)}</span><i style="--p:${Math.round(n / deps[0][1] * 100)}%" aria-hidden="true"></i><b>${n}</b></button></li>`).join('')}</ul>` });
 }
 
@@ -258,7 +258,7 @@ function pesTabela(q){
       { chave:'nome', nome:'Pessoa', valor:m => m.nome, html:m => `${pesPessoa(m)}${pesTrainee(m)}`, cel:'nome' },
       { chave:'departamento', nome:'Departamento', valor:m => m.departamento || '', cel:'sub' },
       { chave:'grupos', nome:'Grupos', ordena:false, valor:m => pesGrupos(m).map(g => g.nome).join(', '), html:m => { const l = pesGrupos(m); return l.length ? `<span class="pes-gs" title="${esc(l.map(g => g.nome).join(', '))}">${l.slice(0, 2).map(g => `<span class="n-tag">${esc(g.nome)}</span>`).join('')}${l.length > 2 ? `<span class="pes-fraco">e mais ${l.length - 2}</span>` : ''}</span>` : ''; }, cel:'nao' },
-      { chave:'gestor', nome:'Responde a', valor:m => pesMembro(m.gestor_registro)?.nome || '', html:m => m.gestor_registro ? esc(pesCurto(pesMembro(m.gestor_registro))) : '', cel:'nao' },
+      { chave:'gestor', nome:'Gestor', valor:m => pesMembro(m.gestor_registro)?.nome || '', html:m => m.gestor_registro ? esc(pesCurto(pesMembro(m.gestor_registro))) : '', cel:'nao' },
       { chave:'agora', nome:'Hoje', valor:m => pesOnde(m)?.texto || '', html:m => pesNaEquipe(m) ? pesOndeHtml(m) || (m.status === 'Ativo' ? '' : pesEstado(m)) : pesEstado(m), cel:'fim' },
       ...(gere ? [{ chave:'registro', nome:'Registro', valor:m => m.registro, html:m => `<span class="n-cod">${pad3(m.registro)}</span>`, num:true, cel:'nao' },
         { chave:'status', nome:'Situação', valor:m => m.status, escondida:true }, { chave:'email_nro', nome:'E-mail da NRO', valor:m => m.email_nro || '', escondida:true }, { chave:'cargo', nome:'Cargo', valor:m => m.cargo || '', escondida:true }] : []),
@@ -269,12 +269,12 @@ function pesTabela(q){
       { chave:'situacao', nome:'Situação', opcoes:pes.quem === 'fora' ? [['Desligado', 'Desligados'], ['Egresso', 'Egressos'], ['Sob demanda', 'Sob demanda']] : [['lab', 'No LABBIO agora'], ['remoto', 'Remoto hoje'], ['fora', 'Fora hoje'], ['trainee', 'Trainees'], ['Ativo', 'Ativos'], ['Em pausa / avaliação', 'Em pausa']],
         valor:m => [pesOnde(m)?.chave, ehTrainee(m) && 'trainee', m.status].filter(Boolean) }],
     href:pesHref, apagada:m => !pesNaEquipe(m), aoMudar:pesPorCartoes,
-    extraHtml:`${UI.recorte([['lista', 'Lista'], ['cartoes', 'Cartões']], pes.modo, 'pesModo', 'Como mostrar')}`,
-    vazio:{ titulo:'Ninguém aqui ainda', texto:pes.quem === 'fora' ? 'Quem sai da equipe aparece nesta lista.' : 'As fichas da equipe aparecem aqui.' } });
+    extraHtml:`${UI.recorte([['lista', 'Lista'], ['cartoes', 'Grade']], pes.modo, 'pesModo', 'Exibição')}`,
+    vazio:{ titulo:pes.quem === 'fora' ? 'Nenhuma pessoa fora da equipe.' : 'Nenhuma pessoa na equipe.' } });
 }
 const pesCurto = m => { const p = String(m?.nome || '').split(' ').filter(Boolean); return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0] || ''; };
 function pesRelistar(){ NRO.tabela('pessoas')?.linhas(pesTodos()); pesPorCartoes(); }
-function pesModo(v){ pes.modo = v; try { localStorage.setItem('pes.modo', v); } catch(_){} pesMarcar('Como mostrar', v); pesPorCartoes(); }
+function pesModo(v){ pes.modo = v; try { localStorage.setItem('pes.modo', v); } catch(_){} pesMarcar('Exibição', v); pesPorCartoes(); }
 const pesMarcar = (rotulo, v) => document.querySelectorAll(`#n-tab-pessoas .n-recorte[aria-label="${rotulo}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('onclick').includes(`'${v}'`))));
 function pesFiltrar(k, v){ const t = NRO.tabela('pessoas'); if (!t) return; t.filtrar(k, v); pesPorCartoes(); $('#n-tab-pessoas').scrollIntoView({ block:'start', behavior:'smooth' }); }
 
@@ -285,7 +285,7 @@ function pesPorCartoes(){
   const l = pes.modo === 'cartoes' ? NRO.tabela('pessoas').visiveis() : [];
   el.classList.toggle('em-cartoes', !!l.length);
   c.innerHTML = l.map(m => `<li class="pes-cartao${pesNaEquipe(m) ? '' : ' saiu'}">${pesRetrato(m, 'g')}<div><a class="n-cobre" href="${pesHref(m)}">${esc(m.nome)}</a><small>${esc(m.cargo || 'Sem cargo')}</small></div>
-    <p>${esc(m.departamento || 'Sem departamento')}${pesTrainee(m)}</p><div class="pes-cartao-pe">${pesOndeHtml(m) || (m.status === 'Ativo' ? m.gestor_registro && pesMembro(m.gestor_registro) ? `<span class="pes-fraco">Responde a ${esc(pesCurto(pesMembro(m.gestor_registro)))}</span>` : '' : pesEstado(m))}</div></li>`).join('');
+    <p>${esc(m.departamento || 'Sem departamento')}${pesTrainee(m)}</p><div class="pes-cartao-pe">${pesOndeHtml(m) || (m.status === 'Ativo' ? m.gestor_registro && pesMembro(m.gestor_registro) ? `<span class="pes-fraco">Gestor: ${esc(pesCurto(pesMembro(m.gestor_registro)))}</span>` : '' : pesEstado(m))}</div></li>`).join('');
 }
 /* clicar abre ao lado; Ctrl, Shift e o botão do meio seguem para a ficha */
 document.addEventListener('click', ev => {
@@ -298,7 +298,7 @@ async function pesEspiar(reg){
   const m = pesMembro(reg); if (!m) return;
   const t = NRO.tabela('pessoas'), l = $('#n-tab-pessoas') ? t?.visiveis() || [] : [], i = l.findIndex(x => x.registro === reg);
   const sub = [m.cargo, m.departamento].filter(Boolean).join(', '), vizinho = (n, ic, nome) => `<button type="button" class="n-bic" aria-label="${nome}"${l[n] ? ` onclick="pesEspiar(${l[n].registro})"` : ' disabled'}>${UI.ic(ic)}</button>`;
-  const pe = `<a class="btn solid" href="${pesHref(m)}" onclick="pesIrFicha()">Abrir a ficha</a>${m.email_nro ? `<a class="btn ghost" href="mailto:${esc(m.email_nro)}">${UI.ic('email')}Escrever</a>` : ''}${i >= 0 && l.length > 1 ? `<span class="pes-vai"><span class="pes-fraco">${i + 1} de ${l.length}</span>${vizinho(i - 1, 'voltar', 'Pessoa anterior')}${vizinho(i + 1, 'direita', 'Próxima pessoa')}</span>` : ''}`;
+  const pe = `<a class="btn solid" href="${pesHref(m)}" onclick="pesIrFicha()">Abrir ficha</a>${m.email_nro ? `<a class="btn ghost" href="mailto:${esc(m.email_nro)}">${UI.ic('email')}Enviar e-mail</a>` : ''}${i >= 0 && l.length > 1 ? `<span class="pes-vai"><span class="pes-fraco">${i + 1} de ${l.length}</span>${vizinho(i - 1, 'voltar', 'Pessoa anterior')}${vizinho(i + 1, 'direita', 'Próxima pessoa')}</span>` : ''}`;
   let d = pes.folha;
   if (d?.open){ const foco = document.activeElement?.getAttribute('aria-label'); d.querySelector('h2').textContent = m.nome; d.querySelector('.n-folha-topo .n-ajuda').textContent = sub; d.querySelector('.n-folha-corpo').innerHTML = pesEspiarCorpo(m); d.querySelector('.n-folha-pe').innerHTML = pe; if (foco) d.querySelector(`.n-folha-pe [aria-label="${foco}"]:not([disabled])`)?.focus(); }
   else d = pes.folha = NRO.folha({ titulo:m.nome, subtitulo:sub || 'Sem cargo', corpoHtml:pesEspiarCorpo(m), peHtml:pe, aoFechar:() => { pes.folha = null; } });
@@ -312,12 +312,12 @@ function pesEspiarCorpo(m, v){
   const vence = (ac || []).filter(a => a.situacao === 'ativo' && a.vence_em && new Date(a.vence_em) < Date.now() + 14 * 864e5).length;
   return `<div class="pes-capa">${pesRetrato(m, 'gg')}<div>${pesOndeHtml(m) || pesEstado(m)}${m.status !== 'Ativo' && pesOndeHtml(m) ? pesEstado(m) : ''}${pesTrainee(m)}
       ${m.email_nro ? `<a class="pes-ln" href="mailto:${esc(m.email_nro)}">${esc(m.email_nro)}</a>` : '<span class="pes-fraco">Sem e-mail da NRO</span>'}</div></div>
-    ${UI.pares([gestor && ['Responde a', `<button type="button" class="pes-liga" onclick="pesEspiar(${gestor.registro})">${pesPessoa(gestor, false, 'p')}</button>`],
-      sub && ['Quem decide no lugar', `<button type="button" class="pes-liga" onclick="pesEspiar(${sub.registro})">${pesPessoa(sub, false, 'p')}</button>`],
-      lid.length && ['Lidera', `<span class="pes-varios">${lid.map(x => `<button type="button" class="pes-liga" onclick="pesEspiar(${x.registro})">${pesPessoa(x, false, 'p')}</button>`).join('')}</span>`],
-      ['Grupos', pesEtiquetas(m)], trab && ['Trabalha em', trab],
-      ac && ['Acessos', `<a class="pes-ln" href="${pesHref(m)}/acessos" onclick="pesIrFicha()">${ac.length === 1 ? 'Um acesso' : `${ac.length} acessos`}</a>${vence ? `, ${vence === 1 ? 'um vence' : `${vence} vencem`} em duas semanas` : ''}`],
-      v?.jornadas?.some(j => ['aberta', 'marcada'].includes(j.estado)) && ['Em andamento', v.jornadas.filter(j => ['aberta', 'marcada'].includes(j.estado)).map(j => `<a class="pes-ln" href="#/pessoas/entrada/${esc(j.id)}">${esc({ entrada:'Chegada', mudanca:'Mudança', saida:'Saída' }[j.tipo])}, ${j.feitos} de ${j.total} passos</a>`).join('<br>')]])}`;
+    ${UI.pares([gestor && ['Gestor', `<button type="button" class="pes-liga" onclick="pesEspiar(${gestor.registro})">${pesPessoa(gestor, false, 'p')}</button>`],
+      sub && ['Substituto', `<button type="button" class="pes-liga" onclick="pesEspiar(${sub.registro})">${pesPessoa(sub, false, 'p')}</button>`],
+      lid.length && ['Equipe', `<span class="pes-varios">${lid.map(x => `<button type="button" class="pes-liga" onclick="pesEspiar(${x.registro})">${pesPessoa(x, false, 'p')}</button>`).join('')}</span>`],
+      ['Grupos', pesEtiquetas(m)], trab && ['Projetos e trabalhos', trab],
+      ac && ['Acessos', `<a class="pes-ln" href="${pesHref(m)}/acessos" onclick="pesIrFicha()">${ac.length === 1 ? '1 acesso' : `${ac.length} acessos`}</a>${vence ? `, ${vence === 1 ? '1 vence' : `${vence} vencem`} em até duas semanas` : ''}`],
+      v?.jornadas?.some(j => ['aberta', 'marcada'].includes(j.estado)) && ['Em andamento', v.jornadas.filter(j => ['aberta', 'marcada'].includes(j.estado)).map(j => `<a class="pes-ln" href="#/pessoas/entrada/${esc(j.id)}">${esc(PES_JORNADA[j.tipo][0])}, ${j.feitos} de ${j.total} passos</a>`).join('<br>')]])}`;
 }
 /* a volta da ficha encontra a lista onde ela estava */
 function pesIrFicha(){ pes.rola = window.scrollY; pes.folha?.close(); }
@@ -333,8 +333,8 @@ async function pesDeQuemCuida(vez){
     ler(sb.from('ocorrencias').select('*, membro:membros(nome)').order('data', { ascending:false }).order('criado_em', { ascending:false }).limit(8))]);
   if (!pesAqui(vez) || !$('#n-tab-pessoas')) return;
   const com = [...new Set(ac.map(a => a.registro))], pend = sin.length + av.length;
-  if (com.length || pend) ($('#pes-topo') || $('#n-tab-pessoas')).insertAdjacentHTML('beforebegin', `<div id="pes-espera">${com.length ? UI.nota('erro', `<b>${com.length === 1 ? 'Uma pessoa saiu e ainda tem' : `${com.length} pessoas saíram e ainda têm`} acesso ativo.</b><div class="n-acoes">${com.slice(0, 5).map(r => `<a class="btn ghost" href="${pesHref(r)}/acessos">${esc(pesCurto(pesMembro(r)))}</a>`).join('')}</div>`) : ''}
-    ${pend ? UI.nota('atencao', `<b>${pend === 1 ? 'Um encaminhamento espera' : `${pend} encaminhamentos esperam`} o Depto. de Pessoal.</b><p>${[sin.length && `${sin.length} do reporte semanal`, av.length && `${av.length} de avaliação`].filter(Boolean).join(' e ')}.</p>`) : ''}</div>`);
+  if (com.length || pend) ($('#pes-topo') || $('#n-tab-pessoas')).insertAdjacentHTML('beforebegin', `<div id="pes-espera">${com.length ? UI.nota('erro', `<b>${com.length} ${com.length === 1 ? 'pessoa' : 'pessoas'} fora da equipe com acesso ativo.</b><div class="n-acoes">${com.slice(0, 5).map(r => `<a class="btn ghost" href="${pesHref(r)}/acessos">${esc(pesCurto(pesMembro(r)))}</a>`).join('')}</div>`) : ''}
+    ${pend ? UI.nota('atencao', `<b>${pend} ${pend === 1 ? 'encaminhamento' : 'encaminhamentos'} para o Depto. de Pessoal.</b><p>${[sin.length && `${sin.length} do reporte semanal`, av.length && `${av.length} de avaliação`].filter(Boolean).join(' e ')}.</p>`) : ''}</div>`);
   if (termo.ok){
     pes.termo = Object.fromEntries((termo.pessoas || []).map(p => [p.registro, p]));
     const t = $('#n-tab-pessoas'); if (t && !t.contains(document.activeElement)){ t.outerHTML = pesTabela(); pesPorCartoes(); }
@@ -356,10 +356,10 @@ async function pesAbrirTermo(caminho){
 }
 const pesPlanilha = () => NRO.baixar('pessoas.csv', UI.csv(pes.colunas.filter(c => c.valor), NRO.tabela('pessoas').visiveis()));
 async function pesNova(bt){
-  if (typeof modalMembro !== 'function') try { await NRO.ocupado(bt, () => carregarModulo('gestao')); } catch(e){ return falha(e, 'O formulário não carregou'); }
+  if (typeof modalMembro !== 'function') try { await NRO.ocupado(bt, () => carregarModulo('gestao')); } catch(e){ return falha(e, 'Não foi possível carregar o formulário'); }
   modalMembro();
 }
 
 registrarBusca({ fonte:'pessoas-telas', rotulo:'Pessoas', buscar:t => filtrarSimples([
-  ['Diretório', 'Toda a equipe, com busca e filtros', '#/pessoas'], ['Organograma', 'Quem responde a quem', '#/pessoas/organograma'], ['Grupos', 'Quem está em cada um e que acessos ele dá', '#/pessoas/grupos'],
-  ['Presença', 'Quem está no LABBIO agora', '#/pessoas/presenca']].map(([titulo, sub, href]) => ({ titulo, sub, href })), t, 4) });
+  ['Diretório', 'Equipe, busca e filtros', '#/pessoas'], ['Organograma', 'Gestores e equipes', '#/pessoas/organograma'], ['Grupos', 'Pessoas e acessos por grupo', '#/pessoas/grupos'],
+  ['Presença', 'Check-in, status do dia e intervalos', '#/pessoas/presenca']].map(([titulo, sub, href]) => ({ titulo, sub, href })), t, 4) });

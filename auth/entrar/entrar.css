@@ -1,55 +1,36 @@
-/* O que é só da entrada: a janela com a foto e a coluna do formulário.
-   O resto (campo, botão, nota, tipografia) é da biblioteca. */
+/* O que a entrada tem a mais que css/entrada.css: o botão dentro do campo,
+   o código, a segunda etapa e as outras formas de entrar. */
 @layer telas{
-.porta{--coluna:400px;display:grid;grid-template-columns:minmax(0,1fr) clamp(440px,38vw,600px);min-height:100dvh}
+.login #passo h1{outline:none}
+.login .n-tit h1{margin:0}
+.login #passo > .n-tit{margin-bottom:8px}
+.login #passo > :is(h1,.n-tit) + :not(.hint){margin-top:var(--e5)}
+.login .hint{overflow-wrap:anywhere}
+.login .n-nota{margin-bottom:var(--e5)}
+.login .fld:last-of-type{margin-bottom:var(--e4)}
+.login .nota button{min-height:32px;text-align:left;text-decoration:underline;text-underline-offset:.25em}
+.login .nota button:hover{color:var(--tinta)}
+.login .nota button[aria-disabled=true]{text-decoration:none;cursor:default}
+.login .check{margin-bottom:var(--e4)}
+.login #aviso-pe:empty{display:none}
+.login #aviso-pe{margin-top:var(--e3)}
 
-/* a janela: preta nos dois temas */
-.porta-janela{position:sticky;top:0;height:100dvh;overflow:hidden;background:var(--void);color:var(--tinta)}
-.porta-foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 50%}
-.porta-marca{position:absolute;z-index:1;top:var(--e6);left:var(--margem);width:auto;height:28px}
-.porta-pausa{position:absolute;z-index:1;left:var(--margem);bottom:var(--e6);background:var(--void)}
+/* campo com um botão dentro: mostrar a senha */
+.ent-junto{display:grid;align-items:center}
+.ent-junto > *{grid-area:1/1}
+.ent-junto input{padding-right:92px}
+.login .ent-junto .btn{justify-self:end;margin:0 4px}
+.ent-codigo{font-family:var(--f-codigo)}
 
-/* a coluna */
-.porta-painel{--alvo:44px;display:flex;flex-direction:column;justify-content:space-between;gap:var(--e7);
-  padding:clamp(var(--e7),16dvh,160px) var(--margem) var(--e6)}
-.porta-passo{width:100%;max-width:var(--coluna)}
-.porta-passo h1{margin:0 0 var(--e3)}
-.porta-passo .n-guia{margin:0 0 var(--e6);color:var(--tinta-2);font-size:var(--t-base);line-height:1.5;overflow-wrap:anywhere}
-.porta-passo .n-nota{margin:0 0 var(--e5)}
-.porta-passo form{margin:0}
-.porta-passo .btn.cheio{min-height:calc(var(--alvo) + 6px)}
-.porta-passo .btn.cheio + .btn.cheio{margin-top:var(--e2)}
-.porta-pe{max-width:var(--coluna);font-size:var(--t-menor);color:var(--tinta-3)}
-.porta-pe a{text-decoration:underline;text-underline-offset:.2em}
+.ent-ou{display:flex;align-items:center;gap:var(--e3);margin:var(--e5) 0 var(--e3);font-size:var(--t-menor);color:var(--tinta-3)}
+.ent-ou::before,.ent-ou::after{content:'';flex:1;border-top:1px solid var(--linha)}
+.ent-qr{width:176px;height:176px;margin-bottom:var(--e4);border-radius:var(--raio)}
+.ent-chave{display:block;margin:4px 0 var(--e5);overflow-wrap:anywhere;user-select:all}
+.ent-reserva{columns:2;margin-bottom:var(--e4);font-family:var(--f-codigo);line-height:1.9;user-select:all}
 
-/* campo com um botão dentro: mostrar a senha, trocar o e-mail */
-.porta-junto{position:relative}
-.porta-junto input{padding-right:96px!important}
-.porta-junto button{position:absolute;right:3px;top:3px;bottom:3px;min-height:0;padding:0 12px;font-size:var(--t-menor)}
-.porta-codigo{font-family:var(--f-codigo)!important;font-size:var(--t-3)!important;letter-spacing:.24em}
-/* no passo do e-mail, a senha já existe, fora da vista: o gerenciador de
-   senhas preenche os dois de uma vez */
-.porta-espera{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-
-.porta-ou{display:flex;align-items:center;gap:var(--e3);margin:var(--e5) 0;font-size:var(--t-menor);color:var(--tinta-3)}
-.porta-ou::before,.porta-ou::after{content:'';flex:1;border-top:1px solid var(--linha)}
-.porta-mais{display:flex;flex-wrap:wrap;gap:var(--e1) var(--e5);margin-top:var(--e4)}
-.porta-mais button{min-height:var(--alvo);color:var(--tinta-2);text-decoration:underline;text-decoration-color:var(--linha-2);text-underline-offset:.2em}
-.porta-mais button:hover{color:var(--tinta);text-decoration-color:currentColor}
-.porta-passo .check{margin:0 0 var(--e5)}
-.porta-passo .check small{display:block;color:var(--tinta-3);font-size:var(--t-menor)}
-.porta-qr{width:184px;height:184px;margin:0 0 var(--e4);padding:var(--e3);background:#fff;border:1px solid var(--linha)}
-.porta-segredo{display:block;margin:0 0 var(--e5);font-size:var(--t-base);overflow-wrap:anywhere;user-select:all}
-.porta-lista{margin:0 0 var(--e5);padding:var(--e3) 0;border-block:1px solid var(--linha);columns:2;font-family:var(--f-codigo);user-select:all}
-
-@media (max-width:899px){
-  .porta{display:block}
-  .porta-janela{position:relative;height:clamp(132px,24dvh,220px)}
-  .porta-foto{object-position:50% 78%}
-  .porta-marca{top:calc(var(--e4) + env(safe-area-inset-top));height:22px}
-  .porta-painel{min-height:76dvh;padding-top:var(--e6);padding-bottom:calc(var(--e5) + env(safe-area-inset-bottom))}
-  .porta-passo{max-width:none}
-}
-/* celular deitado: a foto cede o lugar ao formulário */
-@media (max-width:899px) and (max-height:480px){.porta-janela{height:64px}}
+.ent-pausa{position:fixed;left:calc(var(--vao) + 16px);top:calc(var(--vao) + 16px);z-index:2;background:var(--fundo)}
+@media (max-width:900px){.ent-pausa{display:none}}
+@media (pointer:coarse){.login .nota button{min-height:44px}}
+/* celular deitado: a imagem cede o lugar ao formulário */
+@media (max-width:900px) and (max-height:480px){.login-wrap{grid-template-rows:64px auto}.lg-frase{display:none}}
 }

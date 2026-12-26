@@ -178,7 +178,9 @@ returns integer[] language plpgsql stable security definer set search_path = pub
 begin
   return (
   select coalesce((select array[m.registro] from itens_de_acesso i join membros m on m.registro = i.dono_registro and public.membro_na_equipe(m.status)
-                    where i.id = p_item), public.sistema_donos(p_item)));
+                    where i.id = p_item),
+                  (select nullif(public.grupo_responsaveis(public.item_grupo(i), true), '{}') from itens_de_acesso i where i.id = p_item and i.tipo = 'grupo'),
+                  public.sistema_donos(p_item)));
 end $$;
 
 -- Quem decide uma etapa, a partir da regra do fluxo: {aprovadores, troca,
@@ -273,14 +275,16 @@ end $$;
 -- sensibilidade. Sistema aberto, sem fluxo escrito, é automático.
 create or replace function public.fluxo_do_pedido(s public.servicos_catalogo, i public.itens_de_acesso)
 returns public.fluxos_aprovacao language plpgsql stable security definer set search_path = public as $$
-declare f fluxos_aprovacao;
+declare f fluxos_aprovacao; v_papel boolean := i.tipo = 'grupo' and public.grupo_da_papel(public.item_grupo(i));
 begin
   if i.id is not null then
-    select * into f from fluxos_aprovacao where id = i.fluxo_id and ativo;
+    -- grupo que dá papel no portal: sempre o responsável e o Depto. de Pessoal
+    if v_papel then select * into f from fluxos_aprovacao where chave = 'grupo_papel' and ativo;
+    else select * into f from fluxos_aprovacao where id = i.fluxo_id and ativo; end if;
     if f.id is not null then return f; end if;
-    if i.sensibilidade = 'aberto' then return null; end if;
+    if i.sensibilidade = 'aberto' and not coalesce(v_papel, false) then return null; end if;
     select * into f from fluxos_aprovacao
-     where chave = case i.sensibilidade when 'critico' then 'critico' when 'restrito' then 'dono' else 'gestor' end;
+     where chave = case when i.tipo = 'grupo' then 'grupo' else case i.sensibilidade when 'critico' then 'critico' when 'restrito' then 'dono' else 'gestor' end end;
   else
     select * into f from fluxos_aprovacao where id = s.fluxo_id and ativo;
   end if;
@@ -355,6 +359,10 @@ begin
     i := public.item_achar(p ->> 'item_id');
     if i.id is null or not coalesce(i.ativo, true) then return jsonb_build_object('status', 'invalido', 'campo', 'item_id'); end if;
     if i.chave = 'labbio_biometria' then return jsonb_build_object('status', 'tela_propria', 'rota', '#/servicos/biometria'); end if;
+    -- cada serviço com o seu catálogo: grupo entra pelo Diretório, o resto por Acessos
+    if (s.chave = 'grupo') is distinct from (i.tipo = 'grupo') then return jsonb_build_object('status', 'invalido', 'campo', 'item_id'); end if;
+    if i.tipo = 'grupo' and (select g.entrada from grupos g where g.id = public.item_grupo(i)) = 'fechada' then
+      return jsonb_build_object('status', 'fechado', 'campo', 'item_id', 'responsaveis', public.pessoas_json(public.grupo_responsaveis(public.item_grupo(i), true))); end if;
     v_nivel := coalesce(v_nivel, i.niveis -> 0 ->> 'chave');
     v_ordem := public.nivel_ordem(i.niveis, v_nivel);
     if v_ordem is null then return jsonb_build_object('status', 'invalido', 'campo', 'nivel'); end if;
@@ -401,11 +409,11 @@ begin
     end loop;
   end loop;
   if i.id is not null then
-    if v_critico then v_avisos := v_avisos || 'Este sistema é crítico: duas pessoas diferentes confirmam, e o acesso vale por menos tempo.'::text; end if;
+    if v_critico then v_avisos := v_avisos || 'Sistema crítico: duas pessoas confirmam, e o prazo é menor.'::text; end if;
     v_menor := i.niveis -> 0 ->> 'nome';
     if v_ordem > 1 and v_ordem = jsonb_array_length(i.niveis) then
-      v_avisos := v_avisos || format('"%s" é o maior nível. Se "%s" resolve, peça "%s".', public.nivel_nome(i.niveis, v_nivel), v_menor, v_menor); end if;
-    v_conta := case when i.provisao = 'github' and not exists (select 1 from contas_externas where registro = v_para and provedor = 'github') then 'github'
+      v_avisos := v_avisos || format('"%s" é o maior nível. Se "%s" basta, solicite "%s".', public.nivel_nome(i.niveis, v_nivel), v_menor, v_menor); end if;
+    v_conta := case when (i.provisao = 'github' or (i.tipo = 'grupo' and exists (select 1 from grupo_ligacoes l where l.provedor = 'github' and l.grupo_id in (select public.grupo_ancestrais(public.item_grupo(i)))))) and not exists (select 1 from contas_externas where registro = v_para and provedor = 'github') then 'github'
                     when i.provisao = 'google' and i.tipo <> 'conta' and m.email_nro is null
                          and not exists (select 1 from contas_externas where registro = v_para and provedor = 'google') then 'google' end;
   end if;
@@ -448,7 +456,7 @@ begin
                     and (x.registro = m.gestor_registro or x.gestor_registro = m.gestor_registro or x.gestor_registro = v_reg or x.grupos && m.grupos));
   with itens as materialized (
       select i.* from itens_de_acesso i left join itens_de_acesso pai on pai.id = i.pai_id
-       where coalesce(i.ativo, true) and case when v_pai is not null then i.pai_id = v_pai when v_busca is not null then true else i.pai_id is null end
+       where coalesce(i.ativo, true) and i.tipo is distinct from 'grupo' and case when v_pai is not null then i.pai_id = v_pai when v_busca is not null then true else i.pai_id is null end
          and (v_busca is null or public.texto_norm(concat_ws(' ', i.nome, i.descricao, pai.nome, array_to_string(i.apelidos, ' '))) like '%' || replace(replace(v_busca, '%', '\%'), '_', '\_') || '%')
     ), uso as (
       select a.item_id, count(*) as n, array_agg(a.registro order by a.registro = any(v_perto) desc, a.concedido_em desc nulls last) as quem, bool_or(a.registro = any(v_perto)) as perto
@@ -574,12 +582,12 @@ begin
   if coalesce(s.dados ->> 'nao_sei', '') = 'true' then v := v || 'A pessoa não sabe qual: escolha antes de aprovar.'::text; end if;
   select x.respondido_em into r from portal_solicitacoes x where x.item_id = i.id and coalesce(x.para_registro, x.registro) = v_para and x.status = 'recusada' and x.id <> s.id
    order by x.respondido_em desc nulls last limit 1;
-  if found then v := v || format('Um pedido igual foi recusado em %s.', public.data_por_extenso(r.respondido_em)); end if;
+  if found then v := v || format('Uma solicitação igual foi recusada em %s.', public.data_por_extenso(r.respondido_em)); end if;
   if i.sensibilidade = 'critico' then v := v || 'Sistema crítico: quem confirmar depois precisa ser outra pessoa.'::text; end if;
   if i.provisao = 'github' and not exists (select 1 from contas_externas c where c.registro = v_para and c.provedor = 'github') then
     v := v || 'A pessoa ainda não disse o usuário dela no GitHub.'::text; end if;
   v_padrao := coalesce(i.prazo_padrao_dias, public.prazo_padrao(i.sensibilidade));
-  if s.dias > v_padrao then v := v || format('Pede %s dias; o padrão deste sistema é %s.', s.dias, v_padrao); end if;
+  if s.dias > v_padrao then v := v || format('%s dias solicitados; o padrão deste sistema é %s.', s.dias, v_padrao); end if;
   select a.motivo_fim, a.encerrado_em, a.situacao into r from acessos_concedidos a
    where a.registro = v_para and a.item_id = i.id and a.situacao in ('revogado', 'vencido') and a.encerrado_em is not null;
   if found then v := v || format('Já teve este acesso: %s em %s%s.', case r.situacao when 'vencido' then 'venceu' else 'foi retirado' end,
@@ -753,7 +761,7 @@ end $$;
 -- ============================================================
 -- a frase curta de um pedido, para avisos: "SOL26-0012, GitHub, nebula-firmware"
 create or replace function public.pedido_rotulo(s public.portal_solicitacoes)
-returns text language sql immutable as $$ select coalesce(s.protocolo, 'Pedido') || ', ' || left(s.titulo, 140) $$;
+returns text language sql immutable as $$ select coalesce(s.protocolo, 'Solicitação') || ', ' || left(s.titulo, 140) $$;
 
 create or replace function public.pedido_fechar(p_sol uuid, p_status text, p_resposta text)
 returns void language plpgsql volatile security definer set search_path = public as $$
@@ -791,7 +799,7 @@ begin
     v_tar := public.tarefas_novas((select array(select coalesce(t ->> 'texto', t #>> '{}') from jsonb_array_elements(c.tarefas) t) from servicos_catalogo c where c.chave = s.servico));
     if v_tar = '[]'::jsonb then
       perform public.pedido_fechar(p_sol, 'concluida', null);
-      perform public.notificar(array[v_para, s.registro], 'pessoal_pedido', public.pedido_rotulo(s) || ': aprovado', 'O pedido foi aprovado.', '#/pedidos/' || s.protocolo);
+      perform public.notificar(array[v_para, s.registro], 'pessoal_pedido', public.pedido_rotulo(s) || ': aprovado', 'A solicitação foi aprovada.', '#/pedidos/' || s.protocolo);
       return;
     end if;
     update portal_solicitacoes set tarefas = v_tar where id = p_sol;
@@ -799,7 +807,7 @@ begin
   perform public.notificar(public.pedido_atendentes(s), 'pessoal_pedido', public.pedido_rotulo(s) || ': falta liberar',
     coalesce((select string_agg(t ->> 'texto', '; ') from jsonb_array_elements(v_tar) t), 'Conferir e concluir') || '.', '#/pedidos/' || s.protocolo);
   perform public.notificar(array[v_para, s.registro], 'pessoal_pedido', public.pedido_rotulo(s) || ': aprovado',
-    'O pedido foi aprovado e está sendo preparado.', '#/pedidos/' || s.protocolo);
+    'Aprovada. O acesso está em preparação.', '#/pedidos/' || s.protocolo);
 end $$;
 
 -- Quem já aprovou este pedido, para o "duas pessoas diferentes" do crítico.
@@ -936,7 +944,7 @@ begin
   if s.servico is null then
     if p ->> 'etapa' <> 'pessoal' or s.aguarda_info then return public.pedido_ja_decidida(s); end if;
     if not (public.pedido_posso(s, v_reg, public.papel_atual(), true) ->> 'decidir')::boolean then return jsonb_build_object('status', 'sem_permissao'); end if;
-    if v_dec = 'encaminhar' then return jsonb_build_object('status', 'invalido', 'campo', 'decisao', 'motivo', 'Este pedido é do Depto. de Pessoal e não se encaminha.'); end if;
+    if v_dec = 'encaminhar' then return jsonb_build_object('status', 'invalido', 'campo', 'decisao', 'motivo', 'Esta solicitação é do Depto. de Pessoal e não se encaminha.'); end if;
     if v_dec = 'pedir_info' then
       select * into l from labbio_pedidos where solicitacao_id = s.id;
       if found then r := public.labbio_pedido_pessoal(l.id, l.versao, 'devolver', v_nota);
@@ -991,15 +999,15 @@ begin
       if k.sensibilidade = 'critico' then
         if v_reg is null then return jsonb_build_object('status', 'sem_ficha'); end if;
         if v_reg = any(public.pedido_ja_aprovaram(s.id)) then
-          return jsonb_build_object('status', 'sem_permissao', 'motivo', 'Você já confirmou este pedido. Em sistema crítico, a outra confirmação é de outra pessoa.'); end if;
+          return jsonb_build_object('status', 'sem_permissao', 'motivo', 'Você já confirmou esta solicitação. Em sistema crítico, a segunda confirmação é de outra pessoa.'); end if;
       end if;
       -- só reduz
       v_ordem := least(coalesce(public.nivel_ordem(i.niveis, s.nivel), 1), jsonb_array_length(k.niveis));
       if v_nivel is null then v_nivel := case when k.id = i.id then s.nivel when public.nivel_ordem(k.niveis, s.nivel) <= v_ordem then s.nivel else k.niveis -> (v_ordem - 1) ->> 'chave' end; end if;
       if public.nivel_ordem(k.niveis, v_nivel) is null or public.nivel_ordem(k.niveis, v_nivel) > v_ordem then
-        return jsonb_build_object('status', 'invalido', 'campo', 'nivel', 'motivo', 'Só dá para reduzir o que foi pedido.'); end if;
+        return jsonb_build_object('status', 'invalido', 'campo', 'nivel', 'motivo', 'A decisão só reduz o nível ou o prazo solicitado.'); end if;
       if v_dias is not null and (v_dias < 1 or v_dias > s.dias) then
-        return jsonb_build_object('status', 'invalido', 'campo', 'dias', 'motivo', 'Só dá para reduzir o que foi pedido.'); end if;
+        return jsonb_build_object('status', 'invalido', 'campo', 'dias', 'motivo', 'A decisão só reduz o nível ou o prazo solicitado.'); end if;
       v_dias := least(coalesce(v_dias, s.dias), coalesce(k.prazo_maximo_dias, 3650));
       if v_nivel is distinct from s.nivel or v_dias is distinct from s.dias or k.id <> i.id then
         v_dados := v_dados || jsonb_build_object('antes', jsonb_build_object('nivel', s.nivel, 'nivel_nome', public.nivel_nome(i.niveis, s.nivel), 'dias', s.dias, 'item', i.nome),
@@ -1074,7 +1082,7 @@ declare v_b text := public.acesso_barrado(true); v_reg integer := public.portal_
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   if jsonb_typeof(p -> 'ids') is distinct from 'array' or jsonb_array_length(p -> 'ids') not between 1 and 20 then
-    return jsonb_build_object('status', 'invalido', 'campo', 'ids', 'motivo', 'Escolha de 1 a 20 pedidos.'); end if;
+    return jsonb_build_object('status', 'invalido', 'campo', 'ids', 'motivo', 'Escolha de 1 a 20 solicitações.'); end if;
   v_papel := public.papel_atual();
   for v_id in select distinct on (x) x from jsonb_array_elements_text(p -> 'ids') with ordinality y(x, o) loop
     select * into s from portal_solicitacoes where id::text = v_id;
@@ -1147,7 +1155,7 @@ begin
                  when s.servico is null then public.papel_ativos('pessoal')
                  else (select array(select x from unnest(aprovadores) x where not x = any(decididos)) from solicitacao_etapas where solicitacao_id = s.id and estado = 'aberta') end;
   perform public.pedido_evento(s.id, 'cobrou', null, jsonb_build_object('quem', to_jsonb(v_quem)));
-  perform public.notificar(v_quem, 'pessoal_pedido', public.pedido_rotulo(s) || ': esperando você', public.membro_nome(v_reg) || ' pergunta como está este pedido.', '#/pedidos/' || s.protocolo);
+  perform public.notificar(v_quem, 'pessoal_pedido', public.pedido_rotulo(s) || ': esperando você', public.membro_nome(v_reg) || ' pergunta como está esta solicitação.', '#/pedidos/' || s.protocolo);
   return jsonb_build_object('status', 'ok', 'pessoas', public.pessoas_json(v_quem));
 end $$;
 
@@ -1189,7 +1197,7 @@ begin
   if s.status = 'aprovada' and s.item_id is not null then
     for a in select id, mudanca from acessos_concedidos where item_id = s.item_id and ((solicitacao_id = s.id and situacao = 'preparando') or mudanca ->> 'solicitacao_id' = s.id::text) for update loop
       if a.mudanca is not null then update acessos_concedidos set mudanca = null, tarefas = null where id = a.id;
-      else perform public.acesso_encerrar(a.id, 'revogado', case when p_expirou then 'O pedido expirou' else 'Pedido cancelado' end); end if;
+      else perform public.acesso_encerrar(a.id, 'revogado', case when p_expirou then 'Solicitação expirada' else 'Solicitação cancelada' end); end if;
     end loop;
   end if;
   if not p_expirou then perform public.notificar(v_quem, 'pessoal_pedido', public.pedido_rotulo(s) || ': cancelado', 'Não precisa mais atender.', '#/pedidos/' || s.protocolo); end if;
@@ -1284,7 +1292,7 @@ begin
     v_para := coalesce(s.para_registro, s.registro);
     perform public.pedido_evento(s.id, 'concedeu', v_nota);
     perform public.pedido_fechar(s.id, 'concluida', null);
-    perform public.notificar(array[s.registro, v_para], 'pessoal_pedido', public.pedido_rotulo(s) || ': pronto', coalesce(v_nota, 'O pedido foi atendido.'), '#/pedidos/' || s.protocolo);
+    perform public.notificar(array[s.registro, v_para], 'pessoal_pedido', public.pedido_rotulo(s) || ': pronto', coalesce(v_nota, 'A solicitação foi atendida.'), '#/pedidos/' || s.protocolo);
   end if;
   return jsonb_build_object('status', 'ok', 'estado', case when s.id is not null then 'concluido' end, 'situacao', 'ativo', 'faltam', 0, 'tarefas', v_tar, 'vence_em', a.vence_em);
 end $$;
@@ -1374,14 +1382,14 @@ returns trigger language plpgsql set search_path = public as $$
 declare v_direto boolean := current_user in ('anon', 'authenticated');
 begin
   if tg_op = 'DELETE' then
-    if v_direto and old.servico is not null then raise exception using errcode = '42501', message = 'Um pedido com etapas não se apaga: cancele em Pedidos.'; end if;
+    if v_direto and old.servico is not null then raise exception using errcode = '42501', message = 'Uma solicitação com etapas não se exclui: cancele em Solicitações.'; end if;
     return old;
   end if;
   if v_direto and (new.servico is not null or (tg_op = 'UPDATE' and old.servico is not null)) then
-    raise exception using errcode = '42501', message = 'Este pedido tem etapas de aprovação. Decida em Pedidos, Atendimento.', hint = 'usar_fluxo'; end if;
+    raise exception using errcode = '42501', message = 'Esta solicitação tem etapas de aprovação. Decida em Solicitações, Atendimento.', hint = 'usar_fluxo'; end if;
   if tg_op = 'INSERT' then
     if v_direto and public.conector_atual() is not null and new.status <> 'aberta' then
-      raise exception using errcode = '42501', message = 'so_no_portal: um conector não abre pedido já decidido.'; end if;
+      raise exception using errcode = '42501', message = 'so_no_portal: um conector não abre solicitação já decidida.'; end if;
     -- a biometria do LABBIO grava o pedido sem protocolo, e as telas novas abrem o pedido por ele
     if new.protocolo is null and new.numero is not null then
       new.protocolo := 'SOL' || to_char(coalesce(new.criado_em, now()) at time zone 'America/Sao_Paulo', 'YY') || '-' || lpad(new.numero::text, 4, '0'); end if;
@@ -1390,7 +1398,7 @@ begin
   if new.status is distinct from old.status then
     if public.conector_atual() is not null and new.status in ('aprovada', 'recusada', 'concluida', 'cancelada')
        and not (new.servico is not null and coalesce(new.fluxo -> 'etapas', '[]'::jsonb) = '[]'::jsonb) then   -- sistema aberto entra sozinho
-      raise exception using errcode = '42501', message = 'so_no_portal: um conector não decide, não conclui nem cancela pedidos.'; end if;
+      raise exception using errcode = '42501', message = 'so_no_portal: um conector não decide, não conclui nem cancela solicitações.'; end if;
     if new.status in ('recusada', 'concluida', 'cancelada') then
       new.concluida_em := now(); new.etapa_atual := null; new.vence_em := null; new.aguarda_info := false; end if;
   end if;
@@ -1427,7 +1435,7 @@ begin
     'solicitacao', new.id::text,
     coalesce(new.protocolo, 'Solicitação') || ' — ' || new.titulo,
     coalesce(v_nome,'Registro '||new.registro) || ' abriu uma solicitação de '
-      || replace(new.tipo,'_',' ') || '.' || case when new.servico is not null then ' O pedido anda em Pedidos, Atendimento.' else '' end,
+      || replace(new.tipo,'_',' ') || '.' || case when new.servico is not null then ' Acompanhe em Solicitações, Atendimento.' else '' end,
     v_prio, new.servico is null);
   return null;
 end $$;
@@ -1438,7 +1446,7 @@ returns trigger language plpgsql set search_path = public as $$
 begin
   if public.conector_atual() is not null and new.etapa is distinct from old.etapa
      and (new.etapa in ('concedido', 'negado_pessoal', 'negado_labbio', 'devolvido') or (new.etapa = 'labbio' and old.etapa = 'pessoal')) then
-    raise exception using errcode = '42501', message = 'so_no_portal: um conector não decide pedidos do LABBIO.'; end if;
+    raise exception using errcode = '42501', message = 'so_no_portal: um conector não decide solicitações do LABBIO.'; end if;
   return new;
 end $$;
 drop trigger if exists labbio_pedido_humano on public.labbio_pedidos;
@@ -1519,7 +1527,7 @@ begin
 
   -- 3.0.0: sistema crítico não entra por aqui: são duas confirmações, no fluxo dele
   if exists (select 1 from itens_de_acesso where id = any(v_conc) and sensibilidade = 'critico') and public.papel_atual() <> 'admin' then
-    raise exception using errcode = '42501', message = 'Sistema crítico só entra por pedido com duas confirmações.', hint = 'usar_fluxo';
+    raise exception using errcode = '42501', message = 'Sistema crítico só por solicitação, com duas confirmações.', hint = 'usar_fluxo';
   end if;
 
   -- concede o que foi marcado, com a mesma forma que a ficha usa
@@ -1634,7 +1642,7 @@ end $$;
 -- Etapa vencida: avisa quem decide. Passado mais uma vez o prazo, chama o
 -- próximo da linha (o gestor de quem decide; sem ele, o Depto. de
 -- Pessoal; sem ele, o admin), que passa a poder decidir também. Quatorze
--- dias sem a resposta de quem pediu, o pedido expira.
+-- dias sem a resposta de quem pediu, a solicitação expira.
 create or replace function public.pedidos_escalar()
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare r record; v_novo integer[]; v_fora integer[]; v_av integer := 0; v_es integer := 0; v_ex integer := 0; v_re integer; v_ult timestamptz;
@@ -1673,11 +1681,11 @@ begin
     select max(criado_em) into v_ult from solicitacao_eventos where solicitacao_id = r.solicitacao_id and tipo = 'pediu_info';
     if v_ult < now() - interval '14 days' then
       perform public.pedido_desfazer(r.solicitacao_id, 'Quatorze dias sem resposta.', true);
-      perform public.notificar(array[r.de], 'pessoal_pedido', r.protocolo || ', ' || left(r.titulo, 140) || ': expirou', 'Passaram 14 dias sem a sua resposta. Se ainda precisa, refaça o pedido.', '#/pedidos/' || r.protocolo);
+      perform public.notificar(array[r.de], 'pessoal_pedido', r.protocolo || ', ' || left(r.titulo, 140) || ': expirou', 'Passaram 14 dias sem a sua resposta. Se ainda precisa, refaça a solicitação.', '#/pedidos/' || r.protocolo);
       v_ex := v_ex + 1;
     elsif v_ult < now() - interval '7 days' and r.lembrada_em is null then
       update solicitacao_etapas set lembrada_em = now() where solicitacao_id = r.solicitacao_id and ordem = r.ordem;
-      perform public.notificar(array[r.de], 'pessoal_pedido', r.protocolo || ', ' || left(r.titulo, 140) || ': falta a sua resposta', 'Sem resposta em mais 7 dias, o pedido expira.', '#/pedidos/' || r.protocolo);
+      perform public.notificar(array[r.de], 'pessoal_pedido', r.protocolo || ', ' || left(r.titulo, 140) || ': falta a sua resposta', 'Sem resposta em mais 7 dias, a solicitação expira.', '#/pedidos/' || r.protocolo);
       v_av := v_av + 1;
     end if;
   end loop;

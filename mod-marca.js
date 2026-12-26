@@ -1,13 +1,14 @@
-/* Marca no SOMA: só o que exige login. Os arquivos públicos (logos, wallpapers,
+/* Marca no SOMA: só o que exige login. Os arquivos públicos (logos, fundos,
    kit de interface, prompts) moram em brand.neurodynamics.dev.
-     #/marca              os modelos controlados e templates, ligados a Arquivos (Lista)
-     #/marca/assinatura   a assinatura de e-mail, com os dados da ficha (Fluxo simples)
-     #/marca/config       o vínculo de cada modelo com uma série de Arquivos (Ajustes)
+     #/marca              os modelos de documentos e peças, ligados a Arquivos
      #/marca/fotos        a galeria: as fotos aprovadas no banco de imagens do Studio (mod-fotos, 2.24.0)
      #/marca/linkedin     as capas do LinkedIn, para o perfil de cada pessoa e para a página (2.27.0)
+     #/marca/assinatura   a assinatura de e-mail, com os dados da ficha
+     #/marca/config       o vínculo de cada modelo com uma série de Arquivos
    Arquivos é o único dono do download controlado. As capas do LinkedIn moram
    no manual (downloads/linkedin/): esta tela lê o manifesto de lá e baixa os
-   arquivos de lá, sem cópia no portal. */
+   arquivos de lá, sem cópia no portal.
+   A grade de ladrilhos (.gal) é de css/fotos.css, a mesma da galeria. */
 const marca={vinculos:[],rol:[],pode:new Map(),assinatura:{},filtro:'todos',tipo:'completa',cliente:'gmail',capas:null,liIdioma:'todos',liEstilo:'todos'};
 const MARCA_BASE='https://brand.neurodynamics.dev/';
 const MARCA_ITENS=[
@@ -18,75 +19,84 @@ const MARCA_ITENS=[
  ['convite','Convite','convite-cortex',true],['selo','Selo','certificado',true],['cracha','Crachá','cracha-ficha',true],['cartao','Cartão de visita','cartao-frente',true]
 ];
 
-const marcaPill=(t,c)=>`<span class="pill ${c||''}"><span class="dt ${c==='p-ok'?'dt-ok':c==='p-warn'?'dt-warn':''}"></span>${esc(t)}</span>`;
-const marcaSecoes=atual=>navNivel1([['','Modelos','#/marca'],['fotos','Galeria de fotos','#/marca/fotos'],['linkedin','Capas do LinkedIn','#/marca/linkedin'],['assinatura','Assinatura de e-mail','#/marca/assinatura'],...(docGestor()?[['config','Configurações','#/marca/config']]:[])],atual,'Marca');
-const marcaTopo=(titulo,atual,extra={})=>cabecalho({espaco:'Marca',titulo,secoes:marcaSecoes(atual),...extra});
+const marcaSecoes=atual=>UI.secoes([['','Modelos','#/marca'],['fotos','Galeria de fotos','#/marca/fotos'],['linkedin','Capas do LinkedIn','#/marca/linkedin'],['assinatura','Assinatura de e-mail','#/marca/assinatura'],docGestor()&&['config','Configurações','#/marca/config']],atual,'Marca');
+/* mod-fotos recebe esta função para desenhar a galeria com o cabeçalho da Marca */
+const marcaTopo=(titulo,atual,{info,guia,acoes}={})=>UI.cab({titulo,info,guia,acoes})+marcaSecoes(atual);
+const marcaErro=(titulo,e,fazer)=>UI.nota('erro',`<b>${esc(titulo)}</b><p>${esc(e.message||String(e))}. Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="${fazer}">Tentar de novo</button></div>`);
+const marcaManual=(texto,caminho='',cls='ghost')=>`<a class="btn ${cls}" href="${MARCA_BASE}${caminho}" target="_blank" rel="noopener">${UI.ic('abrir-fora')}${esc(texto)}</a>`;
+/* um ladrilho: a imagem em cima; sem ela, fica o ícone do assunto */
+const marcaLadrilho=({classe='',img,icone,titulo,meta,acoes})=>`<article class="n-superficie gal-item ${classe}"><div class="gal-foto">${UI.ic(icone)}<img loading="lazy" src="${esc(img)}" alt="" onerror="this.remove()"></div>
+  <div class="gal-corpo"><h2>${esc(titulo)}</h2>${meta?`<div class="gal-meta">${meta}</div>`:''}${acoes?`<div class="gal-acoes">${acoes}</div>`:''}</div></article>`;
 
 async function pageMarca(sub){
  if(sub==='interfaces')return marcaInterfaces();
  if(sub==='fotos'){
   try{await carregarModulo('fotos');}
-  catch(e){$('#main').innerHTML=marcaTopo('Galeria de fotos','fotos')+estado.erro({texto:'A galeria não carregou ('+e.message+'). Recarregue a página.'});return;}
+  catch(e){$('#main').innerHTML=marcaTopo('Galeria de fotos','fotos')+marcaErro('A galeria não carregou.',e,"pageMarca('fotos')");return;}
   return fotoGaleria(marcaTopo);
  }
  if(sub==='linkedin')return marcaLinkedin();
  if(sub==='assinatura')return marcaAssinatura();
  if(sub==='config'&&!docGestor()){location.hash='#/marca';return;}
- $('#main').innerHTML=marcaTopo(sub==='config'?'Configurações':'Modelos',sub||'')+estado.carregando('lista');
+ const topo=marcaTopo(sub==='config'?'Configurações':'Modelos',sub||'');
+ $('#main').innerHTML=topo+UI.secao({corpoHtml:UI.esqueleto(6)});
  try{const [v,r]=await Promise.all([sb.from('marca_vinculos').select('*'),sb.from('doc_rol').select('*').is('pn',null)]);
  if(v.error||r.error)throw v.error||r.error;marca.vinculos=v.data||[];marca.rol=r.data||[];
  await Promise.all(marca.rol.map(async a=>{const {data,error}=await sb.rpc('doc_pode_ler',{p_arquivo:a.id});marca.pode.set(a.id,!error&&data===true);}));
- if(sub==='config')return marcaConfig();marcaModelos();
- }catch(e){$('#main').innerHTML=marcaTopo(sub==='config'?'Configurações':'Modelos',sub||'')+estado.erro({texto:'Não foi possível carregar os vínculos: '+e.message+'.',acao:`<button class="btn ghost mini" onclick="pageMarca(${sub?`'${sub}'`:''})">Tentar de novo</button>`});}
+ if(sub==='config')return await marcaConfig();marcaModelos();
+ }catch(e){$('#main').innerHTML=topo+marcaErro('Os modelos não carregaram.',e,`pageMarca(${sub?`'${sub}'`:''})`);}
 }
 const marcaArquivo=chave=>{const v=marca.vinculos.find(x=>x.chave===chave);return v&&marca.rol.find(x=>x.serie_id===v.serie_id)||null;};
 
-/* L: os modelos, em tiles */
+/* ---------------- os modelos ---------------- */
+function marcaFiltro(k){marca.filtro=k;marcaModelos();}
 function marcaModelos(){
  const f=marca.filtro,lista=MARCA_ITENS.filter(i=>f==='todos'||(f==='controlados')===!!i[3]);
- const tile=([k,n,img,ctrl])=>{
+ const vigor=MARCA_ITENS.filter(([k])=>marcaArquivo(k)?.rev_vigente).length;
+ const ladrilho=([k,n,img])=>{
   const a=marcaArquivo(k),pode=a&&marca.pode.get(a.id);
-  const sit=!a?marcaPill('Sem arquivo'):a.rev_vigente?marcaPill('Em vigor','p-ok'):marcaPill('Sem versão em vigor','p-warn');
-  const acao=a?`<a class="btn ghost mini" href="#/arquivos/${esc(a.codigo)}">${pode?'Abrir em Arquivos':ic('cadeado')+'Download restrito'}</a>`
-   :docGestor()?'<a class="btn ghost mini" href="#/marca/config">Vincular</a>':'';
-  return `<article class="card marca-tile"><img loading="lazy" src="${MARCA_BASE}assets/manual/${img}.jpg" alt="" onerror="this.remove()">
-   <div class="marca-tile-corpo"><h3>${esc(n)}</h3><div class="marca-tile-meta">${a?`<span class="cab-cod">${esc(a.codigo)}</span>`:''}${sit}</div><div class="marca-tile-acoes">${acao}</div></div></article>`;};
- $('#main').innerHTML=marcaTopo('Modelos','')
-  +ferramentas({filtros:`<div class="seg" role="group" aria-label="Tipo">${[['todos','Todos'],['templates','Templates'],['controlados','Controlados']].map(([k,l])=>`<button type="button" class="${f===k?'on':''}" aria-pressed="${f===k}" onclick="marca.filtro='${k}';marcaModelos()">${l}</button>`).join('')}</div>`,total:lista.length})
-  +`<div class="marca-grid">${lista.map(tile).join('')}</div>`
-  +`<section class="band" style="margin-top:var(--s9)"><div class="band-txt"><span class="eyebrow">Manual da marca</span><h2>Logos, cores, wallpapers e o kit de interface</h2>
-   <p>Os arquivos públicos ficam no manual, sem login: imagotipo, paleta, tipografia, fundos e componentes.</p>
-   <a class="btn solid" href="${MARCA_BASE}" target="_blank" rel="noopener">Abrir o manual ↗</a></div></section>`;
+  const sit=!a?UI.estado('aberto','Sem arquivo'):a.rev_vigente?UI.estado('aprovado','Em vigor'):UI.estado('espera','Sem versão em vigor');
+  const acao=a?`<a class="btn ghost mini" href="#/arquivos/${esc(a.codigo)}">${pode?'Abrir em Arquivos':UI.ic('cadeado')+'Download restrito'}</a>`
+   :docGestor()?`<a class="btn ghost mini" href="#/marca/config">Ligar a um arquivo<span class="sr">, ${esc(n)}</span></a>`:'';
+  return marcaLadrilho({classe:'marca-tile',img:`${MARCA_BASE}assets/manual/${img}.jpg`,icone:'documento',titulo:n,meta:(a?`<span class="n-cod">${esc(a.codigo)}</span>`:'')+sit,acoes:acao});};
+ $('#main').innerHTML=marcaTopo('Modelos','',{
+   guia:`${vigor} de ${MARCA_ITENS.length} com versão em vigor.`,
+   acoes:[marcaManual('Manual da marca','','solid')]})
+  +`<div class="gal-barra">${UI.recorte([['todos','Todos'],['uso','Do dia a dia'],['controlados','Controlados']],f,'marcaFiltro','Tipo')}<span class="n-ajuda" role="status">${lista.length} modelos</span></div>`
+  +`<div class="gal marca-modelos">${lista.map(ladrilho).join('')}</div>`;
 }
 
-/* L: as capas do LinkedIn (2.27.0), do manifesto do manual (downloads/linkedin/index.json).
-   "perfil" é o banner de cada pessoa, com a logo; "empresa", a capa da página da NeuroDynamics. */
+/* ---------------- as capas do LinkedIn (2.27.0) ----------------
+   Do manifesto do manual (downloads/linkedin/index.json). "perfil" é o banner
+   de cada pessoa, com a logo; "empresa", a capa da página da NeuroDynamics. */
 const MARCA_LI_IDIOMA={en:'Inglês',pt:'Português'},MARCA_LI_ESTILO={foto:'Foto inteira',faixa:'Foto e faixa'};
+function marcaLiIdioma(k){marca.liIdioma=k;marcaLinkedin();}
+function marcaLiEstilo(k){marca.liEstilo=k;marcaLinkedin();}
+function marcaLiTodas(){marca.liIdioma='todos';marca.liEstilo='todos';marcaLinkedin();}
 async function marcaLinkedin(){
- const topo=()=>marcaTopo('Capas do LinkedIn','linkedin',{lead:`Para o perfil de cada pessoa, com a logo, e para a página da NeuroDynamics. As fotos são do banco de imagens. ${dica('No perfil, o canto de baixo à esquerda fica sob a sua foto: ali vai só foto. Os arquivos vêm no dobro do tamanho que o LinkedIn pede, para ficarem nítidos.')}`,
-  acoes:[`<a class="btn ghost" href="${MARCA_BASE}downloads#linkedin" target="_blank" rel="noopener">Abrir no manual ↗</a>`]});
+ const topo=marcaTopo('Capas do LinkedIn','linkedin',{
+  info:'No perfil, a sua foto cobre o canto inferior esquerdo da capa.',
+  acoes:[marcaManual('Manual da marca','downloads#linkedin')]});
  if(!marca.capas){
-  $('#main').innerHTML=topo()+estado.carregando('lista');
-  try{const r=await fetch(MARCA_BASE+'downloads/linkedin/index.json',{cache:'no-cache'});if(!r.ok)throw new Error('o manual respondeu '+r.status);
+  $('#main').innerHTML=topo+UI.secao({corpoHtml:UI.esqueleto(4)});
+  try{const r=await fetch(MARCA_BASE+'downloads/linkedin/index.json',{cache:'no-cache'});if(!r.ok)throw new Error('O manual respondeu '+r.status);
    marca.capas=(await r.json()).capas||[];}
-  catch(e){$('#main').innerHTML=topo()+estado.erro({texto:'As capas não abriram: '+e.message+'.',acao:`<button class="btn ghost mini" onclick="marcaLinkedin()">Tentar de novo</button>`});return;}
+  catch(e){$('#main').innerHTML=topo+marcaErro('As capas não abriram.',e,'marcaLinkedin()');return;}
  }
  /* o filtro só aparece quando há mais de uma opção no manifesto (2.27.1: as capas ficaram todas em inglês) */
- const seg=(rot,chave,campo,nomes)=>{const ha=[...new Set(marca.capas.map(c=>c[campo]))];
+ const recorte=(rot,chave,campo,nomes,fn)=>{const ha=[...new Set(marca.capas.map(c=>c[campo]))];
   if(ha.length<2){marca[chave]='todos';return '';}
-  const ops=ha.map(k=>[k,nomes[k]||k]);
-  return `<div class="seg" role="group" aria-label="${rot}">${[['todos','Todas'],...ops].map(([k,l])=>`<button type="button" class="${marca[chave]===k?'on':''}" aria-pressed="${marca[chave]===k}" onclick="marca.${chave}='${esc(k)}';marcaLinkedin()">${esc(l)}</button>`).join('')}</div>`;};
- const filtros=seg('Idioma','liIdioma','idioma',MARCA_LI_IDIOMA)+seg('Estilo','liEstilo','estilo',MARCA_LI_ESTILO);
+  return UI.recorte([['todos','Todas'],...ha.map(k=>[esc(k),nomes[k]||k])],marca[chave],fn,rot);};
+ const filtros=recorte('Idioma','liIdioma','idioma',MARCA_LI_IDIOMA,'marcaLiIdioma')+recorte('Estilo','liEstilo','estilo',MARCA_LI_ESTILO,'marcaLiEstilo');
  const lista=marca.capas.filter(c=>(marca.liIdioma==='todos'||c.idioma===marca.liIdioma)&&(marca.liEstilo==='todos'||c.estilo===marca.liEstilo));
- const tile=c=>`<article class="card marca-tile li-tile"><img loading="lazy" src="${esc(MARCA_BASE+c.previa)}" alt="" onerror="this.remove()">
-  <div class="marca-tile-corpo"><h3>${esc(c.frase)}</h3><div class="marca-tile-meta">${marcaPill(MARCA_LI_IDIOMA[c.idioma]||c.idioma)}${marcaPill(MARCA_LI_ESTILO[c.estilo]||c.estilo)}</div>
-  <span class="small muted">Foto: ${esc(c.foto?.autor||'')} / ${esc(c.foto?.banco||'Unsplash')}</span>
-  <div class="marca-tile-acoes li-acoes"><button type="button" class="btn ghost mini" onclick="marcaBaixarCapa('${esc(c.id)}','perfil')">${ic('down')} Perfil</button><button type="button" class="btn ghost mini" onclick="marcaBaixarCapa('${esc(c.id)}','empresa')">${ic('down')} Página da empresa</button></div></div></article>`;
- $('#main').innerHTML=topo()
-  +ferramentas({filtros,total:lista.length})
-  +(lista.length?`<div class="marca-grid li-grid">${lista.map(tile).join('')}</div>`
-   :marca.capas.length?estado.vazio({texto:'Nenhuma capa com esse filtro.',acao:`<button class="btn ghost mini" onclick="marca.liIdioma='todos';marca.liEstilo='todos';marcaLinkedin()">Ver todas</button>`})
-   :estado.vazio({texto:'O manual ainda não tem capas do LinkedIn.'}));
+ const baixar=(c,tipo,texto)=>`<button type="button" class="btn ghost mini" onclick="marcaBaixarCapa('${esc(c.id)}','${tipo}')">${UI.ic('baixar')}<span class="sr">Baixar para </span>${texto}</button>`;
+ const ladrilho=c=>marcaLadrilho({classe:'li-tile',img:MARCA_BASE+c.previa,icone:'imagem',titulo:c.frase,
+  meta:`<span class="n-tag">${esc(MARCA_LI_IDIOMA[c.idioma]||c.idioma)}</span><span class="n-tag">${esc(MARCA_LI_ESTILO[c.estilo]||c.estilo)}</span><small>Foto de ${esc(c.foto?.autor||'autoria não informada')}, ${esc(c.foto?.banco||'Unsplash')}</small>`,
+  acoes:baixar(c,'perfil','Perfil')+baixar(c,'empresa','Página da empresa')});
+ $('#main').innerHTML=topo+(marca.capas.length?`<div class="gal-barra">${filtros}<span class="n-ajuda" role="status">${lista.length} ${lista.length===1?'capa':'capas'}</span></div>`:'')
+  +(lista.length?`<div class="gal larga">${lista.map(ladrilho).join('')}</div>`
+   :UI.secao({corpoHtml:marca.capas.length?UI.vazio({titulo:'Nenhuma capa com esse filtro.',acaoHtml:'<button type="button" class="btn ghost" onclick="marcaLiTodas()">Ver todas</button>'})
+   :UI.vazio({titulo:'Nenhuma capa no manual.'})}));
 }
 /* baixa do manual com o nome certo (o atributo download não vale entre domínios); sem rede, abre a imagem */
 async function marcaBaixarCapa(id,tipo){
@@ -98,43 +108,52 @@ async function marcaBaixarCapa(id,tipo){
  catch(e){window.open(url,'_blank','noopener');}
 }
 
-/* A: o vínculo de cada modelo com uma série de Arquivos */
+/* ---------------- a qual série de Arquivos cada modelo aponta ---------------- */
 async function marcaConfig(){
  const {data,error}=await sb.from('doc_series').select('*').order('prefixo');if(error)throw error;
- const sit=k=>marca.vinculos.find(v=>v.chave===k&&v.serie_id)?marcaPill('Vinculado','p-ok'):marcaPill('Sem vínculo');
- $('#main').innerHTML=marcaTopo('Configurações','config',{lead:'Cada modelo aponta para uma série de Arquivos, que decide a versão em vigor e quem baixa.'})
-  +`<div class="card" style="padding:0"><div class="wrap"><table class="tabela trabalho"><thead><tr><th>Modelo</th><th>Série em Arquivos</th><th>Situação</th></tr></thead><tbody>${MARCA_ITENS.map(([k,n])=>`<tr><td class="nome">${esc(n)}</td>
-   <td style="min-width:260px"><div class="fld"><label class="sr" for="marca-${k}">Série de ${esc(n)}</label><select id="marca-${k}"><option value="">Sem vínculo</option>${(data||[]).map(s=>`<option value="${s.id}" ${marca.vinculos.find(v=>v.chave===k)?.serie_id===s.id?'selected':''}>NRO-${esc(s.prefixo)}-${String(s.sn).padStart(3,'0')} ${esc(s.titulo)}</option>`).join('')}</select></div></td><td>${sit(k)}</td></tr>`).join('')}</tbody></table></div></div>
-   <div class="ajustes-pe"><button class="btn solid" onclick="marcaSalvar()">Salvar vínculos</button></div>`;
+ marca.series=data||[];marcaConfigDesenha();
 }
-async function marcaSalvar(){if(!docGestor())return;const {error}=await sb.from('marca_vinculos').upsert(MARCA_ITENS.map(([chave])=>({chave,serie_id:$('#marca-'+chave).value||null})));if(error)return falha(error,'Não foi possível salvar os vínculos');toast('Vínculos salvos.');marca.vinculos=MARCA_ITENS.map(([chave])=>({chave,serie_id:$('#marca-'+chave).value||null}));}
+function marcaConfigDesenha(){
+ const ligado=k=>marca.vinculos.find(v=>v.chave===k)?.serie_id||'',faltam=MARCA_ITENS.filter(([k])=>!ligado(k)).length;
+ const series=[['','Sem vínculo'],...marca.series.map(s=>[s.id,`NRO-${s.prefixo}-${String(s.sn).padStart(3,'0')} ${s.titulo}`])];
+ $('#main').innerHTML=marcaTopo('Configurações','config',{info:'A série de Arquivos ligada ao modelo define a versão em vigor e quem pode baixar.',guia:faltam?`${faltam} de ${MARCA_ITENS.length} sem vínculo.`:'Todos os modelos ligados.'})
+  +`<div class="n-ajustes marca-vinculos">${MARCA_ITENS.map(([k,n])=>`<div class="n-ajuste"><h3><label for="marca-${k}">${esc(n)}</label></h3>
+   <select id="marca-${k}">${series.map(([v,t])=>`<option value="${esc(v)}"${String(ligado(k))===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`).join('')}
+   <div class="n-acoes marca-vinculos-pe"><button type="button" class="btn solid" onclick="NRO.ocupado(this,marcaSalvar)">Salvar vínculos</button></div></div>`;
+}
+async function marcaSalvar(){
+ if(!docGestor())return;
+ const linhas=MARCA_ITENS.map(([chave])=>({chave,serie_id:$('#marca-'+chave).value||null}));
+ const {error}=await sb.from('marca_vinculos').upsert(linhas);if(error)return falha(error,'Os vínculos não foram salvos');
+ marca.vinculos=linhas;marcaConfigDesenha();toast('Vínculos salvos.');
+}
 
 /* a página antiga do kit de interface: o conteúdo mudou para o manual público */
 function marcaInterfaces(){
- $('#main').innerHTML=marcaTopo('Interfaces','')+`<section class="band"><div class="band-txt"><span class="eyebrow">Mudou de lugar</span><h2>O kit de interface está no manual da marca</h2>
-  <p>Tokens, componentes, página-base e prompts para modelos de linguagem agora são públicos, para equipe, parceiros e fornecedores.</p>
-  <a class="btn solid" href="${MARCA_BASE}" target="_blank" rel="noopener">Abrir o manual ↗</a></div></section>`;
+ $('#main').innerHTML=marcaTopo('Interfaces','')+UI.secao({corpoHtml:UI.vazio({titulo:'O kit de interface fica no manual da marca.',acaoHtml:marcaManual('Manual da marca','','solid')})});
 }
 
-/* F: a assinatura de e-mail */
+/* ---------------- a assinatura de e-mail ---------------- */
+const MARCA_CLIENTES={gmail:['Gmail','Abra Configurações, Ver todas as configurações, Geral, Assinatura. Cole a assinatura e salve.'],outlook:['Outlook','Abra Configurações, Contas, Assinaturas. Cole a assinatura e salve.'],outros:['Outro','Cole a assinatura no editor de assinaturas do programa de e-mail.']};
 function marcaAssinatura(){
  const m=state.membros.find(m=>m.registro===state.perfil.registro)||state.perfil;
  marca.assinatura={nome:m.nome||'',cargo:m.cargo||'',departamento:m.departamento||'',email:m.email_nro||m.email||'',telefone:m.telefone||'',pronomes:''};
- const campos=Object.entries({nome:'Nome',cargo:'Cargo',departamento:'Departamento',email:'E-mail',telefone:'Telefone',pronomes:'Pronomes'});
- const clientes={gmail:'Gmail: Configurações, Ver todas as configurações, Geral, Assinatura. Cole a assinatura copiada no editor.',outlook:'Outlook: Configurações, Contas, Assinaturas. Cole a assinatura copiada no editor.',outros:'Outros clientes: cole a assinatura copiada no editor de assinatura do cliente de e-mail.'};
+ const campo=(k,rotulo,o={})=>UI.campo({id:'marca-sig-'+k,rotulo,valor:marca.assinatura[k],...o,extra:{oninput:`marca.assinatura.${k}=this.value;marcaSigRender()`,...o.extra}});
  $('#main').innerHTML=marcaTopo('Assinatura de e-mail','assinatura')
-  +`<div class="objeto larga"><div class="objeto-principal card"><p class="small muted" style="margin:0 0 var(--s4)">Os dados vêm da sua ficha. Mudar aqui não altera a ficha.</p>
-   ${campos.map(([k,n])=>`<div class="fld" style="margin-bottom:var(--s3)"><label for="marca-sig-${k}">${n}</label><input id="marca-sig-${k}" value="${esc(marca.assinatura[k])}" oninput="marca.assinatura.${k}=this.value;marcaSigRender()"></div>`).join('')}
-   ${navNivel2(Object.keys(clientes).map(k=>[k,{gmail:'Gmail',outlook:'Outlook',outros:'Outros'}[k],`javascript:marcaCliente('${k}')`]),marca.cliente,'Cliente de e-mail').replace(/<a /g,'<a role="button" ')}
-   <p class="small muted" id="marca-sig-ajuda">${esc(clientes[marca.cliente])}</p></div>
-   <aside class="objeto-lateral"><div class="card"><div class="seg" role="group" aria-label="Tipo de assinatura" style="margin-bottom:var(--s3)">${[['completa','Nova mensagem'],['resposta','Resposta']].map(([k,l])=>`<button type="button" class="${marca.tipo===k?'on':''}" aria-pressed="${marca.tipo===k}" onclick="marca.tipo='${k}';marcaSigRender()">${l}</button>`).join('')}</div>
-   <iframe id="marca-sig-previa" title="Prévia da assinatura" sandbox="" style="width:100%;height:420px;border:0;border-radius:var(--r-sm);background:#fff"></iframe>
-   <div class="acts" style="margin-top:var(--s3)"><button class="btn solid" onclick="marcaCopiarHTML(marcaSigAtual())">Copiar assinatura</button><button type="button" class="icbtn" aria-label="Copiar o código HTML" title="Copiar o código HTML" onclick="copiar(marcaSigAtual())">${ic('copy')}</button></div></div></aside></div>`;
+  +`<div class="marca-sig"><div>
+   ${UI.secao({titulo:'Dados',info:'Preenchidos com a sua ficha. O que mudar nesta tela vale só para a assinatura.',corpoHtml:`${campo('nome','Nome')}${campo('cargo','Cargo')}${campo('departamento','Departamento')}${campo('email','E-mail',{tipo:'email'})}${campo('telefone','Telefone',{tipo:'tel',opcional:true})}${campo('pronomes','Pronomes',{opcional:true,exemplo:'ela/dela'})}`})}</div>
+   <div>${UI.secao({titulo:'Prévia',acaoHtml:UI.recorte([['completa','Nova mensagem'],['resposta','Resposta']],marca.tipo,'marcaTipo','Tipo de assinatura'),
+    corpoHtml:`<iframe id="marca-sig-previa" title="Prévia da assinatura" sandbox=""></iframe>
+    <div class="n-acoes"><button type="button" class="btn solid" onclick="marcaCopiarHTML(marcaSigAtual())">${UI.ic('copiar')}Copiar assinatura</button><button type="button" class="btn ghost" onclick="copiar(marcaSigAtual())">${UI.ic('codigo')}Copiar HTML</button></div>`})}
+   ${UI.secao({titulo:'Instalação',acaoHtml:`<span id="marca-sig-cliente">${marcaClienteRecorte()}</span>`,corpoHtml:`<p id="marca-sig-ajuda" role="status">${esc(MARCA_CLIENTES[marca.cliente][1])}</p>`})}</div></div>`;
  marcaSigRender();
 }
+const marcaClienteRecorte=()=>UI.recorte(Object.entries(MARCA_CLIENTES).map(([k,[n]])=>[k,n]),marca.cliente,'marcaCliente','Programa de e-mail');
 const marcaSigAtual=()=>{const p={...marca.assinatura,cargo:[marca.assinatura.cargo,marca.assinatura.departamento].filter(Boolean).join(', ')};return marca.tipo==='resposta'?sigReply(p):sigEmail(p);};
-function marcaSigRender(){const f=$('#marca-sig-previa');if(f)f.srcdoc=marcaSigAtual();document.querySelectorAll('[aria-label="Tipo de assinatura"] button').forEach(b=>{const on=b.textContent.trim()===(marca.tipo==='resposta'?'Resposta':'Nova mensagem');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});}
-function marcaCliente(k){marca.cliente=k;marcaAssinatura();}
+function marcaSigRender(){const f=$('#marca-sig-previa');if(f){f.srcdoc=marcaSigAtual();f.classList.toggle('resposta',marca.tipo==='resposta');}}
+function marcaTipo(k){marca.tipo=k;document.querySelectorAll('[aria-label="Tipo de assinatura"] button').forEach((b,i)=>b.setAttribute('aria-pressed',(i===1)===(k==='resposta')));marcaSigRender();}
+/* troca só a instrução: o que a pessoa já corrigiu nos campos fica */
+function marcaCliente(k){marca.cliente=k;$('#marca-sig-cliente').innerHTML=marcaClienteRecorte();$('#marca-sig-ajuda').textContent=MARCA_CLIENTES[k][1];document.querySelector('#marca-sig-cliente [aria-pressed="true"]')?.focus();}
 async function marcaCopiarHTML(html){
  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([html.replace(/<[^>]*>/g,' ')],{type:'text/plain'})})]);toast('Assinatura copiada.');}
  catch(e){const d=document.createElement('div');d.innerHTML=html;document.body.append(d);const range=document.createRange();range.selectNodeContents(d);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);const ok=document.execCommand('copy');sel.removeAllRanges();d.remove();toast(ok?'Assinatura copiada.':'Não foi possível copiar a assinatura.',!ok);}

@@ -25,21 +25,21 @@
 const cof = { lista:null, erro:null, gestor:false, cfg:null, lembrou:false, form:null, limpeza:null, esconde:new Map() };
 
 /* a situação da senha: marca, palavra e se pede alguma coisa de quem mantém */
-const COF_SIT = { em_dia:['aprovado', 'Em dia'], vence_logo:['espera', 'Troca vence logo', 1], vencida:['vencido', 'Troca vencida', 1], exposta:['vencido', 'Trocar: exposta', 1], sem_troca:['rascunho', 'Sem prazo de troca'], sem_senha:['rascunho', 'Sem senha'], desativada:['cancelado', 'Desativada'] };
+const COF_SIT = { em_dia:['aprovado', 'Em dia'], vence_logo:['espera', 'Troca vence em breve', 1], vencida:['vencido', 'Troca vencida', 1], exposta:['vencido', 'Senha exposta', 1], sem_troca:['rascunho', 'Sem prazo de troca'], sem_senha:['rascunho', 'Sem senha'], desativada:['cancelado', 'Desativada'] };
 const cofEstado = c => { const s = COF_SIT[c.situacao] || ['rascunho', c.situacao]; return UI.estado(s[0], s[1]); };
-const COF_VIA = { gestao:'você gere o cofre', responsavel:'você mantém', grupo:'pelo seu grupo', acesso:'pelo acesso concedido' };
+const COF_VIA = { gestao:'gestão do cofre', responsavel:'responsável', grupo:'pelo grupo', acesso:'pelo acesso concedido' };
 const COF_ACAO = {
-  criou:'cadastrou a conta', editou:'mudou', trocou:'trocou a senha', excluiu:'excluiu a conta',
+  criou:'cadastrou a conta', editou:'alterou', trocou:'trocou a senha', excluiu:'excluiu a conta',
   viu_senha:'viu a senha', copiou_senha:'copiou a senha', viu_anterior:'viu a senha anterior',
   copiou_anterior:'copiou a senha anterior', viu_notas:'viu as notas secretas', copiou_notas:'copiou as notas secretas',
   codigo:'gerou um código de duas etapas' };
 const COF_CAMPO = {
-  item_id:'Escolha o sistema a que a conta pertence.', url:'O endereço começa com https:// ou http://.',
-  rotulo:'O nome passou de 80 caracteres.', usuario:'O usuário passou de 200 caracteres.',
-  instrucoes:'As instruções passaram de 2.000 caracteres.', notas:'As notas passaram de 5.000 caracteres.',
-  senha:'A senha tem de 1 a 500 caracteres.', rotacao_dias:'O prazo de troca não vale.',
-  totp:'A chave do código de duas etapas não parece válida: são letras de A a Z e números de 2 a 7, 16 ou mais.' };
-const COF_MOTIVO = { vazio:'Não há nada guardado aqui.', sem_totp:'Esta conta não tem código de duas etapas.', totp_invalido:'A chave do código de duas etapas não vale. Quem mantém a conta precisa cadastrar de novo.' };
+  item_id:'Escolha o sistema.', url:'Use um endereço que comece com https:// ou http://.',
+  rotulo:'Nome da conta: limite de 80 caracteres.', usuario:'Usuário: limite de 200 caracteres.',
+  instrucoes:'Instruções: limite de 2.000 caracteres.', notas:'Notas: limite de 5.000 caracteres.',
+  senha:'Informe uma senha de 1 a 500 caracteres.', rotacao_dias:'Prazo de troca inválido.',
+  totp:'Chave inválida. Use letras de A a Z e números de 2 a 7, com 16 caracteres ou mais.' };
+const COF_MOTIVO = { vazio:'Nenhum segredo guardado nesta conta.', sem_totp:'Conta sem código de duas etapas.', totp_invalido:'Chave do código de duas etapas inválida. O responsável pela conta precisa cadastrar outra.' };
 const cofMotivo = (data, error, padrao) => error ? motivoRPC(null, error, padrao) : COF_MOTIVO[data?.status] || motivoRPC(data, null, padrao);
 const cofNome = c => c ? `${c.item_nome}${c.rotulo ? ` (${c.rotulo})` : ''}` : '';
 const cofHost = url => String(url || '').replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '');
@@ -57,15 +57,15 @@ async function cofCarregar(){
 const COF_PARTES = { gestao:'cofGestao', uso:'cofUsoTodos', config:'cofConfig', nova:'cofFormulario', editar:'cofFormulario' };
 async function pageCofre(sub, extra){
   const vez = acs.vez, s = String(sub || ''), parte = COF_PARTES[s];
-  acsEspera(UI.cab({ titulo:'Cofre de senhas', guia:'Abrindo o cofre.' }) + UI.esqueleto(5));
+  acsEspera(UI.cab({ titulo:'Cofre de senhas' }) + UI.esqueleto(5));
   const lido = await cofCarregar(); if (!acsAqui(vez)) return;
-  if (!lido){ $('#main').innerHTML = UI.cab({ titulo:'Cofre de senhas' }) + (caixaFaltaFuncao(cof.erro) ? UI.nota('atencao', '<b>O cofre ainda não está no banco.</b><p>Quem administra precisa aplicar a migração <code>db/v27_cofre.sql</code>, com o Vault do Supabase ligado antes dela.</p>') : acsSemLeitura({ status:'erro' }, 'o cofre')); return; }
+  if (!lido){ $('#main').innerHTML = UI.cab({ titulo:'Cofre de senhas' }) + (caixaFaltaFuncao(cof.erro) ? UI.nota('atencao', '<b>Cofre indisponível.</b><p>Aplique a migração <code>db/v27_cofre.sql</code>, com o Vault do Supabase ativo.</p>') : acsSemLeitura({ status:'erro' }, 'o cofre')); return; }
   if (!parte) return cofMinhas(/^[0-9a-f-]{36}$/i.test(s) ? s : null);
   if (s !== 'editar' && !cof.gestor){ location.hash = '#/acessos/cofre'; return; }
   if (typeof window[parte] !== 'function'){ await carregarModulo('acessos-cofre'); if (!acsAqui(vez)) return; }
   return s === 'editar' ? cofFormulario(extra) : s === 'nova' ? cofFormulario(null, extra) : window[parte]();
 }
-const cofSecoes = atual => !cof.gestor ? '' : UI.secoes([['minhas', 'As suas contas', '#/acessos/cofre'], ['gestao', 'Todas', '#/acessos/cofre/gestao'], ['uso', 'Quem usou', '#/acessos/cofre/uso'], ['config', 'Regras', '#/acessos/cofre/config']], atual, 'Cofre');
+const cofSecoes = atual => !cof.gestor ? '' : UI.secoes([['minhas', 'Minhas contas', '#/acessos/cofre'], ['gestao', 'Todas', '#/acessos/cofre/gestao'], ['uso', 'Uso', '#/acessos/cofre/uso'], ['config', 'Regras', '#/acessos/cofre/config']], atual, 'Cofre');
 
 /* ============================================================
    AS CONTAS QUE VOCÊ USA
@@ -75,22 +75,22 @@ const cofSecoes = atual => !cof.gestor ? '' : UI.secoes([['minhas', 'As suas con
 function cofMinhas(destaque){
   const l = (cof.lista || []).filter(c => c.ativo || c.mantem), cat = c => c.item_categoria || 'outros', cats = [...new Set(l.map(cat))].sort((a, b) => (a === 'sistema' ? -1 : b === 'sistema' ? 1 : a.localeCompare(b, 'pt')));
   const pede = l.filter(c => c.mantem && COF_SIT[c.situacao]?.[2]);
-  $('#main').innerHTML = UI.cab({ titulo:'Cofre de senhas', guia:l.length ? 'As contas que a equipe divide. Cada vez que alguém vê ou copia uma senha, fica registrado.' : 'Ainda não há conta para você.', acoes:cof.gestor ? [`<a class="btn solid" href="#/acessos/cofre/nova">${UI.ic('mais')}Nova conta</a>`] : [] }) + cofSecoes('minhas')
-    + (pede.length ? `<div class="n-nota atencao" id="cof-pede"><b>${pede.length === 1 ? 'Uma senha que você mantém precisa ser trocada.' : `${acsNumero(pede.length, '', 'senhas que você mantém precisam ser trocadas', true)}.`}</b><div class="n-acoes">${pede.map(c => `<button type="button" class="btn ghost mini" onclick="cofTrocar('${esc(c.id)}')">${esc(cofNome(c))}</button>`).join('')}</div></div>` : '')
-    + (l.length ? `<section class="n-superficie cof-topo"><div class="n-barra"><div class="n-busca">${UI.ic('buscar')}<input id="cof-busca" type="search" placeholder="Buscar por nome, usuário ou endereço" aria-label="Buscar no cofre" autocomplete="off" oninput="cofFiltrar(this.value)"></div><span class="total" id="cof-n" aria-live="polite">${l.length === 1 ? 'Uma conta' : `${l.length} contas`}</span></div>
+  $('#main').innerHTML = UI.cab({ titulo:'Cofre de senhas', info:'Cada senha vista ou copiada fica registrada.', acoes:cof.gestor ? [`<a class="btn solid" href="#/acessos/cofre/nova">${UI.ic('mais')}Nova conta</a>`] : [] }) + cofSecoes('minhas')
+    + (pede.length ? `<div class="n-nota atencao" id="cof-pede"><b>${pede.length} ${pede.length === 1 ? 'senha' : 'senhas'} para trocar</b><div class="n-acoes">${pede.map(c => `<button type="button" class="btn ghost mini" onclick="cofTrocar('${esc(c.id)}')">${esc(cofNome(c))}</button>`).join('')}</div></div>` : '')
+    + (l.length ? `<section class="n-superficie cof-topo"><div class="n-barra"><div class="n-busca">${UI.ic('buscar')}<input id="cof-busca" type="search" placeholder="Buscar por nome, usuário ou endereço" aria-label="Buscar no cofre" autocomplete="off" oninput="cofFiltrar(this.value)"></div><span class="total" id="cof-n" aria-live="polite">${l.length === 1 ? '1 conta' : `${l.length} contas`}</span></div>
       ${cats.map(k => `<section class="cof-sec" data-cat="${esc(k)}"><h2>${esc(CAT_ACESSO[k] || (k === 'outros' ? 'Outros' : k))}</h2><div class="cof-lista">${l.filter(c => cat(c) === k).map(cofCartao).join('')}</div></section>`).join('')}
-      <div id="cof-nada" hidden>${UI.vazio({ titulo:'Nenhuma conta com esse nome', texto:'Se ela existe e não aparece, peça o acesso ao sistema.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Pedir um acesso</a>` })}</div></section>`
-    : UI.vazio({ titulo:'Nenhuma conta para você no cofre', texto:'As contas aparecem para quem está em um dos grupos delas e para quem tem o acesso ao sistema.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Pedir um acesso</a>${cof.gestor ? ' <a class="btn solid" href="#/acessos/cofre/gestao">Cadastrar as contas</a>' : ''}` }));
+      <div id="cof-nada" hidden>${UI.vazio({ titulo:'Nenhuma conta encontrada.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Solicitar acesso</a>` })}</div></section>`
+    : UI.vazio({ titulo:'Nenhuma conta disponível.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Solicitar acesso</a>${cof.gestor ? ' <a class="btn solid" href="#/acessos/cofre/gestao">Cadastrar contas</a>' : ''}` }));
   const el = destaque && document.getElementById('cof-' + destaque); if (el){ el.classList.add('destaque'); el.scrollIntoView({ block:'center' }); }
 }
 function cofFiltrar(t){
   const q = norm(t || ''); let n = 0;
   document.querySelectorAll('.cof-card').forEach(el => { el.hidden = !!q && !norm(el.dataset.busca || '').includes(q); n += !el.hidden; });
   document.querySelectorAll('.cof-sec').forEach(s => { s.hidden = ![...s.querySelectorAll('.cof-card')].some(el => !el.hidden); });
-  $('#cof-nada').hidden = n > 0; $('#cof-n').textContent = n === 1 ? 'Uma conta' : `${n} contas`;
+  $('#cof-nada').hidden = n > 0; $('#cof-n').textContent = n === 1 ? '1 conta' : `${n} contas`;
 }
 function cofPrazo(c){
-  if (!c.tem_senha) return c.mantem ? 'Sem senha no cofre. Use "Pôr a senha".' : 'Sem senha no cofre.';
+  if (!c.tem_senha) return 'Sem senha no cofre.';
   const troca = c.trocada_em ? `Trocada em ${UI.dataCurta(c.trocada_em)}${c.trocada_nome ? ` por ${c.trocada_nome}` : ''}` : '';
   return `${[troca, c.vence_em ? `${new Date(c.vence_em) < new Date() ? 'a troca venceu em' : 'troca até'} ${UI.dataCurta(c.vence_em)}` : 'sem prazo de troca'].filter(Boolean).join(', ')}.`;
 }
@@ -104,13 +104,13 @@ function cofCartao(c){
     <div class="cof-campos">
       <div class="cof-campo"><span class="lb">Usuário</span><span class="vl">${c.usuario ? `<span class="v">${esc(c.usuario)}</span>${bt('copiar', 'Copiar o usuário', `cofCopiarUsuario('${id}')`)}` : '<span class="v dim">nenhum</span>'}</span></div>
       <div class="cof-campo"><span class="lb">Senha</span><span class="vl">${c.tem_senha ? `<span class="v cof-sen" id="cofs-${id}">${COF_PONTOS}</span><span class="cof-anel" hidden><b></b></span>${bt('ver', 'Mostrar a senha', `cofVer('${id}')`, ` id="cofv-${id}"`)}${bt('copiar', 'Copiar a senha', `cofCopiar('${id}','senha')`)}` : '<span class="v dim">nenhuma no cofre</span>'}</span></div>
-      ${c.tem_totp ? `<div class="cof-campo" id="cofc-${id}"><span class="lb">Código de duas etapas</span><span class="vl"><button type="button" class="btn ghost mini" onclick="cofCodigo('${id}')">Gerar o código</button></span></div>` : ''}
+      ${c.tem_totp ? `<div class="cof-campo" id="cofc-${id}"><span class="lb">Código de duas etapas</span><span class="vl"><button type="button" class="btn ghost mini" onclick="cofCodigo('${id}')">Gerar código</button></span></div>` : ''}
     </div>
-    <div class="cof-pe"><span class="cof-sit">${cofEstado(c)}<small>${esc(cofPrazo(c))}</small></span><span class="n-acoes">${c.tem_notas ? `<button type="button" class="btn mini" onclick="cofNotas('${id}')">Notas secretas</button>` : ''}${c.mantem ? `<button type="button" class="btn ${COF_SIT[c.situacao]?.[2] || !c.tem_senha ? 'ghost ' : ''}mini" onclick="cofTrocar('${id}')">${c.tem_senha ? 'Trocar a senha' : 'Pôr a senha'}</button><button type="button" class="n-bic" aria-label="Mais ações de ${nome}" onclick="cofMenu(this,'${id}')">${UI.ic('opcoes')}</button>` : ''}</span></div>
+    <div class="cof-pe"><span class="cof-sit">${cofEstado(c)}<small>${esc(cofPrazo(c))}</small></span><span class="n-acoes">${c.tem_notas ? `<button type="button" class="btn mini" onclick="cofNotas('${id}')">Notas secretas</button>` : ''}${c.mantem ? `<button type="button" class="btn ${COF_SIT[c.situacao]?.[2] || !c.tem_senha ? 'ghost ' : ''}mini" onclick="cofTrocar('${id}')">${c.tem_senha ? 'Trocar senha' : 'Cadastrar senha'}</button><button type="button" class="n-bic" aria-label="Mais ações de ${nome}" onclick="cofMenu(this,'${id}')">${UI.ic('opcoes')}</button>` : ''}</span></div>
   </article>`;
 }
 function cofMenu(bt, id){
-  const c = cofPorId(id), i = cofItem(c); NRO.menu(bt, [{ texto:'Editar', icone:'editar', href:'#/acessos/cofre/editar/' + id }, { texto:'Quem usou', icone:'historico', fazer:() => cofUso(id) }, c.tem_anterior && { texto:'Senha anterior', icone:'desfazer', fazer:() => cofAnterior(id) }, i?.chave && { texto:'Ver o sistema', icone:'sistema', href:'#/acessos/sistemas/' + encodeURIComponent(i.chave) }].filter(Boolean));
+  const c = cofPorId(id), i = cofItem(c); NRO.menu(bt, [{ texto:'Editar', icone:'editar', href:'#/acessos/cofre/editar/' + id }, { texto:'Ver uso', icone:'historico', fazer:() => cofUso(id) }, c.tem_anterior && { texto:'Senha anterior', icone:'desfazer', fazer:() => cofAnterior(id) }, i?.chave && { texto:'Ver o sistema', icone:'sistema', href:'#/acessos/sistemas/' + encodeURIComponent(i.chave) }].filter(Boolean));
 }
 
 /* ---------------- o segredo sai ----------------
@@ -145,7 +145,7 @@ async function cofVer(id){
   const el = document.getElementById('cofs-' + id), bt = document.getElementById('cofv-' + id); if (!el) return;
   if (el.classList.contains('aberta')) return cofEsconder(id);
   const v = await cofRevelar(id, 'senha', 'ver'); if (v == null || !el.isConnected) return;
-  el.textContent = v; el.classList.add('aberta'); if (bt){ bt.innerHTML = UI.ic('ocultar'); bt.setAttribute('aria-label', 'Esconder a senha'); bt.dataset.dica = 'Esconder a senha'; }
+  el.textContent = v; el.classList.add('aberta'); if (bt){ bt.innerHTML = UI.ic('ocultar'); bt.setAttribute('aria-label', 'Ocultar a senha'); bt.dataset.dica = 'Ocultar a senha'; }
   cofContar(el.nextElementSibling, COF_MOSTRA_S, COF_MOSTRA_S);
   clearTimeout(cof.esconde.get(id)); cof.esconde.set(id, setTimeout(() => cofEsconder(id), COF_MOSTRA_S * 1000));
 }
@@ -162,13 +162,13 @@ function cofContar(anel, resta, total, fim){
 }
 async function cofNotas(id){
   const v = await cofRevelar(id, 'notas', 'ver'); if (v == null) return;
-  const d = NRO.janela(`<h3>Notas secretas de ${esc(cofNome(cofPorId(id)))}</h3><p>Códigos de recuperação e perguntas de segurança. Você ter aberto ficou registrado.</p><pre class="cof-notas">${esc(v)}</pre>
+  const d = NRO.janela(`<h3>Notas secretas de ${esc(cofNome(cofPorId(id)))}</h3><p>Leitura registrada.</p><pre class="cof-notas">${esc(v)}</pre>
     <div class="n-acoes"><button type="button" class="btn" data-fecha="">Fechar</button><button type="button" class="btn solid" id="cof-nt">${UI.ic('copiar')}Copiar</button></div>`);
   d.querySelector('#cof-nt').onclick = () => cofCopiar(id, 'notas');
 }
 function cofAnterior(id){
   const c = cofPorId(id); if (!c) return;
-  NRO.janela(`<h3>Senha anterior de ${esc(cofNome(c))}</h3><p>Guardada até ${esc(UI.dataCurta(c.anterior_ate))}, para o caso de o serviço não ter aceitado a troca. Se a nova já funciona, esta não serve para mais nada.</p>
+  NRO.janela(`<h3>Senha anterior de ${esc(cofNome(c))}</h3><p>Disponível até ${esc(UI.dataCurta(c.anterior_ate))}, caso o serviço não tenha aceitado a troca.</p>
     <div class="cof-campo solto"><span class="lb">Senha anterior</span><span class="vl"><span class="v cof-sen" id="cofant">${COF_PONTOS}</span><span class="cof-anel" hidden><b></b></span><button type="button" class="n-bic" aria-label="Mostrar" onclick="cofVerAnterior('${esc(id)}')">${UI.ic('ver')}</button><button type="button" class="n-bic" aria-label="Copiar a senha anterior" onclick="cofCopiar('${esc(id)}','anterior')">${UI.ic('copiar')}</button></span></div>
     <div class="n-acoes"><button type="button" class="btn" data-fecha="">Fechar</button></div>`);
 }
@@ -193,8 +193,8 @@ function cofCopiarCodigo(id){ const cod = document.querySelector(`#cofc-${id} .c
 
 /* ---------------- quem usou uma conta ---------------- */
 async function cofUso(id){
-  const d = NRO.folha({ titulo:'Quem usou', subtitulo:cofNome(cofPorId(id)), corpoHtml:UI.esqueleto(4) }), { data, error } = await sb.rpc('cofre_log_ler', { p_id:id, p_limite:100 }).then(x => x, e => ({ error:e })); if (!d.isConnected) return;
-  d.querySelector('.n-folha-corpo').innerHTML = error ? acsSemLeitura({ status:'erro' }, 'o registro de uso') : (data || []).length ? UI.tempo(data.map(l => ({ autor:cofPessoa(l), quando:l.criado_em, icone:'cofre', textoHtml:`<b>${esc(l.nome || 'Alguém')}</b> ${esc(COF_ACAO[l.acao] || l.acao)}${l.detalhe ? `: ${esc(l.detalhe)}` : ''}` }))) : UI.vazio({ titulo:'Ninguém usou esta conta ainda', texto:'Cada senha vista, copiada ou trocada aparece aqui.' });
+  const d = NRO.folha({ titulo:'Uso da conta', subtitulo:cofNome(cofPorId(id)), corpoHtml:UI.esqueleto(4) }), { data, error } = await sb.rpc('cofre_log_ler', { p_id:id, p_limite:100 }).then(x => x, e => ({ error:e })); if (!d.isConnected) return;
+  d.querySelector('.n-folha-corpo').innerHTML = error ? acsSemLeitura({ status:'erro' }, 'o registro de uso') : (data || []).length ? UI.tempo(data.map(l => ({ autor:cofPessoa(l), quando:l.criado_em, icone:'cofre', textoHtml:`<b>${esc(l.nome || 'Pessoa fora da equipe')}</b> ${esc(COF_ACAO[l.acao] || l.acao)}${l.detalhe ? `: ${esc(l.detalhe)}` : ''}` }))) : UI.vazio({ titulo:'Nenhum uso registrado.' });
 }
 const cofPessoa = l => { const m = (state.membros || []).find(x => x.registro === l.registro || x.nome === l.nome); return m ? { registro:m.registro, nome:m.nome, foto_url:m.foto_url } : l.nome ? { nome:l.nome } : null; };
 
@@ -240,7 +240,7 @@ function cofGerador(alvo){
       <button type="button" class="n-bic" aria-label="Gerar outra senha" data-dica="Gerar outra" onclick="cofNova('${alvo}')">${UI.ic('atualizar')}</button><button type="button" class="n-bic" aria-label="Copiar a senha gerada" data-dica="Copiar" onclick="cofCopiarCampo('${alvo}')">${UI.ic('copiar')}</button></div>
     <p class="cof-forca" id="${alvo}-forca" aria-live="polite"></p>
     <div class="cof-ger-op"><label class="cof-tam">Tamanho <input type="range" min="12" max="64" value="${cofGer.tam}" aria-label="Tamanho da senha" oninput="cofGer.tam = +this.value; this.nextElementSibling.textContent = this.value; cofNova('${alvo}')"><b>${cofGer.tam}</b></label>
-      ${[['mai', 'A–Z'], ['min', 'a–z'], ['num', '0–9'], ['sim', '!@#'], ['claros', 'Sem parecidos']].map(([k, r]) => `<label class="check"><input type="checkbox" ${cofGer[k] ? 'checked' : ''} onchange="cofGer.${k} = this.checked; cofNova('${alvo}')"> ${r}</label>`).join('')}</div></div>`;
+      ${[['mai', 'Maiúsculas'], ['min', 'Minúsculas'], ['num', 'Números'], ['sim', 'Símbolos'], ['claros', 'Sem parecidos']].map(([k, r]) => `<label class="check"><input type="checkbox" ${cofGer[k] ? 'checked' : ''} onchange="cofGer.${k} = this.checked; cofNova('${alvo}')"> ${r}</label>`).join('')}</div></div>`;
 }
 function cofNova(alvo){ const el = document.getElementById(alvo); if (!el) return; el.value = cofGerarSenha(); cofMedir(alvo); }
 function cofMedir(alvo){
@@ -252,21 +252,21 @@ function cofCopiarCampo(alvo){ const v = document.getElementById(alvo)?.value; i
 /* ---------------- trocar a senha ---------------- */
 function cofTrocar(id){
   const c = cofPorId(id); if (!c) return; const dias = cof.cfg?.anterior_dias ?? 30, url = linkSeguro(c.url) ? c.url : null;
-  const d = NRO.janela(`<h3>${c.tem_senha ? 'Trocar a senha' : 'Pôr a senha'} de ${esc(cofNome(c))}</h3>
-    <ol class="acs-passos cof-passos"><li><span>Copie a senha nova, que o cofre já gerou.</span></li><li><span>${c.tem_senha ? 'Troque no serviço' : 'Cadastre no serviço'}${url ? `: <a class="acs-liga" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(cofHost(url))}</a>` : ''}. ${c.tem_senha ? `Se ele pedir a atual, <button type="button" class="acs-liga" onclick="cofCopiar('${esc(id)}','senha')">copie a atual</button>.` : ''}</span></li>
-      <li><span>Volte aqui e registre.${c.tem_senha && dias ? ` A atual fica guardada por ${dias} dias.` : ''}</span></li></ol>
+  const d = NRO.janela(`<h3>${c.tem_senha ? 'Trocar senha' : 'Cadastrar senha'} de ${esc(cofNome(c))}</h3>
+    <ol class="acs-passos cof-passos"><li><span>Copie a senha gerada.</span></li><li><span>${c.tem_senha ? 'Troque no serviço' : 'Cadastre no serviço'}${url ? `: <a class="acs-liga" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(cofHost(url))}</a>` : ''}. ${c.tem_senha ? `Se necessário, <button type="button" class="acs-liga" onclick="cofCopiar('${esc(id)}','senha')">copie a senha atual</button>.` : ''}</span></li>
+      <li><span>${c.tem_senha ? 'Registre a troca' : 'Registre a senha'}.${c.tem_senha && dias ? ` A atual fica disponível por ${dias} dias.` : ''}</span></li></ol>
     ${cofGerador('cof-nova')}<p class="n-erro" id="cof-t-erro" role="alert"></p>
-    <div class="n-acoes"><button type="button" class="btn" data-fecha="">Cancelar</button><button type="button" class="btn solid" id="cof-t-btn">Já troquei, registrar</button></div>`);
+    <div class="n-acoes"><button type="button" class="btn" data-fecha="">Cancelar</button><button type="button" class="btn solid" id="cof-t-btn">Registrar ${c.tem_senha ? 'troca' : 'senha'}</button></div>`);
   d.querySelector('#cof-t-btn').onclick = () => cofTrocarGrava(id, d); cofNova('cof-nova');
   d.querySelector('.cof-ger-cp button:last-child').focus();   // o primeiro passo é copiar
 }
 async function cofTrocarGrava(id, d){
-  const nova = $('#cof-nova')?.value || '', err = $('#cof-t-erro'); err.textContent = ''; if (!nova) return err.textContent = 'Gere ou escreva a senha nova.';
+  const nova = $('#cof-nova')?.value || '', err = $('#cof-t-erro'); err.textContent = ''; if (!nova) return err.textContent = 'Gere ou informe a senha.';
   const { data, error } = await NRO.ocupado($('#cof-t-btn'), () => sb.rpc('cofre_trocar_senha', { p_id:id, p_nova:nova }).then(x => x, e => ({ error:e })));
   if (error) return err.textContent = cofMotivo(null, error, 'Não foi possível registrar');
-  if (data?.status === 'invalido') return err.textContent = data.motivo === 'igual' ? 'É a mesma senha que já está no cofre.' : COF_CAMPO.senha;
+  if (data?.status === 'invalido') return err.textContent = data.motivo === 'igual' ? 'Esta senha já está no cofre. Gere outra.' : COF_CAMPO.senha;
   if (data?.status !== 'ok') return err.textContent = cofMotivo(data, null, 'Não foi possível registrar');
-  d.close(); toast(data.vence_em ? `Senha registrada. A próxima troca é até ${UI.dataCurta(data.vence_em)}.` : 'Senha registrada.'); acsDeNovo();
+  d.close(); toast(data.vence_em ? `Senha registrada. Próxima troca até ${UI.dataCurta(data.vence_em)}.` : 'Senha registrada.'); acsDeNovo();
 }
 
 /* ---------------- a busca ---------------- */

@@ -12,7 +12,7 @@ const orgo = { abertos:null, busca:'', viu:false };
 
 async function pagePesOrganograma(sub){
   const vez = pes.vez, ativos = orgAtivos(), pedido = +sub || null;
-  if (!ativos.length){ $('#main').innerHTML = UI.cab({ titulo:'Organograma' }) + UI.vazio({ titulo:'Ninguém na equipe ainda', texto:'O organograma se monta com o gestor escrito em cada ficha.' }); return; }
+  if (!ativos.length){ $('#main').innerHTML = UI.cab({ titulo:'Organograma' }) + UI.vazio({ titulo:'Nenhuma pessoa na equipe.' }); return; }
   if (pedido && ativos.some(m => m.registro === pedido)) state.orgFoco = pedido;
   if (!ativos.some(m => m.registro === state.orgFoco))
     state.orgFoco = (ativos.find(m => m.registro === pesEu()) || ativos.find(m => [m.email_nro, m.email_pessoal].some(e => e && norm(e) === norm(state.perfil?.email))) || orgRaiz(ativos)).registro;
@@ -60,7 +60,7 @@ function desenhaOrg(){
   const vistos = new Set(), anda = m => { if (vistos.has(m.registro)) return; vistos.add(m.registro); (por.get(m.registro) || []).forEach(anda); };
   (por.get(0) || []).forEach(anda); const soltos = ativos.filter(m => !vistos.has(m.registro));
   const html = [...(por.get(0) || []), ...soltos.slice(0, 1)].map(m => no(m, new Set())).join('');
-  $('#org-arv').innerHTML = html ? `<ul class="org-arv">${html}</ul>` : '<p class="pes-nada">Ninguém com este nome ou cargo.</p>';
+  $('#org-arv').innerHTML = html ? `<ul class="org-arv">${html}</ul>` : '<p class="pes-nada">Nenhuma pessoa encontrada.</p>';
   $('#org-arv').onkeydown = ev => pesTeclas(ev, orgAlternar);
   orgDetalhe();
 }
@@ -80,11 +80,11 @@ function orgDetalhe(){
   const cad = orgCadeia(m, ativos), chefe = cad.at(-1), onde = pesOndeHtml(m);
   const colegas = ativos.filter(x => x.registro !== m.registro && (chefe ? x.gestor_registro === chefe.registro : !orgGestorDe(x, ativos))).sort(pesPorNome), lid = ativos.filter(x => x.gestor_registro === m.registro).sort(pesPorNome);
   const gente = l => `<ul class="org-gente">${l.map(x => `<li><button type="button" class="org-p" onclick="focarOrg(${x.registro})">${pesRetrato(x)}<span><b>${esc(x.nome)}</b><small>${esc(x.cargo || 'Sem cargo')}</small></span></button></li>`).join('')}</ul>`;
-  el.innerHTML = `<button type="button" class="btn ghost mini org-volta" onclick="orgVoltar()">${UI.ic('voltar')}Ver a árvore</button>
+  el.innerHTML = `<button type="button" class="btn ghost mini org-volta" onclick="orgVoltar()">${UI.ic('voltar')}Ver árvore</button>
     ${cad.length ? `<ol class="org-cadeia" aria-label="Acima de ${esc(m.nome)}">${cad.map(g => `<li><button type="button" onclick="focarOrg(${g.registro})">${esc(pesCurto(g))}</button>${UI.ic('direita')}</li>`).join('')}<li aria-current="true">${esc(primeiroNome(m.nome))}</li></ol>` : ''}
     <div class="org-foco"><span class="fic-foto">${pesRetrato(m, 'gg')}${podeFotoDe(m.registro) ? `<button type="button" class="fic-camera" onclick="modalFoto(${m.registro})" aria-label="${m.foto_url ? 'Trocar a foto' : 'Enviar foto'}">${UI.ic('camera')}</button>` : ''}</span>
       <div><h2>${esc(m.nome)}</h2><p>${esc([m.cargo || 'Sem cargo', m.departamento].filter(Boolean).join(', '))}</p><div class="fic-hoje">${onde}${m.status !== 'Ativo' ? pesEstado(m) : ''}${pesTrainee(m)}${m.email_nro ? `<a class="pes-ln" href="mailto:${esc(m.email_nro)}">${esc(m.email_nro)}</a>` : ''}</div></div>
-      ${projetosETrabalhosHTML(m)}<div class="n-acoes"><a class="btn solid" href="${pesHref(m)}">Abrir a ficha</a></div></div>
-    ${lid.length ? `<section class="org-parte"><h3>Responde a ${esc(primeiroNome(m.nome))} <span>${lid.length}</span></h3>${gente(lid)}</section>` : ''}
-    ${colegas.length ? `<section class="org-parte"><h3>${chefe ? `Também responde a ${esc(primeiroNome(chefe.nome))}` : 'Também sem gestor na ficha'} <span>${colegas.length}</span></h3>${gente(colegas)}</section>` : ''}`;
+      ${projetosETrabalhosHTML(m)}<div class="n-acoes"><a class="btn solid" href="${pesHref(m)}">Abrir ficha</a></div></div>
+    ${lid.length ? `<section class="org-parte"><h3>Equipe de ${esc(primeiroNome(m.nome))} <span>${lid.length}</span></h3>${gente(lid)}</section>` : ''}
+    ${colegas.length ? `<section class="org-parte"><h3>${chefe ? 'Mesmo gestor' : 'Sem gestor na ficha'} <span>${colegas.length}</span></h3>${gente(colegas)}</section>` : ''}`;
 }

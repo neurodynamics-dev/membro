@@ -29,13 +29,13 @@ const parte = async (nome, o, f) => { if (SO && !nome.toLowerCase().includes(SO.
 const serie = (sel, nome) => p.evaluate(([s, nome]) => { const tb = document.querySelector(s + ' table'), k = [...tb.tHead.rows[0].cells].findIndex(c => c.textContent.split(',')[0].trim() === nome); return [...tb.tBodies[0].rows].map(r => { const x = r.cells[k].textContent.trim(); return /\d/.test(x) ? +x.replace('.', '').replace(',', '.').replace(/[^\d.]/g, '') : null; }); }, [sel, nome]);
 const soma = l => l.reduce((a, x) => a + (x || 0), 0), DIA = 864e5;
 
-await parte('Painel: as perguntas', {}, async () => {
+await parte('Painel: as quatro seções', {}, async () => {
   await ir('#/admin');
   ok(await t('#main h1') === 'Painel' && await n('#main h1') === 1, 'abre com um título só');
-  ok(JSON.stringify(await p.locator('#adp > section h2').allInnerTexts()) === JSON.stringify(['O que está parado, e com quem', 'Quanto a equipe resolve, e em quanto tempo', 'Quem entra e quem sai', 'Quais acessos pedem cuidado']), 'as quatro perguntas, nesta ordem');
+  ok(JSON.stringify(await p.locator('#adp > section h2').allInnerTexts()) === JSON.stringify(['Pendências', 'Vazão e tempo de resposta', 'Entradas e saídas', 'Acessos']), 'as quatro seções, nesta ordem');
   ok(await n('#adp .luz') === 1 && await n('#main n-pintura') === 1, 'uma luz e uma pintura, e só no primeiro bloco');
   const fig = await p.evaluate(() => [...document.querySelectorAll('#adp .n-widget')].map(w => ({ titulo:w.querySelector('h3')?.textContent.trim(), grafico:!!w.querySelector('.n-g-cols, .n-g-xl'), tabela:!!w.querySelector('table'), nome:[...w.querySelectorAll('figure')].every(f => f.getAttribute('aria-label') || f.querySelector('figcaption')) })));
-  ok(fig.every(f => f.titulo) && fig.filter(f => f.grafico).length === 4 && fig.filter(f => f.grafico).every(f => /\?$/.test(f.titulo) && f.tabela), 'cada gráfico tem a pergunta no título e a tabela dos números', fig);
+  ok(fig.every(f => f.titulo) && fig.filter(f => f.grafico).length === 4 && fig.every(f => !/\?$|^(o|a|os|as|que|quem|quant[oa]s?|como) /i.test(f.titulo)) && fig.filter(f => f.grafico).every(f => f.tabela), 'cada bloco tem o nome no título, sem pergunta nem artigo, e cada gráfico a tabela dos números', fig);
   ok(!await p.evaluate(() => (window.__rpcs || []).some(x => x.nome === 'acessos_exportar')) && !(await p.evaluate(() => (window.__escritas || []).length)), 'só lê: não grava nada nem anota que a lista de acessos foi baixada');
   ok(!/undefined|NaN|null|Infinity/.test(await t()), 'nenhum número quebrado na tela');
 });
@@ -50,32 +50,32 @@ await parte('Painel: os números batem', {}, async () => {
   const com = {}; [...ab.pedidos.map(x => x.com || []), ...jor.map(j => j.proximo.pessoas || [])].forEach(l => l.forEach(q => com[q.nome] = (com[q.nome] || 0) + 1));
   const maior = Object.entries(com).sort((a, b) => b[1] - a[1])[0], bloco = await t('#adp-parado .n-widget:nth-child(2)'); ok(bloco.includes(maior[0]) && new RegExp(`${maior[1]} em aberto`).test(bloco), 'quem tem mais coisa esperando aparece, com a conta certa', maior);
   /* as semanas: a soma do gráfico é o que o banco devolve no período */
-  const S = '#adp-resolve .n-widget:nth-child(1)', ent = await serie(S, 'Entraram'), res = await serie(S, 'Resolvidos'), seg = new Date(); seg.setHours(0, 0, 0, 0); seg.setDate(seg.getDate() - (seg.getDay() + 6) % 7 - (ent.length - 1) * 7);
+  const S = '#adp-resolve .n-widget:nth-child(1)', ent = await serie(S, 'Recebidas'), res = await serie(S, 'Resolvidas'), seg = new Date(); seg.setHours(0, 0, 0, 0); seg.setDate(seg.getDate() - (seg.getDay() + 6) % 7 - (ent.length - 1) * 7);
   const todos = [...ab.pedidos, ...fim.pedidos], dec = fim.pedidos.filter(x => ['concluido', 'recusado'].includes(x.estado) && x.concluida_em && new Date(x.concluida_em) >= seg);
-  ok(soma(ent) === todos.filter(x => new Date(x.criado_em) >= seg).length && soma(res) === dec.length, 'entraram e resolvidos somam o que há no banco', [soma(ent), soma(res), dec.length]);
+  ok(soma(ent) === todos.filter(x => new Date(x.criado_em) >= seg).length && soma(res) === dec.length, 'recebidas e resolvidas somam o que há no banco', [soma(ent), soma(res), dec.length]);
   const dias = dec.map(x => (new Date(x.concluida_em) - new Date(x.criado_em)) / DIA).sort((a, b) => a - b), k = dias.length >> 1, med = dias.length % 2 ? dias[k] : (dias[k - 1] + dias[k]) / 2, dito = (await t('#adp-tempo .adp-frase')).match(/até ([\d,]+) (dia|h)/);
-  ok(dito && Math.abs(+dito[1].replace(',', '.') / (dito[2] === 'h' ? 24 : 1) - med) < .06, 'o tempo do meio é o do meio', [dito && dito[0], med]);
-  const fat = await t('#adp-resolve .n-widget:nth-child(4)'); ok(['Atendidos', 'Recusados', 'Cancelados por quem pediu', 'Encerrados por falta de resposta'].every(x => fat.includes(x)), 'e diz como os pedidos terminam');
+  ok(dito && Math.abs(+dito[1].replace(',', '.') / (dito[2] === 'h' ? 24 : 1) - med) < .06, 'a mediana do tempo é a mediana', [dito && dito[0], med]);
+  const fat = await t('#adp-resolve .n-widget:nth-child(4)'); ok(['Atendidas', 'Recusadas', 'Canceladas pelo solicitante', 'Encerradas sem resposta'].every(x => fat.includes(x)), 'e diz o resultado das solicitações');
   /* gente, pelas datas da ficha */
   const G = '#adp-gente .n-widget:nth-child(1)', mb = await p.evaluate(async () => (await sb.from('membros').select('*')).data), h0 = new Date(), ini = new Date(h0.getFullYear(), h0.getMonth() - 11, 1), dentro = v => v && new Date(v + 'T00:00') >= ini && new Date(v + 'T00:00') <= h0;
-  ok(soma(await serie(G, 'Entraram')) === mb.filter(m => dentro(m.data_ingresso)).length && soma(await serie(G, 'Saíram')) === mb.filter(m => dentro(m.data_desligamento)).length, 'quem entrou e quem saiu em doze meses');
+  ok(soma(await serie(G, 'Entradas')) === mb.filter(m => dentro(m.data_ingresso)).length && soma(await serie(G, 'Saídas')) === mb.filter(m => dentro(m.data_desligamento)).length, 'quem entrou e quem saiu em doze meses');
   ok(await n('#adp-gente .n-item') === Math.min(5, (await rpc('jornadas_lista')).jornadas.filter(j => ['aberta', 'marcada'].includes(j.estado)).length), 'e quem está entrando ou saindo agora');
   /* acessos */
   const c = await t('#adp-acessos .n-widget:nth-child(1)'), sis = (await rpc('sistemas_lista')).sistemas.filter(s => s.ativo !== false && s.sem_dono);
-  ok(sis.length > 0 && sis.every(s => c.includes(`${s.nome} está sem dono`)) && /prazo vencido/.test(c) && /sem ficha/.test(c), 'sistema sem dono, agente vencido e conta sem ficha pedem cuidado', c);
+  ok(sis.length > 0 && sis.every(s => c.includes(`${s.nome} sem responsável`)) && /prazo vencido/.test(c) && /sem ficha/.test(c), 'sistema sem responsável, agente vencido e conta sem ficha pedem cuidado', c);
   const ac = await p.evaluate(async () => (await sb.from('acessos_concedidos').select('*')).data.filter(a => a.situacao === 'ativo' && a.vence_em)), s0 = new Date(seg); s0.setDate(s0.getDate() + (ent.length - 1) * 7); const s8 = new Date(s0); s8.setDate(s8.getDate() + 56);
   ok(soma(await serie('#adp-acessos .n-widget:nth-child(2)', 'Vencem')) === ac.filter(a => new Date(a.vence_em) >= Date.now() - 6e4 && new Date(a.vence_em) < s8).length, 'e os vencimentos das próximas oito semanas');
 });
 
 await parte('Painel: sem dado, diz o que falta', { antes:() => { window.__teste = { sem3:true }; } }, async () => {
   await ir('#/admin'); const x = await t('#adp');
-  ok(await n('#adp > section') === 4 && !/undefined|NaN/.test(x), 'antes da 3.0 no banco, as quatro perguntas continuam');
-  ok(/ganham prazo quando o banco receber/.test(x) && /^Em aberto \d+ ?pedidos?/.test(await t('.adp-luz')) && !/Fora do prazo/.test(await t('.adp-luz')) && (x.match(/quando o banco receber a versão 3\.0/g) || []).length >= 3, 'e cada bloco sem dado diz o que falta para ele existir', x.slice(0, 900));
-  ok(/Donos, prazos e revisões aparecem quando o banco receber/.test(x) && !await n('#adp-acessos .n-g-cols') && !/Nenhum acesso vence|0 fora do prazo|Nada passou do prazo/.test(x), 'sem inventar número: a falta de prazo não vira zero', await t('#adp-acessos'));
+  ok(await n('#adp > section') === 4 && !/undefined|NaN/.test(x), 'antes da 3.0 no banco, as quatro seções continuam');
+  ok(/Prazos indisponíveis até a atualização do banco/.test(x) && /^Em aberto \d+ ?solicitaç(ão|ões)/.test(await t('.adp-luz')) && !/Fora do prazo/.test(await t('.adp-luz')) && (x.match(/ndisponíve(l|is) até a atualização do banco/g) || []).length >= 3, 'e cada bloco sem dado diz o que falta para ele existir', x.slice(0, 900));
+  ok(/Indisponível até a atualização do banco/.test(await t('#adp-acessos')) && !await n('#adp-acessos .n-g-cols') && !/Nenhum acesso vence|0 fora do prazo|Nenhuma pendência fora do prazo/.test(x), 'sem inventar número: a falta de prazo não vira zero', await t('#adp-acessos'));
 });
 await parte('Painel: a leitura falha', {}, async () => {
   await p.evaluate(() => { const de = sb.rpc.bind(sb); sb.rpc = (k, a) => /pedidos_atendimento|jornadas_lista|revisoes_lista|sistemas_lista/.test(k) ? Promise.resolve({ data:null, error:{ code:'500', message:'rede' } }) : de(k, a); });
-  await ir('#/admin'); ok(/Não foi possível ler agora/.test(await t('#adp-parado')) && /Não foi possível ler agora/.test(await t('#adp-resolve')), 'diz que não leu, em vez de mostrar zero', (await t('#adp')).slice(0, 400));
+  await ir('#/admin'); ok(/Não foi possível carregar/.test(await t('#adp-parado')) && /Não foi possível carregar/.test(await t('#adp-resolve')), 'diz que não leu, em vez de mostrar zero', (await t('#adp')).slice(0, 400));
   ok(/na equipe hoje/.test(await t('#adp-gente')), 'e o que dá para ler continua na tela');
 });
 
@@ -108,13 +108,13 @@ await parte('Quadro de avisos', { largura:1440 }, async () => {
   await p.waitForTimeout(400); const mini = await p.evaluate(() => [...document.querySelectorAll('#av-form .lay')].map(b => ({ k:b.dataset.lay, pinta:!!b.querySelector('n-pintura'), texto:/novo|mesmo lugar/.test(b.querySelector('.lay-tela').textContent), oculto:b.querySelector('.lay-arte').getAttribute('aria-hidden') === 'true', cabe:b.querySelector('.lay-tela').getBoundingClientRect().width <= b.getBoundingClientRect().width + 1 })));
   ok(mini.length === 12 && mini.filter(m => m.pinta).length >= 11 && mini.every(m => m.texto && m.oculto && m.cabe), 'os doze modelos aparecem pintados, com o texto do aviso', mini);
   await p.fill('#a-titulo', 'Outro *título*'); await p.waitForTimeout(400); ok(/Outro título/.test(await t('#a-preview')) && /Outro título/.test(await t('#av-form .lay[data-lay="urgente"] .lay-tela')), 'escrever muda a prévia e os modelos na hora');
-  await clica('#av-lista .n-item', 'Defesa da Ana'); await p.waitForTimeout(200); ok(/Descartar o que você mudou/.test(await t(J)), 'trocar de aviso com mudança não salva pergunta antes'); await clica(`${J} .btn`, 'Cancelar'); await p.waitForTimeout(250); ok(await p.inputValue('#a-titulo') === 'Outro *título*', 'e cancelar guarda o que foi escrito');
-  await p.fill('#a-dini', '2030-05-10'); await p.fill('#a-dfim', '2030-05-01'); await clica('#a-salvar'); await p.waitForTimeout(200); ok(/O fim vem antes do início/.test(await t('#a-dfim-er')) && !(await escritas('portal_avisos')).length, 'fim antes do início: o erro fica no campo e nada é gravado');
+  await clica('#av-lista .n-item', 'Defesa da Ana'); await p.waitForTimeout(200); ok(/Descartar as alterações/.test(await t(J)), 'trocar de aviso com mudança não salva pergunta antes'); await clica(`${J} .btn`, 'Cancelar'); await p.waitForTimeout(250); ok(await p.inputValue('#a-titulo') === 'Outro *título*', 'e cancelar guarda o que foi escrito');
+  await p.fill('#a-dini', '2030-05-10'); await p.fill('#a-dfim', '2030-05-01'); await clica('#a-salvar'); await p.waitForTimeout(200); ok(/Informe um fim depois do início/.test(await t('#a-dfim-er')) && !(await escritas('portal_avisos')).length, 'fim antes do início: o erro fica no campo e nada é gravado');
   await p.fill('#a-dfim', '2030-05-20'); await clica('#a-salvar'); await p.waitForTimeout(500); const w = (await escritas('portal_avisos')).at(-1); ok(w?.op === 'update' && w.dados.titulo === 'Outro *título*' && w.dados.data_fim === '2030-05-20', 'salvar grava', w); ok(/Entra em 10 mai/.test(await aviso()), 'e o aviso diz quando ele entra', await aviso());
   await p.evaluate(() => avTela('celular')); await p.waitForTimeout(900); const cel = await p.evaluate(() => { const q = document.querySelector('#a-preview iframe'), d = q.contentDocument, s = d.querySelector('.sl-base'); return { larg:q.getBoundingClientRect().width, slide:Math.round(s.getBoundingClientRect().width), alt:q.getBoundingClientRect().height, conteudo:Math.ceil(d.querySelector('#sec-board').getBoundingClientRect().height), fundo:d.defaultView.getComputedStyle(s).backgroundColor }; });
   ok(cel.larg === 390 && cel.slide === 370 && Math.abs(cel.alt - cel.conteudo) <= 1 && cel.fundo !== 'rgba(0, 0, 0, 0)', 'a prévia do celular tem 390 px, com a margem da página, a altura do aviso e o CSS do portal', cel);
-  await clica('.av-lista .btn', 'Novo aviso'); await p.waitForTimeout(200); await clica(`${J} .btn.solid`); ok(/Escreva o título/.test(await t(J)), 'aviso novo sem título: o erro diz o que falta'); await p.fill('#av-novo-t', 'Aviso novo'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
-  const i = (await escritas('portal_avisos')).at(-1); ok(i?.op === 'insert' && i.dados.publicado === false && i.dados.titulo === 'Aviso novo', 'nasce escondido', i);
+  await clica('.av-lista .btn', 'Novo aviso'); await p.waitForTimeout(200); await clica(`${J} .btn.solid`); ok(/Informe o título/.test(await t(J)), 'aviso novo sem título: o erro diz o que falta'); await p.fill('#av-novo-t', 'Aviso novo'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+  const i = (await escritas('portal_avisos')).at(-1); ok(i?.op === 'insert' && i.dados.publicado === false && i.dados.titulo === 'Aviso novo', 'nasce oculto', i);
   await p.evaluate(() => { excluirAviso(adminP.sel); }); await p.waitForTimeout(200); ok(/sai do Início de todos/.test(await t(J)), 'excluir explica o que acontece'); await clica(`${J} .btn`, 'Excluir'); await p.waitForTimeout(400); ok((await escritas('portal_avisos')).at(-1)?.op === 'delete', 'e exclui');
 });
 await parte('Quadro de avisos no teclado', {}, async () => {
@@ -125,8 +125,8 @@ await parte('Quadro de avisos no teclado', {}, async () => {
 
 await parte('Links', {}, async () => {
   await ir('#/admin/links'); const L = '#n-tab-adm-links tbody tr'; ok(await n(L) === 4, 'a lista traz os quatro links'); const u = await n('#main .btn.solid'); ok(u === 1, 'um botão principal só', u);
-  await clica('#sec-links .btn', 'Novo link'); await p.fill('#lk-tit', 'Truque'); await p.fill('#lk-url', 'javascript:alert(1)'); await clica('#modal.open button, dialog[open] button', 'Salvar o link'); await p.waitForTimeout(200); ok(/https:\/\/ ou #\//.test(await t('#lk-erro')) && !(await escritas('portal_links')).length, 'endereço que não é http nem do portal não passa');
-  await p.fill('#lk-url', '#/agenda'); await clica('#modal.open button, dialog[open] button', 'Salvar o link'); await p.waitForTimeout(400); const w = (await escritas('portal_links')).at(-1); ok(w?.op === 'insert' && w.dados.url === '#/agenda' && w.dados.ordem > 0 && w.dados.ativo === true, 'com o endereço certo, grava no fim da lista', w);
+  await clica('#sec-links .btn', 'Novo link'); await p.fill('#lk-tit', 'Truque'); await p.fill('#lk-url', 'javascript:alert(1)'); await clica('#modal.open button, dialog[open] button', 'Salvar'); await p.waitForTimeout(200); ok(/https:\/\/ ou #\//.test(await t('#lk-erro')) && !(await escritas('portal_links')).length, 'endereço que não é http nem do portal não passa');
+  await p.fill('#lk-url', '#/agenda'); await clica('#modal.open button, dialog[open] button', 'Salvar'); await p.waitForTimeout(400); const w = (await escritas('portal_links')).at(-1); ok(w?.op === 'insert' && w.dados.url === '#/agenda' && w.dados.ordem > 0 && w.dados.ativo === true, 'com o endereço certo, grava no fim da lista', w);
   await p.locator(L).nth(1).locator('button').last().click(); await p.waitForTimeout(200); await clica('.n-menu [role^=menuitem]', 'Subir'); await p.waitForTimeout(400); ok((await escritas('portal_links')).filter(e => e.op === 'update' && e.dados.ordem).length >= 1, 'o menu da linha muda a ordem');
 });
 
@@ -154,7 +154,7 @@ await parte('Importar', {}, async () => {
   /* o leitor de planilha vem da rede: aqui, um falso com as mesmas três funções que a tela usa */
   await p.evaluate(() => { const abas = { INSTITUCIONAL:[{ 'REGISTRO':14, 'NOME':state.membros.find(m => m.registro === 14).nome, 'CARGO':'Bolsista' }, { 'REGISTRO':990, 'NOME':'Pessoa de Teste', 'CARGO':'Voluntária' }] }; window.XLSX = { read:() => ({ SheetNames:Object.keys(abas), Sheets:abas }), utils:{ sheet_to_json:s => s } }; });
   await p.setInputFiles('#imp-file', { name:'nada.xlsx', mimeType:'application/octet-stream', buffer:Buffer.from('x') }); await p.waitForTimeout(500);
-  const x = await t('#imp-resumo'); ok(/O que veio em nada\.xlsx/.test(x) && /2 pessoas/.test(x) && /1 nova/.test(x), 'antes de gravar, diz o que veio e quem é novo', x); ok(await p.isDisabled('#ck-a') && await p.isChecked('#ck-m') && !(await escritas('membros')).length, 'só marca o que veio, e ainda não gravou');
+  const x = await t('#imp-resumo'); ok(/Conteúdo de nada\.xlsx/.test(x) && /2 pessoas/.test(x) && /1 nova/.test(x), 'antes de gravar, diz o que veio e quem é novo', x); ok(await p.isDisabled('#ck-a') && await p.isChecked('#ck-m') && !(await escritas('membros')).length, 'só marca o que veio, e ainda não gravou');
   await clica('#imp-go'); await p.waitForTimeout(1200); ok(/Importação concluída/.test(await t('#imp-log')) && (await escritas('membros')).length >= 1, 'importar grava e conta o que fez', await t('#imp-log'));
   /* os acessos entram pela função do domínio, com motivo, e a tela conta o que ficou de fora e por quê */
   await ir('#/admin'); await ir('#/admin/importar');
@@ -165,7 +165,7 @@ await parte('Importar', {}, async () => {
   ok(await p.isChecked('#ck-a'), 'a planilha com acessos marca os acessos', await t('#imp-resumo'));
   await clica('#imp-go'); await p.waitForTimeout(1200); const imp = await p.evaluate(() => window.__imp), log = await t('#imp-log');
   ok(imp?.motivo === 'Importação da planilha acessos.xlsx' && imp.linhas.length >= 1 && imp.linhas.every(l => l.registro === 14 && l.item_id) && !(await escritas('acessos_concedidos')).length, 'os acessos vão pela função, com o motivo, e nada é gravado direto', imp);
-  ok(/1 acesso importado/.test(log) && /1 ficou de fora: a biometria do LABBIO tem a tela dela/.test(log), 'e a tela diz o que ficou de fora e por quê', log);
+  ok(/1 acesso importado/.test(log) && /1 ficou de fora: biometria do LABBIO tem tela própria/.test(log), 'e a tela diz o que ficou de fora e por quê', log);
 });
 
 for (const tema of ['claro', 'escuro']) await parte(`Celular, ${tema}`, { largura:390, altura:844, tema }, async () => {

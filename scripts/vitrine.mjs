@@ -18,16 +18,14 @@ if (existsSync(saida) && readdirSync(saida).length && !existsSync(join(saida, 'v
 const ler = f => readFileSync(join(raiz, f), 'utf8'), gravar = (f, t) => { mkdirSync(dirname(join(saida, f)), { recursive:true }); writeFileSync(join(saida, f), t); };
 const troca = (t, a, b, onde) => { if (!t.includes(a)) throw new Error(`Não achei em ${onde}: ${a}`); return t.replace(a, b); };
 
-/* o portal como ele é */
-for (const p of ['ui', 'css', 'nucleo', 'marca']) cpSync(join(raiz, p), join(saida, p), { recursive:true });
-for (const f of readdirSync(raiz).filter(f => /^mod-.*\.js$/.test(f))) cpSync(join(raiz, f), join(saida, f));
-for (const f of ['favicon.png', 'icone-180.png', 'ds/marca/imagotipo-branco.webp', 'studio/nro-simbolo.png']) if (existsSync(join(raiz, f))) cpSync(join(raiz, f), join(saida, f));
+/* o que é servido como está */
+for (const p of ['ui', 'marca']) cpSync(join(raiz, p), join(saida, p), { recursive:true });
+for (const f of ['favicon.png', 'icone-180.png', 'deslizar.js', 'doc-nro.js', 'ds/marca/imagotipo-branco.webp', 'studio/nro-simbolo.png']) if (existsSync(join(raiz, f))) cpSync(join(raiz, f), join(saida, f));
 
 /* sem o endereço e a chave do projeto de verdade */
 let cfg = ler('nucleo/config.js');
 cfg = cfg.replace(/SUPABASE_URL: '[^']+'/, "SUPABASE_URL: 'https://vitrine.invalid'").replace(/SUPABASE_ANON_KEY: '[^']+'/, "SUPABASE_ANON_KEY: 'vitrine'");
 if (/supabase\.co|sb_publishable|eyJ[A-Za-z0-9_-]{20}/.test(cfg)) throw new Error('A chave do banco ainda está em nucleo/config.js');
-gravar('nucleo/config.js', cfg);
 
 /* o banco falso, com os nomes de usuário reais trocados */
 gravar('vitrine/banco.js', (ler('testes/stub-supabase.js') + '\n' + ler('testes/stub-acessos.js')).replaceAll('MMARCONDES', 'BRUNO.TAVARES').replaceAll('ANA ALICE GOMES', 'CARLA MENDONÇA'));
@@ -36,6 +34,26 @@ for (const f of ['barra.js', 'barra.css']) cpSync(join(raiz, 'vitrine', f), join
 let html = ler('index.html');
 html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^>]+><\/script>/, '<script src="vitrine/banco.js"></script>');
 if (/@supabase/.test(html)) throw new Error('O Supabase de verdade ainda está no index.html');
+
+/* São mais de cem arquivos, e quem hospeda cobra por arquivo. As folhas vão numa só, na ordem do index.html; os scripts da
+   casca, noutro; e os módulos num terceiro, como texto, para cada um continuar entrando só quando a tela dele abre. */
+const folhas = [...html.matchAll(/<link rel="stylesheet" href="css\/([\w-]+\.css)[^>]*>\n/g)], scripts = [...html.matchAll(/<script src="nucleo\/([\w-]+\.js)[^>]*><\/script>\n/g)];
+gravar('soma.css', folhas.map(m => `/* ==== css/${m[1]} ==== */\n${ler('css/' + m[1]).replace(/url\((['"]?)\.\.\//g, 'url($1')}`).join('\n'));
+gravar('soma.js', scripts.map(m => `/* ==== nucleo/${m[1]} ==== */\n${m[1] === 'config.js' ? cfg : m[1] === 'modulos.js' ? moduloEmTexto(ler('nucleo/modulos.js')) : ler('nucleo/' + m[1])}`).join('\n;\n'));
+function moduloEmTexto(t){
+  return troca(t, 'const carregarModulo = nome => carregarScript(`mod-${nome}.js?v=${CARIMBO}`);', `const _postos = new Set();
+const carregarModulo = async nome => {
+  if (_postos.has(nome)) return;
+  await carregarScript('modulos.js');
+  if (!(nome in window.__modulos)) throw new Error('módulo fora da vitrine');
+  _postos.add(nome);
+  const s = document.createElement('script'); s.textContent = window.__modulos[nome]; document.head.appendChild(s);
+};`, 'nucleo/modulos.js');
+}
+gravar('modulos.js', 'window.__modulos = {\n' + readdirSync(raiz).filter(f => /^mod-.*\.js$/.test(f)).sort().map(f => `${JSON.stringify(f.slice(4, -3))}: ${JSON.stringify(ler(f))}`).join(',\n') + '\n};\n');
+const primeiro = (l, novo) => l.forEach((m, i) => { html = html.replace(m[0], i ? '' : novo + '\n'); });
+primeiro(folhas, '<link rel="stylesheet" href="soma.css">'); primeiro(scripts, '<script src="soma.js"></script>');
+html = html.replace(/(ui\/nro-ui\.(?:css|js))\?v=\w+/g, '$1');
 html = html.replace(/<link rel="manifest"[^>]*>\n/, '');
 html = troca(html, '<title>SOMA | NeuroDynamics</title>', '<title>SOMA 3.0</title>\n<meta name="claude:search" content="Vitrine navegável do SOMA 3.0, o portal interno de uma equipe: início com pendências, caixa de aprovações, pedidos, acessos, pessoas, quadro de atividades, agenda, projetos e gestão. Todas as pessoas e os dados são inventados. Uma barra em cima troca a pessoa por quem se vê o portal.">', 'index.html');
 html = troca(html, '</head>', '<link rel="stylesheet" href="vitrine/barra.css">\n</head>', 'index.html');

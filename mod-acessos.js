@@ -26,7 +26,7 @@ async function pageAcessos(sub, sub2, ...mais){
   if (typeof window[parte[1]] !== 'function'){
     $('#main').innerHTML = UI.cab({ titulo:{ sistemas:'Sistemas', contas:'Contas', agentes:'Agentes de IA', revisoes:'Revisões', registro:'Registro', cofre:'Cofre de senhas' }[sub] }) + UI.esqueleto(5);
     try { await carregarModulo(parte[0]); }
-    catch(e){ if (acsAqui(vez)) $('#main').innerHTML = UI.cab({ titulo:'Não carregou' }) + UI.nota('erro', `Esta parte do portal não chegou (${esc(e.message)}). Confira a conexão e recarregue a página.`); return; }
+    catch(e){ if (acsAqui(vez)) $('#main').innerHTML = UI.cab({ titulo:'Tela indisponível' }) + UI.nota('erro', `<b>Não foi possível carregar esta tela.</b><p>${esc(e.message)}. Confira a conexão e recarregue a página.</p>`); return; }
     if (!acsAqui(vez)) return;
   }
   return window[parte[1]](sub2, ...mais);
@@ -39,7 +39,7 @@ const acsEspera = html => { if (!acs.calmo) $('#main').innerHTML = html; };
 const acsCuida = () => can();   /* admin e Depto. de Pessoal */
 
 /* as seções só aparecem para quem cuida de algo; o menu já leva a quem administra */
-const acsSecoes = (atual, gere) => !gere ? '' : UI.secoes([['catalogo', 'Catálogo', '#/acessos/sistemas'], ['matriz', 'Quem tem o quê', '#/acessos/sistemas/matriz'],
+const acsSecoes = (atual, gere) => !gere ? '' : UI.secoes([['catalogo', 'Catálogo', '#/acessos/sistemas'], ['matriz', 'Matriz de acessos', '#/acessos/sistemas/matriz'],
   ...(acsCuida() ? [] : [['revisoes', 'Revisões', '#/acessos/revisoes'], ['registro', 'Registro', '#/acessos/registro']])], atual, 'Sistemas');
 /* dono de sistema que não administra: as abas só aparecem para quem cuida de algum */
 async function acsGereAlgum(){
@@ -54,13 +54,13 @@ async function acsRpc(nome, args){
   return { ...(r.data || {}), ok:r.data?.status === 'ok', status:r.data?.status || 'erro' };
 }
 const ACS_MOTIVO = {
-  sem_sessao:'A sua sessão terminou. Entre de novo.', conta_bloqueada:'A sua conta está bloqueada. Fale com o Depto. de Pessoal.', sem_ficha:'A sua conta ainda não está ligada a uma ficha da equipe.',
-  sem_permissao:'Só quem cuida deste sistema, o Depto. de Pessoal ou a administração faz isto.', so_no_portal:'Um agente de IA não faz isto. Entre no portal com a sua conta.',
-  precisa_aal2:'Este ato pede a segunda etapa de verificação.', nao_encontrado:'Isto não existe mais. Recarregue a página.', proprio_pedido:'Ninguém decide sobre o próprio acesso. Peça como todo mundo.',
-  proprio:'Isto não se faz na própria conta.', ultimo_admin:'Esta é a única conta de administração. Escolha outra pessoa antes.', usar_fluxo:'Sistema crítico só entra por pedido: duas pessoas confirmam.',
-  ja_pedido:'Já existe um pedido aberto para isto.', ja_tem:'A pessoa já tem exatamente este acesso.', ja_vinculada:'Esta pessoa já tem uma conta ligada à ficha.', encerrado:'Isto já terminou.',
-  em_uso:'Ainda há gente com acesso. Retire os acessos antes.', ja_decidida:'Alguém já decidiu isto.', muitos:'Muitas tentativas seguidas. Espere um pouco.', cedo:'Ainda é cedo para isto.',
-  falta:'O banco ainda não tem esta função. Ela chega com a versão 3.0.', invalido:'Confira os campos.', erro:'Não deu certo agora. Tente de novo.' };
+  sem_sessao:'Sessão encerrada. Entre de novo.', conta_bloqueada:'Conta bloqueada. Fale com o Depto. de Pessoal.', sem_ficha:'Conta sem vínculo com uma ficha. Fale com o Depto. de Pessoal.',
+  sem_permissao:'Ato restrito ao responsável pelo sistema, ao Depto. de Pessoal e à administração.', so_no_portal:'Ato vedado a agentes de IA. Entre no portal com a sua conta.',
+  precisa_aal2:'Este ato exige a segunda etapa de verificação.', nao_encontrado:'Registro não encontrado. Recarregue a página.', proprio_pedido:'Ninguém decide sobre o próprio acesso. Abra uma solicitação.',
+  proprio:'Este ato não se aplica à própria conta.', ultimo_admin:'Esta é a única conta de administração. Defina outra antes.', usar_fluxo:'Sistema crítico exige solicitação, com duas confirmações.',
+  ja_pedido:'Já existe uma solicitação aberta.', ja_tem:'A pessoa já tem este acesso.', ja_vinculada:'Já existe uma conta vinculada a esta ficha.', encerrado:'Registro já encerrado.',
+  em_uso:'Há pessoas com acesso. Revogue os acessos antes.', ja_decidida:'Decisão já registrada por outra pessoa.', muitos:'Muitas tentativas seguidas. Aguarde alguns minutos.', cedo:'Prazo mínimo ainda não cumprido.',
+  falta:'Indisponível até a atualização do banco.', invalido:'Confira os campos.', erro:'Não foi possível concluir. Tente de novo.' };
 const acsMotivo = r => r?.motivo || ACS_MOTIVO[r?.status] || ACS_MOTIVO.erro;
 /* um ato: trava o botão, chama, e diz o que aconteceu. Devolve a resposta.
    campos liga o nome do campo no banco ao id dele na tela */
@@ -70,28 +70,28 @@ async function acsFazer(bt, nome, p, { certo, campos = {}, calado } = {}){
   if (r.status === 'erro') console.error(nome, r.erro);
   if (r.status === 'invalido' && campos[r.campo]) UI.erroNoCampo(campos[r.campo], r.motivo || 'Confira este campo.');
   else if (r.status === 'precisa_aal2') toast(acsMotivo(r), true, { rotulo:'Verificar', fazer:() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); location.hash = '#/conta/seguranca'; } });
-  else if (!calado) toast(acsMotivo(r), true, r.protocolo ? { rotulo:'Ver o pedido', fazer:() => { location.hash = '#/pedidos/' + r.protocolo; } } : null);
+  else if (!calado) toast(acsMotivo(r), true, r.protocolo ? { rotulo:'Ver a solicitação', fazer:() => { location.hash = '#/pedidos/' + r.protocolo; } } : null);
   return r;
 }
 /* a tela que não pôde ler: diz por quê e o próximo passo */
 function acsSemLeitura(r, oque = 'esta parte'){
-  if (r.status === 'sem_permissao') return UI.nota('neutra', `<b>${esc(maiuscula(oque))} é de quem administra.</b><p>Precisa de algo daqui? Fale com o Depto. de Pessoal.</p><div class="n-acoes"><a class="btn ghost" href="#/acessos">Ver os meus acessos</a></div>`);
-  if (r.status === 'precisa_aal2') return UI.nota('atencao', `<b>${esc(maiuscula(oque))} pede a segunda etapa de verificação.</b><p>É a lista de quem entra em quê: confirme que é você e volte.</p><div class="n-acoes"><a class="btn solid" href="#/conta/seguranca">Verificar</a></div>`);
-  if (r.status === 'falta') return UI.nota('atencao', `<b>O banco ainda não responde por ${esc(oque)}.</b><p>A função chega com a versão 3.0 do SOMA. Até lá, o que já existia continua valendo.</p>`);
-  if (r.status === 'erro') return UI.nota('erro', `<b>Não deu para ler ${esc(oque)}.</b><p>Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="acsDeNovo()">Tentar de novo</button></div>`);
+  if (r.status === 'sem_permissao') return UI.nota('neutra', `<b>Acesso restrito à administração.</b><div class="n-acoes"><a class="btn ghost" href="#/acessos">Meus acessos</a></div>`);
+  if (r.status === 'precisa_aal2') return UI.nota('atencao', `<b>Segunda etapa de verificação necessária.</b><div class="n-acoes"><a class="btn solid" href="#/conta/seguranca">Verificar</a></div>`);
+  if (r.status === 'falta') return UI.nota('atencao', `<b>Indisponível até a atualização do banco.</b>`);
+  if (r.status === 'erro') return UI.nota('erro', `<b>Não foi possível carregar ${esc(oque)}.</b><p>Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="acsDeNovo()">Tentar de novo</button></div>`);
   return UI.nota('atencao', `<b>${esc(acsMotivo(r))}</b>`);
 }
 
 /* um ato do registro na linha do tempo: a frase já vem pronta do banco */
-const acsEvento = e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`${e.autor ? `<b>${esc(e.autor.registro === state.perfil?.registro ? 'Você' : e.autor.nome)}</b>: ` : '<b>O portal</b>: '}${esc(e.texto)}` });
+const acsEvento = e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`${e.autor ? `<b>${esc(e.autor.registro === state.perfil?.registro ? 'Você' : e.autor.nome)}</b>: ` : '<b>Portal</b>: '}${esc(e.texto)}` });
 
 /* ---------- as palavras e as marcas do espaço ---------- */
 const ACS_TIPO = { sistema:['Sistema', 'Sistemas', 'sistema', 'nexo'], repositorio:['Repositório', 'Repositórios', 'codigo', 'iris'], pasta:['Pasta', 'Pastas', 'pasta', 'glia'],
   local:['Lugar', 'Lugares', 'local', 'ritmo'], documento:['Documento', 'Documentos', 'documento', 'glia'], conta:['Conta', 'Contas', 'conta', 'nexo'] };
-const ACS_SENS = { aberto:[1, 'Aberto', 'Qualquer pessoa da equipe entra, sem esperar ninguém.'], interno:[2, 'Interno', 'O gestor concorda e a pessoa entra.'],
-  restrito:[3, 'Restrito', 'O gestor concorda e quem cuida do sistema decide o nível.'], critico:[4, 'Crítico', 'Duas pessoas diferentes confirmam, e o acesso vale por pouco tempo.'] };
-const ACS_PROVISAO = { manual:['À mão', 'Alguém libera e retira, seguindo os passos.'], grupo:['Pelo grupo', 'Quem está no grupo entra sozinho, e sai com ele.'], google:['Google', 'A conta do Google recebe e perde o acesso.'],
-  github:['GitHub', 'O convite e a retirada vão pela conta do GitHub.'], link:['Por link', 'Quem foi aprovado recebe o endereço, na hora.'] };
+const ACS_SENS = { aberto:[1, 'Aberto', 'Liberação automática para a equipe.'], interno:[2, 'Interno', 'Aprovação do gestor.'],
+  restrito:[3, 'Restrito', 'Aprovação do gestor e do responsável, que define o nível.'], critico:[4, 'Crítico', 'Aprovação de duas pessoas diferentes, com prazo curto.'] };
+const ACS_PROVISAO = { manual:['Manual', 'O responsável libera e revoga, seguindo os passos.'], grupo:['Pelo grupo', 'Entrada e saída do grupo liberam e revogam.'], google:['Google', 'Liberação e revogação na conta do Google.'],
+  github:['GitHub', 'Convite e revogação na conta do GitHub.'], link:['Por link', 'Endereço enviado após a aprovação.'] };
 const acsTipo = i => ACS_TIPO[i?.tipo] || ACS_TIPO.sistema;
 const acsQuadro = (i, classe) => UI.quadro(window.NRO_ICONES?.[i?.icone] ? i.icone : acsTipo(i)[2], { tom:acsTipo(i)[3], classe });
 const acsNome = i => i?.pai ? `${i.pai.nome}, ${i.nome}` : i?.nome || '';
@@ -119,13 +119,13 @@ const acsDuracoes = (max, extra) => { const l = ACS_DURACAO.filter(([d]) => !max
    MEUS ACESSOS
    ============================================================ */
 async function pageAcsMeus(){
-  const vez = acs.vez, cab = guia => UI.cab({ titulo:'Meus acessos', guia, acoes:[`<a class="btn solid" href="${acsPedir()}">${UI.ic('mais')}Pedir um acesso</a>`] });
-  acsEspera(cab('Lendo o que está no seu nome.') + UI.esqueleto(5));
+  const vez = acs.vez, cab = guia => UI.cab({ titulo:'Meus acessos', guia, acoes:[`<a class="btn solid" href="${acsPedir()}">${UI.ic('mais')}Solicitar acesso</a>`] });
+  acsEspera(cab() + UI.esqueleto(5));
   const [r, peds, sis, ags] = await Promise.all([acsRpc('acessos_meus'), acsRpc('pedidos_meus', { p_estado:'andamento' }), acsRpc('sistemas_lista'), acsRpc('agentes_lista')]);
   if (!acsAqui(vez)) return;
   let dados = r, nota = '';
-  if (r.status === 'falta'){ dados = await acsMeusDeAntes(); if (!acsAqui(vez)) return; nota = UI.nota('atencao', 'Níveis, prazos e grupos aparecem quando o banco receber a versão 3.0. Por ora, esta é a lista de antes.'); }
-  if (!dados.ok){ $('#main').innerHTML = cab() + acsSemLeitura(dados, 'os seus acessos'); return; }
+  if (r.status === 'falta'){ dados = await acsMeusDeAntes(); if (!acsAqui(vez)) return; nota = UI.nota('atencao', 'Níveis, prazos e grupos indisponíveis até a atualização do banco.'); }
+  if (!dados.ok){ $('#main').innerHTML = cab() + acsSemLeitura(dados, 'os acessos'); return; }
   acs.sistemas = sis.ok ? new Map(sis.sistemas.map(s => [s.id, s])) : new Map();
   const deTudo = i => ({ ...(acs.sistemas.get(i?.id) || {}), ...i }), vivos = (dados.acessos || []).map(a => ({ ...a, item:deTudo(a.item) }));
   const usa = vivos.filter(a => ['ativo', 'suspenso'].includes(a.situacao)), andando = vivos.filter(a => ['preparando', 'retirando'].includes(a.situacao));
@@ -143,52 +143,50 @@ async function acsMeusDeAntes(){
   return { ok:true, status:'ok', pelo_grupo:[], encerrados:[], acessos:(r.data || []).filter(a => a.ativo !== false).map(a => { const i = itens.find(x => x.id === a.item_id); return i && { id:a.id, item:{ ...i, niveis:[] }, nivel:null, nivel_nome:'Tem acesso', situacao:'ativo', origem_nome:'Registro anterior', desde:a.concedido_em, vence_em:null, url:i.url, posso:{} }; }).filter(Boolean) };
 }
 function acsMeusResumo(l, andando){
-  if (!l.length) return andando.length ? 'O seu primeiro acesso está a caminho.' : 'Nada no seu nome ainda. Peça o que você precisa para trabalhar.';
-  const logo = l.filter(acsVenceLogo).sort((a, b) => a.vence_em.localeCompare(b.vence_em)), nomes = logo.map(a => acsNome(a.item));
-  const quanto = `Você entra em ${l.length === 1 ? 'um lugar' : `${acsNumero(l.length, '', '').trim().toLowerCase()} lugares`}.`;
-  if (!logo.length) return `${quanto} Nada vence nas próximas duas semanas.`;
-  return `${quanto} ${logo.length === 1 ? `${nomes[0]} ${UI.prazo(logo[0].vence_em)}.` : `${logo.length} vencem nas próximas duas semanas, e ${nomes[0]} é o primeiro: ${UI.prazo(logo[0].vence_em)}.`}`;
+  if (!l.length) return andando.length ? `${andando.length} em andamento.` : '';
+  const logo = l.filter(acsVenceLogo).length;
+  return `${l.length} ${l.length === 1 ? 'acesso' : 'acessos'}${logo ? `, ${logo} ${logo === 1 ? 'vence' : 'vencem'} em até duas semanas` : ''}.`;
 }
-const ACS_FAIXA = a => acsVenceLogo(a) ? [0, 'Vence logo'] : a.situacao === 'grupo' ? [3, 'Pelos seus grupos'] : a.vence_em ? [1, 'Com prazo'] : [2, 'Enquanto você estiver na equipe'];
+const ACS_FAIXA = a => acsVenceLogo(a) ? [0, 'Vencem em até duas semanas'] : a.situacao === 'grupo' ? [3, 'Pelos grupos'] : a.vence_em ? [1, 'Com prazo'] : [2, 'Sem prazo'];
 function acsMeusTabela(){
   const l = acs.meus.slice().sort((a, b) => ACS_FAIXA(a)[0] - ACS_FAIXA(b)[0] || String(a.vence_em || '9').localeCompare(String(b.vence_em || '9')) || acsNome(a.item).localeCompare(acsNome(b.item), 'pt'));
   const faixas = new Set(l.map(a => ACS_FAIXA(a)[0])).size > 1;
-  return UI.tabela({ id:'acs-meus', rotulo:'Os seus acessos', linhas:l, chave:a => a.id, conta:l.length > 8 ? ['acesso', 'acessos'] : null, lembrar:false,
+  return UI.tabela({ id:'acs-meus', rotulo:'Meus acessos', linhas:l, chave:a => a.id, conta:l.length > 8 ? ['acesso', 'acessos'] : null, lembrar:false,
     nomeDe:a => acsNome(a.item), href:a => acsHref(a.item), grupo:faixas ? a => ACS_FAIXA(a)[1] : null,
-    busca:l.length > 8 ? { exemplo:'Buscar nos seus acessos', texto:a => [acsNome(a.item), a.item.descricao, a.nivel_nome, ...(a.item.apelidos || [])].join(' ') } : null,
+    busca:l.length > 8 ? { exemplo:'Buscar acesso', texto:a => [acsNome(a.item), a.item.descricao, a.nivel_nome, ...(a.item.apelidos || [])].join(' ') } : null,
     colunas:[
-      { chave:'item', nome:'Onde', ordena:false, largura:'42%', html:a => `<span class="acs-onde">${acsQuadro(a.item)}<span><b>${esc(acsNome(a.item))}</b>${a.item.descricao ? `<small>${esc(a.item.descricao)}</small>` : ''}</span></span>` },
-      { chave:'nivel', nome:'O que você pode', ordena:false, html:a => a.situacao === 'suspenso' ? UI.estado('espera', 'Suspenso') : acsNivel(a.item, a.nivel, a.nivel_nome) },
-      { chave:'origem', nome:'De onde veio', ordena:false, html:a => `<span class="acs-fraco">${acsOrigem(a)}</span>` },
-      { chave:'ate', nome:'Até quando', ordena:false, html:a => a.renovacao ? `<a class="acs-liga" href="#/pedidos/${esc(a.renovacao)}">Renovação pedida</a>` : `<span class="acs-ate">${acsAte(a.vence_em, a.situacao === 'grupo' ? 'Com o grupo' : 'Sem prazo')}${acsVenceLogo(a) && a.posso?.renovar ? `<button type="button" class="btn ghost mini" onclick="acsRenovar('${esc(a.id)}')">Renovar</button>` : ''}</span>` },
+      { chave:'item', nome:'Sistema', ordena:false, largura:'42%', html:a => `<span class="acs-onde">${acsQuadro(a.item)}<span><b>${esc(acsNome(a.item))}</b>${a.item.descricao ? `<small>${esc(a.item.descricao)}</small>` : ''}</span></span>` },
+      { chave:'nivel', nome:'Nível', ordena:false, html:a => a.situacao === 'suspenso' ? UI.estado('espera', 'Suspenso') : acsNivel(a.item, a.nivel, a.nivel_nome) },
+      { chave:'origem', nome:'Origem', ordena:false, html:a => `<span class="acs-fraco">${acsOrigem(a)}</span>` },
+      { chave:'ate', nome:'Prazo', ordena:false, html:a => a.renovacao ? `<a class="acs-liga" href="#/pedidos/${esc(a.renovacao)}">Renovação solicitada</a>` : `<span class="acs-ate">${acsAte(a.vence_em, a.situacao === 'grupo' ? 'Com o grupo' : 'Sem prazo')}${acsVenceLogo(a) && a.posso?.renovar ? `<button type="button" class="btn ghost mini" onclick="acsRenovar('${esc(a.id)}')">Renovar</button>` : ''}</span>` },
       { chave:'abrir', nome:'', ordena:false, cel:'fim', html:a => acsAbrirFora({ ...a.item, url:a.url || a.item.url || a.item.rota }) }],
     acoes:a => [
       a.url && linkSeguro(a.url) && { texto:'Abrir', icone:'abrir-fora', href:a.url, fora:!/^#/.test(a.url) }, { texto:'Ver a ficha', icone:'sistema', href:acsHref(a.item) },
-      a.posso?.renovar && { texto:'Renovar', icone:'atualizar', fazer:() => acsRenovar(a.id) }, a.item.niveis?.length > 1 && { texto:'Pedir outro nível', icone:'editar', href:acsPedir(a.item) },
+      a.posso?.renovar && { texto:'Renovar', icone:'atualizar', fazer:() => acsRenovar(a.id) }, a.item.niveis?.length > 1 && { texto:'Solicitar outro nível', icone:'editar', href:acsPedir(a.item) },
       a.situacao === 'grupo' && a.grupo?.id && { texto:'Ver o grupo', icone:'grupo', href:'#/pessoas/grupos/' + a.grupo.id },
-      a.posso?.revogar && '-', a.posso?.revogar && { texto:'Devolver', icone:'sair', detalhe:'Não uso mais', fazer:() => acsDevolver(a.id) }],
-    vazio:{ titulo:'Nada no seu nome ainda', texto:'Repositório, pasta, sistema, conta ou sala: peça e acompanhe quem decide.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Pedir um acesso</a><a class="btn" href="#/acessos/sistemas">Ver o que existe</a>` } });
+      a.posso?.revogar && '-', a.posso?.revogar && { texto:'Devolver', icone:'sair', fazer:() => acsDevolver(a.id) }],
+    vazio:{ titulo:'Nenhum acesso.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Solicitar acesso</a><a class="btn" href="#/acessos/sistemas">Ver sistemas</a>` } });
 }
 /* em andamento: o que foi pedido, o que foi aprovado e alguém ainda precisa
    liberar, e o que está saindo. "Pronto" só quando está pronto. */
 function acsMeusAndando(pedidos, andando){
   const l = [
     ...andando.map(a => UI.item({ href:a.situacao === 'preparando' && a.pedido ? '#/pedidos/' + a.pedido : acsHref(a.item), iconeHtml:acsQuadro(a.item), titulo:acsNome(a.item), quebra:true,
-      detalhe:a.situacao === 'preparando' ? 'Aprovado. Falta quem cuida liberar.' : `Sendo retirado. ${a.motivo_fim || 'Falta quem cuida confirmar.'}` })),
+      detalhe:a.situacao === 'preparando' ? 'Aguarda liberação.' : `Aguarda revogação.${a.motivo_fim ? ' ' + a.motivo_fim : ''}` })),
     ...pedidos.map(p => UI.item({ href:p.href || '#/pedidos/' + p.protocolo, iconeHtml:UI.quadro('pedido'), titulo:p.titulo, detalhe:acsPedidoFrase(p) }))];
-  return UI.secao({ titulo:'Em andamento', acaoHtml:l.length ? '<a href="#/pedidos/meus">Ver os pedidos</a>' : '', corpoHtml:UI.lista(l, '<p class="acs-fraco">Nenhum pedido seu esperando resposta.</p>') });
+  return UI.secao({ titulo:'Em andamento', acaoHtml:l.length ? '<a href="#/pedidos/meus">Ver solicitações</a>' : '', corpoHtml:UI.lista(l, '<p class="acs-fraco">Nenhuma solicitação em andamento.</p>') });
 }
 /* as mesmas palavras que a tela do pedido usa */
 const acsPedidoFrase = p => PEDIDO.agora(p).titulo;
 function acsMeusEncerrados(l, deTudo){
   if (!l.length) return '';
-  return `<details class="n-superficie acs-dobra"><summary><h2>Já terminaram</h2><span class="n-n">${l.length}</span>${UI.ic('baixo', 'p')}</summary>${UI.lista(l.map(a => { const i = deTudo(a.item); return UI.item({ iconeHtml:acsQuadro(i), titulo:acsNome(i), quebra:true,
-    detalhe:`${a.nivel_nome || 'Acesso'}. ${a.situacao === 'vencido' ? 'O prazo acabou' : a.motivo_fim || 'Retirado'}${a.vence_em && a.situacao === 'vencido' ? ` em ${UI.dataCurta(a.vence_em)}` : ''}.`, fimHtml:`<a class="btn ghost mini" href="${acsPedir(i)}">Pedir de novo</a>` }); }))}</details>`;
+  return `<details class="n-superficie acs-dobra"><summary><h2>Encerrados</h2><span class="n-n">${l.length}</span>${UI.ic('baixo', 'p')}</summary>${UI.lista(l.map(a => { const i = deTudo(a.item); return UI.item({ iconeHtml:acsQuadro(i), titulo:acsNome(i), quebra:true,
+    detalhe:`${a.nivel_nome || 'Acesso'}. ${a.situacao === 'vencido' ? 'Prazo encerrado' : a.motivo_fim || 'Revogado'}${a.vence_em && a.situacao === 'vencido' ? ` em ${UI.dataCurta(a.vence_em)}` : ''}.`, fimHtml:`<a class="btn ghost mini" href="${acsPedir(i)}">Solicitar de novo</a>` }); }))}</details>`;
 }
-const acsMeusAoLado = ags => UI.secao({ titulo:'Também seu', corpoHtml:UI.lista([
-  UI.item({ href:'#/acessos/cofre', iconeHtml:UI.quadro('cofre'), titulo:'Cofre de senhas', detalhe:'As contas que a equipe divide' }),
+const acsMeusAoLado = ags => UI.secao({ titulo:'Relacionados', corpoHtml:UI.lista([
+  UI.item({ href:'#/acessos/cofre', iconeHtml:UI.quadro('cofre'), titulo:'Cofre de senhas' }),
   UI.item({ href:'#/acessos/agentes', iconeHtml:UI.quadro('agente'), titulo:'Agentes de IA', detalhe:!ags.length ? 'Nenhum em seu nome' : ags.filter(a => a.dono?.registro === state.perfil?.registro).length ? acsNumero(ags.filter(a => a.dono?.registro === state.perfil?.registro).length, 'em seu nome', 'em seu nome') : 'Os da equipe' }),
-  UI.item({ href:'#/conta/seguranca', iconeHtml:UI.quadro('escudo'), titulo:'Onde a sua conta está aberta', detalhe:'Sessões, senha e segunda etapa' })]) });
+  UI.item({ href:'#/conta/seguranca', iconeHtml:UI.quadro('escudo'), titulo:'Segurança da conta', detalhe:'Sessões, senha e segunda etapa' })]) });
 
 /* ---------- renovar e devolver ---------- */
 /* o titular pede; quem cuida estica na hora. É a mesma janela. */
@@ -199,19 +197,19 @@ function acsRenovar(id, depois = acsDeNovo){
   const d = NRO.janela(`<h3>${meu ? 'Renovar' : `Renovar o acesso de ${esc(primeiroNome(a.pessoa.nome))}`}</h3>
     <p>${esc(acsNome(i))}, nível ${esc(a.nivel_nome)}. ${a.vence_em ? esc(maiuscula(UI.prazo(a.vence_em))) + '.' : ''}</p>
     <form class="acs-form" onsubmit="return false">
-      <div class="fld"><span class="n-rot" id="acs-dur-r">Por mais quanto tempo</span>${UI.escolhas({ nome:'acs-dur', itens:acsDuracoes(max, padrao), valor:padrao })}</div>
-      ${UI.campo({ id:'acs-mot', rotulo:meu ? 'Para que você ainda precisa' : 'Por que continua', linhas:2, ajuda:meu ? 'Quem decide lê isto.' : 'Fica no registro.' })}
-      <div class="n-acoes"><button type="button" class="btn" data-fecha="">Cancelar</button><button class="btn solid" id="acs-ok">${meu ? 'Pedir a renovação' : 'Renovar'}</button></div></form>`, { tamanho:'pequena' });
-  d.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const motivo = d.querySelector('#acs-mot').value.trim(); if (motivo.length < 3) return UI.erroNoCampo('acs-mot', 'Escreva em uma frase.');
+      <div class="fld"><span class="n-rot" id="acs-dur-r">Prazo</span>${UI.escolhas({ nome:'acs-dur', itens:acsDuracoes(max, padrao), valor:padrao })}</div>
+      ${UI.campo({ id:'acs-mot', rotulo:meu ? 'Finalidade' : 'Motivo', linhas:2 })}
+      <div class="n-acoes"><button type="button" class="btn" data-fecha="">Cancelar</button><button class="btn solid" id="acs-ok">${meu ? 'Solicitar renovação' : 'Renovar'}</button></div></form>`, { tamanho:'pequena' });
+  d.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const motivo = d.querySelector('#acs-mot').value.trim(); if (motivo.length < 3) return UI.erroNoCampo('acs-mot', meu ? 'Informe a finalidade.' : 'Informe o motivo.');
     const r = await acsFazer(d.querySelector('#acs-ok'), 'acesso_renovar', { id:a.id, dias:+d.querySelector('[name=acs-dur]:checked').value, motivo }, { campos:{ motivo:'acs-mot' } });
-    if (!r.ok) return; d.close(); toast(r.protocolo ? 'A renovação virou um pedido.' : `Renovado, ${UI.prazo(r.vence_em)}.`, false, r.protocolo ? { rotulo:'Acompanhar', fazer:() => { location.hash = '#/pedidos/' + r.protocolo; } } : null); depois(); };
+    if (!r.ok) return; d.close(); toast(r.protocolo ? 'Renovação solicitada.' : `Acesso renovado, ${UI.prazo(r.vence_em)}.`, false, r.protocolo ? { rotulo:'Acompanhar', fazer:() => { location.hash = '#/pedidos/' + r.protocolo; } } : null); depois(); };
 }
 /* Devolver: a pessoa abre mão do que não usa. Reduzir o próprio acesso não
    espera ninguém; o que é manual ainda precisa que alguém tire de verdade. */
 async function acsDevolver(id){
   const a = acsAchar(id); if (!a) return;
-  const r = await NRO.perguntar({ titulo:`Devolver ${acsNome(a.item)}?`, texto:'Você deixa de entrar. Se precisar de novo, é só pedir.', botao:'Devolver', campoTexto:'Quer dizer por quê?' }); if (!r) return;
-  const x = await acsFazer(null, 'acesso_revogar', { id, motivo:r.texto || null }, { certo:y => y.situacao === 'retirando' ? 'Devolvido. Falta quem cuida confirmar a retirada.' : 'Devolvido.' }); if (x.ok) acsDeNovo();
+  const r = await NRO.perguntar({ titulo:`Devolver ${acsNome(a.item)}?`, texto:'Um novo acesso exige outra solicitação.', botao:'Devolver', campoTexto:'Motivo' }); if (!r) return;
+  const x = await acsFazer(null, 'acesso_revogar', { id, motivo:r.texto || null }, { certo:y => y.situacao === 'retirando' ? 'Acesso devolvido. Aguarda a confirmação do responsável.' : 'Acesso devolvido.' }); if (x.ok) acsDeNovo();
 }
 
-registrarBusca({ fonte:'acessos', rotulo:'Seus acessos', buscar:t => (acs.meus || []).filter(a => norm(acsNome(a.item) + ' ' + (a.item.apelidos || []).join(' ')).includes(norm(t))).slice(0, 5).map(a => ({ ic:'acessos', titulo:acsNome(a.item), sub:a.nivel_nome || '', href:acsHref(a.item) })) });
+registrarBusca({ fonte:'acessos', rotulo:'Meus acessos', buscar:t => (acs.meus || []).filter(a => norm(acsNome(a.item) + ' ' + (a.item.apelidos || []).join(' ')).includes(norm(t))).slice(0, 5).map(a => ({ ic:'acessos', titulo:acsNome(a.item), sub:a.nivel_nome || '', href:acsHref(a.item) })) });

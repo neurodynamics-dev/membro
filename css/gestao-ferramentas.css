@@ -44,10 +44,6 @@ tr.ml-fora td{opacity:.6}
 /* Peças de formulário que nasceram aqui e que outros espaços usam. Ficam em
    `antigo` para não vencer o CSS de cada um. */
 @layer antigo{
-/* o ícone de ajuda e o balão (um só, posicionado pela casca) */
-.dica{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-left:4px;flex:none;border-radius:var(--raio-p);color:var(--tinta-3);vertical-align:middle}
-.dica:hover,.dica:focus-visible{color:var(--tinta);background:var(--toque)}.dica .ic{width:16px;height:16px}
-#dica-pop{position:fixed;z-index:1200;padding:9px 12px;border-radius:var(--raio);background:var(--camada);color:var(--tinta-2);box-shadow:0 0 0 1px var(--linha-2),0 8px 24px rgba(11,18,16,.14);font-size:var(--t-menor);line-height:1.5;pointer-events:none;white-space:pre-line} /* auditar: ok, sombra de camada */
 .seg button.on-ok{background:var(--ok-fundo);color:var(--ok)}.seg button.on-bad{background:var(--erro-fundo);color:var(--erro)}
 /* caixas de seleção em coluna */
 .multi,.s-emlc{display:flex;flex-direction:column;gap:7px;max-height:210px;overflow-y:auto;padding:11px 13px;border-radius:var(--raio-m);background:var(--miolo)}

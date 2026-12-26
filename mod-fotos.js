@@ -27,9 +27,8 @@
    Precisa das migrações db/2.24.0_fotos.sql, db/2.25.0_fotos_sem_votacao.sql
    e db/2.26.0_banco_de_imagens.sql.
    Depende da casca para: sb, $, esc, norm, state, toast, abreModal,
-   fechaModal, confirma, motivoRPC, copiar, fmtD, ic, navNivel2,
-   ferramentas, estado, spec, dica, podeStudio, podeAprovarStudio,
-   souAdmin.
+   fechaModal, motivoRPC, copiar, fmtD, podeStudio, podeAprovarStudio,
+   souAdmin; e da biblioteca (UI, NRO). O CSS é o css/fotos.css.
    ============================================================ */
 
 const fotosM = { temas:null, lista:[], fila:[], filtroTemas:[], enq:'feed', pal:'cortex',
@@ -57,7 +56,6 @@ const ftCurador = () => podeStudio();
 const ftGestor = () => podeAprovarStudio();
 const ftAdmin = () => souAdmin();
 const ftChave = b => b === 'pexels' ? state.studioCfg?.pexels_chave : b === 'unsplash' ? state.studioCfg?.unsplash_chave : null;
-const ftPill = (t, c) => `<span class="pill ${c || ''}"><span class="dt ${c === 'p-ok' ? 'dt-ok' : c === 'p-warn' ? 'dt-warn' : ''}"></span>${esc(t)}</span>`;
 
 /* ---------------- o endereço da imagem ---------------- */
 function ftComLargura(url, w){
@@ -144,21 +142,22 @@ function ftArte(f, enq, fam){
    ============================================================ */
 async function fotoBancoImagens(cab){
   fotosM.cab = cab;
-  $('#main').innerHTML = ftCab() + estado.carregando();
+  $('#main').innerHTML = ftCab() + UI.secao({ corpoHtml:UI.esqueleto(5) });
   try { await ftTemas(); await ftCurCarrega(); }
   catch(e){ return ftSemBanco(e); }
   ftCurDesenha();
 }
 const ftCurDesenha = () => ftAvDesenha();
 function ftCab(){
-  const acoes = ftAdmin() ? [`<button class="btn ghost" onclick="ftModalBusca()">${ic('lupa')} Buscar nos bancos</button>`,
-    `<button class="btn ghost" onclick="ftModalLinks()">${ic('link')} Pôr por link</button>`] : [];
-  return fotosM.cab(acoes);
+  const acoes = ftAdmin() ? [`<button type="button" class="btn ghost" onclick="ftModalBusca()">${UI.ic('buscar')}Buscar nos bancos</button>`,
+    `<button type="button" class="btn ghost" onclick="ftModalLinks()">${UI.ic('link')}Pôr por link</button>`] : [];
+  return fotosM.cab({ acoes, info: ftGestor() ? 'No teclado: seta para a direita aprova, para a esquerda rejeita, para cima pula. Z desfaz e E troca a peça.' : '',
+    guiaHtml:`<span id="ft-resto" role="status">${ftResto()}</span>` });
 }
+const ftResto = () => { const n = fotosM.fila.length; return `${n} ${n === 1 ? 'foto' : 'fotos'} para avaliar${fotosM.filtroTemas.length ? ' nestes temas' : ''}.`; };
 function ftSemBanco(e){
-  $('#main').innerHTML = ftCab() + `<div class="aviso-box err"><b>O banco de imagens ainda não abriu.</b> ${esc(e?.message || '')}<br>
-    <span class="small">Falta aplicar as migrações <code>db/2.24.0_fotos.sql</code>, <code>db/2.25.0_fotos_sem_votacao.sql</code>
-    e <code>db/2.26.0_banco_de_imagens.sql</code>?</span></div>`;
+  $('#main').innerHTML = ftCab() + UI.nota('erro', `<b>O banco de imagens não abriu.</b><p>${esc(e?.message || '')}</p>
+    <p>Confira se as migrações <code>db/2.24.0_fotos.sql</code>, <code>db/2.25.0_fotos_sem_votacao.sql</code> e <code>db/2.26.0_banco_de_imagens.sql</code> foram aplicadas.</p>`);
 }
 async function ftCurCarrega(){
   const { data, error } = await sb.from('fotos').select(FT_COLS).eq('status', 'fila').order('criado_em', { ascending:false });
@@ -176,36 +175,23 @@ function ftMontaFila(){
 
 /* ---------------- a avaliação: uma foto de cada vez ---------------- */
 function ftAvDesenha(){
-  const f = fotosM.fila[0], g = ftGestor();
-  $('#main').innerHTML = ftCab()
-    + (g ? '' : `<div class="aviso-box info">Quem gere o Studio aprova ou rejeita. As aprovadas ficam na <a href="#/marca/fotos">Galeria de fotos</a>, para toda a equipe.</div>`)
-    + `<div class="ft-cur">
-    <div class="ft-palco card" id="ft-palco"><div class="ft-pilha" id="ft-pilha"></div></div>
-    <aside class="ft-lado">
-      <section class="ft-bloco" id="ft-meta"></section>
-      <section class="ft-bloco">
-        <span class="rotulo">Peça</span>
-        <div class="seg ft-seg" role="radiogroup" aria-label="Peça">${FT_ENQ.map(([k, l]) =>
-          `<button type="button" role="radio" class="${fotosM.enq === k ? 'on' : ''}" aria-checked="${fotosM.enq === k}" onclick="ftEnq('${k}')">${esc(l.split(' ')[0])}</button>`).join('')}</div>
-        <span class="rotulo">Paleta ${dica('Auto usa a família do tema da foto. A peça e a paleta em que a foto foi aprovada ficam guardadas com ela.')}</span>
-        <div class="ft-pals" role="radiogroup" aria-label="Paleta">
-          <button type="button" role="radio" class="chip ft-auto${fotosM.pal === 'auto' ? ' on' : ''}" aria-checked="${fotosM.pal === 'auto'}" onclick="ftPal('auto')">Auto</button>
-          ${FT_FAMS.map(([k, n]) => `<button type="button" role="radio" class="ft-pal f-${k}${fotosM.pal === k ? ' on' : ''}" aria-checked="${fotosM.pal === k}"
-            title="${esc(n)}" aria-label="${esc(n)}" onclick="ftPal('${k}')"><span></span></button>`).join('')}</div>
-      </section>
-      ${g ? `<section class="ft-bloco ft-acoes">
-        <button class="btn ghost ft-nao" id="ft-nao" onclick="ftAvaliar('nao')"${f ? '' : ' disabled'}>${ic('x')} Rejeitar</button>
-        <button class="icon-btn" id="ft-desfazer" title="Desfazer a última decisão" aria-label="Desfazer a última decisão" onclick="ftDesfazer()"${fotosM.hist.length ? '' : ' disabled'}>${ic('refazer')}</button>
-        <button class="btn ghost" id="ft-pular" onclick="ftPular()"${f ? '' : ' disabled'}>Pular</button>
-        <button class="btn solid" id="ft-sim" onclick="ftAvaliar('sim')"${f ? '' : ' disabled'}>${ic('check')} Aprovar</button>
-      </section>` : `<section class="ft-bloco"><button class="btn ghost" id="ft-pular" onclick="ftPular()"${f ? '' : ' disabled'}>Próxima foto</button></section>`}
-      <section class="ft-bloco">
-        <span class="rotulo">Temas</span>
-        <div class="ft-temas">${(fotosM.temas || []).map(t => {
-          const on = fotosM.filtroTemas.includes(t.chave);
-          return `<button type="button" class="chip${on ? ' on' : ''}" aria-pressed="${on}" onclick="ftFiltroTema('${t.chave}')">${esc(t.nome)}</button>`; }).join('')}</div>
-        ${fotosM.filtroTemas.length ? '<button class="btn ghost mini" onclick="fotosM.filtroTemas=[];ftMontaFila();ftAvDesenha()">Todos os temas</button>' : ''}
-      </section>
+  const f = fotosM.fila[0], g = ftGestor(), parado = f ? '' : ' disabled';
+  $('#main').innerHTML = ftCab() + `<div class="ft-cur">
+    <div class="ft-palco n-superficie" id="ft-palco"><div class="ft-pilha" id="ft-pilha"></div></div>
+    <aside class="ft-lado n-superficie">
+      ${g ? `<div class="ft-acoes">
+        <button type="button" class="btn solid" id="ft-sim" onclick="ftAvaliar('sim')"${parado}>${UI.ic('visto')}Aprovar</button>
+        <button type="button" class="btn ghost" id="ft-nao" onclick="ftAvaliar('nao')"${parado}>${UI.ic('fechar')}Rejeitar</button>
+        <button type="button" class="btn ghost" id="ft-pular" onclick="ftPular()"${parado}>Pular</button>
+        <button type="button" class="n-bic" id="ft-desfazer" data-dica="Desfazer a última decisão" aria-label="Desfazer a última decisão" onclick="ftDesfazer()"${fotosM.hist.length ? '' : ' disabled'}>${UI.ic('desfazer')}</button></div>`
+      : `<div class="ft-acoes"><button type="button" class="btn ghost" id="ft-pular" onclick="ftPular()"${parado}>Próxima foto</button><a class="btn ghost" href="#/marca/fotos">Galeria de fotos</a></div>`}
+      <section class="n-secao" id="ft-meta"></section>
+      ${UI.secao({ titulo:'Peça', corpoHtml:`<div class="ft-seg">${UI.recorte(FT_ENQ.map(([k, l]) => [k, l.split(' ')[0]]), fotosM.enq, 'ftEnq', 'Peça')}</div>` })}
+      ${UI.secao({ titulo:'Paleta', info:'Auto usa a família do tema da foto. A peça e a paleta da aprovação ficam guardadas com a foto.', corpoHtml:`<div class="ft-pals" role="radiogroup" aria-label="Paleta">
+          <button type="button" role="radio" class="ft-pal ft-auto" aria-checked="${fotosM.pal === 'auto'}" data-pal="auto" onclick="ftPal('auto')">Auto</button>
+          ${FT_FAMS.map(([k, n]) => `<button type="button" role="radio" class="ft-pal f-${k}" aria-checked="${fotosM.pal === k}" data-pal="${k}" data-dica="${esc(n)}" aria-label="${esc(n)}" onclick="ftPal('${k}')"><span></span></button>`).join('')}</div>` })}
+      ${UI.secao({ titulo:'Temas', acaoHtml:`<button type="button" class="btn ghost mini" id="ft-todos"${fotosM.filtroTemas.length ? '' : ' hidden'} onclick="ftTodosTemas()">Todos os temas</button>`,
+        corpoHtml:`<div class="ft-temas">${UI.escolhas({ nome:'ft-tema', varias:true, rotulo:'Temas', itens:(fotosM.temas || []).map(t => [t.chave, t.nome]), valor:fotosM.filtroTemas, aoMudar:'ftFiltroTema(this.value)' })}</div>` })}
     </aside></div>`;
   ftAvCartao();
 }
@@ -220,8 +206,8 @@ function ftAvCartao(){
   const [f, prox] = fotosM.fila;
   pilha.innerHTML = '';
   if (!f){
-    pilha.innerHTML = `<div class="vazio ft-vazio"><p>${fotosM.filtroTemas.length ? 'Nada para avaliar nestes temas.' : 'Nada para avaliar. O banco está em dia.'}</p>
-      ${ftAdmin() ? `<button class="btn ghost" onclick="ftModalBusca()">${ic('lupa')} Buscar nos bancos</button>` : '<p class="small muted">Quando o admin puser fotos novas, elas aparecem aqui.</p>'}</div>`;
+    pilha.innerHTML = UI.vazio({ titulo: fotosM.filtroTemas.length ? 'Nenhuma foto para avaliar nestes temas.' : 'Nenhuma foto para avaliar.',
+      acaoHtml: ftAdmin() ? `<button type="button" class="btn ghost" onclick="ftModalBusca()">${UI.ic('buscar')}Buscar nos bancos</button>` : '' });
   } else {
     if (prox) pilha.appendChild(ftCartaoEl(prox, true));
     const el = ftCartaoEl(f, false); pilha.appendChild(el); ftArrasta(el);
@@ -230,7 +216,7 @@ function ftAvCartao(){
   ftCurMeta(f);
   ['#ft-nao', '#ft-pular', '#ft-sim'].forEach(s => { const b = $(s); if (b) b.disabled = !f; });
   const d = $('#ft-desfazer'); if (d) d.disabled = !fotosM.hist.length;
-  const n = document.querySelector('.abas a .n'); if (n) n.textContent = fotosM.lista.length;
+  const n = $('#ft-resto'); if (n) n.textContent = ftResto();
 }
 function ftCartaoEl(f, atras){
   const el = document.createElement('div'), m = ftMedida();
@@ -251,34 +237,31 @@ function ftCartaoEl(f, atras){
 function ftFalhou(el, f){
   const d = document.createElement('div'); d.className = 'ft-falhou';
   const banco = FT_BANCO[f.banco] || 'banco';
-  d.innerHTML = `<h3>A prévia não carregou</h3>
-    <p>${ftChave(f.banco) ? 'Abra a foto na página do banco para avaliar, ou pule.' : `Abra a foto no ${esc(banco)} para avaliar. Com a chave do ${esc(banco)} em Studio, Configurações, a prévia sai pela API.`}</p>
-    <div class="ft-falhou-acoes"><a class="btn ghost mini" href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${ic('externo')} Abrir no ${esc(banco)}</a>
-    <button class="btn ghost mini" onclick="ftPular()">Pular</button></div>`;
+  d.innerHTML = UI.nota('atencao', `<b>A prévia não carregou.</b><p>${ftChave(f.banco) ? 'Abra a foto na página do banco para avaliar.' : `Abra a foto no ${esc(banco)} para avaliar, ou informe a chave do ${esc(banco)} nas configurações do Studio.`}</p>
+    <div class="n-acoes"><a class="btn ghost mini" href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${UI.ic('abrir-fora')}Abrir no ${esc(banco)}</a>
+    <button type="button" class="btn ghost mini" onclick="ftPular()">Pular</button></div>`);
   el.appendChild(d);
 }
+const ftTags = l => (l || []).map(t => `<span class="n-tag">${esc(t)}</span>`).join(' ');
 function ftCurMeta(f){
   const m = $('#ft-meta'); if (!m) return;
-  const n = fotosM.fila.length, resto = `<p class="small muted">${n} ${n === 1 ? 'foto' : 'fotos'} para avaliar${fotosM.filtroTemas.length ? ' nestes temas' : ''}.</p>`;
-  if (!f){ m.innerHTML = resto; return; }
-  const T = ftTema(f.tema);
+  m.hidden = !f; if (!f) return;
   const origem = { equipe:'Seleção da equipe', sugestao:'Sugestão', link:'Posta por link', busca:'Busca nos bancos' }[f.origem] || '';
-  m.innerHTML = `<div class="ft-meta-l1">${ftPill(T.nome)}${f.origem === 'equipe' ? ftPill(origem, 'p-ok') : ''}</div>
-    <h3 class="ft-meta-t">${esc(f.descricao)}</h3>
-    ${spec([['Tags', (f.tags || []).map(t => `<span class="chip mini">${esc(t)}</span>`).join(' ') || '—'],
-      ['Autor', esc(f.autor || '—')], ['Banco', `<a href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${esc(FT_BANCO[f.banco] || f.banco)} ${ic('externo')}</a>`],
-      f.busca ? ['Busca', esc(f.busca)] : null, f.origem !== 'equipe' ? ['Origem', esc(origem)] : null])}
-    ${resto}`;
+  m.innerHTML = `<h2 class="ft-meta-t">${esc(f.descricao)}</h2>
+    ${UI.pares([['Tema', esc(ftTema(f.tema).nome)], ['Tags', ftTags(f.tags)], ['Autor', esc(f.autor || '')],
+      ['Banco', `<a href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${esc(FT_BANCO[f.banco] || f.banco)}<span class="sr"> (abre em outra aba)</span></a>`],
+      ['Busca', esc(f.busca || '')], ['Origem', esc(origem)]])}`;
 }
-function ftEnq(k){ fotosM.enq = k; document.querySelectorAll('.ft-seg button').forEach(b => { const on = b.getAttribute('onclick').includes(`'${k}'`);
-  b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); ftAvCartao(); }
-function ftPal(k){ fotosM.pal = k; document.querySelectorAll('.ft-pals [role=radio]').forEach(b => { const on = b.getAttribute('onclick').includes(`'${k}'`);
-  b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); ftAvCartao(); }
+function ftEnq(k){ fotosM.enq = k; document.querySelectorAll('.ft-seg button').forEach((b, i) => b.setAttribute('aria-pressed', FT_ENQ[i][0] === k)); ftAvCartao(); }
+function ftPal(k){ fotosM.pal = k; document.querySelectorAll('.ft-pals [role=radio]').forEach(b => b.setAttribute('aria-checked', b.dataset.pal === k)); ftAvCartao(); }
+/* o tema filtra sem redesenhar a tela: o foco fica onde estava */
 function ftFiltroTema(k){
   const a = fotosM.filtroTemas;
   fotosM.filtroTemas = a.includes(k) ? a.filter(x => x !== k) : [...a, k];
-  ftMontaFila(); ftAvDesenha();
+  $('#ft-todos').hidden = !fotosM.filtroTemas.length;
+  ftMontaFila(); ftAvCartao();
 }
+function ftTodosTemas(){ fotosM.filtroTemas = []; ftMontaFila(); ftAvDesenha(); }
 /* o cartão sai da pilha (para a direita, a esquerda ou para cima) e a próxima aparece */
 function ftSair(dx, dy, carimbo, fim){
   const el = document.querySelector('.ft-cartao:not(.atras)');
@@ -306,7 +289,7 @@ async function ftAvaliar(d){
     p_enquadramento: sim ? fotosM.enq : null, p_paleta: sim ? fam : null });
   if (error || data?.status !== 'ok'){ fotosM.ocupado = false; return toast(ftMotivo(data, error, 'A decisão não entrou'), true); }
   fotosM.hist.push(f.id); fotosM.galeria = null;
-  if (sim) toast('Aprovada: a foto entrou no banco.');
+  if (sim) toast('Foto aprovada. Ela entrou no banco.');
   ftSair(sim ? innerWidth : -innerWidth, 0, d, () => {
     fotosM.ocupado = false;
     fotosM.lista = fotosM.lista.filter(x => x.id !== f.id); fotosM.fila = fotosM.fila.filter(x => x.id !== f.id);
@@ -317,11 +300,11 @@ async function ftDesfazer(){
   if (!ftGestor() || fotosM.ocupado) return;
   const id = fotosM.hist.pop(); if (!id) return;
   const { data, error } = await sb.rpc('foto_decidir', { p_foto:id, p_status:'fila' });
-  if (error || data?.status !== 'ok'){ fotosM.hist.push(id); return toast(ftMotivo(data, error, 'Não deu para desfazer'), true); }
+  if (error || data?.status !== 'ok'){ fotosM.hist.push(id); return toast(ftMotivo(data, error, 'Não foi possível desfazer'), true); }
   const { data:f } = await sb.from('fotos').select(FT_COLS).eq('id', id).maybeSingle();
   if (f && !fotosM.lista.some(x => x.id === id)){ fotosM.lista.unshift(f); fotosM.fila.unshift(f); }
   fotosM.galeria = null;
-  toast('Desfeito: a foto voltou para a avaliação.');
+  toast('Decisão desfeita. A foto voltou para a avaliação.');
   ftAvCartao();
 }
 function ftArrasta(el){
@@ -372,18 +355,16 @@ window.addEventListener('resize', () => { if (!$('#ft-pilha')) return; const m =
   document.querySelectorAll('.ft-cartao').forEach(c => { c.style.width = m.w + 'px'; c.style.height = m.h + 'px'; }); });
 
 /* ---------------- fotos novas (só admin): por link e pela busca, para a avaliação ---------------- */
-const ftOpcoesTema = sel => (fotosM.temas || []).map(t => `<option value="${esc(t.chave)}"${t.chave === sel ? ' selected' : ''}>${esc(t.nome)}</option>`).join('');
+const ftOpcoesTema = () => (fotosM.temas || []).map(t => [t.chave, t.nome]);
 const ftTagsDe = s => String(s || '').split(',').map(t => t.trim()).filter(Boolean);
 function ftModalLinks(){
   if (!ftAdmin()) return;
   const t = fotosM.filtroTemas[0] || fotosM.temas?.[0]?.chave;
-  abreModal(`<h3>${ic('link')} Pôr por link</h3>
-    <div class="fld"><label for="ft-lk">Links das fotos ${dica('Endereços do Unsplash ou do Pexels, um por linha ou todos juntos. Também vale o endereço direto de uma imagem (images.unsplash.com, images.pexels.com).')}</label>
-      <textarea id="ft-lk" rows="5" placeholder="https://unsplash.com/photos/..."></textarea></div>
-    <div class="fld"><label for="ft-lk-tema">Tema</label><select id="ft-lk-tema">${ftOpcoesTema(t)}</select></div>
-    <div class="fld"><label for="ft-lk-tags">Tags, separadas por vírgula</label><input id="ft-lk-tags" placeholder="UTI, monitor"></div>
-    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" onclick="ftLinksOk()">Pôr para avaliar</button></div>`);
+  abreModal(`<h3>Fotos por link</h3>
+    ${UI.campo({ id:'ft-lk', rotulo:'Links das fotos', linhas:5, exemplo:'https://unsplash.com/photos/...', info:'Páginas de foto do Unsplash ou do Pexels, ou o endereço direto da imagem (images.unsplash.com, images.pexels.com). Vários de uma vez, um por linha.' })}
+    <div class="form-grid">${UI.campo({ id:'ft-lk-tema', rotulo:'Tema', opcoes:ftOpcoesTema(), valor:t })}${UI.campo({ id:'ft-lk-tags', rotulo:'Tags, separadas por vírgula', exemplo:'UTI, monitor', opcional:true })}</div>
+    <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
+      <button type="button" class="btn solid" onclick="NRO.ocupado(this,ftLinksOk)">Enviar para avaliação</button></div>`);
   setTimeout(() => $('#ft-lk')?.focus(), 30);
 }
 const ftLegivel = slug => { const s = String(slug || '').replace(/[-_]+/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; };
@@ -423,7 +404,7 @@ async function ftResolverSemSalvar(f){
 }
 async function ftLinksOk(){
   const lista = ftLerLinks($('#ft-lk').value), tema = $('#ft-lk-tema').value, tags = ftTagsDe($('#ft-lk-tags').value);
-  if (!lista.length) return toast('Nenhum link do Unsplash ou do Pexels no texto.', true);
+  if (!UI.erroNoCampo('ft-lk', lista.length ? '' : 'Nenhum link do Unsplash ou do Pexels no texto.')) return;
   const prontas = await Promise.all(lista.map(ftComImagem));
   await ftPorParaAvaliar(prontas.map(f => ({ ...f, tema, tags, origem:'link' })));
 }
@@ -443,25 +424,19 @@ function ftModalBusca(){
   const b = fotosM.busca, temChave = ftChave('unsplash') || ftChave('pexels');
   if (!ftChave(b.banco === 'p' ? 'pexels' : 'unsplash')) b.banco = ftChave('unsplash') ? 'u' : 'p';
   const t = fotosM.filtroTemas[0] || fotosM.temas?.[0]?.chave;
-  abreModal(`<h3>${ic('lupa')} Buscar nos bancos</h3>
-    ${temChave ? `<div class="ft-busca-linha">
-        <div class="seg" role="group" aria-label="Banco">${[['u', 'Unsplash'], ['p', 'Pexels']].map(([k, l]) =>
-          `<button type="button" class="${b.banco === k ? 'on' : ''}" aria-pressed="${b.banco === k}"${ftChave(k === 'u' ? 'unsplash' : 'pexels') ? '' : ' disabled'}
-            onclick="fotosM.busca.banco='${k}';ftModalBusca()">${l}</button>`).join('')}</div>
-        <div class="fld cresce"><label class="sr" for="ft-bq">Termo</label><input id="ft-bq" placeholder="Em inglês rende mais: lab automation" value="${esc(b.q)}"
-          onkeydown="if(event.key==='Enter')ftBusca(1)"></div>
-        <button class="btn ghost" onclick="ftBusca(1)">Buscar</button></div>
-      <div class="ft-busca-sug" id="ft-bsug"></div>
+  abreModal(`<h3>Busca nos bancos</h3>
+    ${temChave ? `<div class="gal-barra">
+        <div class="n-recorte" role="group" aria-label="Banco">${[['u', 'Unsplash'], ['p', 'Pexels']].map(([k, l]) =>
+          `<button type="button" aria-pressed="${b.banco === k}"${ftChave(k === 'u' ? 'unsplash' : 'pexels') ? '' : ' disabled'} onclick="fotosM.busca.banco='${k}';ftModalBusca()">${l}</button>`).join('')}</div>
+        <form class="n-barra ft-busca" onsubmit="event.preventDefault();ftBusca(1)"><div class="n-busca">${UI.ic('buscar')}<input type="search" id="ft-bq" aria-label="Termo da busca, em inglês" placeholder="Em inglês: lab automation" value="${esc(b.q)}"></div>
+        <button class="btn ghost">Buscar</button></form></div>
+      <div class="chips" id="ft-bsug"></div>
       <div id="ft-bres" class="ft-bres"></div>
-      <div class="ft-busca-pe">
-        <div class="fld"><label for="ft-b-tema">Tema</label><select id="ft-b-tema" onchange="ftBuscaSugestoes()">${ftOpcoesTema(t)}</select></div>
-        <div class="fld cresce"><label for="ft-b-tags">Tags, separadas por vírgula</label><input id="ft-b-tags" placeholder="laboratório, automação"></div>
-      </div>
-      <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Fechar</button>
-        <button class="btn solid" id="ft-b-ok" onclick="ftBuscaOk()" disabled>Pôr para avaliar</button></div>`
-    : `<div class="aviso-box info">Para buscar daqui, ponha a chave do Unsplash ou do Pexels em
-        <a href="#/studio/config/contas" onclick="fechaModal()">Studio, Configurações</a>. Sem chave, use <b>Pôr por link</b>.</div>
-      <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Fechar</button></div>`}`, 'largo');
+      <div class="form-grid ft-busca-pe">${UI.campo({ id:'ft-b-tema', rotulo:'Tema', opcoes:ftOpcoesTema(), valor:t, extra:{ onchange:'ftBuscaSugestoes()' } })}${UI.campo({ id:'ft-b-tags', rotulo:'Tags, separadas por vírgula', exemplo:'laboratório, automação', opcional:true })}</div>
+      <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button>
+        <button type="button" class="btn solid" id="ft-b-ok" onclick="NRO.ocupado(this,ftBuscaOk)" disabled>Enviar para avaliação</button></div>`
+    : `${UI.nota('atencao', `<b>Falta a chave do Unsplash ou do Pexels.</b><p>Informe a chave nas <a href="#/studio/config/contas" onclick="fechaModal()">configurações do Studio</a>, ou use Pôr por link.</p>`)}
+      <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button></div>`}`, 'largo');
   if (temChave){ ftBuscaSugestoes(); if (b.res.length) ftBuscaDesenha(); setTimeout(() => $('#ft-bq')?.focus(), 30); }
 }
 function ftBuscaSugestoes(){
@@ -471,7 +446,7 @@ function ftBuscaSugestoes(){
 async function ftBusca(pagina){
   const b = fotosM.busca, q = $('#ft-bq')?.value.trim(); if (!q) return;
   b.q = q; b.pagina = pagina; b.marcadas = new Set();
-  $('#ft-bres').innerHTML = estado.carregando();
+  $('#ft-bres').innerHTML = UI.esqueleto(3);
   try {
     if (b.banco === 'u'){
       const r = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=24&page=${pagina}&content_filter=high&client_id=${encodeURIComponent(ftChave('unsplash'))}`);
@@ -489,19 +464,22 @@ async function ftBusca(pagina){
       b.total = j.next_page ? pagina + 1 : pagina;
     }
     ftBuscaDesenha();
-  } catch(e){ $('#ft-bres').innerHTML = estado.erro({ texto:'A busca falhou: ' + e.message + '.' }); }
+  } catch(e){ $('#ft-bres').innerHTML = UI.nota('erro', `<b>A busca falhou.</b><p>${esc(maiuscula(e.message))}.</p>`); }
 }
 function ftBuscaDesenha(){
   const b = fotosM.busca;
   $('#ft-bres').innerHTML = b.res.length ? `<div class="cr-us-grade">${b.res.map((f, i) => `
-      <button type="button" class="cr-us-f ft-bf${b.marcadas.has(i) ? ' on' : ''}" aria-pressed="${b.marcadas.has(i)}" onclick="ftBuscaMarca(${i})" title="${esc(f.descricao)}">
-        <img src="${esc(f.mini)}" alt="" loading="lazy"><span>${esc(f.autor || '')}</span><i class="ft-bf-ok">${ic('check')}</i></button>`).join('')}</div>
-    <div class="cr-us-pag">${b.pagina > 1 ? `<button class="btn ghost mini" onclick="ftBusca(${b.pagina - 1})">Anteriores</button>` : ''}
-      ${b.pagina < b.total ? `<button class="btn ghost mini" onclick="ftBusca(${b.pagina + 1})">Mais fotos</button>` : ''}</div>`
-    : estado.vazio({ texto:'Nada com essa busca. Tente em inglês, ou mais genérico.' });
-  const ok = $('#ft-b-ok'); if (ok){ ok.disabled = !b.marcadas.size; ok.textContent = b.marcadas.size ? `Pôr ${b.marcadas.size} para avaliar` : 'Pôr para avaliar'; }
+      <button type="button" class="cr-us-f ft-bf${b.marcadas.has(i) ? ' on' : ''}" aria-pressed="${b.marcadas.has(i)}" onclick="ftBuscaMarca(${i})" aria-label="${esc(f.descricao)}">
+        <img src="${esc(f.mini)}" alt="" loading="lazy"><span>${esc(f.autor || '')}</span><i class="ft-bf-ok">${UI.ic('visto')}</i></button>`).join('')}</div>
+    <div class="cr-us-pag">${b.pagina > 1 ? `<button class="btn ghost mini" type="button" onclick="ftBusca(${b.pagina - 1})">Anteriores</button>` : ''}
+      ${b.pagina < b.total ? `<button class="btn ghost mini" type="button" onclick="ftBusca(${b.pagina + 1})">Mais fotos</button>` : ''}</div>`
+    : UI.vazio({ titulo:'Nenhuma foto com essa busca.' });
+  const ok = $('#ft-b-ok'); if (ok){ ok.disabled = !b.marcadas.size; ok.textContent = b.marcadas.size ? `Enviar ${b.marcadas.size} para avaliação` : 'Enviar para avaliação'; }
 }
-function ftBuscaMarca(i){ const s = fotosM.busca.marcadas; s.has(i) ? s.delete(i) : s.add(i); ftBuscaDesenha(); }
+function ftBuscaMarca(i){
+  const s = fotosM.busca.marcadas, y = $('#modal').scrollTop; s.has(i) ? s.delete(i) : s.add(i); ftBuscaDesenha();
+  document.querySelectorAll('#ft-bres .ft-bf')[i]?.focus({ preventScroll:true }); $('#modal').scrollTop = y;
+}
 async function ftBuscaOk(){
   const b = fotosM.busca, tema = $('#ft-b-tema').value, tags = ftTagsDe($('#ft-b-tags').value);
   const lista = [...b.marcadas].map(i => b.res[i]).filter(Boolean).map(({ mini, ...f }) => ({ ...f, tema, tags, busca:b.q, origem:'busca' }));
@@ -513,14 +491,14 @@ async function ftBuscaOk(){
    ============================================================ */
 async function fotoGaleria(cab){
   fotosM.cab = cab;
-  $('#main').innerHTML = cab('Galeria de fotos', 'fotos') + estado.carregando('lista');
+  $('#main').innerHTML = cab('Galeria de fotos', 'fotos') + UI.secao({ corpoHtml:UI.esqueleto(6) });
   try {
     await ftTemas();
     const { data, error } = await sb.from('fotos').select(FT_COLS).eq('status', 'aprovada').order('decidida_em', { ascending:false });
     if (error) throw error;
     fotosM.galeria = data || [];
   } catch(e){
-    $('#main').innerHTML = cab('Galeria de fotos', 'fotos') + estado.erro({ texto:'A galeria não abriu: ' + e.message + '. Falta aplicar a migração db/2.24.0_fotos.sql?' });
+    $('#main').innerHTML = cab('Galeria de fotos', 'fotos') + UI.nota('erro', `<b>A galeria não abriu.</b><p>${esc(e.message)}. Confira a conexão e se a migração <code>db/2.24.0_fotos.sql</code> foi aplicada.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="fotoGaleria(fotosM.cab)">Tentar de novo</button></div>`);
     return;
   }
   ftGalDesenha();
@@ -537,58 +515,58 @@ function ftGalFiltradas(){
   });
 }
 function ftGalDesenha(){
-  const lista = ftGalFiltradas(), todas = fotosM.galeria || [];
-  const conta = {}; todas.forEach(f => (f.tags || []).forEach(t => { conta[t] = (conta[t] || 0) + 1; }));
+  const todas = fotosM.galeria || [], conta = {}; todas.forEach(f => (f.tags || []).forEach(t => { conta[t] = (conta[t] || 0) + 1; }));
   const tops = Object.entries(conta).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 18).map(x => x[0]);
   fotosM.gtags.forEach(t => { if (!tops.includes(t)) tops.unshift(t); });
   $('#main').innerHTML = fotosM.cab('Galeria de fotos', 'fotos', {
-      lead:`As fotos do banco de imagens da marca, aprovadas no Studio. ${dica('Copiar a lista leva as fotos filtradas em JSON (descrição, tema, tags, autor, licença e os links). O Claude também lê o banco direto, pela função fotos_banco_publico.')}`,
-      acoes:[`<button class="btn ghost" onclick="ftCopiarLista()"${lista.length ? '' : ' disabled'}>${ic('copy')} Copiar a lista</button>`,
+      acoes:[`<button type="button" class="btn ghost" id="ft-gcopia" data-dica="As fotos filtradas em JSON: descrição, tags, autor, licença e links" onclick="ftCopiarLista()">${UI.ic('copiar')}Copiar a lista</button>`,
         ...(podeStudio() ? ['<a class="btn ghost" href="#/studio/banco">Banco de imagens</a>'] : [])] })
-    + ferramentas({ busca:{ id:'ft-gq', rotulo:'Buscar', exemplo:'UTI, microscópio, equipe', valor:fotosM.gq, oninput:'ftGalBusca(this.value)' },
-        filtros:`<div class="fld"><label for="ft-gtema">Tema</label><select id="ft-gtema" onchange="fotosM.gtema=this.value;ftGalDesenha()">
-          <option value="">Todos</option>${ftOpcoesTema(fotosM.gtema)}</select></div>`, total:lista.length })
-    + `<div class="ft-tags" role="group" aria-label="Tags">${tops.map(t => { const on = fotosM.gtags.includes(t);
-        return `<button type="button" class="chip${on ? ' on' : ''}" aria-pressed="${on}" onclick="ftGalTag(this.dataset.t)" data-t="${esc(t)}">${esc(t)}${conta[t] ? ` <b>${conta[t]}</b>` : ''}</button>`; }).join('')}</div>`
-    + (lista.length ? `<div class="marca-grid ft-galeria">${lista.map(f => `<article class="card marca-tile ft-tile">
-        <button type="button" class="ft-tile-foto" onclick="ftDetalhe('${f.id}')" aria-label="${esc(f.descricao)}"><img loading="lazy" src="${esc(ftImgUrl(f, 480))}" alt=""></button>
-        <div class="marca-tile-corpo"><h3>${esc(f.descricao)}</h3>
-          <div class="marca-tile-meta">${(f.tags || []).slice(0, 3).map(t => `<span class="chip mini">${esc(t)}</span>`).join('')}</div>
-          <span class="small muted">${esc(ftTema(f.tema).nome)}${f.autor ? ', ' + esc(f.autor) : ''}</span></div></article>`).join('')}</div>`
-      : todas.length ? estado.vazio({ texto:'Nenhuma foto com esse filtro.', acao:'<button class="btn ghost" onclick="ftGalLimpar()">Limpar filtros</button>' })
-      : estado.vazio({ texto:'O banco ainda está vazio.', acao: podeStudio() ? '<a class="btn ghost" href="#/studio/banco">Abrir o banco de imagens</a>' : '' }));
+    + (todas.length ? `<div class="gal-barra n-barra"><div class="n-busca">${UI.ic('buscar')}<input type="search" id="ft-gq" aria-label="Buscar na galeria" placeholder="UTI, microscópio, equipe" value="${esc(fotosM.gq)}" autocomplete="off" oninput="ftGalBusca(this.value)"></div>
+        <select id="ft-gtema" aria-label="Tema" onchange="fotosM.gtema=this.value;ftGalLista()"><option value="">Todos os temas</option>${ftOpcoesTema().map(([v, n]) => `<option value="${esc(v)}"${v === fotosM.gtema ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+        <span class="n-ajuda" id="ft-gn" role="status"></span></div>
+      <div class="ft-tags">${UI.escolhas({ nome:'ft-tag', varias:true, rotulo:'Tags', itens:tops.map(t => [t, conta[t] > 1 ? `${t} (${conta[t]})` : t]), valor:fotosM.gtags, aoMudar:'ftGalTag(this.value)' })}</div>` : '')
+    + '<div id="ft-gal"></div>';
+  ftGalLista();
 }
-function ftGalBusca(v){
-  fotosM.gq = v; clearTimeout(fotosM._q);
-  fotosM._q = setTimeout(() => { ftGalDesenha(); const e = $('#ft-gq'); if (e){ e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }, 220);
+/* só a grade: o filtro não redesenha a barra, e o foco fica onde estava */
+function ftGalLista(){
+  const lista = ftGalFiltradas(), n = $('#ft-gn');
+  if (n) n.textContent = `${lista.length} ${lista.length === 1 ? 'foto' : 'fotos'}`;
+  $('#ft-gcopia').disabled = !lista.length;
+  $('#ft-gal').innerHTML = lista.length ? `<div class="gal ft-galeria">${lista.map(f => `<article class="n-superficie gal-item ft-tile">
+        <button type="button" class="gal-foto ft-tile-foto" onclick="ftDetalhe('${f.id}')" aria-label="${esc(f.descricao)}">${UI.ic('imagem')}<img loading="lazy" src="${esc(ftImgUrl(f, 480))}" alt="" onerror="this.remove()"></button>
+        <div class="gal-corpo"><h2>${esc(f.descricao)}</h2>
+          <div class="gal-meta">${ftTags((f.tags || []).slice(0, 3))}</div>
+          <small class="gal-meta">${esc(ftTema(f.tema).nome)}${f.autor ? ', ' + esc(f.autor) : ''}</small></div></article>`).join('')}</div>`
+    : UI.secao({ corpoHtml:(fotosM.galeria || []).length ? UI.vazio({ titulo:'Nenhuma foto com esse filtro.', acaoHtml:'<button type="button" class="btn ghost" onclick="ftGalLimpar()">Limpar filtros</button>' })
+      : UI.vazio({ titulo:'Nenhuma foto no banco.', acaoHtml: podeStudio() ? '<a class="btn ghost" href="#/studio/banco">Banco de imagens</a>' : '' }) });
 }
-function ftGalTag(t){ const a = fotosM.gtags; fotosM.gtags = a.includes(t) ? a.filter(x => x !== t) : [...a, t]; ftGalDesenha(); }
-function ftGalLimpar(){ fotosM.gq = ''; fotosM.gtags = []; fotosM.gtema = ''; ftGalDesenha(); }
+function ftGalBusca(v){ fotosM.gq = v; clearTimeout(fotosM._q); fotosM._q = setTimeout(() => $('#ft-gal') && ftGalLista(), 180); }
+function ftGalTag(t){ const a = fotosM.gtags; fotosM.gtags = a.includes(t) ? a.filter(x => x !== t) : [...a, t]; ftGalLista(); }
+function ftGalLimpar(){ fotosM.gq = ''; fotosM.gtags = []; fotosM.gtema = ''; ftGalDesenha(); $('#ft-gq')?.focus(); }
 
 function ftDetalhe(id){
   const f = (fotosM.galeria || []).find(x => x.id === id); if (!f) return;
   const banco = FT_BANCO[f.banco] || f.banco;
-  abreModal(`<div class="ft-det"><img src="${esc(ftImgUrl(f, 1600))}" alt="${esc(f.descricao)}"></div>
-    <h3>${esc(f.descricao)}</h3>
-    ${spec([['Tema', esc(ftTema(f.tema).nome)], ['Tags', (f.tags || []).map(t => `<span class="chip mini">${esc(t)}</span>`).join(' ') || '—'],
-      ['Autor', esc(f.autor || '—')], ['Banco e licença', `${esc(banco)}${f.licenca ? ', ' + esc(f.licenca) : ''}`],
-      ['No banco desde', fmtD(f.decidida_em)], f.enquadramento ? ['Peça da aprovação', `${esc(FT_ENQ.find(e => e[0] === f.enquadramento)?.[1] || f.enquadramento)}${f.paleta ? ', ' + esc(FT_FAM_NOME[f.paleta] || f.paleta) : ''}`] : null])}
-    <div class="acts ft-det-acoes">
-      <a class="btn ghost" href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${ic('externo')} Abrir no ${esc(banco)}</a>
-      ${f.imagem ? `<button class="btn ghost" onclick="copiar('${esc(ftComLargura(f.imagem, 2400))}')">${ic('copy')} Copiar o link da imagem</button>` : ''}
-      ${ftCurador() ? `<button class="btn ghost" onclick="ftEditar('${f.id}')">${ic('pencil')} Editar</button>` : ''}
-      ${ftGestor() ? `<button class="btn ghost" onclick="ftTirar('${f.id}')">${ic('trash')} Tirar da galeria</button>` : ''}
-      <button class="btn ghost" onclick="fechaModal()">Fechar</button></div>`, 'largo');
+  abreModal(`<h3>${esc(f.descricao)}</h3><div class="ft-det"><img src="${esc(ftImgUrl(f, 1600))}" alt="${esc(f.descricao)}"></div>
+    ${UI.pares([['Tema', esc(ftTema(f.tema).nome)], ['Tags', ftTags(f.tags)],
+      ['Autor', esc(f.autor || '')], ['Banco e licença', `${esc(banco)}${f.licenca ? ', ' + esc(f.licenca) : ''}`],
+      ['Aprovada em', fmtD(f.decidida_em)], f.enquadramento ? ['Peça da aprovação', `${esc(FT_ENQ.find(e => e[0] === f.enquadramento)?.[1] || f.enquadramento)}${f.paleta ? ', ' + esc(FT_FAM_NOME[f.paleta] || f.paleta) : ''}`] : null])}
+    <div class="n-acoes">
+      <button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button>
+      ${ftGestor() ? `<button type="button" class="btn ghost" onclick="ftTirar('${f.id}')">Tirar da galeria</button>` : ''}
+      ${ftCurador() ? `<button type="button" class="btn ghost" onclick="ftEditar('${f.id}')">${UI.ic('editar')}Editar</button>` : ''}
+      ${f.imagem ? `<button type="button" class="btn ghost" onclick="copiar('${esc(ftComLargura(f.imagem, 2400))}')">${UI.ic('copiar')}Copiar link</button>` : ''}
+      <a class="btn ghost" href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${UI.ic('abrir-fora')}Abrir no ${esc(banco)}</a></div>`, 'largo');
 }
 function ftEditar(id){
   const f = (fotosM.galeria || []).find(x => x.id === id); if (!f) return;
-  abreModal(`<h3>${ic('pencil')} Editar a foto</h3>
-    <div class="fld"><label for="ft-e-d">Descrição</label><input id="ft-e-d" value="${esc(f.descricao)}"></div>
-    <div class="fld"><label for="ft-e-t">Tema</label><select id="ft-e-t">${ftOpcoesTema(f.tema)}</select></div>
-    <div class="fld"><label for="ft-e-tags">Tags, separadas por vírgula</label><input id="ft-e-tags" value="${esc((f.tags || []).join(', '))}"></div>
-    <div class="fld"><label for="ft-e-a">Autor</label><input id="ft-e-a" value="${esc(f.autor || '')}"></div>
-    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="ftDetalhe('${f.id}')">Cancelar</button>
-      <button class="btn solid" onclick="ftSalvarEdicao('${f.id}')">Salvar</button></div>`);
+  abreModal(`<h3>Editar foto</h3>
+    ${UI.campo({ id:'ft-e-d', rotulo:'Descrição', valor:f.descricao })}
+    <div class="form-grid">${UI.campo({ id:'ft-e-t', rotulo:'Tema', opcoes:ftOpcoesTema(), valor:f.tema })}${UI.campo({ id:'ft-e-a', rotulo:'Autor', valor:f.autor || '', opcional:true })}</div>
+    ${UI.campo({ id:'ft-e-tags', rotulo:'Tags, separadas por vírgula', valor:(f.tags || []).join(', '), opcional:true })}
+    <div class="n-acoes"><button type="button" class="btn ghost" onclick="ftDetalhe('${f.id}')">Cancelar</button>
+      <button type="button" class="btn solid" onclick="NRO.ocupado(this,()=>ftSalvarEdicao('${f.id}'))">Salvar</button></div>`);
 }
 async function ftSalvarEdicao(id){
   const p = { id, descricao:$('#ft-e-d').value, tema:$('#ft-e-t').value, tags:ftTagsDe($('#ft-e-tags').value), autor:$('#ft-e-a').value };
@@ -599,11 +577,11 @@ async function ftSalvarEdicao(id){
   toast('Foto salva.'); fechaModal(); ftGalDesenha();
 }
 async function ftTirar(id){
-  if (!await confirma('A foto sai do banco e do criador, e não aparece mais no Studio.', 'Tirar da galeria')) return;
+  if (!await NRO.perguntar({ titulo:'Tirar a foto da galeria?', texto:'Ela sai também do criador e não volta para a avaliação.', botao:'Tirar da galeria', perigo:true })) return;
   const { data, error } = await sb.rpc('foto_status_definir', { p_foto:id, p_status:'descartada' });
   if (error || data?.status !== 'ok') return toast(motivoRPC(data, error, 'A foto não saiu da galeria'), true);
   fotosM.galeria = (fotosM.galeria || []).filter(x => x.id !== id);
-  toast('A foto saiu da galeria.'); ftGalDesenha();
+  fechaModal(); toast('A foto saiu da galeria.'); ftGalDesenha();
 }
 function ftCopiarLista(){
   const lista = ftGalFiltradas().map(f => ({ descricao:f.descricao, tema:ftTema(f.tema).nome, tags:f.tags || [], autor:f.autor || null,
@@ -618,11 +596,10 @@ function ftCopiarLista(){
    ============================================================ */
 async function fotoEscolher(aoEscolher){
   fotosM.escolher = { ao:aoEscolher, q:'' };
-  abreModal(`<h3>${ic('galeria')} Fotos da galeria</h3>
-    <div class="fld"><label class="sr" for="ft-esc-q">Buscar</label><input id="ft-esc-q" placeholder="Buscar por tag ou descrição: UTI, microscópio" oninput="fotosM.escolher.q=this.value;ftEscolherLista()"></div>
-    <div id="ft-esc" class="ft-esc">${estado.carregando()}</div>
-    <div class="acts" style="justify-content:flex-end;margin-top:12px"><a class="btn ghost" href="#/marca/fotos" onclick="fechaModal()">Abrir a galeria</a>
-      <button class="btn ghost" onclick="fechaModal()">Fechar</button></div>`, 'largo');
+  abreModal(`<h3>Galeria de fotos</h3>
+    <div class="n-barra"><div class="n-busca">${UI.ic('buscar')}<input type="search" id="ft-esc-q" aria-label="Buscar na galeria" placeholder="UTI, microscópio" oninput="fotosM.escolher.q=this.value;ftEscolherLista()"></div></div>
+    <div id="ft-esc" class="ft-esc">${UI.esqueleto(3)}</div>
+    <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button><a class="btn ghost" href="#/marca/fotos" onclick="fechaModal()">Abrir a galeria</a></div>`, 'largo');
   setTimeout(() => $('#ft-esc-q')?.focus(), 30);
   try {
     await ftTemas();
@@ -631,16 +608,16 @@ async function fotoEscolher(aoEscolher){
       if (error) throw error; fotosM.galeria = data || [];
     }
     ftEscolherLista();
-  } catch(e){ const el = $('#ft-esc'); if (el) el.innerHTML = estado.erro({ texto:'A galeria não abriu: ' + e.message + '.' }); }
+  } catch(e){ const el = $('#ft-esc'); if (el) el.innerHTML = UI.nota('erro', `<b>A galeria não abriu.</b><p>${esc(e.message)}. Confira a conexão e tente de novo.</p>`); }
 }
 function ftEscolherLista(){
   const el = $('#ft-esc'); if (!el) return;
   const termos = norm(fotosM.escolher?.q || '').trim().split(/\s+/).filter(Boolean);
   const lista = (fotosM.galeria || []).filter(f => !termos.length
     || termos.every(t => norm([f.descricao, f.autor, ftTema(f.tema).nome, ...(f.tags || [])].join(' ')).includes(t)));
-  el.innerHTML = lista.length ? `<div class="cr-us-grade">${lista.map(f => `<button type="button" class="cr-us-f" onclick="ftEscolhe('${f.id}')" title="${esc(f.descricao)}">
+  el.innerHTML = lista.length ? `<div class="cr-us-grade">${lista.map(f => `<button type="button" class="cr-us-f" onclick="ftEscolhe('${f.id}')" aria-label="${esc(f.descricao)}">
       <img src="${esc(ftImgUrl(f, 400))}" alt="" loading="lazy"><span>${esc((f.tags || []).slice(0, 2).join(', '))}</span></button>`).join('')}</div>`
-    : estado.vazio({ texto: (fotosM.galeria || []).length ? 'Nenhuma foto com essa busca.' : 'O banco ainda está vazio. As fotos entram pela avaliação, em Studio, Banco de imagens.' });
+    : UI.vazio({ titulo: (fotosM.galeria || []).length ? 'Nenhuma foto com essa busca.' : 'Nenhuma foto no banco.' });
 }
 async function ftEscolhe(id){
   const f = (fotosM.galeria || []).find(x => x.id === id); if (!f || !fotosM.escolher) return;
@@ -667,7 +644,7 @@ async function fotoDoBanco({ familia, evitar = [] } = {}){
 /* o endereço que o canvas aceita (o CDN do banco); o Unsplash pede que o uso seja avisado */
 async function fotoUrlCanvas(f){
   if (!f.imagem && !await ftResolver(f)){
-    toast(`Esta foto ainda não tem o endereço da imagem. Ponha a chave do ${FT_BANCO[f.banco] || 'banco'} em Studio, Configurações.`, true);
+    toast(`Falta o endereço da imagem desta foto. Informe a chave do ${FT_BANCO[f.banco] || 'banco'} nas configurações do Studio.`, true);
     return null;
   }
   const k = ftChave('unsplash');

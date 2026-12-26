@@ -286,7 +286,7 @@ main:focus,[tabindex="-1"]:focus{outline:none}
 /* ---------- campo ----------
    Rótulo sempre à vista, ajuda embaixo, erro que diz o que fazer. */
 .fld{display:flex;flex-direction:column;gap:6px;margin:0 0 var(--e5);min-width:0}
-.fld>label,.fld>.rot,.n-rot{font-family:var(--f-texto);font-size:var(--t-menor);font-weight:550;letter-spacing:0;text-transform:none;color:var(--tinta);line-height:1.35}
+.fld>label,.fld>.n-tit>label,.fld>.rot,.n-rot{font-family:var(--f-texto);font-size:var(--t-menor);font-weight:550;letter-spacing:0;text-transform:none;color:var(--tinta);line-height:1.35}
 .fld label .opc,.n-opcional{font-weight:400;color:var(--tinta-3)}
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea,.sel,.n-campo{
   width:100%;min-height:calc(var(--alvo) + 6px);padding:8px 12px;border:1px solid var(--linha-campo);border-radius:var(--raio);background-color:var(--folha);color:var(--tinta);
@@ -580,6 +580,14 @@ a.n-metrica{transition:background var(--rapido)}a.n-metrica:hover{background:var
 /* dica curta */
 .n-dica{position:fixed;inset:auto;margin:0;z-index:300;max-width:280px;padding:7px 12px;border:0;border-radius:var(--raio);background:var(--tinta);color:var(--papel);font-size:var(--t-menor);line-height:1.4;pointer-events:none}
 
+/* (i): a explicação que precisa existir, fora do corpo da tela */
+.n-tit{display:flex;align-items:center;gap:4px;min-width:0}
+.n-info{position:relative;display:inline-grid;place-items:center;flex:none;width:24px;height:24px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--raio-p);background:none;color:var(--tinta-3);vertical-align:-6px;cursor:help}
+.n-info svg{width:16px;height:16px}
+.n-info:hover,.n-info[aria-expanded=true]{color:var(--tinta);background:var(--toque)}
+.fld>.n-tit{min-height:0;margin-block:-3px}
+@media (pointer:coarse){.n-info::after{content:'';position:absolute;inset:-10px}}
+
 /* recado que passa */
 #toast,.n-recados{position:fixed;left:auto;right:var(--e5);bottom:var(--e5);z-index:400;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(440px,calc(100vw - 32px));transform:none}
 .toast,.n-recado{display:flex;align-items:center;gap:14px;width:auto;padding:12px 18px;border:0;border-radius:var(--raio-m);background:var(--tinta);color:var(--papel);font-size:var(--t-base);line-height:1.4;box-shadow:var(--sombra);animation:n-abre var(--medio) var(--curva)}
@@ -610,7 +618,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px
 @layer padroes{
 
 /* ---------- cabeçalho de tela ----------
-   Voltar ou trilha, título, a frase que diz o que importa agora e as ações. */
+   Voltar ou trilha, título e ações. A linha embaixo (guia) só existe com um
+   número ou um prazo que muda; o que explica a tela vai no (i) (info). */
 .cab,.n-cab{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:0 0 var(--e5);padding:var(--e2) 0 0;border:0}
 .cab-linha,.n-cab-linha{display:flex;align-items:center;justify-content:space-between;gap:var(--e3) var(--e5);flex-wrap:wrap;width:100%}
 .cab h1,.n-cab h1{margin:0;min-width:0;font-family:var(--f-titulo);font-weight:400;font-size:var(--t-1);line-height:1.08;letter-spacing:-.04em;overflow-wrap:anywhere}

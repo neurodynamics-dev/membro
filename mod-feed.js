@@ -54,7 +54,7 @@ async function feedMais(primeira, vez){
     if (primeira) el.innerHTML = '';
     const novos = Array.isArray(itens) ? itens : [];
     feed.lista.push(...novos); bt.hidden = novos.length < 20;
-    if (!feed.lista.length) el.innerHTML = estado.vazio({ texto:'Nada publicado ainda. O que a liderança envia no reporte passa pela mesa editorial antes de aparecer aqui.' });
+    if (!feed.lista.length) el.innerHTML = estado.vazio({ texto:'Nenhuma publicação.' });
     el.insertAdjacentHTML('beforeend', novos.map(feedArtigo).join(''));
     feedImagens(novos);
   }catch(e){
@@ -96,12 +96,12 @@ async function feedReagir(id, emoji){
   try{
     const d = await feedRPC('feed_reagir', { p_ref:id, p_emoji: f.minha_reacao === emoji ? null : emoji });
     if (d?.status === 'ok'){ f.reacoes = d.reacoes || {}; f.minha_reacao = d.minha_reacao || null; el.innerHTML = feedBarra(f); return; }
-    toast(d?.status === 'limite' ? 'Muitas reações seguidas. Espere alguns minutos.' : 'Sua conta não pode reagir a esta publicação.', true);
+    toast(d?.status === 'limite' ? 'Muitas reações seguidas. Tente de novo em alguns minutos.' : 'Sem permissão para reagir a esta publicação.', true);
   }catch(e){ falha(e, 'Não foi possível registrar a reação'); }
   bts.forEach(b => b.disabled = false);
 }
 async function feedOcultar(id){
-  if (!await confirma('A publicação deixará de aparecer no feed.', 'Ocultar publicação')) return;
+  if (!await confirma('A publicação sai do feed.', 'Ocultar publicação')) return;
   try{ await feedRPC('feed_ocultar', { p_id:id }); await pageFeed(); }catch(e){ falha(e, 'Não foi possível ocultar a publicação'); }
 }
 
@@ -112,10 +112,10 @@ async function feedApagarPublicas(apagar){
     const { error } = await sb.storage.from('noticias').remove(apagar);
     if (error) throw error;
     return true;
-  }catch(e){ toast('Retirada. As imagens públicas não foram apagadas: ' + (e.message || 'erro') + '.', true); return false; }
+  }catch(e){ toast('Publicação retirada, com as imagens ainda públicas: ' + (e.message || 'erro') + '.', true); return false; }
 }
 async function feedRetirar(id){
-  if (!await confirma('Sai do portal, do site e da próxima newsletter agora. As cópias públicas das imagens são apagadas.', 'Retirar publicação')) return;
+  if (!await confirma('A publicação sai do portal, do site e da próxima newsletter. As cópias públicas das imagens são excluídas.', 'Retirar publicação')) return;
   try{
     const d = await feedRPC('feed_retirar', { p_id:id });
     if (d?.status !== 'ok') throw new Error(d?.status === 'sem_permissao' ? 'sem permissão' : (d?.status || 'falhou'));
@@ -124,15 +124,15 @@ async function feedRetirar(id){
   }catch(e){ falha(e, 'Não foi possível retirar a publicação'); }
 }
 async function feedSoEquipe(id){
-  if (!await confirma('Sai do site e as imagens públicas são apagadas. Continua no portal.', 'Tirar do site')) return;
+  if (!await confirma('A publicação continua no portal. As cópias públicas das imagens são excluídas.', 'Retirar do site')) return;
   try{
     const d = await feedRPC('feed_retirar', { p_id:id });
     if (d?.status !== 'ok') throw new Error(d?.status || 'falhou');
     await feedApagarPublicas(d.apagar);
     const p = await feedRPC('feed_publicar', { p_id:id, p_publico:false });
     if (p?.status !== 'ok') throw new Error(p?.status || 'falhou');
-    toast('Agora só para a equipe.'); feedMesa();
-  }catch(e){ falha(e, 'Não foi possível tirar do site'); }
+    toast('Publicação visível só para a equipe.'); feedMesa();
+  }catch(e){ falha(e, 'Não foi possível retirar do site'); }
 }
 
 /* ---------------- a mesa editorial ---------------- */
@@ -140,7 +140,7 @@ const FEED_FILTROS_MESA = [['pronto', 'Prontas'], ['publicando', 'Publicando'], 
 async function feedMesa(){
   if (!state.feedEditor){ history.replaceState(null, '', location.pathname + '#/servicos/feed'); return pageFeed(); }
   const topo = cabecalho({ espaco:'Serviços', titulo:'Mesa editorial',
-    acoes:['<a class="btn ghost" href="#/servicos/feed">← Feed</a>', '<button class="btn solid" type="button" onclick="feedEditar(null)">Nova publicação</button>'] });
+    acoes:['<a class="btn ghost" href="#/servicos/feed">Feed</a>', '<button class="btn solid" type="button" onclick="feedEditar(null)">Nova publicação</button>'] });
   $('#main').innerHTML = topo + `<div class="seg" role="group" aria-label="Situação" style="margin-bottom:14px">${FEED_FILTROS_MESA.map(([k, l]) =>
     `<button type="button" class="${feed.ed.filtro === k ? 'on' : ''}" aria-pressed="${feed.ed.filtro === k}" onclick="feed.ed.filtro=${k ? `'${k}'` : 'null'};feedMesa()">${l}</button>`).join('')}</div>
     <div id="feed-mesa">${estado.carregando('lista')}</div>`;
@@ -150,7 +150,7 @@ async function feedMesa(){
     feed.ed.itens = d.itens || [];
     $('#feed-mesa').innerHTML = feed.ed.itens.length ? `<div class="card" style="padding:0"><div class="wrap"><table class="tabela trabalho" id="feed-mesa-tabela"><thead><tr>
       <th>Tipo</th><th>Publicação</th><th>Autoria</th><th>Origem</th><th>Situação</th><th>Atualizada</th><th></th></tr></thead><tbody>${feed.ed.itens.map(feedLinhaMesa).join('')}</tbody></table></div></div>`
-      : estado.vazio({ texto:'Nada aqui.' });
+      : estado.vazio({ texto:'Nenhuma publicação.' });
   }catch(e){
     $('#feed-mesa').innerHTML = estado.erro({ texto:'Não foi possível carregar a mesa editorial: ' + e.message + '.', acao:'<button class="btn ghost mini" onclick="feedMesa()">Tentar de novo</button>' });
   }
@@ -167,10 +167,10 @@ function feedLinhaMesa(f){
   let acoes = '';
   if (f.estado === 'pronto' || f.estado === 'retirado') acoes = b('Editar', `feedEditar('${f.id}')`) + b('Publicar…', `feedPublicarAbrir('${f.id}')`);
   else if (f.estado === 'publicando') acoes = b('Tentar de novo', `feedPublicarAbrir('${f.id}', true, true)`)
-    + b('Editar', '', 'disabled title="Termine a publicação antes de editar"');
+    + b('Editar', '', 'disabled title="Conclua a publicação antes de editar"');
   else if (f.estado === 'publicado' && !f.publico) acoes = b('Editar', `feedEditar('${f.id}')`) + b('Publicar no site', `feedPublicarAbrir('${f.id}', true)`) + b('Retirar', `feedRetirar('${f.id}')`);
   else if (f.estado === 'publicado') acoes = b('Editar', `feedEditar('${f.id}')`) + b('Só para a equipe', `feedSoEquipe('${f.id}')`) + b('Retirar', `feedRetirar('${f.id}')`)
-    + (f.tipo === 'noticia' && feedSlugOk.test(f.slug || '') ? `<a class="btn ghost mini" href="https://neurodynamics.dev/#/news/${esc(f.slug)}" target="_blank" rel="noopener">Ver no site ↗</a>` : '');
+    + (f.tipo === 'noticia' && feedSlugOk.test(f.slug || '') ? `<a class="btn ghost mini" href="https://neurodynamics.dev/#/news/${esc(f.slug)}" target="_blank" rel="noopener">Ver no site</a>` : '');
   return `<tr id="feed-m-${esc(f.id)}"><td>${feedTag(f.tipo)}</td><td><b>${esc(f.titulo)}</b><div class="small muted" style="white-space:normal">${esc(f.subtitulo || '')}</div></td>
     <td>${esc(f.autor || '—')}</td><td>${f.reporte_id ? 'Reporte' : 'Mesa'}</td><td>${feedSituacao(f)}</td><td class="mono">${fmtDT(f.atualizado_em)}</td>
     <td style="white-space:nowrap">${acoes}</td></tr>`;
@@ -178,8 +178,8 @@ function feedLinhaMesa(f){
 
 /* ---------------- o editor ---------------- */
 const FEED_ERROS_CAMPO = {
-  titulo:'Escreva um título de até 200 caracteres.', subtitulo:'Escreva o resumo, de até 400 caracteres.',
-  texto:'Tópico tem até 1.200 caracteres. Para texto longo, escolha Notícia completa.', imagens:'Até 8 imagens, anexadas por esta tela.'
+  titulo:'Informe um título de até 200 caracteres.', subtitulo:'Informe um resumo de até 400 caracteres.',
+  texto:'Reduza para 1.200 caracteres ou escolha Notícia completa.', imagens:'Anexe até 8 imagens por esta tela.'
 };
 function feedEditar(id){
   const f = id ? feed.ed.itens.find(x => x.id === id) : null;
@@ -189,7 +189,7 @@ function feedEditar(id){
 }
 function feedEditorDesenha(){
   const e = feed.edicao, noticia = e.tipo === 'noticia';
-  const imgs = !e.id ? '<p class="small muted">Salve o texto para anexar imagens.</p>' : `
+  const imgs = !e.id ? '<p class="small muted">Disponível depois de salvar o texto.</p>' : `
     <input type="file" id="fe-arq" accept="image/png,image/jpeg,image/webp" onchange="feedImagemNova(this.files[0]);this.value=''" aria-label="Anexar imagem">
     <div id="fe-imgs">${e.imagens.map((i, n) => `<div class="card" style="display:flex;gap:10px;align-items:center;margin-top:8px;padding:8px">
       <img id="fe-mini-${n}" alt="" width="64" height="48" style="object-fit:cover;border-radius:6px">
@@ -201,16 +201,16 @@ function feedEditorDesenha(){
     <div class="fld"><span class="small muted">Tipo</span><div class="seg" role="group" aria-label="Tipo" style="margin-top:4px">
       <button type="button" class="${noticia ? '' : 'on'}" aria-pressed="${!noticia}" onclick="feedEditorTipo('topico')">Tópico</button>
       <button type="button" class="${noticia ? 'on' : ''}" aria-pressed="${noticia}" onclick="feedEditorTipo('noticia')">Notícia completa</button></div>
-      <p class="small muted" id="fe-dica-tipo">${noticia ? 'Resumo, texto de pelo menos 300 caracteres e imagens com legenda. Ganha página própria no site.' : 'Breve, até 1.200 caracteres. Aparece inteiro no feed e no site.'}</p></div>
+      <p class="small muted" id="fe-dica-tipo">${noticia ? 'A partir de 300 caracteres, com página própria no site.' : 'Até 1.200 caracteres, inteiro no feed e no site.'}</p></div>
     <div class="fld"><label for="fe-titulo">Título</label><input id="fe-titulo" maxlength="200" value="${esc(e.titulo)}" oninput="feed.edicao.titulo=this.value"><p class="small erro-campo" id="fe-e-titulo" hidden></p></div>
     <div class="fld"><label for="fe-sub">Resumo</label><textarea id="fe-sub" rows="2" maxlength="400" oninput="feed.edicao.subtitulo=this.value">${esc(e.subtitulo)}</textarea><p class="small erro-campo" id="fe-e-subtitulo" hidden></p></div>
-    <div class="fld"><label for="fe-texto">Texto</label><textarea id="fe-texto" rows="8" oninput="feed.edicao.texto=this.value;feedContador()">${esc(e.texto)}</textarea>
-      <p class="small" id="fe-cont"></p><p class="small muted">Aceita **negrito**, *itálico*, listas com - e links [texto](https://...).</p><p class="small erro-campo" id="fe-e-texto" hidden></p></div>
-    ${noticia ? `<div class="fld"><label for="fe-slug">Endereço</label><div style="display:flex;align-items:center;gap:6px"><span class="small muted">neurodynamics.dev/#/news/</span>
+    <div class="fld"><div class="n-tit"><label for="fe-texto">Texto</label>${UI.info('Aceita **negrito**, *itálico*, listas com - e links [texto](https://...).', 'Formatação do texto')}</div><textarea id="fe-texto" rows="8" oninput="feed.edicao.texto=this.value;feedContador()">${esc(e.texto)}</textarea>
+      <p class="small" id="fe-cont"></p><p class="small erro-campo" id="fe-e-texto" hidden></p></div>
+    ${noticia ? `<div class="fld"><div class="n-tit"><label for="fe-slug">Endereço</label>${e.publicado ? UI.info('O endereço antigo continua funcionando.', 'Sobre o endereço') : ''}</div><div style="display:flex;align-items:center;gap:6px"><span class="small muted">neurodynamics.dev/#/news/</span>
       <input id="fe-slug" value="${esc(e.slug)}" placeholder="gerado do título" oninput="feed.edicao.slug=this.value"></div>
-      ${e.publicado ? '<p class="small muted">Mudar o endereço mantém o antigo funcionando.</p>' : ''}<p class="small erro-campo" id="fe-e-slug" hidden></p></div>` : ''}
-    <div class="fld"><label for="fe-autor">Autoria do texto (opcional)</label><input id="fe-autor" value="${esc(e.autor_texto)}" placeholder="Vazio: o seu nome" oninput="feed.edicao.autor_texto=this.value"></div>
-    <div class="fld"><span class="small muted">Imagens (até 8; PNG, JPEG ou WebP de até 5 MB)</span>${imgs}<p class="small erro-campo" id="fe-e-imagens" hidden></p></div>
+      <p class="small erro-campo" id="fe-e-slug" hidden></p></div>` : ''}
+    <div class="fld"><label for="fe-autor">Autoria do texto (opcional)</label><input id="fe-autor" value="${esc(e.autor_texto)}" placeholder="Em branco, seu nome" oninput="feed.edicao.autor_texto=this.value"></div>
+    <div class="fld"><span class="small muted">Imagens (até 8, em PNG, JPEG ou WebP, 5 MB cada)</span>${imgs}<p class="small erro-campo" id="fe-e-imagens" hidden></p></div>
     <div class="acts" style="justify-content:flex-end"><button class="btn ghost" type="button" onclick="fechaModal()">Cancelar</button>
       <button class="btn solid" type="button" id="fe-salvar" onclick="feedSalvar()">Salvar</button></div>`, 'largo');
   feedContador(); feedMinis();
@@ -219,7 +219,7 @@ function feedEditorTipo(t){ feed.edicao.tipo = t; feedEditorDesenha(); }
 function feedContador(){
   const e = feed.edicao, n = (e.texto || '').length, el = $('#fe-cont'); if (!el) return;
   if (e.tipo === 'topico'){ el.textContent = `${n} de 1.200`; el.style.color = n > 1200 ? 'var(--warn-tx)' : ''; }
-  else { el.textContent = `${n} caracteres (mínimo de 300 para publicar)`; el.style.color = ''; }
+  else { el.textContent = `${n} caracteres, mínimo de 300 para publicar`; el.style.color = ''; }
 }
 async function feedMinis(){
   for (const [n, i] of (feed.edicao?.imagens || []).entries()){
@@ -252,18 +252,18 @@ async function feedSalvar(){
   try{
     const d = await feedRPC('feed_item_salvar', { p });
     const campo = (c, t) => { const el = document.getElementById('fe-e-' + c); if (el){ el.hidden = false; el.textContent = t; } };
-    if (d?.status === 'invalido'){ campo(d.campo, FEED_ERROS_CAMPO[d.campo] || 'Confira este campo.'); return; }
-    if (d?.status === 'slug_em_uso'){ campo('slug', 'Este endereço já é de outra publicação.'); return; }
-    if (d?.status === 'em_rascunho_no_reporte'){ toast('Esta contribuição ainda está num reporte que não foi enviado.', true); return; }
-    if (d?.status === 'publicando'){ toast('Termine a publicação em andamento antes de editar.', true); return; }
-    if (d?.status === 'nao_encontrado'){ toast('Esta publicação não existe mais.', true); fechaModal(); return feedMesa(); }
+    if (d?.status === 'invalido'){ campo(d.campo, FEED_ERROS_CAMPO[d.campo] || 'Valor inválido.'); return; }
+    if (d?.status === 'slug_em_uso'){ campo('slug', 'Endereço em uso por outra publicação: informe outro.'); return; }
+    if (d?.status === 'em_rascunho_no_reporte'){ toast('Contribuição de um reporte ainda não enviado.', true); return; }
+    if (d?.status === 'publicando'){ toast('Conclua a publicação em andamento antes de editar.', true); return; }
+    if (d?.status === 'nao_encontrado'){ toast('Publicação não encontrada.', true); fechaModal(); return feedMesa(); }
     if (d?.status !== 'ok'){ toast('Não foi possível salvar.', true); return; }
     if (!e.id){
       e.id = d.id; if (d.slug) e.slug = d.slug;
-      toast('Salvo. Agora você pode anexar imagens.'); feedEditorDesenha(); feedMesaQuieta();
+      toast('Publicação salva. Anexe as imagens.'); feedEditorDesenha(); feedMesaQuieta();
       return;
     }
-    fechaModal(); toast(e.publicado ? 'Salvo. A mudança já está no ar.' : 'Publicação salva.'); feedMesa();
+    fechaModal(); toast(e.publicado ? 'Publicação salva e no ar.' : 'Publicação salva.'); feedMesa();
   }catch(er){ falha(er, 'Não foi possível salvar'); }
   finally{ const b = $('#fe-salvar'); if (b) b.disabled = e.enviando > 0; }
 }
@@ -280,10 +280,10 @@ function feedPublicarAbrir(id, noSite, jaComecar){
   abreModal(`<h3>Publicar</h3><p class="small muted" style="margin-bottom:10px">${esc(f.titulo)}</p>
     <fieldset style="border:0;padding:0;min-width:0"><legend class="small muted" style="margin-bottom:6px">Onde publicar</legend>
       <label style="display:block;margin-bottom:10px"><input type="radio" name="feed-onde" value="equipe" ${noSite ? '' : 'checked'}> <b>Só para a equipe</b><br>
-        <span class="small muted">Aparece no portal e no boletim semanal da equipe.</span></label>
-      <label style="display:block"><input type="radio" name="feed-onde" value="site" ${noSite ? 'checked' : ''}> <b>No site também</b><br>
-        <span class="small muted">Aparece em neurodynamics.dev e no boletim mensal da comunidade. As imagens passam a ser públicas.</span></label></fieldset>
-    ${curta ? '<div class="aviso-box warn" style="margin-top:12px">A notícia precisa de pelo menos 300 caracteres de texto.</div>' : ''}
+        <span class="small muted">Portal e newsletter semanal</span></label>
+      <label style="display:block"><input type="radio" name="feed-onde" value="site" ${noSite ? 'checked' : ''}> <b>Equipe e site</b><br>
+        <span class="small muted">Também neurodynamics.dev e newsletter mensal, com imagens públicas</span></label></fieldset>
+    ${curta ? '<div class="aviso-box warn" style="margin-top:12px">Notícia abaixo do mínimo de 300 caracteres.</div>' : ''}
     <div id="fp-prog" class="small" style="margin-top:12px" role="status"></div>
     <div id="fp-erro"></div>
     <div class="acts" style="justify-content:flex-end"><button class="btn ghost" type="button" onclick="fechaModal()">Cancelar</button>
@@ -294,19 +294,19 @@ async function feedPublicarExec(id){
   const bt = $('#fp-ok'), prog = $('#fp-prog'), er = $('#fp-erro'); if (!bt) return;
   const noSite = (document.querySelector('input[name="feed-onde"]:checked')?.value || 'site') === 'site';
   bt.disabled = true; er.innerHTML = ''; prog.textContent = '';
-  const falhou = m => { er.innerHTML = `<div class="aviso-box err" role="alert">A publicação não terminou: ${esc(m)}. Nada foi publicado pela metade; tente de novo.</div>`;
+  const falhou = m => { er.innerHTML = `<div class="aviso-box err" role="alert">Publicação não concluída: ${esc(m)}. Tente de novo.</div>`;
     bt.textContent = 'Tentar de novo'; bt.disabled = false; prog.textContent = ''; };
   try{
     const d = await feedRPC('feed_publicar', { p_id:id, p_publico:noSite });
-    if (d?.status === 'noticia_incompleta'){ er.innerHTML = '<div class="aviso-box warn">A notícia precisa de pelo menos 300 caracteres de texto e de um endereço.</div>'; bt.disabled = false; return; }
-    if (d?.status === 'em_rascunho_no_reporte'){ er.innerHTML = '<div class="aviso-box warn">Esta contribuição ainda está num reporte que não foi enviado.</div>'; bt.disabled = false; return; }
+    if (d?.status === 'noticia_incompleta'){ er.innerHTML = '<div class="aviso-box warn">A notícia exige um endereço e texto de 300 caracteres ou mais.</div>'; bt.disabled = false; return; }
+    if (d?.status === 'em_rascunho_no_reporte'){ er.innerHTML = '<div class="aviso-box warn">Contribuição de um reporte ainda não enviado.</div>'; bt.disabled = false; return; }
     if (d?.status !== 'ok') return falhou(d?.status || 'falhou');
     if (d.estado !== 'publicado'){
       const copiar = d.copiar || [];
       for (const [n, c] of copiar.entries()){
         prog.textContent = `Copiando imagens: ${n + 1} de ${copiar.length}…`;
         const { data:blob, error } = await sb.storage.from('feed').download(c.de);
-        if (error || !blob) return falhou(error?.message || 'não foi possível ler a imagem');
+        if (error || !blob) return falhou(error?.message || 'imagem indisponível');
         const up = await sb.storage.from('noticias').upload(c.para, blob, { contentType:blob.type || 'image/jpeg', upsert:true });
         if (up.error) return falhou(up.error.message);
       }
@@ -333,12 +333,12 @@ function feedNewsDesenha(){
   const p = feed.pend;
   const lst = (arr, vazio) => arr.length ? `<ul style="margin:8px 0 12px;padding-left:18px">${arr.map(i => `<li>${feedTag(i.tipo)} ${esc(i.titulo)}</li>`).join('')}</ul>` : `<p class="small muted">${vazio}</p>`;
   const prox = p ? `<div class="ini-duo" style="margin-bottom:18px">
-    <section class="widget"><header><span class="w-rot">Equipe, semanal</span></header><div class="w-corpo">${lst(p.equipe, 'Nada novo desde a última edição.')}
+    <section class="widget"><header><div class="n-tit"><span class="w-rot">Equipe, semanal</span>${UI.info('Enviada toda semana, só quando há publicação nova. "Enviar agora" antecipa a edição.', 'Envio semanal')}</div></header><div class="w-corpo">${lst(p.equipe, 'Nenhuma publicação nova.')}
       <button class="btn solid" type="button" id="news-enviar-semanal" ${p.equipe.length ? '' : 'disabled'} onclick="feedNewsEnviar('semanal')">Enviar agora</button></div></section>
-    <section class="widget"><header><span class="w-rot">Comunidade, mensal</span></header><div class="w-corpo">${lst(p.comunidade, 'Nada novo desde a última edição.')}
+    <section class="widget"><header><div class="n-tit"><span class="w-rot">Comunidade, mensal</span>${UI.info('Enviada todo mês, só quando há publicação nova no site. "Enviar agora" antecipa a edição.', 'Envio mensal')}</div></header><div class="w-corpo">${lst(p.comunidade, 'Nenhuma publicação nova.')}
       <p class="small muted">${Number(p.inscritos) || 0} inscritos confirmados</p>
       <button class="btn solid" type="button" id="news-enviar-mensal" ${p.comunidade.length ? '' : 'disabled'} onclick="feedNewsEnviar('mensal')">Enviar agora</button></div></section></div>
-    <p class="small muted" style="margin-bottom:22px">Sem envio manual, a edição da equipe sai toda semana e a da comunidade todo mês, só com o que for novo. Se não houver publicação nova, não sai edição.</p>` : '';
+` : '';
   const sit = n => n.status === 'cancelada' ? 'Cancelada' : n.status === 'enviada' || (n.destinatarios && n.enviados >= n.destinatarios) ? 'Enviada' : 'Enviando';
   const linhas = feed.news.map(n => `<tr><td><b>${esc(n.assunto)}</b>${n.manual ? ' <span class="tag">Envio manual</span>' : ''}
       <details><summary class="small muted">${(n.itens || []).length} publicações</summary><ul style="margin:6px 0;padding-left:18px">${(n.itens || []).map(i => `<li>${esc(i.titulo)}</li>`).join('')}</ul></details></td>
@@ -347,15 +347,15 @@ function feedNewsDesenha(){
     <td><span class="pill ${sit(n) === 'Enviada' ? 'p-ok' : ''}"><span class="dt ${sit(n) === 'Enviada' ? 'dt-ok' : ''}"></span>${sit(n)}</span></td><td class="mono">${fmtDT(n.criado_em)}</td></tr>`).join('');
   $('#news-corpo').innerHTML = prox + `<h3 style="margin-bottom:10px">Edições</h3>` + (feed.news.length
     ? `<div class="card" style="padding:0"><div class="wrap"><table class="tabela trabalho" id="news-tabela"><thead><tr><th>Edição</th><th>Público</th><th>Envio</th><th>Situação</th><th>Criada</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`
-    : estado.vazio({ texto:'Nenhuma edição ainda.' }))
+    : estado.vazio({ texto:'Nenhuma edição.' }))
     + (souAdmin() ? '<div class="acts"><button class="btn" type="button" onclick="feedComunidade()">Importar comunidade</button></div>' : '');
 }
 async function feedNewsEnviar(tipo){
   const itens = (tipo === 'semanal' ? feed.pend.equipe : feed.pend.comunidade).length;
-  if (!await confirma(`Enviar agora para ${tipo === 'semanal' ? 'a equipe' : 'a comunidade'} as ${itens} publicações pendentes?`, 'Enviar edição')) return;
+  if (!await confirma(`${itens === 1 ? '1 publicação' : `${itens} publicações`} para ${tipo === 'semanal' ? 'a equipe' : 'a comunidade'}. O envio não pode ser desfeito.`, 'Enviar edição')) return;
   try{
     const d = await feedRPC('newsletter_enviar_agora', { p_tipo:tipo });
-    if (d?.status === 'vazio') toast('Nada novo para enviar.', true);
+    if (d?.status === 'vazio') toast('Nenhuma publicação nova para enviar.', true);
     else if (d?.status === 'ok') toast(`Edição criada: ${d.itens} publicações para ${d.destinatarios} pessoas.`);
     else throw new Error(d?.status || 'falhou');
     pageNewsletter();
@@ -364,7 +364,7 @@ async function feedNewsEnviar(tipo){
 
 /* ---------------- a comunidade (importação) ---------------- */
 function feedComunidade(){ if (!souAdmin()) return;
-  abreModal(`<h3>Importar comunidade</h3><p class="small muted">Colunas: nome, email, origem. Descadastros anteriores são preservados.</p>
+  abreModal(`<div class="n-tit"><h3>Importar comunidade</h3>${UI.info('Quem se descadastrou continua fora da lista.', 'Sobre a importação')}</div><p class="small muted">Colunas: nome, email, origem.</p>
     <input aria-label="Planilha da comunidade" type="file" accept=".xlsx,.xls,.csv" onchange="feedComunidadeLer(this.files[0])"><div id="news-importar"></div>`); }
 async function feedComunidadeLer(file){
   try{
@@ -380,7 +380,6 @@ async function feedComunidadeSalvar(){
   catch(e){ falha(e, 'Não foi possível importar a comunidade'); }
 }
 function feedComunidadePagina(){
-  $('#sec-emails').innerHTML = `<div class="card"><h2>Comunidade</h2><p>Familiares, professores associados e parceiros que recebem o boletim mensal.</p>
-    <div class="acts"><button class="btn solid" onclick="feedComunidade()">Importar planilha</button><a class="btn" href="#/servicos/newsletter">Newsletters</a></div>
-    ${dica('A planilha deve ter nome e e-mail. A importação não reativa quem se descadastrou. A comunidade recebe o boletim mensal com o que foi publicado no site; quem se inscreve pelo site confirma por e-mail.')}</div>`;
+  $('#sec-emails').innerHTML = `<div class="card"><div class="n-tit"><h2>Comunidade</h2>${UI.info('Familiares, professores associados e parceiros que recebem a newsletter mensal, com as publicações do site. Quem se descadastrou continua fora, e quem se inscreve pelo site confirma por e-mail.', 'Sobre a comunidade')}</div>
+    <div class="acts"><button class="btn solid" onclick="feedComunidade()">Importar planilha</button><a class="btn" href="#/servicos/newsletter">Newsletters</a></div></div>`;
 }

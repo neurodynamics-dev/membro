@@ -10,8 +10,8 @@
      #/biblioteca/<slug>         a página do item
      #/biblioteca/<slug>/editar  editar
 
-   Depende da casca para: sb, $, esc, state, toast, cabecalho, estado, ic,
-   layoutObjeto, spec, fmtD, fmtDT, VERSAO.
+   Depende da casca para: sb, $, esc, state, toast, fmtD, fmtDT, e da
+   biblioteca (UI) para cabeçalho, seções, campos, filtros e vazios.
    Os nomes daqui começam com rcs (nenhum outro módulo usa).
    ============================================================ */
 
@@ -53,7 +53,7 @@ const rcsNum = n => Number(n).toLocaleString('pt-BR', { minimumFractionDigits:1,
 /* as estrelas: média em cinco estrelas preenchidas por partes, mais o texto */
 function rcsEstrelas(media, n, { texto = true } = {}){
   const m = Number(media) || 0, pct = Math.round(m / 5 * 100);
-  if (!n) return `<span class="rcs-est vazia" role="img" aria-label="Ainda sem avaliações"><svg class="rcs-est-um" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="${RCS_ESTRELA}"/></svg><span class="rcs-est-tx">?</span></span>`;
+  if (!n) return `<span class="rcs-est vazia" role="img" aria-label="Sem avaliações"><svg class="rcs-est-um" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="${RCS_ESTRELA}"/></svg><span class="rcs-est-tx">?</span></span>`;
   const cinco = `<span class="rcs-cinco" aria-hidden="true">${Array.from({ length:5 }, () => `<svg width="14" height="14" viewBox="0 0 24 24"><path d="${RCS_ESTRELA}"/></svg>`).join('')}</span>`;
   const rot = `Nota ${rcsNum(m)} de 5, ${n} ${n === 1 ? 'avaliação' : 'avaliações'}`;
   return `<span class="rcs-est" role="img" aria-label="${rot}"><span class="rcs-est-f"><span class="rcs-est-base">${cinco}</span><span class="rcs-est-cheia" style="width:${pct}%">${cinco}</span></span>${texto
@@ -69,7 +69,7 @@ function rcsTexto(t){
     const l = bruta.trim();
     if (!l){ fecha(); continue; }
     let m;
-    if ((m = /^`([^`]+)`$/.exec(l))){ fecha(); html += `<div class="rcs-cod"><code>${esc(m[1])}</code><button type="button" class="btn ghost mini" data-rcs-copiar="${esc(m[1])}" aria-label="Copiar o comando">${ic('copy')}<span>Copiar</span></button></div>`; }
+    if ((m = /^`([^`]+)`$/.exec(l))){ fecha(); html += `<div class="rcs-cod"><code>${esc(m[1])}</code><button type="button" class="btn ghost mini" data-rcs-copiar="${esc(m[1])}" aria-label="Copiar comando">${UI.ic('copiar')}<span>Copiar</span></button></div>`; }
     else if ((m = /^\d+[.)]\s+(.*)$/.exec(l))){ if (lista !== 'ol'){ fecha(); html += '<ol>'; lista = 'ol'; } html += `<li>${inline(m[1])}</li>`; }
     else if ((m = /^[-*]\s+(.*)$/.exec(l))){ if (lista !== 'ul'){ fecha(); html += '<ul>'; lista = 'ul'; } html += `<li>${inline(m[1])}</li>`; }
     else { fecha(); html += `<p>${inline(l)}</p>`; }
@@ -116,27 +116,24 @@ function rcsOrdenar(lista, ordem){
   if (ordem === 'recentes') return l.sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)) || nome(a, b));
   return l.sort((a, b) => (b.padrao_nro - a.padrao_nro) || (Number(b.media) || 0) * Math.min(b.avaliacoes, 3) - (Number(a.media) || 0) * Math.min(a.avaliacoes, 3) || nome(a, b));
 }
+const rcsErro = (texto, acao) => UI.nota('erro', `<p>${esc(texto)}</p><p><button type="button" class="btn ghost mini" onclick="${esc(acao)}">Tentar de novo</button></p>`);
 async function rcsGaleria(){
-  $('#main').innerHTML = cabecalho({ espaco:'Equipe', titulo:'Biblioteca', lead:'As ferramentas que a equipe usa, conhece e quer testar: os padrões, os softwares, a gravação de placas, os benefícios de estudante. Qualquer pessoa pode adicionar, avaliar e comentar.' }) + estado.carregando();
+  $('#main').innerHTML = UI.cab({ titulo:'Biblioteca' }) + UI.esqueleto(6);
   if (!await rcsCarregar(true)){
-    $('#main').innerHTML = cabecalho({ espaco:'Equipe', titulo:'Biblioteca' }) + estado.erro({ texto:'Não foi possível carregar a Biblioteca agora.',
-      acao:'<button class="btn ghost mini" type="button" onclick="rcsGaleria()">Tentar de novo</button>' });
+    $('#main').innerHTML = UI.cab({ titulo:'Biblioteca' }) + rcsErro('A Biblioteca não carregou.', 'rcsGaleria()');
     return;
   }
-  $('#main').innerHTML = cabecalho({ espaco:'Equipe', titulo:'Biblioteca',
-      lead:'As ferramentas que a equipe usa, conhece e quer testar: os padrões, os softwares, a gravação de placas, os benefícios de estudante. Qualquer pessoa pode adicionar, avaliar e comentar.',
-      acoes:'<a class="btn solid rcs-mais" href="#/biblioteca/novo" id="rcs-novo" title="Adicionar item" aria-label="Adicionar item">' + ic('plus') + '</a>' }) + `
-    <div class="rcs-layout">
-      <aside class="rcs-filtros${rcsM.painel ? ' aberto' : ''}" id="rcs-filtros" aria-label="Filtros da Biblioteca">
-        <div class="fld busca"><label for="rcs-q">Buscar</label><input id="rcs-q" type="search" placeholder="Nome, tag ou o que faz" autocomplete="off" value="${esc(rcsM.f.q)}"></div>
-        <div id="rcs-fac"></div>
-      </aside>
-      <section class="rcs-corpo" aria-label="Itens da Biblioteca">
-        <div class="rcs-topo"><button type="button" class="btn ghost mini rcs-abre" id="rcs-abre" aria-expanded="${rcsM.painel}" aria-controls="rcs-filtros">Filtros <span id="rcs-nf"></span></button>
-          <span class="total" id="rcs-total" aria-live="polite"></span>
-          <div class="fld rcs-ord"><label for="rcs-ordem">Ordenar</label><select id="rcs-ordem">${RCS_ORDENS.map(([k, l]) => `<option value="${k}"${rcsM.f.ordem === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
-        <div class="rcs-grade" id="rcs-grade"></div>
-      </section>
+  /* uma superfície só: a barra em cima; embaixo, os itens e, ao lado, os filtros (no celular, atrás do botão) */
+  $('#main').innerHTML = UI.cab({ titulo:'Biblioteca', acoes:[`<a class="btn solid" href="#/biblioteca/novo" id="rcs-novo">${UI.ic('mais')}Adicionar item</a>`] }) + `
+    <div class="n-superficie">
+      <div class="n-barra rcs-barra"><div class="n-busca">${UI.ic('buscar')}<input id="rcs-q" type="search" placeholder="Nome, tag ou função" aria-label="Buscar na Biblioteca" autocomplete="off" value="${esc(rcsM.f.q)}"></div>
+        <button type="button" class="btn ghost rcs-abre" id="rcs-abre" aria-expanded="${rcsM.painel}" aria-controls="rcs-filtros">${UI.ic('filtrar')}Filtros <span id="rcs-nf"></span></button>
+        ${UI.filtro({ id:'rcs-ordem', nome:'Ordem', opcoes:RCS_ORDENS, valor:rcsM.f.ordem })}
+        <span class="rcs-total" id="rcs-total" aria-live="polite"></span></div>
+      <div class="rcs-layout">
+        <section class="rcs-corpo" aria-label="Itens da Biblioteca"><div class="rcs-grade" id="rcs-grade"></div></section>
+        <aside class="rcs-filtros${rcsM.painel ? ' aberto' : ''}" id="rcs-filtros" aria-label="Filtros da Biblioteca"><div id="rcs-fac"></div></aside>
+      </div>
     </div>`;
   $('#rcs-q').addEventListener('input', e => { rcsM.f.q = e.target.value; rcsAtualizar(false); });
   $('#rcs-ordem').addEventListener('change', e => { rcsM.f.ordem = e.target.value; rcsAtualizar(false); });
@@ -159,6 +156,8 @@ function rcsAoMarcar(e){
   else { const v = c.value; f[g] = c.checked ? [...new Set([...f[g], v])] : f[g].filter(x => x !== v); }
   rcsAtualizar(true, c.id);
 }
+/* do vazio: tira a busca junto com os filtros */
+function rcsLimpar(){ rcsM.f = { ...rcsFiltroVazio(), ordem:rcsM.f.ordem }; rcsM.tagQ = ''; const q = $('#rcs-q'); if (q) q.value = ''; rcsAtualizar(true, 'rcs-q'); }
 function rcsAtualizar(painel, foco){
   const f = rcsM.f, todos = rcsM.lista;
   const vis = rcsOrdenar(todos.filter(r => rcsPassa(r, f)), f.ordem);
@@ -166,13 +165,13 @@ function rcsAtualizar(painel, foco){
   $('#rcs-total').innerHTML = `<b>${vis.length}</b> ${vis.length === 1 ? 'item' : 'itens'}`;
   const ativos = f.tipo.length + f.acesso.length + f.plat.length + f.tags.length + (f.padrao ? 1 : 0) + (f.nota ? 1 : 0) + (f.status !== 'ativo' ? 1 : 0);
   $('#rcs-nf').textContent = ativos ? `(${ativos})` : '';
-  grade.innerHTML = vis.length ? vis.map(rcsCartao).join('') : `<div class="rcs-vazio">${estado.vazio({ texto:'Nenhum item com estes filtros.',
-    acao:'<button type="button" class="btn ghost mini" data-rcs="limpar" onclick="document.querySelector(\'#rcs-filtros [data-rcs=limpar]\')?.click()">Limpar os filtros</button>' })}</div>`;
+  grade.innerHTML = vis.length ? vis.map(rcsCartao).join('') : `<div class="rcs-vazio">${UI.vazio({ titulo:'Nenhum item com esta busca e estes filtros.', acaoHtml:'<button type="button" class="btn ghost" onclick="rcsLimpar()">Limpar</button>' })}</div>`;
   if (painel) rcsFacetas(foco);
 }
+const RCS_PADRAO = `<span class="rcs-padrao">${UI.ic('certificado')}NRO Standard</span>`, RCS_INATIVO = '<span class="n-tag rcs-inativo">Inativo</span>';
 function rcsCartao(r){
-  const marcas = [r.padrao_nro ? '<span class="rcs-padrao">NRO Standard</span>' : '', r.status === 'inativo' ? '<span class="rcs-inativo">Inativo</span>' : ''].filter(Boolean).join('');
-  return `<a class="rcs-card${r.status === 'inativo' ? ' inativo' : ''}" href="#/biblioteca/${encodeURIComponent(r.slug)}">
+  const marcas = [r.padrao_nro ? RCS_PADRAO : '', r.status === 'inativo' ? RCS_INATIVO : ''].filter(Boolean).join('');
+  return `<a class="n-miolo rcs-card${r.status === 'inativo' ? ' inativo' : ''}" href="#/biblioteca/${encodeURIComponent(r.slug)}">
     ${rcsLogo(r, 52)}
     <span class="rcs-nome">${esc(r.nome)}</span>
     <span class="rcs-pub">${esc(r.publicador || rcsHost(r.url))}</span>
@@ -196,32 +195,32 @@ function rcsFacetas(foco){
   el.innerHTML = `
     <fieldset class="rcs-grupo"><legend>Situação</legend><div class="rcs-seg" role="radiogroup" aria-label="Situação">${[['ativo', 'Ativos'], ['inativo', 'Inativos'], ['todos', 'Todos']].map(([v, l]) =>
       `<label><input type="radio" name="rcs-status" id="rcs-status-${v}" data-rcs-g="status" value="${v}"${f.status === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
-      <label class="rcs-op"><input type="checkbox" id="rcs-padrao" data-rcs-g="padrao"${f.padrao ? ' checked' : ''}><span>Só o NRO Standard</span><span class="n">${rcsM.lista.filter(r => r.padrao_nro && rcsPassa(r, f, 'padrao')).length}</span></label></fieldset>
+      <label class="rcs-op"><input type="checkbox" id="rcs-padrao" data-rcs-g="padrao"${f.padrao ? ' checked' : ''}><span>NRO Standard</span><span class="n">${rcsM.lista.filter(r => r.padrao_nro && rcsPassa(r, f, 'padrao')).length}</span></label></fieldset>
     ${grupo('tipo', 'Tipo', RCS_TIPOS, nTipo, f.tipo)}
     ${grupo('acesso', 'Acesso', RCS_ACESSO, nAc, f.acesso)}
     ${grupo('plat', 'Plataforma', plats.map(p => [p, p]), nPl, f.plat)}
     <fieldset class="rcs-grupo"><legend>Avaliação mínima</legend><div class="rcs-seg" role="radiogroup" aria-label="Avaliação mínima">${[[0, 'Qualquer'], [3, '3 ou mais'], [4, '4 ou mais']].map(([v, l]) =>
       `<label><input type="radio" name="rcs-nota" id="rcs-nota-${v}" data-rcs-g="nota" value="${v}"${f.nota === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
     <fieldset class="rcs-grupo"><legend>Tags</legend>
-      <div class="fld rcs-tag-busca"><label for="rcs-tag-q" class="rcs-sr">Procurar uma tag</label><input id="rcs-tag-q" type="search" placeholder="Procurar uma tag" autocomplete="off" value="${esc(rcsM.tagQ)}"></div>
+       <input id="rcs-tag-q" class="rcs-tag-busca" type="search" aria-label="Buscar tag" placeholder="Buscar tag" autocomplete="off" value="${esc(rcsM.tagQ)}">
       ${tags.map(t => `<label class="rcs-op${f.tags.includes(t) ? '' : (nTag[t] ? '' : ' zero')}"><input type="checkbox" id="rcs-tags-${esc(String(t).replace(/\W/g, '_'))}" data-rcs-g="tags" value="${esc(t)}"${f.tags.includes(t) ? ' checked' : ''}><span>${esc(t)}</span><span class="n">${nTag[t] || 0}</span></label>`).join('')
-        || '<p class="rcs-nada">Nenhuma tag com esse nome.</p>'}
-      ${!buscaTag && total > 14 ? `<button type="button" class="rcs-mais" id="rcs-mais-tags" data-rcs="mais-tags">${rcsM.tagsTodas ? 'Mostrar menos' : `Mostrar as ${total} tags`}</button>` : ''}
+        || '<p class="n-ajuda">Nenhuma tag.</p>'}
+      ${!buscaTag && total > 14 ? `<button type="button" class="rcs-liga" id="rcs-mais-tags" data-rcs="mais-tags">${rcsM.tagsTodas ? 'Mostrar menos' : `Mostrar ${total} tags`}</button>` : ''}
     </fieldset>
-    <button type="button" class="btn ghost mini rcs-limpar" data-rcs="limpar">Limpar os filtros</button>`;
+    <button type="button" class="btn ghost mini rcs-limpar" data-rcs="limpar">Limpar filtros</button>`;
   if (foco){ const alvo = document.getElementById(foco); if (alvo){ alvo.focus({ preventScroll:true }); if (alvo.type === 'search') alvo.setSelectionRange(alvo.value.length, alvo.value.length); } }
 }
 
 /* ============================================================
    A PÁGINA DO RECURSO
    ============================================================ */
+const rcsTopo = (titulo, extra = {}) => UI.cab({ voltar:['Biblioteca', '#/biblioteca'], titulo, ...extra });
 async function rcsPagina(slug){
-  $('#main').innerHTML = cabecalho({ espaco:'Biblioteca', titulo:'Item', voltar:['Biblioteca', '#/biblioteca'] }) + estado.carregando();
+  $('#main').innerHTML = rcsTopo('Biblioteca') + UI.esqueleto(4);
   const { data, error } = await sb.rpc('recurso_ler', { p_slug:slug });
   if (error || data?.status !== 'ok'){
-    $('#main').innerHTML = cabecalho({ espaco:'Biblioteca', titulo:'Item', voltar:['Biblioteca', '#/biblioteca'] }) + (data?.status === 'nao_encontrado'
-      ? estado.vazio({ texto:'Este item não existe (ou foi renomeado).', acao:'<a class="btn ghost mini" href="#/biblioteca">Ver toda a Biblioteca</a>' })
-      : estado.erro({ texto:'Não foi possível carregar o recurso agora.', acao:`<button class="btn ghost mini" type="button" onclick="rcsPagina('${esc(slug)}')">Tentar de novo</button>` }));
+    $('#main').innerHTML = data?.status === 'nao_encontrado' ? rcsTopo('Item não encontrado') + UI.vazio({ titulo:'Nenhum item neste endereço.', acaoHtml:'<a class="btn ghost" href="#/biblioteca">Ver a Biblioteca</a>' })
+      : rcsTopo('Biblioteca') + rcsErro('O item não carregou.', `rcsPagina('${slug}')`);
     return;
   }
   rcsM.item = data.recurso; rcsM.gestao = !!data.gestao;
@@ -229,50 +228,46 @@ async function rcsPagina(slug){
 }
 function rcsDesenharPagina(){
   const r = rcsM.item; if (!r) return;
-  const secao = (id, titulo, corpo, extra = '') => `<section class="card rcs-sec" id="${id}" aria-labelledby="${id}-t"><div class="rcs-sec-cab"><h2 id="${id}-t">${titulo}</h2>${extra}</div>${corpo}</section>`;
-  const vazioInstr = '<p class="rcs-nada">Ainda sem instruções. Sabe como se faz? <a href="#/biblioteca/' + encodeURIComponent(r.slug) + '/editar">Edite e conte para a equipe</a>.</p>';
-  const meta = [`<span>${esc(r.publicador || rcsHost(r.url))}</span>`, `<span>${esc(rcsRot(RCS_TIPOS, r.tipo))}</span>`,
-    r.padrao_nro ? '<span class="rcs-padrao">NRO Standard</span>' : '', r.status === 'inativo' ? '<span class="rcs-inativo">Inativo</span>' : ''].filter(Boolean);
-  const principal = `
-    ${secao('rcs-faz', 'O que faz', `<p class="rcs-faz">${esc(r.funcao)}</p>`)}
-    ${secao('rcs-baixar', 'Como baixar ou acessar', r.instrucoes_baixar ? `<div class="rcs-texto">${rcsTexto(r.instrucoes_baixar)}</div>` : vazioInstr)}
-    ${secao('rcs-usar', 'Como começar a usar e configurar', r.instrucoes_usar ? `<div class="rcs-texto">${rcsTexto(r.instrucoes_usar)}</div>` : vazioInstr)}
-    ${secao('rcs-coment', `Comentários <span class="rcs-conta" id="rcs-conta">${r.comentarios}</span>`, `<div id="rcs-lista">${rcsComentarios(r.comentarios_lista)}</div>
-      <form class="rcs-form-com" id="rcs-form-com" onsubmit="rcsComentar(event)"><div class="fld"><label for="rcs-com-txt">Seu comentário</label>
-        <textarea id="rcs-com-txt" rows="3" maxlength="2000" placeholder="Como foi usar? Deu certo? Alguma dica ou problema?"></textarea></div>
-        <button class="btn solid" type="submit" id="rcs-com-bt">Comentar</button></form>`)}`;
-  const lateral = `
-    <div class="rcs-lat-logo">${rcsLogo(r, 84)}</div>
-    <a class="btn solid rcs-abrir" href="${esc(r.url)}" target="_blank" rel="noopener" id="rcs-abrir">Abrir o site</a>
-    <div class="rcs-aval" id="rcs-aval">${rcsAvaliacaoHTML(r)}</div>
-    ${spec([['Publicador', esc(r.publicador || rcsHost(r.url))], ['Tipo', esc(rcsRot(RCS_TIPOS, r.tipo))],
-      ['Acesso', (r.acesso || []).map(a => esc(rcsRot(RCS_ACESSO, a))).join(', ') || '—'],
-      ['Plataformas', (r.plataformas || []).map(esc).join(', ') || '—'],
-      ['Endereço', `<a href="${esc(r.url)}" target="_blank" rel="noopener" class="rcs-url">${esc(rcsHost(r.url) + (new URL(r.url).pathname.length > 1 ? '/…' : ''))}</a>`],
-      ['Adicionado', r.criado_por_nome ? esc(r.criado_por_nome) + ', ' + fmtD(r.criado_em) : fmtD(r.criado_em)],
-      ['Editado', r.atualizado_por_nome ? esc(r.atualizado_por_nome) + ', ' + fmtD(r.atualizado_em) : fmtD(r.atualizado_em)]])}
-    ${(r.tags || []).length ? `<div class="rcs-tags" aria-label="Tags">${r.tags.map(t => `<a class="rcs-tag" href="#/biblioteca" data-rcs-tag="${esc(t)}">${esc(t)}</a>`).join('')}</div>` : ''}`;
-  $('#main').innerHTML = cabecalho({ espaco:'Biblioteca', titulo:r.nome, voltar:['Biblioteca', '#/biblioteca'], meta,
-    acoes:`<a class="btn ghost" href="#/biblioteca/${encodeURIComponent(r.slug)}/editar" id="rcs-editar">${ic('pencil')} Editar</a>` }) + layoutObjeto(principal, lateral);
+  const editar = `#/biblioteca/${encodeURIComponent(r.slug)}/editar`, rot = v => esc(v);
+  const instr = (id, titulo, texto) => UI.secao({ id, titulo, corpoHtml:texto ? `<div class="rcs-texto">${rcsTexto(texto)}</div>` : `<p class="n-ajuda">Sem instruções.</p><div class="n-acoes"><a class="btn ghost mini" href="${editar}">Escrever instruções</a></div>` });
+  const caminho = (() => { try { return new URL(r.url).pathname.length > 1 ? '/…' : ''; } catch(e){ return ''; } })();
+  $('#main').innerHTML = rcsTopo(r.nome, {
+      meta:[`<span>${esc(r.publicador || rcsHost(r.url))}</span>`, `<span class="n-tag">${esc(rcsRot(RCS_TIPOS, r.tipo))}</span>`, r.padrao_nro ? RCS_PADRAO : '', r.status === 'inativo' ? RCS_INATIVO : ''].filter(Boolean),
+      acoes:[`<a class="btn ghost" href="${editar}" id="rcs-editar">${UI.ic('editar')}Editar</a>`, `<a class="btn solid rcs-abrir" href="${esc(r.url)}" target="_blank" rel="noopener" id="rcs-abrir">${UI.ic('abrir-fora')}Abrir site</a>`] })
+    + `<div class="n-objeto"><div>
+      ${UI.secao({ id:'rcs-faz', titulo:'Função', corpoHtml:`<div class="rcs-funcao">${rcsLogo(r, 64)}<p>${esc(r.funcao)}</p></div>` })}
+      ${instr('rcs-baixar', 'Instalação e acesso', r.instrucoes_baixar)}
+      ${instr('rcs-usar', 'Configuração e uso', r.instrucoes_usar)}
+      <section class="n-secao" id="rcs-coment"><div class="n-secao-topo"><h2>Comentários <span class="rcs-conta" id="rcs-conta">${r.comentarios}</span></h2></div>
+        <div id="rcs-lista">${rcsComentarios(r.comentarios_lista)}</div>
+        <form class="rcs-form-com" id="rcs-form-com" onsubmit="rcsComentar(event)"><textarea id="rcs-com-txt" rows="3" maxlength="2000" aria-label="Comentário" placeholder="Resultado do uso, dica ou problema"></textarea>
+          <div class="n-acoes"><button class="btn ghost" type="submit" id="rcs-com-bt">Comentar</button></div></form></section></div>
+    <aside class="n-lateral">
+      ${UI.secao({ titulo:'Avaliação', corpoHtml:`<div class="rcs-aval" id="rcs-aval">${rcsAvaliacaoHTML(r)}</div>` })}
+      ${UI.secao({ titulo:'Dados', corpoHtml:UI.pares([['Publicador', rot(r.publicador || rcsHost(r.url))], ['Tipo', rot(rcsRot(RCS_TIPOS, r.tipo))],
+        ['Acesso', (r.acesso || []).map(a => esc(rcsRot(RCS_ACESSO, a))).join(', ')], ['Plataformas', (r.plataformas || []).map(esc).join(', ')],
+        ['Endereço', `<a href="${esc(r.url)}" target="_blank" rel="noopener" class="rcs-url">${esc(rcsHost(r.url) + caminho)}</a>`],
+        ['Adicionado', (r.criado_por_nome ? esc(r.criado_por_nome) + ', ' : '') + fmtD(r.criado_em)], ['Editado', (r.atualizado_por_nome ? esc(r.atualizado_por_nome) + ', ' : '') + fmtD(r.atualizado_em)]]) })}
+      ${(r.tags || []).length ? UI.secao({ titulo:'Tags', corpoHtml:`<div class="rcs-tags">${r.tags.map(t => `<a class="rcs-tag" href="#/biblioteca" data-rcs-tag="${esc(t)}">${esc(t)}</a>`).join('')}</div>` }) : ''}</aside></div>`;
 }
 /* a avaliação: a média de todos e as cinco estrelas para dar a sua */
 function rcsAvaliacaoHTML(r){
   const minha = r.minha || 0;
   return `<div class="rcs-aval-media">${rcsEstrelas(r.media, r.avaliacoes)}</div>
-    <div class="rcs-aval-minha" role="radiogroup" aria-label="Sua avaliação"><span class="rcs-aval-rot">${minha ? 'Sua nota' : 'Dê a sua nota'}</span>
+    <div class="rcs-aval-minha" role="radiogroup" aria-label="Sua avaliação"><span class="rcs-aval-rot">Sua nota</span>
       <span class="rcs-aval-bts">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${minha === n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}" class="rcs-estr${n <= minha ? ' on' : ''}" data-rcs-nota="${n}"><svg width="22" height="22" viewBox="0 0 24 24"><path d="${RCS_ESTRELA}"/></svg></button>`).join('')}</span>
-      ${minha ? '<button type="button" class="rcs-tirar" data-rcs-nota="0">Tirar a minha nota</button>' : ''}</div>`;
+      ${minha ? '<button type="button" class="rcs-liga" data-rcs-nota="0">Retirar nota</button>' : ''}</div>`;
 }
 function rcsComentarios(lista){
-  if (!lista?.length) return '<p class="rcs-nada" id="rcs-sem-com">Ninguém comentou ainda. Seja a primeira pessoa.</p>';
-  return `<ul class="rcs-coms">${lista.map(c => `<li data-id="${esc(c.id)}"><div class="rcs-com-cab"><b>${esc(c.autor)}</b><time datetime="${esc(c.criado_em)}">${esc(fmtDT(c.criado_em))}</time>
-    ${c.pode_apagar ? `<button type="button" class="rcs-apagar" data-rcs-apagar="${esc(c.id)}" aria-label="Apagar o comentário de ${esc(c.autor)}">${ic('trash')}</button>` : ''}</div>
+  if (!lista?.length) return '<p class="n-ajuda" id="rcs-sem-com">Nenhum comentário.</p>';
+  return `<ul class="rcs-coms">${lista.map(c => `<li data-id="${esc(c.id)}"><div class="rcs-com-cab">${UI.retrato({ nome:c.autor })}<b>${esc(c.autor)}</b><time datetime="${esc(c.criado_em)}" title="${esc(fmtDT(c.criado_em))}">${esc(UI.quando(c.criado_em))}</time>
+    ${c.pode_apagar ? `<button type="button" class="n-bic rcs-apagar" data-rcs-apagar="${esc(c.id)}" aria-label="Excluir comentário de ${esc(c.autor)}">${UI.ic('excluir')}</button>` : ''}</div>
     <p>${esc(c.texto)}</p></li>`).join('')}</ul>`;
 }
 async function rcsAvaliar(n){
   const r = rcsM.item; if (!r) return;
   const { data, error } = await sb.rpc('recurso_avaliar', { p_slug:r.slug, p_estrelas:n });
-  if (error || data?.status !== 'ok') return toast('Não foi possível registrar a nota agora.', true);
+  if (error || data?.status !== 'ok') return toast('Não foi possível registrar a nota.', true);
   Object.assign(r, { media:data.recurso.media, avaliacoes:data.recurso.avaliacoes, minha:data.recurso.minha });
   if (rcsM.lista){ const x = rcsM.lista.find(y => y.slug === r.slug); if (x) Object.assign(x, { media:r.media, avaliacoes:r.avaliacoes, minha:r.minha }); }
   const el = $('#rcs-aval'); if (el) el.innerHTML = rcsAvaliacaoHTML(r);
@@ -295,8 +290,8 @@ function rcsAtualizarComentarios(lista){
 }
 async function rcsApagarComentario(id){
   const { data, error } = await sb.rpc('recurso_comentario_apagar', { p_id:id });
-  if (error || data?.status !== 'ok') return toast('Não foi possível apagar o comentário.', true);
-  rcsAtualizarComentarios(data.comentarios_lista); toast('Comentário apagado.');
+  if (error || data?.status !== 'ok') return toast('Não foi possível excluir o comentário.', true);
+  rcsAtualizarComentarios(data.comentarios_lista); toast('Comentário excluído.');
 }
 
 /* ============================================================
@@ -304,58 +299,47 @@ async function rcsApagarComentario(id){
    ============================================================ */
 async function rcsFormulario(slug){
   const titulo = slug ? 'Editar item' : 'Adicionar item';
-  $('#main').innerHTML = cabecalho({ espaco:'Biblioteca', titulo, voltar:['Biblioteca', '#/biblioteca'] }) + estado.carregando();
+  $('#main').innerHTML = rcsTopo(titulo) + UI.esqueleto(5);
   let r = { id:null, url:'', nome:'', publicador:'', logo_url:'', tipo:'software', funcao:'', instrucoes_baixar:'', instrucoes_usar:'', tags:[], plataformas:[], acesso:[], status:'ativo', padrao_nro:false };
   if (slug){
     const { data, error } = await sb.rpc('recurso_ler', { p_slug:slug });
-    if (error || data?.status !== 'ok'){ $('#main').innerHTML = cabecalho({ espaco:'Biblioteca', titulo, voltar:['Biblioteca', '#/biblioteca'] }) + estado.vazio({ texto:'Este recurso não existe.' }); return; }
+    if (error || data?.status !== 'ok'){ $('#main').innerHTML = rcsTopo(titulo) + UI.vazio({ titulo:'Nenhum item neste endereço.', acaoHtml:'<a class="btn ghost" href="#/biblioteca">Ver a Biblioteca</a>' }); return; }
     r = { ...r, ...data.recurso }; rcsM.gestao = !!data.gestao;
   } else await rcsCarregar();
   const sugestoes = [...new Set((rcsM.lista || []).flatMap(x => x.tags || []))].sort((a, b) => a.localeCompare(b, 'pt', { sensitivity:'base' }));
   rcsM.form = { slug, r, tags:[...(r.tags || [])], sugestoes, tocouNome:!!r.nome, tocouPub:!!r.publicador, erro:{} };
   const f = rcsM.form;
   const plats = [...new Set([...RCS_PLATS, ...(r.plataformas || [])])];
-  const campo = (id, rot, corpo, ajuda = '') => `<div class="fld" id="rcs-f-${id}"><label for="rcs-${id}">${rot}</label>${corpo}${ajuda ? `<span class="hint">${ajuda}</span>` : ''}<span class="msg" id="rcs-e-${id}" role="alert"></span></div>`;
-  $('#main').innerHTML = cabecalho({ espaco:'Biblioteca', titulo, voltar:['Biblioteca', '#/biblioteca'],
-    lead: slug ? 'Qualquer pessoa pode melhorar a descrição, as instruções e as tags. A alteração fica registrada com o seu nome.' : 'Cole o endereço da ferramenta, diga o nome e o que ela faz. O resto (instruções, tags) dá para completar agora ou depois, e qualquer pessoa pode melhorar.' }) + `
-    <form class="rcs-form" id="rcs-form" onsubmit="rcsSalvar(event)" novalidate>
+  const campo = (id, rotulo, op = {}) => UI.campo({ id:'rcs-' + id, rotulo, valor:r[id] || '', ...op });
+  const formato = 'Linhas com 1., 2. viram passos numerados, e com -, lista. Um comando entre crases, sozinho na linha, ganha o botão Copiar.';
+  $('#main').innerHTML = rcsTopo(titulo) + `
+    <form class="n-coluna n-superficie rcs-form" id="rcs-form" onsubmit="rcsSalvar(event)" novalidate>
       <div class="rcs-form-topo">
         <div class="rcs-form-logo" id="rcs-prev">${rcsLogo({ nome:r.nome || '?', url:r.url, logo_url:r.logo_url }, 64)}</div>
         <div class="rcs-form-campos">
-          ${campo('url', 'Endereço (link) da ferramenta', `<input id="rcs-url" type="url" inputmode="url" placeholder="https://" value="${esc(r.url)}" autocomplete="off" required>`,
-            'A logo vem do endereço. No GitHub, é a do dono do repositório.')}
-          <div class="rcs-dupla">
-            ${campo('nome', 'Nome', `<input id="rcs-nome" value="${esc(r.nome)}" maxlength="120" autocomplete="off" required>`)}
-            ${campo('publicador', 'Quem publica', `<input id="rcs-publicador" value="${esc(r.publicador || '')}" maxlength="120" autocomplete="off">`, 'A empresa, a pessoa ou a organização.')}
-          </div>
+          ${campo('url', 'Endereço', { tipo:'url', exemplo:'https://', extra:{ inputmode:'url', autocomplete:'off', required:true } })}
+          <div class="rcs-dupla">${campo('nome', 'Nome', { extra:{ maxlength:120, autocomplete:'off', required:true } })}
+            ${campo('publicador', 'Publicador', { exemplo:'Empresa, pessoa ou organização', extra:{ maxlength:120, autocomplete:'off' } })}</div>
         </div>
       </div>
-      ${campo('funcao', 'O que ele faz', `<textarea id="rcs-funcao" rows="3" maxlength="600" required placeholder="Em uma ou duas frases: para que serve e por que a equipe usaria.">${esc(r.funcao)}</textarea>`,
-        '<span id="rcs-funcao-n">' + (600 - r.funcao.length) + '</span> caracteres restantes. Diga a função com clareza: é isto que aparece primeiro na página.')}
-      <div class="rcs-dupla">
-        ${campo('tipo', 'Tipo', `<select id="rcs-tipo">${RCS_TIPOS.map(([k, l]) => `<option value="${k}"${r.tipo === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
-        ${campo('status', 'Situação', `<select id="rcs-status"><option value="ativo"${r.status === 'ativo' ? ' selected' : ''}>Ativo (a equipe pode usar)</option><option value="inativo"${r.status === 'inativo' ? ' selected' : ''}>Inativo (descontinuado ou sem uso)</option></select>`)}
-      </div>
-      <fieldset class="rcs-grupo"><legend>Acesso</legend><div class="rcs-checks">${RCS_ACESSO.map(([v, l]) =>
-        `<label class="rcs-op"><input type="checkbox" name="rcs-acesso" value="${v}"${(r.acesso || []).includes(v) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
-      <fieldset class="rcs-grupo"><legend>Plataformas</legend><div class="rcs-checks">${plats.map(p =>
-        `<label class="rcs-op"><input type="checkbox" name="rcs-plat" value="${esc(p)}"${(r.plataformas || []).includes(p) ? ' checked' : ''}><span>${esc(p)}</span></label>`).join('')}</div></fieldset>
+      ${campo('funcao', 'Função', { linhas:3, exemplo:'Uma ou duas frases: para que serve e por que a equipe usaria', extra:{ maxlength:600, required:true } })}
+      <p class="n-ajuda rcs-resta"><span id="rcs-funcao-n">${600 - r.funcao.length}</span> caracteres restantes</p>
+      <div class="rcs-dupla">${campo('tipo', 'Tipo', { opcoes:RCS_TIPOS })}${campo('status', 'Situação', { opcoes:[['ativo', 'Ativo'], ['inativo', 'Inativo: descontinuado ou sem uso']] })}</div>
+      <div class="fld"><span class="n-rot">Acesso</span>${UI.escolhas({ nome:'rcs-acesso', varias:true, rotulo:'Acesso', itens:RCS_ACESSO, valor:r.acesso || [] })}</div>
+      <div class="fld"><span class="n-rot">Plataformas</span>${UI.escolhas({ nome:'rcs-plat', varias:true, rotulo:'Plataformas', itens:plats.map(p => [p, p]), valor:r.plataformas || [] })}</div>
       <div class="fld" id="rcs-f-tags"><label for="rcs-tag-novo">Tags</label>
-        <div class="rcs-tags-ed" id="rcs-tags-ed"></div>
-        <input id="rcs-tag-novo" list="rcs-tag-sug" placeholder="Digite uma tag e aperte Enter" autocomplete="off" maxlength="32">
-        <datalist id="rcs-tag-sug">${sugestoes.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-        <span class="hint">Reaproveite as tags que já existem (aparecem ao digitar): IDE, PCB, ESP32, Estudante, Claude Code...</span></div>
-      ${campo('instrucoes_baixar', 'Como baixar ou acessar (opcional)', `<textarea id="rcs-instrucoes_baixar" rows="6" maxlength="8000">${esc(r.instrucoes_baixar || '')}</textarea>`,
-        'Passos numerados começam com 1., 2.; itens com -; comandos entre crases: `git --version`. Uma linha só de comando ganha o botão Copiar.')}
-      ${campo('instrucoes_usar', 'Como começar a usar e configurar (opcional)', `<textarea id="rcs-instrucoes_usar" rows="8" maxlength="8000">${esc(r.instrucoes_usar || '')}</textarea>`,
-        'Configuração inicial, o primeiro uso e as armadilhas que você já encontrou.')}
-      <details class="rcs-mais-opc"><summary>Mais opções</summary>
-        ${campo('logo_url', 'Logo (opcional)', `<input id="rcs-logo_url" type="url" inputmode="url" placeholder="https://..." value="${esc(r.logo_url || '')}" autocomplete="off">`, 'Só se a logo automática não ficar boa. Precisa ser um endereço https de uma imagem.')}
-        ${rcsM.gestao ? `<label class="rcs-op rcs-padrao-op"><input type="checkbox" id="rcs-padrao_nro"${r.padrao_nro ? ' checked' : ''}><span><b>NRO Standard</b>: é a ferramenta que a equipe adota como padrão. Só a gestão marca.</span></label>` : ''}
+        <div class="rcs-tags rcs-tags-ed" id="rcs-tags-ed"></div>
+        <input id="rcs-tag-novo" list="rcs-tag-sug" placeholder="IDE, PCB, ESP32: uma tag e Enter" autocomplete="off" maxlength="32">
+        <datalist id="rcs-tag-sug">${sugestoes.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+      ${campo('instrucoes_baixar', 'Instalação e acesso', { opcional:true, linhas:6, info:formato, extra:{ maxlength:8000 } })}
+      ${campo('instrucoes_usar', 'Configuração e uso', { opcional:true, linhas:8, info:formato, extra:{ maxlength:8000 } })}
+      <details class="n-miolo rcs-mais-opc"${r.logo_url || r.padrao_nro ? ' open' : ''}><summary>Mais opções</summary>
+        ${campo('logo_url', 'Logo', { tipo:'url', opcional:true, exemplo:'https://', info:'Sem este campo, a logo vem do endereço do item. No GitHub, é a do dono do repositório.', ajuda:'Endereço https de uma imagem.', extra:{ inputmode:'url', autocomplete:'off' } })}
+        ${rcsM.gestao ? `<label class="rcs-op"><input type="checkbox" id="rcs-padrao_nro"${r.padrao_nro ? ' checked' : ''}><span>NRO Standard</span></label>` : ''}
       </details>
-      <p class="aviso-box err" id="rcs-erro" role="alert" hidden></p>
-      <div class="barra-acoes"><span></span><div class="dir"><a class="btn ghost" href="${slug ? '#/biblioteca/' + encodeURIComponent(slug) : '#/biblioteca'}">Cancelar</a>
-        <button class="btn solid" type="submit" id="rcs-salvar">${slug ? 'Salvar' : 'Adicionar à Biblioteca'}</button></div></div>
+      <p class="n-nota erro" id="rcs-erro" role="alert" hidden></p>
+      <div class="n-acoes rcs-pe"><a class="btn ghost" href="${slug ? '#/biblioteca/' + encodeURIComponent(slug) : '#/biblioteca'}">Cancelar</a>
+        <button class="btn solid" type="submit" id="rcs-salvar">${slug ? 'Salvar' : 'Adicionar item'}</button></div>
     </form>`;
   rcsDesenharTags();
   const url = $('#rcs-url');
@@ -383,7 +367,7 @@ function rcsAddTag(txt){
 }
 function rcsDesenharTags(){
   const el = $('#rcs-tags-ed'); if (!el) return;
-  el.innerHTML = rcsM.form.tags.map(t => `<span class="rcs-tag ed">${esc(t)}<button type="button" data-rcs-rm="${esc(t)}" aria-label="Tirar a tag ${esc(t)}">×</button></span>`).join('');
+  el.innerHTML = rcsM.form.tags.map(t => `<span class="rcs-tag ed">${esc(t)}<button type="button" data-rcs-rm="${esc(t)}" aria-label="Remover a tag ${esc(t)}">${UI.ic('fechar')}</button></span>`).join('');
 }
 /* ao colar o endereço: a logo e, se ainda estiverem vazios, o nome e o publicador */
 function rcsDeduzir(){
@@ -401,35 +385,34 @@ async function rcsSalvar(ev){
   ev.preventDefault();
   const f = rcsM.form, v = id => ($('#rcs-' + id)?.value ?? '').trim();
   const marca = nome => [...document.querySelectorAll(`input[name="${nome}"]:checked`)].map(x => x.value);
-  document.querySelectorAll('.rcs-form .msg').forEach(m => { m.textContent = ''; });
-  document.querySelectorAll('.rcs-form .fld.erro').forEach(m => m.classList.remove('erro'));
+  document.querySelectorAll('.rcs-form [aria-invalid]').forEach(c => UI.erroNoCampo(c.id, ''));
   $('#rcs-erro').hidden = true;
   const p = { id:f.r.id, url:v('url'), nome:v('nome'), publicador:v('publicador'), logo_url:v('logo_url'), tipo:v('tipo'), status:v('status'), funcao:v('funcao'),
     instrucoes_baixar:v('instrucoes_baixar'), instrucoes_usar:v('instrucoes_usar'), tags:f.tags, plataformas:marca('rcs-plat'), acesso:marca('rcs-acesso') };
   if (rcsM.gestao) p.padrao_nro = !!$('#rcs-padrao_nro')?.checked;
-  const erro = (campo, txt) => { const c = $('#rcs-f-' + campo); c?.classList.add('erro'); const m = $('#rcs-e-' + campo); if (m) m.textContent = txt; $('#rcs-' + campo)?.focus(); };
-  if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(p.url)) return erro('url', 'Cole o endereço completo, começando por https://');
-  if (!p.nome) return erro('nome', 'Escreva o nome da ferramenta.');
-  if (!p.funcao) return erro('funcao', 'Diga o que ela faz, em uma ou duas frases.');
+  const erro = (campo, txt) => { if (campo === 'logo_url') $('.rcs-mais-opc').open = true; return UI.erroNoCampo('rcs-' + campo, txt); };
+  if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(p.url)) return erro('url', 'Informe o endereço completo, com https://.');
+  if (!p.nome) return erro('nome', 'Informe o nome.');
+  if (!p.funcao) return erro('funcao', 'Informe a função.');
   const b = $('#rcs-salvar'); b.disabled = true;
   try {
     const { data, error } = await sb.rpc('recurso_salvar', { p });
     if (error) throw error;
     if (data.status === 'duplicado'){
-      $('#rcs-erro').innerHTML = `Este endereço já está na Biblioteca: <a href="#/biblioteca/${encodeURIComponent(data.slug)}">${esc(data.nome)}</a>. Abra o item e edite por lá.`; $('#rcs-erro').hidden = false; return;
+      $('#rcs-erro').innerHTML = `Este endereço já está na Biblioteca: <a href="#/biblioteca/${encodeURIComponent(data.slug)}">${esc(data.nome)}</a>.`; $('#rcs-erro').hidden = false; return;
     }
     if (data.status === 'invalido'){
-      const rot = { url:'Confira o endereço.', nome:'Confira o nome.', funcao:'Confira o texto de "O que faz" (até 600 caracteres).', logo_url:'A logo precisa ser um endereço https.', instrucoes:'As instruções passam de 8000 caracteres.', acesso:'Confira o acesso.', tipo:'Confira o tipo.' };
-      if (['url', 'nome', 'funcao', 'logo_url'].includes(data.campo)) { if (data.campo === 'logo_url') $('.rcs-mais-opc').open = true; return erro(data.campo, rot[data.campo]); }
+      const rot = { url:'Confira o endereço.', nome:'Confira o nome.', funcao:'A função vai até 600 caracteres.', logo_url:'A logo precisa ser um endereço https.', instrucoes:'As instruções passam de 8000 caracteres.', acesso:'Confira o acesso.', tipo:'Confira o tipo.' };
+      if (['url', 'nome', 'funcao', 'logo_url'].includes(data.campo)) return erro(data.campo, rot[data.campo]);
       $('#rcs-erro').textContent = rot[data.campo] || 'Confira os campos.'; $('#rcs-erro').hidden = false; return;
     }
     if (data.status !== 'ok') throw new Error(data.status);
     rcsM.lista = null; rcsM.item = null;
-    toast(f.slug ? 'Item atualizado.' : 'Item adicionado à Biblioteca.');
+    toast(f.slug ? 'Item atualizado.' : 'Item adicionado.');
     // a página do item é a tela de antes: volta a ela pelo histórico, sem empilhar o formulário
     const destino = '#/biblioteca/' + encodeURIComponent(data.slug);
     if (state.telaAnterior === destino) history.back(); else location.replace(destino);
-  } catch(e){ $('#rcs-erro').textContent = 'Não foi possível salvar agora. Tente de novo.'; $('#rcs-erro').hidden = false; }
+  } catch(e){ $('#rcs-erro').textContent = 'Não foi possível salvar. Tente de novo.'; $('#rcs-erro').hidden = false; }
   finally { const bb = $('#rcs-salvar'); if (bb) bb.disabled = false; }
 }
 

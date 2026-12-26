@@ -17,26 +17,16 @@
    um pedido é sempre a peça de nucleo/decidir.js. Aprovar vários de baixo
    risco de uma vez é pedidos_decidir, que só aprova.
    ============================================================ */
-const CX_SECOES = { decidir:['Para decidir', '#/caixa'], fazer:['Para fazer', '#/caixa/fazer'], avisos:['Avisos', '#/caixa/avisos'], resolvidos:['Resolvidos', '#/caixa/resolvidos'] };
+const CX_SECOES = { decidir:['Para decidir', '#/caixa'], fazer:['Para fazer', '#/caixa/fazer'], avisos:['Avisos', '#/caixa/avisos'], resolvidos:['Encerradas', '#/caixa/resolvidos'] };
 const CX_LARGA = window.matchMedia('(min-width:1081px)');
 /* sel: o item escolhido em cada seção. lote: null, ou os ids marcados. vez: descarta resposta que chegou tarde */
 const cxM = { sec:'decidir', sel:{}, tipos:null, lote:null, lidos:{}, prox:null, resolvidos:null, filtro:'todos', vez:0 };
 
-/* o que acontece depois, para os itens que se resolvem na tela deles */
+/* só onde a consequência não se vê no título nem no prazo */
 const CX_DEPOIS = {
-  revisao_arquivo:'O documento só segue depois da sua revisão.',
-  revisao_acesso:'Para cada pessoa: manter ou retirar. Dá para parar no meio e continuar depois.',
-  evento:'Quem participou só recebe a declaração depois da sua resposta.',
-  aacc:'Depois da sua decisão, o relatório segue para a próxima etapa.',
-  patrimonio:'Quem pediu o bem espera a sua resposta.',
-  retirada:'No SOMA o acesso já não vale. Falta tirar a pessoa do sistema de verdade e confirmar.',
-  cofre:'A troca fica registrada no cofre, com quem trocou e quando.',
-  acesso_vencendo:'Se você ainda usa, peça a renovação antes do prazo. Se não usa mais, é só deixar vencer.',
-  sistema_sem_dono:'Sem dono, os pedidos deste sistema caem para a administração. Escolha quem cuida.',
-  conta_pendente:'Alguém criou uma conta e o SOMA não encontrou a ficha. Ligue a conta à pessoa, ou recuse.',
-  jornada:'É um passo da chegada, da mudança ou da saída de alguém. Os outros passos seguem sem esperar este.',
-  termo:'São três passos: baixar, assinar no gov.br e enviar.',
-  recadastro:'Leva menos de cinco minutos: conferir os dados e confirmar.' };
+  retirada:'Acesso já revogado no SOMA. Retire a pessoa do sistema de origem e confirme.',
+  sistema_sem_dono:'Sem responsável, as solicitações deste sistema vão para a Administração.',
+  termo:'Etapas: baixar, assinar no gov.br e enviar.' };
 
 const cxTudo = () => (state.caixa || []).filter(i => caixaDecide(i) === (cxM.sec === 'decidir'));
 const cxLista = () => cxM.sec === 'resolvidos' ? cxM.resolvidos || [] : cxM.tipos ? cxTudo().filter(i => cxM.tipos.includes(i.tipo)) : cxTudo();
@@ -81,30 +71,27 @@ async function pageCaixa(sub){
 const cxTopo = guia => UI.cab({ titulo:'Caixa', guia });
 /* uma frase com o que importa agora */
 function cxFrase(l){
-  const at = l.filter(i => i.atrasado).length, atraso = !at ? '' : at === 1 ? ' Uma está fora do prazo.' : ` ${maiuscula(cxExtenso(at))} estão fora do prazo.`;
-  if (cxM.sec === 'resolvidos') return 'O que você já respondeu, do mais novo ao mais antigo.';
-  if (!l.length) return '';
-  return cxM.sec === 'decidir' ? (l.length === 1 ? 'Uma pessoa espera a sua resposta.' : `${l.length} respostas suas destravam outras pessoas.`) + atraso
-    : (l.length === 1 ? 'Uma coisa para fazer.' : `${l.length} coisas para fazer.`) + atraso;
+  const at = l.filter(i => i.atrasado).length;
+  if (cxM.sec === 'resolvidos' || !l.length) return '';
+  return `${l.length} ${cxM.sec === 'decidir' ? 'para decidir' : 'para fazer'}${at ? `, ${at} fora do prazo` : ''}.`;
 }
-const cxExtenso = n => ['zero', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'][n] || String(n);
 
 function cxDesenhar(carregando, manter){
   const cx = $('#cx'); if (!cx) return;
   const l = cxLista(), a = cxAtual(), erro = cxM.sec === 'resolvidos' ? cxM.resolvidosErro : state.caixaErro;
   cx.dataset.sec = cxM.sec;
-  const nota = erro ? UI.nota('erro', `<b>A Caixa não carregou inteira.</b> O servidor não respondeu, então pode faltar coisa aqui. <div class="n-acoes"><button type="button" class="btn ghost mini" onclick="cxDeNovo(this)">Tentar de novo</button></div>`) : '';
+  const nota = erro ? UI.nota('erro', `<b>Caixa incompleta.</b> O servidor não respondeu. <div class="n-acoes"><button type="button" class="btn ghost mini" onclick="cxDeNovo(this)">Tentar de novo</button></div>`) : '';
   if (carregando){ cx.innerHTML = cxTopo('') + `<div class="n-duas" aria-busy="true"><div class="n-duas-lista">${UI.esqueleto(6)}</div><div class="n-duas-detalhe">${UI.esqueleto(3)}</div></div>`; return; }
   const lado = manter && $('#cx-lado');
   if (!l.length && !lado){ cx.innerHTML = cxTopo('') + nota + (erro ? '' : cxVazio()); return; }
   const lotaveis = l.filter(cxDeLote), tudo = cxM.sec === 'resolvidos' ? [] : cxTudo(), foco = document.activeElement?.closest?.('#cx-lista [data-id]')?.dataset.id;
-  const recorte = cxM.tipos ? `<div class="cx-recorte"><p>Só ${esc(cxE(cxM.tipos.map(t => caixaNome(t))))}: ${l.length} de ${tudo.length}</p><a class="btn mini" href="${CX_SECOES[cxM.sec][1]}">${UI.ic('fechar', 'p')}Ver tudo</a></div>` : '';
+  const recorte = cxM.tipos ? `<div class="cx-recorte"><p>Só ${esc(cxE(cxM.tipos.map(t => caixaNome(t))))}: ${l.length} de ${tudo.length}</p><a class="btn mini" href="${CX_SECOES[cxM.sec][1]}">${UI.ic('fechar', 'p')}Limpar</a></div>` : '';
   cx.innerHTML = cxTopo(cxFrase(l)) + nota + `<div class="n-duas" id="cx-duas">
     <div class="n-duas-lista" id="cx-lista">
       <div class="n-sup-topo"><h2>${esc(CX_SECOES[cxM.sec][0])} <span class="q">${l.length}</span></h2>${cxM.sec !== 'decidir' || lotaveis.length < 2 ? ''
-        : cxM.lote ? '<button type="button" onclick="cxLote(false)">Cancelar</button>' : '<button type="button" onclick="cxLote(true)">Aprovar vários</button>'}${!cxM.lote && !cxM.tipos && tudo.length > 4 && new Set(tudo.map(i => i.tipo)).size > 1 ? `<button type="button" class="n-bic p" id="cx-filtrar" onclick="cxTipos(this)" aria-label="Mostrar só um tipo" aria-haspopup="menu" data-dica="Mostrar só um tipo">${UI.ic('filtrar')}</button>` : ''}</div>${recorte}
-      ${l.length ? UI.lista(l.map(i => cxLinha(i, i === a && cxM.sel[cxM.sec] !== 0))) : UI.vazio({ titulo:'Tudo em dia', texto:'Nada mais espera por você aqui.' })}
-      ${cxM.sec === 'resolvidos' || cxM.lote || !l.length ? '' : `<p class="cx-teclas"><span><kbd>↑</kbd><kbd>↓</kbd> andar</span><span><kbd>Enter</kbd> abrir</span>${cxM.sec === 'decidir' && l.some(cxTemPedido) ? '<span><kbd>A</kbd> aprovar</span>' : ''}</p>`}
+        : cxM.lote ? '<button type="button" onclick="cxLote(false)">Cancelar</button>' : '<button type="button" onclick="cxLote(true)">Aprovar em lote</button>'}${!cxM.lote && !cxM.tipos && tudo.length > 4 && new Set(tudo.map(i => i.tipo)).size > 1 ? `<button type="button" class="n-bic p" id="cx-filtrar" onclick="cxTipos(this)" aria-label="Filtrar por tipo" aria-haspopup="menu" data-dica="Filtrar por tipo">${UI.ic('filtrar')}</button>` : ''}</div>${recorte}
+      ${l.length ? UI.lista(l.map(i => cxLinha(i, i === a && cxM.sel[cxM.sec] !== 0))) : UI.vazio({ titulo:'Nenhuma pendência.' })}
+      ${cxM.sec === 'resolvidos' || cxM.lote || !l.length ? '' : `<p class="cx-teclas"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span>${cxM.sec === 'decidir' && l.some(cxTemPedido) ? '<span><kbd>A</kbd> aprovar</span>' : ''}</p>`}
     </div>
     <div class="cx-lado" id="cx-lado" aria-live="polite"></div></div>`;
   if (lado) $('#cx-lado').replaceWith(lado); else cxDetalhe();
@@ -119,11 +106,11 @@ function cxTipos(bt){
 /* a lista mudou por fora (voltou à aba, decidiu noutra tela): só ela se redesenha */
 document.addEventListener('caixa', () => { if (!cxM.lendo && !cxM.lote && $('#cx-duas') && ['decidir', 'fazer'].includes(cxM.sec)) cxDesenhar(false, true); });
 function cxVazio(){
-  if (cxM.tipos && cxM.sec !== 'resolvidos' && cxTudo().length) return `<section class="n-superficie">${UI.vazio({ titulo:`Nenhum item com este recorte`, texto:`Você pediu só ${cxE(cxM.tipos.map(t => caixaNome(t)))}, e não há nada disso agora. ${cxTudo().length === 1 ? 'Há outra coisa' : `Há outras ${cxTudo().length} coisas`} esperando por você.`, acaoHtml:`<a class="btn solid" href="${CX_SECOES[cxM.sec][1]}">Ver tudo</a>` })}</section>`;
+  if (cxM.tipos && cxM.sec !== 'resolvidos' && cxTudo().length) return `<section class="n-superficie">${UI.vazio({ titulo:'Nenhuma pendência com este filtro.', acaoHtml:`<a class="btn solid" href="${CX_SECOES[cxM.sec][1]}">Ver todas (${cxTudo().length})</a>` })}</section>`;
   const c = state.contagens || {}, o = cxM.sec === 'decidir' ? ['fazer', c.fazer] : ['decidir', c.decidir];
-  if (cxM.sec === 'resolvidos') return `<section class="n-superficie">${UI.vazio({ titulo:'Nada resolvido ainda', texto:'Cada pedido que você aprovar ou recusar fica guardado aqui, com a resposta que você deu.' })}</section>`;
-  const resto = o[1] ? `<a class="btn solid" href="${CX_SECOES[o[0]][1]}">${o[0] === 'fazer' ? 'Ver o que há para fazer' : 'Ver o que há para decidir'}</a>` : '<a class="btn ghost" href="#/caixa/resolvidos">Ver o que você já resolveu</a>';
-  return UI.feito({ titulo:'Tudo em dia', texto:cxM.sec === 'decidir' ? 'Ninguém espera uma resposta sua agora. Quando alguém pedir, aparece aqui e no aviso do alto.' : 'Nada para você fazer agora. Tarefa com prazo, senha a trocar e acesso a liberar aparecem aqui primeiro.', acaoHtml:resto });
+  if (cxM.sec === 'resolvidos') return `<section class="n-superficie">${UI.vazio({ titulo:'Nenhuma pendência encerrada.' })}</section>`;
+  const resto = o[1] ? `<a class="btn solid" href="${CX_SECOES[o[0]][1]}">${o[0] === 'fazer' ? 'Para fazer' : 'Para decidir'} (${o[1]})</a>` : '<a class="btn ghost" href="#/caixa/resolvidos">Encerradas</a>';
+  return UI.feito({ titulo:cxM.sec === 'decidir' ? 'Nenhuma decisão pendente' : 'Nenhuma pendência', acaoHtml:resto });
 }
 /* a linha é um link de verdade: em tela estreita abre a tela, e no
    computador o clique só mostra o detalhe ao lado */
@@ -132,9 +119,9 @@ function cxLinha(i, atual){
   if (cxM.lote && cxM.sec === 'decidir'){
     const pode = cxDeLote(i), sim = cxM.lote.has(i.id);
     return `<label class="n-item cx-marca${pode ? ' clica' : ''}" data-id="${esc(i.id)}"><span class="cx-caixa"><input type="checkbox" ${sim ? 'checked' : ''} ${pode ? '' : 'disabled'} onchange="cxMarcar('${esc(i.id)}', this.checked)"></span>
-      <span class="n-item-tx"><b>${esc(i.titulo)}</b><small>${esc(i.detalhe || '')}</small></span>${pode ? '' : '<span class="n-item-fim">um por vez</span>'}</label>`;
+      <span class="n-item-tx"><b>${esc(i.titulo)}</b><small>${esc(i.detalhe || '')}</small></span>${pode ? '' : '<span class="n-item-fim">decisão individual</span>'}</label>`;
   }
-  const fim = i.resolvido_em ? UI.estado(/recus/i.test(i.resultado || '') ? 'recusado' : 'aprovado', i.resultado || 'Resolvido', { fraco:true })
+  const fim = i.resolvido_em ? UI.estado(/recus/i.test(i.resultado || '') ? 'recusado' : 'aprovado', i.resultado || 'Encerrada', { fraco:true })
     : i.vence_em ? `<span class="${i.atrasado ? 'cx-atraso' : ''}">${esc(UI.prazo(i.vence_em))}</span>` : '';
   return UI.item({ href:i.href, iconeHtml:icone, titulo:i.titulo, detalhe:i.resolvido_em ? [i.detalhe, UI.quando(i.resolvido_em)].filter(Boolean).join(', ') : i.detalhe,
     fimHtml:fim + UI.ic('ir', 'n-seta'), atual:atual && CX_LARGA.matches, dados:{ 'data-id':i.id, 'data-tipo':i.tipo }, classe:'cx-linha' });
@@ -159,7 +146,7 @@ async function cxLerResolvidos(){
   if (!cxM.resolvidosErro) cxM.resolvidos = r.data?.itens || [];
   if (cxM.sec !== 'resolvidos' || !$('#cx')) return;
   cxDesenhar();
-  if (falta) $('#cx .n-superficie')?.insertAdjacentHTML('beforebegin', UI.nota('neutra', 'O histórico das suas respostas começa a ser guardado com a próxima atualização do banco.'));
+  if (falta) $('#cx .n-superficie')?.insertAdjacentHTML('beforebegin', UI.nota('neutra', 'Histórico indisponível até a atualização do banco.'));
 }
 
 /* ============================================================
@@ -200,7 +187,7 @@ function cxOutro(el, i, vez){
   const p = i.de ? state.membros.find(m => m.registro === i.de.registro) || i.de : null;
   el.innerHTML = `<header class="cx-dt">${UI.quadro(CAIXA_ICONE[i.tipo] || 'caixa')}<div><h2>${esc(i.titulo)}</h2><p>${esc(i.detalhe || '')}</p></div></header>
     ${CX_DEPOIS[i.tipo] ? `<p class="n-miolo cx-fala">${esc(CX_DEPOIS[i.tipo])}</p>` : ''}<div id="cx-mais"></div>
-    ${UI.pares([['Prazo', i.vence_em ? `<span class="${i.atrasado ? 'cx-atraso' : ''}">${esc(maiuscula(UI.prazo(i.vence_em)))}</span>` : null], [i.tipo === 'jornada' ? 'Pessoa' : 'Quem pediu', p ? UI.pessoa(p, p.cargo) : null], ['Desde', i.desde ? esc(maiuscula(UI.quando(i.desde))) : null]])}
+    ${UI.pares([['Prazo', i.vence_em ? `<span class="${i.atrasado ? 'cx-atraso' : ''}">${esc(maiuscula(UI.prazo(i.vence_em)))}</span>` : null], [i.tipo === 'jornada' ? 'Pessoa' : 'Solicitante', p ? UI.pessoa(p, p.cargo) : null], ['Desde', i.desde ? esc(maiuscula(UI.quando(i.desde))) : null]])}
     <div class="n-acoes cx-ir"><a class="btn solid" href="${esc(i.href)}">${esc(i.verbo || 'Abrir')}</a></div>`;
   if (i.tipo === 'tarefa') cxTarefa(i, vez);
 }
@@ -215,16 +202,16 @@ async function cxTarefa(i, vez){
    APROVAR VÁRIOS
    Só entra o que o banco aceita junto: sistema aberto ou interno, sem alerta.
    ============================================================ */
-const CX_RECUSA = { um_por_vez:'precisa ser decidido sozinho', ja_decidida:'outra pessoa decidiu antes', proprio_pedido:'é um pedido seu, e outra pessoa decide', sem_permissao:'não está com você', nao_encontrado:'não existe mais', so_no_portal:'só uma pessoa decide, no portal' };
+const CX_RECUSA = { um_por_vez:'exige decisão individual', ja_decidida:'já decidida por outra pessoa', proprio_pedido:'é sua, e outra pessoa decide', sem_permissao:'está com outra pessoa', nao_encontrado:'não encontrada', so_no_portal:'exige decisão no portal' };
 async function cxAprovar(bt){
   const itens = cxLista().filter(i => cxM.lote?.has(i.id)), n = itens.length; if (!n) return;
   const lista = `<ul class="cx-conf">${itens.map(i => `<li>${i.de ? UI.retrato(i.de, 'p') : ''}<span>${esc(i.titulo)}<small>${esc(i.detalhe || '')}</small></span></li>`).join('')}</ul>`;
-  if (!await NRO.perguntar({ titulo:n > 1 ? `Aprovar ${n} pedidos?` : 'Aprovar este pedido?', textoHtml:lista + '<p>Cada pessoa recebe a sua resposta agora.</p>', botao:'Aprovar', confirma:true })) return;
+  if (!await NRO.perguntar({ titulo:n > 1 ? `Aprovar ${n} solicitações?` : 'Aprovar a solicitação?', textoHtml:lista, botao:'Aprovar', confirma:true })) return;
   await NRO.ocupado(bt?.isConnected ? bt : null, async () => {
     const r = await PEDIDO.chamar('pedidos_decidir', { p:{ ids:itens.map(i => i.acao.solicitacao_id) } });
     if (!r.ok) return toast(PEDIDO.motivo(r.data, r.error, 'A aprovação não chegou ao servidor'), true);
     const nao = (r.data.resultados || []).filter(x => x.status !== 'ok'), foi = r.data.aprovados ?? n - nao.length;
-    toast([foi ? (foi === 1 ? 'Um pedido aprovado.' : `${foi} pedidos aprovados.`) : '', ...nao.map(x => `${x.protocolo} ${CX_RECUSA[x.status] || 'não foi aprovado'}.`)].filter(Boolean).join(' '), nao.length > 0);
+    toast([foi ? (foi === 1 ? '1 solicitação aprovada.' : `${foi} solicitações aprovadas.`) : '', ...nao.map(x => `${x.protocolo} ${CX_RECUSA[x.status] || 'não foi aprovada'}.`)].filter(Boolean).join(' '), nao.length > 0);
     cxM.lote = null; cxM.resolvidos = null; if (caixaLendo) await caixaLendo.catch(() => {}); await cxLer();
     if ($('#cx') && cxM.sec === 'decidir') cxDesenhar();
   });
@@ -234,13 +221,13 @@ function cxMarcar(id, sim){ if (!cxM.lote) return; sim ? cxM.lote.add(id) : cxM.
 function cxDetalheLote(){
   const el = $('#cx-lado'); if (!el) return;
   const l = cxLista().filter(i => cxM.lote.has(i.id)), n = l.length;
-  el.innerHTML = `<div class="n-duas-detalhe"><div class="n-sup-topo"><h2>Aprovar vários <span class="q">${n || ''}</span></h2></div>
+  el.innerHTML = `<div class="n-duas-detalhe"><div class="n-sup-topo"><h2>Aprovação em lote <span class="q">${n || ''}</span></h2>${UI.info('Só sistemas abertos e internos, sem alerta. As demais exigem decisão individual.', 'Sobre a aprovação em lote')}</div>
     ${n ? UI.lista(l.map(i => UI.item({ iconeHtml:i.de ? UI.retrato(i.de) : UI.quadro('pedido'), titulo:i.titulo, detalheHtml:`${esc(i.detalhe || '')}<span class="cx-mot" data-mot="${esc(cxProtocolo(i))}"></span>` })))
-      : UI.vazio({ titulo:'Marque o que vai aprovar', texto:'Só entram os pedidos de sistemas abertos e internos, sem alerta. Os outros pedem uma decisão de cada vez.' })}</div>
-    <div class="n-decisao cx-barra"><button type="button" class="btn" onclick="cxLote(false)">Cancelar</button><span class="dir n-acoes"><button type="button" class="btn confirma" id="cx-ok" ${n ? '' : 'disabled'} onclick="cxAprovar(this)">${n > 1 ? `Aprovar ${n} pedidos` : n ? 'Aprovar 1 pedido' : 'Aprovar'}</button></span></div>`;
+      : UI.vazio({ titulo:'Nenhuma solicitação marcada.' })}</div>
+    <div class="n-decisao cx-barra"><button type="button" class="btn" onclick="cxLote(false)">Cancelar</button><span class="dir n-acoes"><button type="button" class="btn confirma" id="cx-ok" ${n ? '' : 'disabled'} onclick="cxAprovar(this)">${n > 1 ? `Aprovar ${n}` : 'Aprovar'}</button></span></div>`;
   /* o motivo de cada um, para ninguém aprovar sem ler */
   l.forEach(async i => { const k = cxProtocolo(i), p = cxM.lidos[k] ||= (await PEDIDO.chamar('pedido_ver', { p_protocolo:k })).data?.pedido;
-    const s = document.querySelector(`[data-mot="${CSS.escape(k)}"]`); if (s && p) s.textContent = [p.motivo, p.dias ? `Vale por ${PEDIDO.dias(p.dias)}.` : ''].filter(Boolean).join(' '); });
+    const s = document.querySelector(`[data-mot="${CSS.escape(k)}"]`); if (s && p) s.textContent = [p.motivo, p.dias ? `Prazo: ${PEDIDO.dias(p.dias)}.` : ''].filter(Boolean).join(' '); });
 }
 
 /* ---------- teclado ---------- */
@@ -258,7 +245,7 @@ document.addEventListener('keydown', e => {
   }
 });
 async function cxTeclaAprova(i, b){
-  const sim = NRO.perguntar({ titulo:`Aprovar ${i.titulo}?`, texto:`${i.detalhe}. A pessoa recebe a resposta agora.`, botao:'Aprovar', confirma:true });
+  const sim = NRO.perguntar({ titulo:`Aprovar ${i.titulo}?`, texto:`${i.detalhe}.`, botao:'Aprovar', confirma:true });
   document.querySelector('dialog[open] .btn.confirma')?.focus();   /* A e Enter: quem usa o teclado não precisa andar até o botão */
   if (await sim && b.isConnected) b.click();
 }
@@ -281,17 +268,16 @@ function cxAvisos(){
   const foco = document.activeElement?.closest?.('#cx-avisos')?.contains(document.activeElement);
   const linha = n => UI.item({ onclick:`irNotificacao(${+n.id}, '${esc(n.href || '')}')`, iconeHtml:UI.quadro(cxIconeAviso(n.tipo)),
     tituloHtml:`${n.lida ? '' : '<span class="cx-novo"></span><span class="sr">Novo: </span>'}${esc(String(n.titulo || '').replace(/\s—\s/g, ': '))}`, detalhe:n.corpo, classe:n.lida ? 'cx-lido' : '', dados:{ 'data-aviso':n.id }, quebra:false,
-    fimHtml:`<time datetime="${esc(n.criado_em)}">${esc(UI.quando(n.criado_em))}</time><button type="button" class="n-bic p" onclick="apagarNotificacao(${+n.id}, event)" aria-label="Apagar este aviso" data-dica="Apagar">${UI.ic('fechar')}</button>` });
+    fimHtml:`<time datetime="${esc(n.criado_em)}">${esc(UI.quando(n.criado_em))}</time><button type="button" class="n-bic p" onclick="apagarNotificacao(${+n.id}, event)" aria-label="Excluir o aviso" data-dica="Excluir">${UI.ic('fechar')}</button>` });
   const dias = ['Hoje', 'Ontem', 'Nesta semana', 'Antes'].map(d => [d, l.filter(n => cxDiaDoAviso(n.criado_em) === d)]).filter(([, x]) => x.length);
-  const topo = cxTopo(!ns ? '' : novos ? (novos === 1 ? 'Um aviso novo. Avisos contam o que aconteceu: nada aqui espera por você.' : `${novos} avisos novos. Avisos contam o que aconteceu: nada aqui espera por você.`) : ns.length ? 'Você já leu tudo.' : '');
+  const topo = cxTopo(!ns ? '' : novos ? `${novos} não lido${novos === 1 ? '' : 's'}.` : '');
   cx.innerHTML = topo + (state.notifsErro && !ns ? UI.nota('erro', '<b>Os avisos não carregaram.</b> O servidor não respondeu. <div class="n-acoes"><button type="button" class="btn ghost mini" onclick="NRO.ocupado(this, carregarNotificacoes)">Tentar de novo</button></div>')
     : !ns ? UI.esqueleto(5)
-    : !ns.length ? `<section class="n-superficie" id="cx-avisos">${UI.vazio({ titulo:'Nenhum aviso', texto:'Quando uma atividade sua anda, um documento espera a sua revisão ou um pedido é respondido, o aviso aparece aqui.' })}</section>`
+    : !ns.length ? `<section class="n-superficie" id="cx-avisos">${UI.vazio({ titulo:'Nenhum aviso.' })}</section>`
     : `<section class="n-superficie" id="cx-avisos" tabindex="-1"><div class="n-barra">${UI.recorte([['todos', 'Todos'], ['novos', 'Não lidos']], cxM.filtro, 'cxFiltro', 'Mostrar avisos')}
-        <span class="cx-av-acoes">${novos ? '<button type="button" class="btn mini" id="cx-marcar" onclick="NRO.ocupado(this, marcarTudoLido)">Marcar tudo como lido</button>' : ''}${lidos ? '<button type="button" class="btn mini" id="cx-limpar" onclick="NRO.ocupado(this, limparLidas)">Apagar os lidos</button>' : ''}</span>
-        <a class="n-bic" href="#/conta/avisos" aria-label="Escolher como receber" data-dica="Escolher como receber">${UI.ic('ajustes')}</a></div>
-        ${dias.length ? dias.map(([d, x]) => `<h3 class="cx-dia">${d}</h3>${UI.lista(x.map(linha))}`).join('') : UI.vazio({ titulo:'Nenhum aviso novo', texto:'Os que você já leu continuam em Todos.' })}
-        <p class="n-ajuda cx-regra">Um aviso lido se apaga sozinho 30 dias depois.</p></section>`);
+        <span class="cx-av-acoes">${novos ? '<button type="button" class="btn mini" id="cx-marcar" onclick="NRO.ocupado(this, marcarTudoLido)">Marcar tudo como lido</button>' : ''}${lidos ? '<button type="button" class="btn mini" id="cx-limpar" onclick="NRO.ocupado(this, limparLidas)">Excluir lidos</button>' : ''}${UI.info('Avisos lidos são excluídos depois de 30 dias.', 'Sobre os avisos')}</span>
+        <a class="n-bic" href="#/conta/avisos" aria-label="Configurar avisos" data-dica="Configurar avisos">${UI.ic('ajustes')}</a></div>
+        ${dias.length ? dias.map(([d, x]) => `<h3 class="cx-dia">${d}</h3>${UI.lista(x.map(linha))}`).join('') : UI.vazio({ titulo:'Nenhum aviso não lido.' })}</section>`);
   if (foco) $('#cx-avisos')?.focus({ preventScroll:true });
 }
 function cxFiltro(v){ cxM.filtro = v; cxAvisos(); document.querySelector('#cx-avisos .n-recorte [aria-pressed="true"]')?.focus(); }

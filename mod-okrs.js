@@ -1,48 +1,45 @@
 /* ============================================================
-   MÓDULO · OKRs — planejamento estratégico
-   Veio do SOMA · Gestão (soma-legado.html, SOMA 8.0), com a lógica
-   intacta e a marcação refeita para o portal. É uma árvore de
-   objetivos (estratégico, tático, operacional) desenhada num mapa que
-   se arrasta e se amplia, como um quadro do Miro: os estratégicos em
-   cima e, abaixo de cada objetivo aberto, os desdobramentos dele,
-   ligados por fios. O que se abre fica aberto (neste navegador).
-   Cada objetivo tem responsáveis, prazo, status e comentários.
+   MÓDULO: OBJETIVOS, o planejamento estratégico da equipe
+   Uma árvore de objetivos (estratégico, tático, operacional) em duas
+   vistas. O mapa se arrasta e se amplia: os estratégicos em cima e,
+   abaixo de cada objetivo aberto, os desdobramentos dele, ligados por
+   fios. A lista responde "o que está atrasado?" e é a de quem usa o
+   celular. O que se abre no mapa fica aberto, neste navegador.
 
    Rotas:
-     #/okrs            o primeiro objetivo estratégico em foco
-     #/okrs/<codigo>   um objetivo (OE1, OT1.2…): abre o caminho até ele
-                       e o centra na tela. O endereço firma no código do
-                       que está em foco, para o link copiado abrir o
-                       mesmo lugar
+     #/projetos/objetivos            o primeiro estratégico em foco
+     #/projetos/objetivos/<codigo>   um objetivo (OE1, OT1.2): abre o
+                       caminho até ele e o põe no centro. O endereço firma
+                       no código em foco, para o link copiado abrir o
+                       mesmo lugar. #/okrs/... continua valendo.
 
-   Todos veem. Criar e excluir: admin e pessoal. Editar e mudar status:
-   admin, pessoal e os responsáveis do objetivo. A regra de verdade é a
-   RLS de okr_objetivos (migração soma_v08_okrs.sql).
+   Todos veem. Criar e excluir: admin e pessoal. Editar e mudar a
+   situação: admin, pessoal e os responsáveis do objetivo. A regra de
+   verdade é a RLS de okr_objetivos (migração soma_v08_okrs.sql).
 
-   Depende da casca para: sb, $, esc, norm, state, can, toast, falha,
-   abreModal, fechaModal, confirma, fmtD, fmtDT, ic, ibtn, avatarFoto,
-   quemSouEu, marcados, route, registrarBusca, filtrarSimples,
-   carregarOKRsDoMenu.
+   Depende da casca para: sb, $, esc, norm, state, toast, falha,
+   abreModal, fechaModal, fmtD, fmtDT, podeGerir, avatarFoto, quemSouEu,
+   marcados, route, registrarBusca, filtrarSimples, carregarOKRsDoMenu.
    ============================================================ */
 
 const OKR_NIVEL = {estrategico:'Objetivo estratégico', tatico:'Objetivo tático', operacional:'Objetivo operacional'};
 const OKR_SUBNIVEL = {estrategico:'tatico', tatico:'operacional', operacional:'operacional'};
 const OKR_PREFIXO = {estrategico:'OE', tatico:'OT', operacional:'OP'};
-const OKR_STATUS = {'Não iniciado':'dt-gray','Em andamento':'dt-info','Em risco':'dt-warn','Concluído':'dt-ok','Cancelado':'dt-bad'};
-const OKR_EIXOS_CORES = {'Tecnologia':'#4C6FBF','Científico':'#7C5CBF','Gestão':'#00594F', // auditar: ok, cor de dado ou de canvas, precisa ser literal
-  'Prospecção':'#B7791F','Parcerias':'#C05B3B','Formação':'#3D8B8B'}; // auditar: ok, cor de dado ou de canvas, precisa ser literal
-const OKR = { pronto:false, erro:null, itens:[], foco:null };
+const OKR_STATUS = { 'Não iniciado':'aberto', 'Em andamento':'andamento', 'Em risco':'espera', 'Concluído':'aprovado', 'Cancelado':'cancelado' };
+/* a família de cada eixo; eixo novo, escrito à mão, fica sem cor */
+const OKR_EIXOS = { 'Tecnologia':'ion', 'Científico':'iris', 'Gestão':'glia', 'Prospecção':'lumen', 'Parcerias':'nexo', 'Formação':'dendrito' };
+const okrHref = o => '#/projetos/objetivos/' + encodeURIComponent(o.codigo);
+const OKR = { pronto:false, erro:null, itens:[], foco:null, visao:null };
 
 const okrPorId = (id)=> OKR.itens.find(o=>o.id===id);
 const okrPorCodigo = (c)=> OKR.itens.find(o=>norm(o.codigo)===norm(c));
 const okrOrdena = (a,b)=> (a.ordem-b.ordem) || String(a.codigo).localeCompare(String(b.codigo),'pt-BR',{numeric:true});
 const okrFilhos = (id)=> OKR.itens.filter(o=>o.pai_id===id).sort(okrOrdena);
 const okrRaizes = ()=> OKR.itens.filter(o=>!o.pai_id || !okrPorId(o.pai_id)).sort(okrOrdena);
-const okrPill = (st)=> `<span class="pill"><span class="dt ${OKR_STATUS[st]||'dt-gray'}"></span>${esc(st||'—')}</span>`;
-const okrEixoChip = (e)=> e ? `<span class="okr-eixo"><span class="dt" style="background:${OKR_EIXOS_CORES[e]||'var(--idle)'}"></span>${esc(e)}</span>` : '';
-const okrTrimestre = (d)=> d ? 'Q'+Math.ceil(parseInt(String(d).slice(5,7),10)/3) : '';
-const okrBarra = (pr, texto)=> `<span class="okr-prog"><span class="trilho"><span class="fill" style="width:${pr.pct}%"></span></span>
-  <span class="pc">${texto || pr.pct + '%'}</span></span>`;
+const okrPill = st => UI.estado(OKR_STATUS[st] || 'rascunho', st || 'Sem situação');
+const okrEixo = e => e ? `<span class="okr-eixo${OKR_EIXOS[e] ? ' tom-' + OKR_EIXOS[e] : ''}">${esc(e)}</span>` : '';
+const okrTrimestre = d => d ? `${Math.ceil(parseInt(String(d).slice(5, 7), 10) / 3)}º trimestre` : '';
+const okrBarra = (pr, texto) => `<span class="okr-prog"><span class="trilho" aria-hidden="true"><i style="width:${pr.pct}%"></i></span><span class="pc">${texto}</span></span>`;
 
 function okrPodeEditar(o){
   if(podeGerir()) return true;
@@ -72,24 +69,22 @@ function okrProgresso(o){ // % de folhas concluídas no desdobramento (cancelada
   const done = folhas.filter(x=>x.status==='Concluído').length;
   return {pct:Math.round(done/folhas.length*100), done, total:folhas.length};
 }
+const okrFechado = o => o.status === 'Concluído' || o.status === 'Cancelado';
 function okrPrazoInfo(o){
-  if(!o.prazo) return {txt:'sem prazo', cls:'off'};
-  const rot = `${okrTrimestre(o.prazo)}, ${fmtD(o.prazo)}`;
-  if(o.status==='Concluído' || o.status==='Cancelado') return {txt:rot, cls:'off'};
+  if(!o.prazo) return { txt:'Sem prazo', cls:'off' };
+  const rot = fmtD(o.prazo);
+  if(okrFechado(o)) return { txt:rot, cls:'off' };
   const hj = new Date(); hj.setHours(12,0,0,0);
-  const dias = Math.round((new Date(o.prazo+'T12:00') - hj)/864e5);
-  if(dias<0)   return {txt:`${rot}, atrasado há ${-dias} dia${dias===-1?'':'s'}`, cls:'bad'};
-  if(dias===0) return {txt:`${rot}, vence hoje`, cls:'warn'};
-  if(dias<=14) return {txt:`${rot}, faltam ${dias} dia${dias===1?'':'s'}`, cls:'warn'};
-  return {txt:`${rot}, faltam ${dias} dias`, cls:'ok'};
+  const dias = Math.round((new Date(o.prazo+'T12:00') - hj)/864e5), d = n => `${n} ${n === 1 ? 'dia' : 'dias'}`;
+  if(dias<0)   return { txt:`${rot}, atrasado há ${d(-dias)}`, cls:'bad' };
+  if(dias===0) return { txt:`${rot}, vence hoje`, cls:'warn' };
+  return { txt:`${rot}, ${dias === 1 ? 'falta' : 'faltam'} ${d(dias)}`, cls:dias <= 14 ? 'warn' : 'ok' };
 }
 function okrResps(o){ return (o.responsaveis||[]).map(r=>state.membros.find(m=>m.registro===r)||{registro:r, nome:'Reg. '+r}); }
 function okrRespAvatares(o){
   const ms = okrResps(o);
-  if(!ms.length) return '<span class="small dim">sem responsável</span>';
-  return `<span class="okr-resps" title="${esc(ms.map(m=>m.nome).join(', '))}">
-    ${ms.slice(0,5).map(m=>avatarFoto(m, 24, 9)).join('')}
-    ${ms.length>5?`<span class="small muted" style="margin-left:6px">+${ms.length-5}</span>`:''}</span>`;
+  if(!ms.length) return '<span class="pj-nada">Sem responsável</span>';
+  return `<span class="okr-resps" title="${esc(ms.map(m=>m.nome).join(', '))}"><span class="sr">${esc(ms.map(m => m.nome).join(', '))}</span>${ms.slice(0,5).map(m=>avatarFoto(m, 24, 9)).join('')}${ms.length>5?`<span class="n">+${ms.length-5}</span>`:''}</span>`;
 }
 
 async function okrCarregar(){
@@ -101,21 +96,26 @@ async function okrCarregar(){
 /* ============================================================
    ROTA
    ============================================================ */
+const okrVisao = () => OKR.visao ||= (() => { try { return localStorage.getItem('nd.okr.visao'); } catch(e){ return null; } })() || (innerWidth <= 700 ? 'lista' : 'mapa');
+function okrTopo(){
+  const abertos = OKR.itens.filter(o => !okrFechado(o)), atraso = abertos.filter(o => okrPrazoInfo(o).cls === 'bad').length, risco = abertos.filter(o => o.status === 'Em risco').length;
+  const guia = !OKR.itens.length ? '' : [`${abertos.length} em aberto.`, atraso ? `${atraso} com o prazo vencido.` : 'Nenhum com o prazo vencido.', risco ? `${risco} em risco.` : ''].filter(Boolean).join(' ');
+  return UI.cab({ titulo:'Objetivos', guia,
+    acoes:podeGerir() ? [`<button type="button" class="btn solid" onclick="modalOKREditar(null,null)">${UI.ic('mais')}Novo objetivo</button>`] : [] });
+}
 async function pageOkrs(sub){
-  const topo = cabecalho({ espaco:'OKRs', titulo:'Planejamento estratégico',
-    acoes:podeGerir() ? `<button class="btn solid" onclick="modalOKREditar(null,null)">${ic('plus')} Novo objetivo estratégico</button>` : '' });
   if(!OKR.pronto){
-    $('#main').innerHTML = topo + '<div class="carregando"><span class="spin"></span> Carregando…</div>';
+    $('#main').innerHTML = `<div id="okr-topo">${UI.cab({ titulo:'Objetivos' })}</div><div class="n-superficie">${UI.esqueleto(4)}</div>`;
     try{ await okrCarregar(); }
     catch(e){
       OKR.erro = e;
-      $('#main').innerHTML = topo + `<div class="aviso-box err">Não foi possível carregar os OKRs: ${esc(e.message)}.
-        ${/okr_objetivos/.test(e.message || '') ? 'Falta aplicar a migração db/aplicadas/soma_v08_okrs.sql.' : ''}</div>`;
+      $('#main').innerHTML = UI.cab({ titulo:'Objetivos' }) + UI.nota('erro', `Os objetivos não abriram. ${/okr_objetivos/.test(e.message || '') ? 'Falta aplicar no banco a migração db/aplicadas/soma_v08_okrs.sql.' : esc(e.message)}
+        <button type="button" class="btn ghost mini" onclick="pageOkrs()">Tentar de novo</button>`);
       return;
     }
   }
   if(!OKR.itens.length){
-    $('#main').innerHTML = topo + `<div class="vazio"><div class="glyph">0</div><h3>Nenhum objetivo</h3></div>`;
+    $('#main').innerHTML = okrTopo() + `<div class="n-superficie">${UI.vazio({ titulo:'Nenhum objetivo.' })}</div>`;
     return;
   }
   const alvo = sub && okrPorCodigo(decodeURIComponent(sub));
@@ -123,26 +123,28 @@ async function pageOkrs(sub){
   if(!OKR.foco || !okrPorId(OKR.foco)) OKR.foco = (okrRaizes()[0]||OKR.itens[0]).id;
   /* o endereço diz qual objetivo está em foco (replaceState não dispara
      hashchange; o roteador remarca o menu depois de desenhar) */
-  const aqui = '#/okrs/' + encodeURIComponent(okrPorId(OKR.foco).codigo);
+  const aqui = okrHref(okrPorId(OKR.foco));
   if(location.hash !== aqui) history.replaceState(null, '', location.pathname + location.search + aqui);
   /* o caminho até o foco fica aberto; o que já estava aberto continua */
   okrCadeia(okrPorId(OKR.foco)).forEach(o => OKR.abertos.add(o.id));
   if(sub && alvo) OKR.abertos.add(alvo.id);
   okrGuardarAbertos();
+  if(!$('#okr-vista')) $('#main').innerHTML = `<div id="okr-topo"></div><div id="okr-ver"></div><div id="okr-vista"></div>`;
+  $('#okr-topo').innerHTML = okrTopo();
+  $('#okr-ver').innerHTML = UI.recorte([['mapa', 'Mapa'], ['lista', 'Lista']], okrVisao(), 'okrVer', 'Como ver os objetivos');
+  if(okrVisao() === 'lista') return okrLista();
   const jaTinha = !!$('#okr-tela');
   if(!jaTinha){
-    $('#main').innerHTML = topo + `<div class="okr-tela" id="okr-tela" tabindex="0" aria-label="Mapa dos objetivos. Arraste para mover; a roda do mouse, ou os botões, para o zoom; Shift e a roda para mover.">
+    $('#okr-vista').innerHTML = `<div class="okr-tela" id="okr-tela" tabindex="0" role="group" aria-label="Mapa dos objetivos. Arraste ou use as setas para mover. Use a roda do mouse, ou as teclas mais e menos, para ampliar.">
         <div class="okr-mundo" id="okr-mundo"></div>
-        <div class="okr-ferr okr-ferr-busca">
-          <div class="org-busca"><input id="okr-q" placeholder="Buscar objetivo" autocomplete="off" oninput="okrBuscar(this.value)">
-            <div id="okr-achados"></div></div>
-        </div>
+        <div class="okr-ferr okr-ferr-busca n-busca">${UI.ic('buscar')}<input id="okr-q" type="search" placeholder="Buscar objetivo" aria-label="Buscar objetivo" autocomplete="off" oninput="okrBuscar(this.value)">
+          <div id="okr-achados"></div></div>
         <div class="okr-ferr okr-ferr-zoom" role="group" aria-label="Zoom">
-          ${ibtn('menos_zoom', 'Menos zoom', 'okrZoom(1/1.2)', 'sm')}
-          <button class="okr-pct" id="okr-pct" title="Tamanho real" onclick="okrZoom(null)">100%</button>
-          ${ibtn('mais_zoom', 'Mais zoom', 'okrZoom(1.2)', 'sm')}
-          ${ibtn('enquadrar', 'Enquadrar tudo', 'okrEnquadrar(true)', 'sm')}
-          <button class="btn ghost mini" onclick="okrRecolherTudo()">Recolher</button>
+          <button type="button" class="n-bic" aria-label="Menos zoom" data-dica="Menos zoom" onclick="okrZoom(1/1.2)">${UI.ic('menos')}</button>
+          <button type="button" class="okr-pct" id="okr-pct" data-dica="Tamanho real" onclick="okrZoom(null)">100%</button>
+          <button type="button" class="n-bic" aria-label="Mais zoom" data-dica="Mais zoom" onclick="okrZoom(1.2)">${UI.ic('mais')}</button>
+          <button type="button" class="n-bic" aria-label="Enquadrar tudo" data-dica="Enquadrar tudo" onclick="okrEnquadrar(true)">${UI.ic('enquadrar')}</button>
+          <button type="button" class="btn mini" onclick="okrRecolherTudo()">Recolher tudo</button>
         </div>
       </div>`;
     okrLigarTela();
@@ -151,16 +153,44 @@ async function pageOkrs(sub){
   if(!OKR.vista || !jaTinha && !alvo) okrEnquadrar(false);
   if(alvo || jaTinha) okrCentrar(OKR.foco, jaTinha);
 }
+function okrVer(v){
+  OKR.visao = v; try { localStorage.setItem('nd.okr.visao', v); } catch(e){}
+  $('#okr-vista').innerHTML = ''; pageOkrs(route().sub);
+  $('#okr-ver [aria-pressed="true"]')?.focus();
+}
+/* a mesma árvore em linhas: abre o detalhe, filtra por situação e prazo */
+function okrLista(){
+  const resp = o => okrResps(o).map(m => m.nome).join(', '), prazo = o => okrFechado(o) ? 'fechado' : !o.prazo ? 'sem' : okrPrazoInfo(o).cls === 'bad' ? 'vencido' : 'dia';
+  $('#okr-vista').innerHTML = UI.tabela({ id:'okrs', rotulo:'Objetivos', linhas:[...OKR.itens].sort(okrOrdena), chave:o => o.id, pai:o => o.pai_id, conta:['objetivo', 'objetivos'],
+    abrir:o => modalOKRDetalhe(o.id), atual:o => o.id === OKR.foco, apagada:o => o.status === 'Cancelado', csv:'objetivos.csv',
+    acoes:o => podeGerir() ? [{ texto:'Desdobrar', icone:'mais', fazer:() => modalOKREditar(null, o.id) }] : [],
+    busca:{ exemplo:'Código, título ou pessoa', texto:o => `${o.codigo} ${o.titulo} ${o.eixo || ''} ${resp(o)}` },
+    filtros:[{ chave:'status', nome:'Situação', opcoes:Object.keys(OKR_STATUS), valor:o => o.status },
+      { chave:'prazo', nome:'Prazo', opcoes:[['vencido', 'Vencido'], ['dia', 'Em dia'], ['sem', 'Sem prazo']], valor:prazo }],
+    colunas:[
+      { chave:'titulo', nome:'Objetivo', cel:'nome', ordena:false, valor:o => `${o.codigo} ${o.titulo}`, html:o => `<span class="okr-linha"><b>${esc(o.titulo)}</b><small><span class="okr-cod">${esc(o.codigo)}</span>${okrEixo(o.eixo)}</small></span>` },
+      { chave:'status', nome:'Situação', ordena:false, valor:o => o.status, html:o => okrPill(o.status) },
+      { chave:'prazo', nome:'Prazo', ordena:false, valor:o => o.prazo || '', html:o => { const z = okrPrazoInfo(o); return `<span class="okr-prazo ${z.cls}">${esc(z.txt)}</span>`; } },
+      { chave:'resp', nome:'Responsáveis', ordena:false, valor:resp, html:okrRespAvatares },
+      { chave:'feito', nome:'Desdobramentos concluídos', ordena:false, cel:'rot', valor:o => { const p = okrProgresso(o); return p ? `${p.done} de ${p.total}` : ''; },
+        html:o => { const p = okrProgresso(o); return p ? okrBarra(p, `${p.done} de ${p.total}`) : '<span class="pj-nada">Sem desdobramento</span>'; } }],
+    vazio:{ titulo:'Nenhum objetivo.' } });
+}
 /* Focar é navegar: o objetivo ganha endereço e o voltar do navegador volta. */
 function focarOKR(id){
   const o = okrPorId(id); if(!o) return;
-  location.hash = '#/okrs/' + encodeURIComponent(o.codigo);
+  location.hash = okrHref(o);
 }
 /* compatibilidade: quem ainda chama desenhaOKR redesenha a tela */
-function desenhaOKR(){ okrDesenharTela(); }
+function desenhaOKR(){ okrRedesenhar(); }
+/* depois de gravar: o cabeçalho conta de novo e a vista atual se refaz */
+function okrRedesenhar(){
+  if($('#okr-topo')) $('#okr-topo').innerHTML = okrTopo();
+  if(okrVisao() === 'lista'){ if($('#okr-vista')) okrLista(); } else okrDesenharTela();
+}
 
 /* ============================================================
-   A TELA — um mapa quase infinito, como um quadro do Miro. Cada
+   O MAPA, quase infinito. Cada
    estratégico no topo; abrir um objetivo mostra os desdobramentos dele
    embaixo, ligados por fios, e o que se abriu fica aberto. Arrastar o
    fundo move; a roda do mouse (e o pinçar) dá zoom onde o cursor está;
@@ -207,18 +237,16 @@ function okrLayout(){
 }
 function okrNo(o){
   const pr = okrProgresso(o), pz = okrPrazoInfo(o), nf = okrFilhos(o.id).length, ab = OKR.abertos.has(o.id);
-  const cor = OKR_EIXOS_CORES[o.eixo] || 'var(--line2)';
   return `<div class="okr-no n-${esc(o.nivel)}${o.id === OKR.foco ? ' foco' : ''}${ab && nf ? ' aberto' : ''}" data-id="${o.id}"
-      style="left:${OKR.pos[o.id].x}px;top:${OKR.pos[o.id].y}px;--eixo:${cor}">
-    <div class="ln1"><span class="okr-cod">${esc(o.codigo)}</span>${okrPill(o.status)}</div>
-    <button class="nm" onclick="modalOKRDetalhe('${o.id}')" title="Detalhes e comentários">${esc(o.titulo)}</button>
+      style="left:${OKR.pos[o.id].x}px;top:${OKR.pos[o.id].y}px">
+    <div class="ln1"><span class="okr-cod">${esc(o.codigo)}</span>${okrEixo(o.eixo)}${okrPill(o.status)}</div>
+    <button type="button" class="nm" onclick="modalOKRDetalhe('${o.id}')">${esc(o.titulo)}</button>
     <div class="mt"><span class="okr-prazo ${pz.cls}">${esc(pz.txt)}</span>${(o.responsaveis || []).length ? okrRespAvatares(o) : ''}</div>
-    ${pr ? okrBarra(pr, `${pr.done}/${pr.total}`) : '<span class="okr-sem-prog"></span>'}
+    ${pr ? okrBarra(pr, `${pr.done} de ${pr.total}`) : ''}
     <div class="pe">
-      ${nf ? `<button class="okr-abre" onclick="okrAlternar('${o.id}')" aria-expanded="${ab}">
-          ${ab ? 'Recolher' : 'Desdobramentos'} <span class="n">${nf}</span>${ic('chevron', ab ? 'cima' : 'baixo')}</button>`
+      ${nf ? `<button type="button" class="btn mini okr-abre" onclick="okrAlternar('${o.id}')" aria-expanded="${ab}">${UI.ic('chevron')}${ab ? 'Recolher' : `${nf} ${nf === 1 ? 'desdobramento' : 'desdobramentos'}`}</button>`
         : '<span class="okr-folha">Sem desdobramento</span>'}
-      ${podeGerir() ? ibtn('plus', 'Desdobrar', `modalOKREditar(null,'${o.id}')`, 'sm') : ''}
+      ${podeGerir() ? `<button type="button" class="n-bic p" aria-label="Desdobrar" data-dica="Desdobrar" onclick="modalOKREditar(null,'${o.id}')">${UI.ic('mais')}</button>` : ''}
     </div>
   </div>`;
 }
@@ -297,7 +325,8 @@ function okrEnquadrar(animar){
 function okrCentrar(id, animar){
   const t = $('#okr-tela'), p = OKR.pos[id]; if(!t || !p) return;
   const r = t.getBoundingClientRect();
-  const k = Math.min(1, OKR.vista?.k || 1);
+  /* na tela pequena, o objetivo em foco se lê sem ampliar */
+  const k = Math.max(innerWidth <= 700 ? .85 : 0, Math.min(1, OKR.vista?.k || 1));
   const fs = OKR.abertos.has(id) ? okrFilhos(id).map(f => OKR.pos[f.id]).filter(Boolean) : [];
   /* o objetivo no terço de cima, com os desdobramentos abaixo dele */
   const cx = fs.length ? (Math.min(p.x, ...fs.map(f => f.x)) + Math.max(p.x, ...fs.map(f => f.x)) + OKR_W) / 2 : p.x + OKR_W / 2;
@@ -363,8 +392,8 @@ function okrBuscar(v){
   const el = $('#okr-achados'); if(!el) return;
   const q = norm(v);
   const achados = q ? OKR.itens.filter(o => norm(o.titulo).includes(q) || norm(o.codigo).includes(q)).slice(0, 7) : [];
-  el.innerHTML = achados.length ? `<div class="org-res">${achados.map(o => `<div class="op" onclick="okrIrPara('${o.id}')">
-      <span class="okr-cod">${esc(o.codigo)}</span><span>${esc(o.titulo)}</span></div>`).join('')}</div>` : '';
+  el.innerHTML = achados.length ? `<div class="okr-res">${achados.map(o => `<button type="button" class="op" onclick="okrIrPara('${o.id}')">
+      <span class="okr-cod">${esc(o.codigo)}</span><span>${esc(o.titulo)}</span></button>`).join('')}</div>` : q ? '<div class="okr-res"><p class="pj-nada">Nenhum objetivo com esta busca.</p></div>' : '';
 }
 function okrIrPara(id){ const q = $('#okr-q'); if(q) q.value = ''; okrBuscar(''); focarOKR(id); }
 
@@ -376,37 +405,23 @@ function modalOKRDetalhe(id){
   const pz = okrPrazoInfo(o), pr = okrProgresso(o), ms = okrResps(o);
   const pai = o.pai_id ? okrPorId(o.pai_id) : null;
   const podeEd = okrPodeEditar(o);
-  abreModal(`
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-      <span class="okr-cod">${esc(o.codigo)}</span>
-      <span class="small dim">${OKR_NIVEL[o.nivel]||o.nivel}, ciclo ${o.ano}</span>
-      <span style="flex:1"></span>${okrPill(o.status)}
-    </div>
-    <h3 style="margin-bottom:6px">${esc(o.titulo)}</h3>
-    ${pai?`<div class="small muted" style="margin-bottom:12px">Desdobra
-      <a href="#/okrs/${encodeURIComponent(pai.codigo)}" onclick="fechaModal()" style="text-decoration:underline">${esc(pai.codigo)}</a>: ${esc(pai.titulo)}</div>`:''}
-    ${o.descricao?`<p class="small muted" style="line-height:1.6;margin-bottom:14px;white-space:pre-wrap">${esc(o.descricao)}</p>`:''}
-    <dl class="dl" style="margin-bottom:16px">
-      <div class="it"><dt>Eixo</dt><dd>${okrEixoChip(o.eixo)||'—'}</dd></div>
-      <div class="it"><dt>Prazo</dt><dd><span class="okr-prazo ${pz.cls}">${pz.txt}</span></dd></div>
-      <div class="it"><dt>Responsáveis</dt><dd>${ms.length?esc(ms.map(m=>m.nome).join(', ')):'<span class="dim">—</span>'}</dd></div>
-      ${pr?`<div class="it"><dt>Progresso do desdobramento</dt><dd>${pr.done}/${pr.total} concluídos (${pr.pct}%)</dd></div>`:''}
-      <div class="it"><dt>Atualizado em</dt><dd>${fmtDT(o.atualizado_em)}</dd></div>
-    </dl>
-    ${podeEd?`<div class="fld"><label>Mover status</label><div class="chips">
-      ${Object.keys(OKR_STATUS).map(s=>`<button class="chip ${o.status===s?'on':''}" onclick="okrMudarStatus('${o.id}','${s}')">${s}</button>`).join('')}
+  abreModal(`<h3>${esc(o.titulo)}</h3>
+    <p class="okr-det"><span class="okr-cod">${esc(o.codigo)}</span>${okrPill(o.status)}<span>${esc(OKR_NIVEL[o.nivel]||o.nivel)}, ciclo ${esc(o.ano)}</span></p>
+    ${pai?`<p>Desdobra <a href="${okrHref(pai)}" onclick="fechaModal()">${esc(pai.codigo)}, ${esc(pai.titulo)}</a>.</p>`:''}
+    ${o.descricao?`<p class="okr-desc">${esc(o.descricao)}</p>`:''}
+    ${UI.pares([['Eixo', okrEixo(o.eixo)], ['Prazo', `<span class="okr-prazo ${pz.cls}">${esc(pz.txt)}</span>${o.prazo ? ` <span class="pj-nada">${okrTrimestre(o.prazo)}</span>` : ''}`],
+      ['Responsáveis', ms.length ? esc(ms.map(m=>m.nome).join(', ')) : '<span class="pj-nada">Ninguém</span>'],
+      pr && ['Desdobramentos concluídos', `${pr.done} de ${pr.total} (${pr.pct}%)`], ['Atualizado em', esc(fmtDT(o.atualizado_em))]])}
+    ${podeEd?`<div class="fld okr-mover"><span class="rot" id="okr-mv">Mudar a situação</span><div class="chips" role="group" aria-labelledby="okr-mv">
+      ${Object.keys(OKR_STATUS).map(s=>`<button type="button" class="chip${o.status===s?' on':''}" aria-pressed="${o.status===s}" onclick="okrMudarStatus('${o.id}','${s}')">${s}</button>`).join('')}
     </div></div>`:''}
-    <h3 style="margin:18px 0 6px;font-size:15px">Comentários</h3>
-    <div id="okr-coms" style="max-height:280px;overflow-y:auto"><div class="carregando" style="padding:18px 0"><span class="spin"></span></div></div>
-    <div class="fld" style="margin-top:12px"><label>Novo comentário</label>
-      <textarea id="okr-novo-com" rows="3" placeholder="Registro de acompanhamento, decisões, bloqueios…"></textarea></div>
-    <div class="acts" style="justify-content:space-between">
-      <span>${podeGerir()?`<button class="btn perigo" onclick="okrExcluir('${o.id}')">${ic('trash')} Excluir</button>`:''}</span>
-      <span style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn ghost" onclick="fechaModal()">Fechar</button>
-        ${podeEd?`<button class="btn ghost" onclick="modalOKREditar('${o.id}',null)">${ic('pencil')} Editar</button>`:''}
-        <button class="btn solid" id="okr-com-btn" onclick="okrComentar('${o.id}')">${ic('chat')} Comentar</button>
-      </span>
+    <h4 class="pj-sub">Comentários</h4>
+    <div id="okr-coms" aria-live="polite">${UI.esqueleto(2)}</div>
+    <div class="okr-novo">${UI.campo({ id:'okr-novo-com', rotulo:'Novo comentário', linhas:3, exemplo:'Andamento, impedimentos e decisões' })}</div>
+    <div class="n-acoes">${podeGerir()?`<button type="button" class="btn perigo okr-esq" onclick="okrExcluir('${o.id}')">${UI.ic('excluir')}Excluir</button>`:''}
+      <button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button>
+      ${podeEd?`<button type="button" class="btn ghost" onclick="modalOKREditar('${o.id}',null)">${UI.ic('editar')}Editar</button>`:''}
+      <button type="button" class="btn solid" id="okr-com-btn" onclick="okrComentar('${o.id}')">Comentar</button>
     </div>`, 'largo');
   okrCarregarComentarios(id);
 }
@@ -416,16 +431,18 @@ async function okrCarregarComentarios(id){
     const {data, error} = await sb.from('okr_comentarios').select('*')
       .eq('objetivo_id', id).order('criado_em',{ascending:false});
     if(error) throw error;
-    el.innerHTML = (data&&data.length) ? data.map(c=>`<div class="okr-com ${c.tipo==='sistema'?'sistema':''}">
-        <div class="hd"><b>${esc(c.autor)}</b>, ${fmtDT(c.criado_em)}${c.tipo==='sistema'?' (automático)':''}</div>
+    el.innerHTML = (data&&data.length) ? data.map(c=>`<div class="okr-com${c.tipo==='sistema'?' sistema':''}">
+        <div class="hd"><b>${esc(c.autor)}</b> ${fmtDT(c.criado_em)}${c.tipo==='sistema'?', registro do SOMA':''}</div>
         <div class="tx">${esc(c.texto)}</div></div>`).join('')
-      : '<div class="empty">Nenhum comentário.</div>';
-  }catch(e){ el.innerHTML = `<div class="aviso-box err">Erro ao carregar os comentários: ${esc(e.message)}</div>`; }
+      : '<p class="pj-nada">Nenhum comentário.</p>';
+  }catch(e){ el.innerHTML = UI.nota('erro', `Os comentários não abriram: ${esc(e.message)}
+    <button type="button" class="btn ghost mini" onclick="okrCarregarComentarios('${id}')">Tentar de novo</button>`); }
 }
 async function okrComentar(id){
   const campo = $('#okr-novo-com'), bt = $('#okr-com-btn');
   const t = (campo?.value||'').trim();
-  if(!t){ toast('Comentário vazio.', true); return; }
+  UI.erroNoCampo('okr-novo-com', '');
+  if(!t) return UI.erroNoCampo('okr-novo-com', 'Escreva o comentário antes de enviar.');
   if(bt) bt.disabled = true;
   try{
     const {error} = await sb.from('okr_comentarios').insert({objetivo_id:id, autor:quemSouEu(),
@@ -449,8 +466,8 @@ async function okrMudarStatus(id, novo){
     await okrLogSistema(id, `Status alterado de "${o.status}" para "${novo}".`);
     await okrCarregar();
     modalOKRDetalhe(id);
-    if(route().r==='okrs') okrDesenharTela();
-  }catch(e){ falha(e,'Erro ao mudar o status'); }
+    if(route().r==='okrs') okrRedesenhar();
+  }catch(e){ falha(e,'Erro ao mudar a situação'); }
 }
 
 /* ============================================================
@@ -472,34 +489,32 @@ function modalOKREditar(id, paiId){
   if(o && !okrPodeEditar(o)){ toast('Você não tem permissão para editar este objetivo.', true); return; }
   const pai = o ? (o.pai_id?okrPorId(o.pai_id):null) : (paiId?okrPorId(paiId):null);
   const nivel = o ? o.nivel : (pai ? (OKR_SUBNIVEL[pai.nivel]||'operacional') : 'estrategico');
-  const eixos = [...new Set([...Object.keys(OKR_EIXOS_CORES), ...OKR.itens.map(x=>x.eixo).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const eixos = [...new Set([...Object.keys(OKR_EIXOS), ...OKR.itens.map(x=>x.eixo).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const membros = state.membros.filter(m=>['Ativo','Em pausa / avaliação','Sob demanda'].includes(m.status))
     .sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   const sel = o ? (o.responsaveis||[]) : [];
   const ano = o ? o.ano : (pai ? pai.ano : new Date().getFullYear());
   const temFilhos = o ? okrFilhos(o.id).length : 0;
-  abreModal(`<h3>${o?'Editar objetivo':'Novo objetivo'} <span class="small dim" style="font-weight:400">${OKR_NIVEL[nivel]||nivel}${pai?`, desdobra ${esc(pai.codigo)}`:''}</span></h3>
-    <div class="form-grid" style="margin-top:14px">
-      <div class="fld"><label>Código</label><input id="okr-f-codigo" value="${esc(o?o.codigo:okrSugereCodigo(pai))}"></div>
-      <div class="fld"><label>Status</label><select id="okr-f-status">${Object.keys(OKR_STATUS).map(s=>`<option ${((o?o.status:'Não iniciado')===s)?'selected':''}>${s}</option>`).join('')}</select></div>
-      <div class="fld full"><label>Título</label><input id="okr-f-titulo" value="${esc(o?o.titulo:'')}" placeholder="ex.: Finalizar versão estável do FES-Connect até Q2"></div>
-      <div class="fld full"><label>Descrição / critério de sucesso (opcional)</label><textarea id="okr-f-desc" rows="3">${esc(o?o.descricao||'':'')}</textarea></div>
-      <div class="fld"><label>Eixo</label><input id="okr-f-eixo" list="dl-okr-eixos" value="${esc(o?o.eixo||'':'')}" placeholder="ex.: Tecnologia">
-        <datalist id="dl-okr-eixos">${eixos.map(e=>`<option value="${esc(e)}">`).join('')}</datalist></div>
-      <div class="fld"><label>Ano do ciclo</label><input id="okr-f-ano" type="number" value="${ano}"></div>
-      <div class="fld full"><label>Prazo</label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input type="date" id="okr-f-prazo" value="${esc(o?o.prazo||'':'')}" style="max-width:180px">
-          ${['Q1','Q2','Q3','Q4'].map((qq,i)=>`<button type="button" class="btn ghost mini" onclick="okrPrazoTrim(${i})" title="Fim do ${qq} do ano do ciclo">${qq}</button>`).join('')}
-          ${temFilhos?`<button type="button" class="btn ghost mini" onclick="okrPrazoDosFilhos('${o.id}')" title="Usa o prazo mais distante entre os desdobramentos">${ic('cal')} Pelos desdobramentos</button>`:''}
-        </div></div>
-      <div class="fld full"><label>Responsáveis</label>
-        <div class="multi">${membros.map(m=>`<label class="check"><input type="checkbox" class="okr-resp" value="${m.registro}" ${sel.includes(m.registro)?'checked':''}> ${esc(m.nome)} <span class="small dim">${esc(m.cargo||m.departamento||'')}</span></label>`).join('')
-          || '<div class="small dim">Nenhum membro ativo no quadro.</div>'}</div></div>
+  const voltar = o ? `modalOKRDetalhe('${o.id}')` : 'fechaModal()';
+  abreModal(`<h3>${o?'Editar objetivo':pai ? 'Novo desdobramento' : 'Novo objetivo estratégico'}</h3>
+    ${pai || o ? `<p>${pai ? `${esc(OKR_NIVEL[nivel]||nivel)}, desdobra ${esc(pai.codigo)}, ${esc(pai.titulo)}.` : esc(OKR_NIVEL[nivel]||nivel) + '.'}</p>` : ''}
+    <div class="pj-campos">
+      <div class="todo">${UI.campo({ id:'okr-f-titulo', rotulo:'Título', valor:o?.titulo, exemplo:'Finalizar a versão estável do FES-Connect' })}</div>
+      ${UI.campo({ id:'okr-f-codigo', rotulo:'Código', valor:o?o.codigo:okrSugereCodigo(pai) })}
+      ${UI.campo({ id:'okr-f-status', rotulo:'Situação', valor:o?o.status:'Não iniciado', opcoes:Object.keys(OKR_STATUS) })}
+      <div class="todo">${UI.campo({ id:'okr-f-desc', rotulo:'Critério de sucesso', valor:o?.descricao, linhas:3, opcional:true })}</div>
+      ${UI.campo({ id:'okr-f-eixo', rotulo:'Eixo', valor:o?.eixo, exemplo:'Tecnologia', opcional:true, extra:{ list:'dl-okr-eixos', autocomplete:'off' } })}
+      ${UI.campo({ id:'okr-f-ano', rotulo:'Ano do ciclo', tipo:'number', valor:ano })}
+      <div class="todo okr-prazos">${UI.campo({ id:'okr-f-prazo', rotulo:'Prazo', tipo:'date', valor:o?.prazo, opcional:true })}
+        <div class="n-acoes" role="group" aria-label="Preencher o prazo">${[1,2,3,4].map((n,i)=>`<button type="button" class="btn ghost mini" onclick="okrPrazoTrim(${i})" aria-label="Fim do ${n}º trimestre">${n}º tri</button>`).join('')}
+          ${temFilhos?`<button type="button" class="btn ghost mini" onclick="okrPrazoDosFilhos('${o.id}')" data-dica="O prazo mais distante entre os desdobramentos">Pelos desdobramentos</button>`:''}</div></div>
+      <fieldset class="fld todo okr-quem"><legend>Responsáveis</legend>
+        <div class="multi">${membros.map(m=>`<label class="check"><input type="checkbox" class="okr-resp" value="${m.registro}"${sel.includes(m.registro)?' checked':''}><span>${esc(m.nome)} <small>${esc(m.cargo||m.departamento||'')}</small></span></label>`).join('')
+          || '<p class="pj-nada">Nenhum membro ativo na equipe.</p>'}</div></fieldset>
     </div>
-    <div class="acts" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="${o?`modalOKRDetalhe('${o.id}')`:'fechaModal()'}">Cancelar</button>
-      <button class="btn solid" id="okr-salvar" onclick="okrSalvar(${o?`'${o.id}'`:'null'}, ${pai?`'${pai.id}'`:'null'}, '${nivel}')">${ic('check')} Salvar</button>
+    <datalist id="dl-okr-eixos">${eixos.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
+    <div class="n-acoes"><button type="button" class="btn ghost" onclick="${voltar}">Cancelar</button>
+      <button type="button" class="btn solid" id="okr-salvar" onclick="okrSalvar(${o?`'${o.id}'`:'null'}, ${pai?`'${pai.id}'`:'null'}, '${nivel}')">${o ? 'Salvar' : 'Criar objetivo'}</button>
     </div>`, 'largo');
 }
 function okrPrazoTrim(i){
@@ -508,16 +523,18 @@ function okrPrazoTrim(i){
 }
 function okrPrazoDosFilhos(id){
   const prazos = okrFilhos(id).filter(f=>f.status!=='Cancelado').map(f=>f.prazo).filter(Boolean).sort();
-  if(!prazos.length){ toast('Nenhum desdobramento com prazo definido.', true); return; }
+  if(!prazos.length){ toast('Nenhum desdobramento tem prazo. Escolha a data.', true); return; }
   $('#okr-f-prazo').value = prazos[prazos.length-1];
-  toast('Prazo recalculado: o mais distante entre os desdobramentos. Salve para confirmar.');
+  toast('Prazo preenchido pelos desdobramentos. Salve para gravar.');
 }
 async function okrSalvar(id, paiId, nivel){
   const o = id ? okrPorId(id) : null;
   const codigo = $('#okr-f-codigo').value.trim();
   const titulo = $('#okr-f-titulo').value.trim();
-  if(!codigo || !titulo){ toast('Código e título são obrigatórios.', true); return; }
-  if(OKR.itens.some(x=>norm(x.codigo)===norm(codigo) && x.id!==id)){ toast('Já existe um objetivo com este código.', true); return; }
+  ['okr-f-codigo','okr-f-titulo'].forEach(x => UI.erroNoCampo(x, ''));
+  if(!titulo) return UI.erroNoCampo('okr-f-titulo', 'Dê um título ao objetivo.');
+  if(!codigo) return UI.erroNoCampo('okr-f-codigo', `Dê um código, como ${okrSugereCodigo(paiId ? okrPorId(paiId) : null)}.`);
+  if(OKR.itens.some(x=>norm(x.codigo)===norm(codigo) && x.id!==id)) return UI.erroNoCampo('okr-f-codigo', 'Já existe um objetivo com este código.');
   const dados = {
     codigo, titulo, nivel,
     descricao: $('#okr-f-desc').value.trim()||null,
@@ -533,10 +550,10 @@ async function okrSalvar(id, paiId, nivel){
       const {error} = await sb.from('okr_objetivos').update(dados).eq('id', o.id);
       if(error) throw error;
       if((o.prazo||null)!==(dados.prazo||null))
-        await okrLogSistema(o.id, `Prazo alterado de ${o.prazo?fmtD(o.prazo):'—'} para ${dados.prazo?fmtD(dados.prazo):'—'}.`);
+        await okrLogSistema(o.id, `Prazo alterado de ${o.prazo?fmtD(o.prazo):'sem prazo'} para ${dados.prazo?fmtD(dados.prazo):'sem prazo'}.`);
       if(o.status!==dados.status)
         await okrLogSistema(o.id, `Status alterado de "${o.status}" para "${dados.status}".`);
-      toast('Objetivo atualizado.');
+      toast('Objetivo salvo.');
     }else{
       const irmaos = paiId ? okrFilhos(paiId) : okrRaizes();
       dados.pai_id = paiId||null;
@@ -553,7 +570,7 @@ async function okrSalvar(id, paiId, nivel){
     if(route().r==='okrs'){
       const f = okrPorId(OKR.foco);
       if(paiId) OKR.abertos.add(paiId);
-      if(f && decodeURIComponent(route().sub||'') !== f.codigo) focarOKR(f.id); else okrDesenharTela();
+      if(f && decodeURIComponent(route().sub||'') !== f.codigo){ focarOKR(f.id); if($('#okr-topo')) $('#okr-topo').innerHTML = okrTopo(); } else okrRedesenhar();
     }
   }catch(e){ falha(e,'Erro ao salvar o objetivo'); }
   finally{ if(bt) bt.disabled = false; }
@@ -561,12 +578,12 @@ async function okrSalvar(id, paiId, nivel){
 async function okrExcluir(id){
   const o = okrPorId(id); if(!o) return;
   const n = okrDescendentes(id).length;
-  if(!await confirma(`Excluir <b>${esc(o.codigo)} ${esc(o.titulo)}</b>?`
-      +(n?`<br>Os ${n} desdobramento(s) abaixo dele serão excluídos junto.`:'')
-      +'<br>Os comentários também são removidos.','Excluir')){ modalOKRDetalhe(id); return; }
+  /* a janela do detalhe fica embaixo da pergunta: desistir volta a ela */
+  if(!await NRO.perguntar({ titulo:`Excluir ${o.codigo}?`, texto:`${o.titulo}. ${n ? `${n === 1 ? 'O desdobramento abaixo dele sai' : `Os ${n} desdobramentos abaixo dele saem`} junto. ` : ''}Os comentários também são excluídos. Não é possível desfazer.`, botao:'Excluir objetivo', perigo:true })) return;
   try{
     const {error} = await sb.from('okr_objetivos').delete().eq('id', id);
     if(error) throw error;
+    fechaModal();
     OKR.foco = o.pai_id||null;
     await okrCarregar();
     if(!o.pai_id) carregarOKRsDoMenu();
@@ -578,14 +595,14 @@ async function okrExcluir(id){
   }catch(e){ falha(e,'Erro ao excluir'); }
 }
 
-/* A busca global acha objetivo por código ou título — depois que a
-   tela de OKRs foi aberta uma vez, como as atividades. */
+/* A busca global acha objetivo por código ou título, depois que esta
+   tela foi aberta uma vez, como as atividades. */
 registrarBusca({
-  fonte:'okrs', rotulo:'OKRs',
+  fonte:'okrs', rotulo:'Objetivos',
   buscar: (t) => filtrarSimples(OKR.itens.map(o => ({
     titulo: o.titulo,
     sub: `${OKR_NIVEL[o.nivel]||o.nivel}, ${o.status}`,
     codigo: o.codigo,
-    href: '#/okrs/' + encodeURIComponent(o.codigo)
+    href: okrHref(o)
   })), t, 6)
 });

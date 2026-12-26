@@ -54,7 +54,7 @@ console.log('\nOKRs (admin)');
   confere('sem a lista "no mesmo nível"', await p.locator('.org-sec, .org-bottom').count() === 0);
   confere('o menu acende Projetos, Objetivos', JSON.stringify(await atual(p)) === '["Objetivos"]', await atual(p));
   confere('o OE1 traz o progresso das folhas (1 de 2)',
-    await p.evaluate(() => document.querySelector('.okr-no[data-id="k1"] .okr-prog .pc')?.textContent) === '1/2');
+    await p.evaluate(() => document.querySelector('.okr-no[data-id="k1"] .okr-prog .pc')?.textContent) === '1 de 2');
   const icones = await p.evaluate(() => [...document.querySelectorAll('main .btn .n-ic, main .icon-btn .n-ic')].map(s => Math.round(s.getBoundingClientRect().width)));
   confere('ícone dentro de botão aparece (tinha largura zero)', icones.length > 0 && icones.every(w => w >= 12), icones);
 
@@ -109,7 +109,7 @@ console.log('\nOKRs (admin)');
     com.length === 1 && com[0].dados.texto === 'Duas vagas preenchidas.' && com[0].dados.autor === 'Ana Figueiredo', com);
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 
-  await p.click('.cab .btn.solid'); await p.waitForTimeout(400);
+  await p.click('.n-cab .btn.solid'); await p.waitForTimeout(400);
   confere('"Novo objetivo estratégico" sugere o próximo código (OE3)',
     await p.inputValue('#okr-f-codigo') === 'OE3');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
@@ -127,7 +127,7 @@ console.log('\nOKRs (leitura)');
 {
   const { ctx, p, erros } = await abrir({ hash:'#/projetos/objetivos/OE2', stub: stubDe('leitura') });
   const t = await p.evaluate(() => ({
-    novo: !!document.querySelector('.cab .btn.solid'),
+    novo: !!document.querySelector('.n-cab .btn.solid'),
     desdobrar: !!document.querySelector('.okr-no button:is([title="Desdobrar"],[aria-label="Desdobrar"])') }));
   confere('quem é só leitura não cria nem desdobra', !t.novo && !t.desdobrar, t);
   await p.click('.okr-no.foco .nm'); await p.waitForTimeout(500);

@@ -220,7 +220,7 @@ create table if not exists public.registro_eventos (
   autor          integer,          -- sem FK: o registro sobrevive à ficha
   autor_nome     text,
   tipo           text not null check (tipo in ('acesso', 'sistema', 'fluxo', 'servico', 'perfil', 'revisao',
-                                               'conta', 'jornada', 'agente', 'seguranca')),
+                                               'conta', 'jornada', 'agente', 'seguranca', 'grupo')),
   acao           text not null,
   texto          text not null,
   registro       integer,          -- a pessoa a quem o ato diz respeito
@@ -324,7 +324,7 @@ begin
   -- "drop + add" deixa rodar de novo com a lista nova
   alter table public.itens_de_acesso drop constraint if exists itens_de_acesso_tipo_ck;
   alter table public.itens_de_acesso add constraint itens_de_acesso_tipo_ck
-    check (tipo is null or tipo in ('sistema', 'repositorio', 'pasta', 'local', 'documento', 'conta'));
+    check (tipo is null or tipo in ('sistema', 'repositorio', 'pasta', 'local', 'documento', 'conta', 'grupo'));
   alter table public.itens_de_acesso drop constraint if exists itens_de_acesso_sens_ck;
   alter table public.itens_de_acesso add constraint itens_de_acesso_sens_ck
     check (sensibilidade in ('aberto', 'interno', 'restrito', 'critico'));
@@ -370,6 +370,7 @@ returns jsonb language sql immutable parallel safe as $$
       {"chave":"responsavel","nome":"Responsável","descricao":"Abrir, fechar e receber visitas"}]'::jsonb
     when 'conta' then '[{"chave":"uso","nome":"Usar","descricao":"Entrar com a conta da equipe"},
       {"chave":"gestao","nome":"Cuidar","descricao":"Trocar a senha e os dados da conta"}]'::jsonb
+    when 'grupo' then '[{"chave":"membro","nome":"Membro"}]'::jsonb
     else '[{"chave":"leitura","nome":"Ver","descricao":"Entrar e consultar"},
       {"chave":"edicao","nome":"Editar","descricao":"Criar e mudar o que é do seu trabalho"},
       {"chave":"administracao","nome":"Administrar","descricao":"Mudar as configurações e quem entra"}]'::jsonb end
@@ -402,7 +403,7 @@ begin
   if new.tipo is null then
     new.tipo := case when new.categoria in ('sistema', 'repositorio', 'pasta', 'local', 'documento', 'conta') then new.categoria else 'sistema' end;
   end if;
-  if new.categoria is null then new.categoria := case when new.tipo in ('local', 'documento') then new.tipo else 'sistema' end; end if;
+  if new.categoria is null then new.categoria := case when new.tipo in ('local', 'documento', 'grupo') then new.tipo else 'sistema' end; end if;
   if new.chave is null then
     v_base := coalesce(public.texto_chave(new.nome), 'item'); v_ch := v_base;
     while exists (select 1 from itens_de_acesso where chave = v_ch and id is distinct from new.id) loop
@@ -434,7 +435,7 @@ begin
   select coalesce(jsonb_object_agg(e.key, e.value), '{}') into v_novo from jsonb_each(to_jsonb(new)) e where e.key = any(k);
   if tg_op = 'UPDATE' then select coalesce(jsonb_object_agg(e.key, e.value), '{}') into v_velho from jsonb_each(to_jsonb(old)) e where e.key = any(k);
   else v_velho := '{"chave":null,"dono_registro":null,"dono_grupo_id":null,"sensibilidade":"interno","fluxo_id":null,"niveis":[],"provisao":"manual","provisao_cfg":{},"prazo_padrao_dias":null,"prazo_maximo_dias":null,"pai_id":null,"url":null,"instrucoes":null,"apelidos":[]}'::jsonb; end if;
-  if v_novo is distinct from v_velho then raise exception using errcode = '42501', message = 'Dono, níveis, prazo e caminho de um sistema só mudam em Acessos.'; end if;
+  if v_novo is distinct from v_velho then raise exception using errcode = '42501', message = 'Responsável, níveis, prazo e fluxo de um sistema só mudam em Acessos.'; end if;
   return new;
 end $$;
 drop trigger if exists aa_sistema_guardar on public.itens_de_acesso;   -- "aa": antes do que completa a chave e os níveis
@@ -449,7 +450,119 @@ begin
   end loop;
 end $$;
 
--- Quem cuida de um sistema: a pessoa dona e quem está no grupo dono.
+-- ============================================================
+-- 3b. OS GRUPOS: cada um é um item que se solicita
+-- ============================================================
+-- aberta: entra na hora; aprovacao: gestor e responsável; fechada: só o responsável inclui.
+alter table public.grupos add column if not exists entrada text not null default 'aprovacao';
+alter table public.grupos add column if not exists item_id uuid references public.itens_de_acesso(id) on delete set null;
+do $$
+begin
+  alter table public.grupos drop constraint if exists grupos_entrada_ck;
+  alter table public.grupos add constraint grupos_entrada_ck check (entrada in ('aberta', 'aprovacao', 'fechada'));
+end $$;
+comment on column public.grupos.entrada is 'Como se entra no grupo: aberta, aprovacao ou fechada. Grupo com papel no portal sempre pede aprovação. 3.0.0.';
+
+-- A ligação de um grupo com um Grupo do Google ou um time do GitHub, e o
+-- que a última leitura viu lá. O que se quer é calculado; aqui fica o que há.
+create table if not exists public.grupo_ligacoes (
+  id              uuid primary key default gen_random_uuid(),
+  grupo_id        integer not null references public.grupos(id) on delete cascade,
+  provedor        text not null check (provedor in ('google', 'github')),
+  alvo            text not null check (length(alvo) between 1 and 200),
+  modo            text not null default 'conferir' check (modo in ('conferir', 'aplicar')),
+  estado          text not null default 'nova' check (estado in ('nova', 'em_dia', 'diferente', 'travada', 'erro')),
+  codigo          text,
+  detalhe         text,
+  versao          bigint not null default 1,      -- muda com o grupo: resposta de uma leitura velha não vale
+  tentativa       integer not null default 0,
+  reservada_ate   timestamptz,
+  proxima_em      timestamptz not null default now(),
+  liberada_ate    timestamptz,                    -- alguém confirmou a retirada em massa
+  sincronizada_em timestamptz,
+  criada_por      integer references public.membros(registro) on delete set null,
+  criada_em       timestamptz not null default now(),
+  unique (grupo_id, provedor)
+);
+create unique index if not exists grupo_ligacoes_alvo on public.grupo_ligacoes (provedor, lower(alvo));
+create table if not exists public.grupo_ligacao_pessoas (
+  ligacao_id uuid not null references public.grupo_ligacoes(id) on delete cascade,
+  conta      text not null,
+  registro   integer references public.membros(registro) on delete set null,
+  situacao   text not null check (situacao in ('dentro', 'convite', 'falta', 'sobra', 'estranha', 'alta', 'erro')),
+  posta      boolean not null default false,      -- foi o SOMA que incluiu: só estas saem sozinhas
+  remover    boolean not null default false,      -- alguém mandou retirar uma conta de fora
+  papel      text,
+  codigo     text,
+  visto_em   timestamptz not null default now(),
+  primary key (ligacao_id, conta)
+);
+create table if not exists public.grupo_ligacao_recursos (
+  ligacao_id uuid not null references public.grupo_ligacoes(id) on delete cascade,
+  item_id    uuid not null references public.itens_de_acesso(id) on delete cascade,
+  nivel      text,
+  situacao   text not null check (situacao in ('dentro', 'falta', 'alta', 'erro')),
+  referencia text,
+  codigo     text,
+  visto_em   timestamptz not null default now(),
+  primary key (ligacao_id, item_id)
+);
+alter table public.grupo_ligacoes enable row level security;
+alter table public.grupo_ligacao_pessoas enable row level security;
+alter table public.grupo_ligacao_recursos enable row level security;
+revoke all on public.grupo_ligacoes, public.grupo_ligacao_pessoas, public.grupo_ligacao_recursos from public, anon, authenticated;
+
+-- Mudou quem está num grupo: ele e os de cima se conferem de novo.
+create or replace function public.ligacoes_tocar(p_nomes text[])
+returns void language sql volatile security definer set search_path = public as $$
+  update grupo_ligacoes set versao = versao + 1, proxima_em = now()
+   where grupo_id in (select a from grupos g, public.grupo_ancestrais(g.id) a where g.nome = any(coalesce(p_nomes, '{}')))
+$$;
+
+-- O item acompanha o grupo: nome, descrição, prefixo e se está ativo.
+create or replace function public.grupo_item()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  if tg_op = 'DELETE' then
+    update itens_de_acesso set ativo = false, chave = left(chave, 40) || '-' || left(id::text, 8) where id = old.item_id;
+    return old;
+  end if;
+  v_id := new.item_id;
+  if v_id is null then select id into v_id from itens_de_acesso where tipo = 'grupo' and provisao_cfg ->> 'grupo_id' = new.id::text limit 1; end if;
+  if v_id is null then
+    insert into itens_de_acesso (nome, tipo, categoria, chave, provisao, provisao_cfg, prazo_padrao_dias, prazo_maximo_dias)
+    values (new.nome, 'grupo', 'grupo', 'grupo-' || lower(new.prefixo), 'grupo', jsonb_build_object('grupo_id', new.id), 365, 730) returning id into v_id;
+  end if;
+  update itens_de_acesso set nome = new.nome, chave = 'grupo-' || lower(new.prefixo), descricao = to_jsonb(new) ->> 'descricao', icone = 'grupo', ordem = coalesce(new.ordem, 0),
+         ativo = coalesce(new.ativo, true), sensibilidade = case when new.entrada = 'aberta' then 'aberto' else 'interno' end where id = v_id;
+  if new.item_id is distinct from v_id then update grupos set item_id = v_id where id = new.id; end if;
+  if tg_op = 'UPDATE' and (new.pai_id, new.ativo) is distinct from (old.pai_id, old.ativo) then
+    update grupo_ligacoes set versao = versao + 1, proxima_em = now()
+     where grupo_id in (select public.grupo_ancestrais(new.id) union select public.grupo_ancestrais(old.pai_id)); end if;
+  return null;
+end $$;
+drop trigger if exists grupo_item on public.grupos;
+create trigger grupo_item after insert or update of nome, prefixo, descricao, ativo, ordem, entrada, pai_id on public.grupos for each row execute function public.grupo_item();
+drop trigger if exists grupo_item_apagado on public.grupos;
+create trigger grupo_item_apagado before delete on public.grupos for each row execute function public.grupo_item();
+update public.grupos set nome = nome where item_id is null;
+
+-- Quem responde por um grupo: os responsáveis dele e dos grupos de cima.
+-- p_perto: só o primeiro nível que tem alguém, que é quem decide.
+create or replace function public.grupo_responsaveis(p_grupo integer, p_perto boolean default false)
+returns integer[] language sql stable security definer set search_path = public as $$
+  with recursive acima(id, pai_id, responsaveis, n) as (
+    select g.id, g.pai_id, g.responsaveis, 0 from grupos g where g.id = p_grupo
+    union all select g.id, g.pai_id, g.responsaveis, a.n + 1 from grupos g join acima a on g.id = a.pai_id where a.n < 12),
+  gente as (select distinct a.n, m.registro from acima a join membros m on m.registro = any(a.responsaveis) and public.membro_na_equipe(m.status))
+  select coalesce(array_agg(distinct registro order by registro), '{}') from gente where not p_perto or n = (select min(n) from gente)
+$$;
+create or replace function public.item_grupo(i public.itens_de_acesso)
+returns integer language sql immutable parallel safe as $$ select case when i.tipo = 'grupo' and i.provisao_cfg ->> 'grupo_id' ~ '^\d+$' then (i.provisao_cfg ->> 'grupo_id')::integer end $$;
+
+-- Quem cuida de um sistema: a pessoa dona e quem está no grupo dono. De um
+-- grupo, quem responde por ele.
 create or replace function public.sistema_donos(p_item uuid)
 returns integer[] language plpgsql stable security definer set search_path = public as $$
 begin
@@ -457,7 +570,7 @@ begin
   select coalesce((
     select array(select distinct x from unnest(
              coalesce((select array[m.registro] from membros m where m.registro = i.dono_registro and public.membro_na_equipe(m.status)), '{}')
-             || public.grupo_ativos(i.dono_grupo_id)) x order by x)
+             || public.grupo_ativos(i.dono_grupo_id) || public.grupo_responsaveis(public.item_grupo(i))) x order by x)
       from itens_de_acesso i where i.id = p_item), '{}'));
 end $$;
 -- O contrário: de quais sistemas a pessoa é dona, ela ou o grupo. A mesma
@@ -468,6 +581,7 @@ returns uuid[] language sql stable security definer set search_path = public as 
     meus as materialized (select d.g from (select distinct dono_grupo_id as g from itens_de_acesso where dono_grupo_id is not null) d, eu
                            where eu.grupos && array(select g.nome from grupos g where g.id in (select public.grupo_descendentes(d.g))))
   select coalesce(array_agg(i.id), '{}') from itens_de_acesso i, eu where i.dono_registro = eu.registro or i.dono_grupo_id in (select g from meus)
+     or (i.tipo = 'grupo' and eu.registro = any(public.grupo_responsaveis(public.item_grupo(i))))
 $$;
 -- Quem gere: os donos, mais admin e Depto. de Pessoal.
 create or replace function public.sistema_gere(p_item uuid)
@@ -492,7 +606,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'instrucoes', i.instrucoes, 'ativo', coalesce(i.ativo, true),
     'filhos', (select count(*) from itens_de_acesso f where f.pai_id = i.id and coalesce(f.ativo, true)),
     -- o que tem tela própria não se pede pelo formulário comum
-    'rota', case when i.chave = 'labbio_biometria' then '#/servicos/biometria' end)
+    'rota', case when i.chave = 'labbio_biometria' then '#/servicos/biometria'
+                 when i.tipo = 'grupo' then (select '#/diretorio/grupos/' || g.prefixo from grupos g where g.id = public.item_grupo(i)) end)
 $$;
 -- "GitHub, nebula-firmware": o nome que faz sentido fora da lista
 create or replace function public.sistema_nome(p_item uuid)
@@ -726,9 +841,10 @@ begin
     select * into i from itens_de_acesso where id = v_id for update;
     if not found then return jsonb_build_object('status', 'nao_encontrado'); end if;
     if not public.sistema_gere(v_id) then return jsonb_build_object('status', 'sem_permissao'); end if;
+    if i.tipo = 'grupo' then return jsonb_build_object('status', 'tela_propria', 'rota', '#/diretorio/grupos'); end if;
     if not v_cuida and p ?| array['tipo', 'dono_registro', 'dono_grupo_id', 'sensibilidade', 'fluxo_id', 'provisao', 'provisao_cfg',
                                   'provisao_grupo_id', 'prazo_padrao_dias', 'prazo_maximo_dias', 'ativo', 'nome', 'pai_id'] then
-      return jsonb_build_object('status', 'sem_permissao', 'motivo', 'Dono, prazo, sensibilidade e caminho são do Depto. de Pessoal.'); end if;
+      return jsonb_build_object('status', 'sem_permissao', 'motivo', 'Responsável, prazo, sensibilidade e fluxo são do Depto. de Pessoal.'); end if;
   end if;
   if p ? 'niveis' then
     if jsonb_typeof(p -> 'niveis') <> 'array' or jsonb_array_length(p -> 'niveis') not between 1 and 8 then
@@ -771,7 +887,7 @@ begin
   v_sens := coalesce(nullif(p ->> 'sensibilidade', ''), i.sensibilidade, 'interno');
   v_grupo := case when p ? 'dono_grupo_id' then nullif(p ->> 'dono_grupo_id', '')::integer else i.dono_grupo_id end;
   if v_cuida and v_sens in ('restrito', 'critico') and v_grupo is null then
-    return jsonb_build_object('status', 'invalido', 'campo', 'dono_grupo_id', 'motivo', 'Sistema restrito ou crítico precisa também de um grupo dono.'); end if;
+    return jsonb_build_object('status', 'invalido', 'campo', 'dono_grupo_id', 'motivo', 'Sistema restrito ou crítico precisa também de um grupo responsável.'); end if;
   if nullif(p ->> 'pai_id', '') is not null then
     select id into v_pai from itens_de_acesso where id::text = p ->> 'pai_id' or chave = p ->> 'pai_id';
     if v_pai is null or v_pai = v_id or exists (select 1 from itens_de_acesso where id = v_pai and pai_id is not null)
@@ -844,7 +960,7 @@ begin
   -- as peças: só as outras funções chamam
   foreach f in array array['pessoa_json(integer)', 'pessoas_json(integer[])', 'membro_nome(integer)', 'grupo_ativos(integer)',
     'papel_ativos(text)', 'so_acrescentar()', 'sistema_guardar()', 'registrar_ato(text,text,text,integer,uuid,uuid,jsonb)', 'sistema_completar()',
-    'sistema_donos(uuid)', 'sistemas_da_pessoa(integer)', 'sistema_gere(uuid)', 'sistema_json(public.itens_de_acesso)', 'sistema_breve(public.itens_de_acesso)', 'sistema_nome(uuid)',
+    'sistema_donos(uuid)', 'grupo_responsaveis(integer,boolean)', 'item_grupo(public.itens_de_acesso)', 'ligacoes_tocar(text[])', 'grupo_item()', 'sistemas_da_pessoa(integer)', 'sistema_gere(uuid)', 'sistema_json(public.itens_de_acesso)', 'sistema_breve(public.itens_de_acesso)', 'sistema_nome(uuid)',
     'sistema_passos(public.itens_de_acesso,text)',
     'fluxo_problema(jsonb)', 'servico_posso_pedir(public.servicos_catalogo)', 'acesso_barrado(boolean,boolean)',
     'sessao_segunda_etapa_em()'] loop
@@ -863,7 +979,7 @@ end $$;
 select public.conta_ativa_travar();
 
 insert into public.migracoes (id, descricao) values
-  ('3.0.0_1_sistemas_e_fluxos', 'SOMA 3.0.0: o catálogo de acessos com dono, níveis, sensibilidade, prazo e provisão; os fluxos de aprovação; os serviços que se pedem; o registro só de acrescentar; e as portas (ato humano e segunda etapa do login)')
+  ('3.0.0_1_sistemas_e_fluxos', 'SOMA 3.0.0: o catálogo de acessos com dono, níveis, sensibilidade, prazo e provisão; os fluxos de aprovação; os serviços; o registro só de acrescentar; e as portas (ato humano e segunda etapa do login)')
 on conflict (id) do nothing;
 
 -- CONFERIR: o catálogo com chave, tipo e níveis; nenhuma linha sem chave

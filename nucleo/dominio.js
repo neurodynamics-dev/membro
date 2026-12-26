@@ -74,25 +74,25 @@ function viaDoGrupo(m, nome){
    candidatos e o Full mailer; programar envio é só da gestão, e a tela
    esconde). A galeria, as rotas e o menu leem daqui. */
 const PAINEIS = [
-  ['avisos',       'Quadro de avisos',    'Portal',   'O banner rotativo da home, com layout e ordem', podeGerir],
-  ['links',        'Links úteis',         'Portal',   'Os links da coluna direita do início', podeGerir],
-  ['solicitacoes', 'Solicitações',        'Portal',   'Triagem dos pedidos ao Depto. de Pessoal', can],
-  ['ouvidoria',    'Ouvidoria',           'Portal',   'As mensagens anônimas, para ler e tratar', can],
-  ['agendas',      'Agendas',             'Portal',   'Quem conectou o Google Agenda e como está a sincronização', can],
-  ['emails',       'E-mails',             'Portal',   'Full mailer, envios programados e as pílulas de conhecimento',
+  ['avisos',       'Quadro de avisos',    'Portal',   'Barra no alto do Início', podeGerir],
+  ['links',        'Links úteis',         'Portal',   'Coluna direita do Início', podeGerir],
+  ['solicitacoes', 'Solicitações',        'Portal',   'Solicitações ao Depto. de Pessoal', can],
+  ['ouvidoria',    'Ouvidoria',           'Portal',   'Mensagens anônimas', can],
+  ['agendas',      'Agendas',             'Portal',   'Conexões e última sincronização', can],
+  ['emails',       'E-mails',             'Portal',   'Modelos, envios programados e pílulas',
                                                        () => can() || podeSelecao()],
-  ['contas',       'Contas e perfis',     'Pessoas',  'Papéis de acesso, vínculo com o quadro e senha', can],
-  ['acessos',      'Catálogo de acessos', 'Pessoas',  'Os sistemas, locais e documentos controlados pela NRO', can],
-  ['recadastro',   'Recadastro',          'Pessoas',  'A conferência semestral dos dados: começar, encerrar e quem já fez', can],
-  ['termo',        'Termo de sigilo',     'Pessoas',  'O termo do LABBIO: quem enviou, conferir e devolver', can],
-  ['onboarding',   'Onboarding',          'Pessoas',  'Quem já passou por cada etapa da trilha', can],
-  ['labbio',       'LABBIO',              'Pessoas',  'Os gestores do painel do LABBIO: convidar, revogar e a estrela', () => souAdmin()],
-  ['grupos',       'Grupos e quadros',    'Pessoas',  'A árvore de grupos, quem está em cada um e quem enxerga cada quadro', can],
-  ['importar',     'Importar planilha',   'Pessoas',  'Atualizar o quadro em massa pelo NRO-PES-005 ou pelo Excel do SOMA', can],
-  ['relatorios',   'Relatórios',          'Registro', 'Portaria, assinatura, e-mails, autorizados e quadro completo',
+  ['contas',       'Contas e perfis',     'Pessoas',  'Papéis e vínculo com a ficha', can],
+  ['acessos',      'Catálogo de acessos', 'Pessoas',  'Sistemas, locais e documentos', can],
+  ['recadastro',   'Recadastro',          'Pessoas',  'Conferência semestral dos dados', can],
+  ['termo',        'Termo de sigilo',     'Pessoas',  'Envios e conferência, LABBIO', can],
+  ['onboarding',   'Entrada',             'Pessoas',  'Etapas da trilha de cada pessoa', can],
+  ['labbio',       'LABBIO',              'Pessoas',  'Gestores e convites', () => souAdmin()],
+  ['grupos',       'Grupos e quadros',    'Pessoas',  'Árvore da equipe e acessos', can],
+  ['importar',     'Importar planilha',   'Pessoas',  'NRO-PES-005 ou Excel do SOMA', can],
+  ['relatorios',   'Relatórios',          'Registro', 'Listas para imprimir, enviar e baixar',
                                                        () => can() || podeSelecao()],
-  ['auditoria',    'Auditoria',           'Registro', 'Quem mudou o quê, quando', can],
-  ['site',         'Site institucional',  'Conteúdo', 'Os projetos que aparecem em neurodynamics.dev', podeGerir]
+  ['auditoria',    'Auditoria',           'Registro', 'Histórico de alterações', can],
+  ['site',         'Site institucional',  'Conteúdo', 'Projetos em neurodynamics.dev', podeGerir]
 ];
 const painelPermitido = (p) => !p[4] || p[4]();
 const GRUPOS_PAINEL = ['Portal','Pessoas','Registro','Conteúdo'];

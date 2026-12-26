@@ -108,8 +108,8 @@ ok('a lista mostra os mesmos cartões', await p.locator('.n-kan-linha').count() 
 await p.evaluate(() => window.scrollTo(0, 120)); await p.locator(`${cartao('ORT-1')} .n-cobre`).click(); await p.waitForSelector('#cd-sec-conversa');
 ok('abre em folha, com endereço próprio', await p.evaluate(() => location.hash) === '#/atividades/card/ORT-1' && await p.locator('dialog.cd-folha[open]').count() === 1);
 ok('o quadro continua por baixo', await p.locator('#kanban .n-kan-cartao').count() > 5);
-ok('diz com quem está, o prazo e o que falta', /Está com Bruno Tavares/.test(await p.textContent('#cd-agora')) && /Faltam 2 itens/.test(await p.textContent('#cd-agora')), await p.textContent('#cd-agora'));
-ok('o próximo passo é mandar para revisão', (await p.textContent('#cd-proximo')).trim() === 'Mandar para revisão');
+ok('diz com quem está, o prazo e o que falta', /Com Bruno Tavares/.test(await p.textContent('#cd-agora')) && /Faltam 2 itens/.test(await p.textContent('#cd-agora')), await p.textContent('#cd-agora'));
+ok('o próximo passo é enviar para revisão', (await p.textContent('#cd-proximo')).trim() === 'Enviar para revisão');
 await p.click('#cd-proximo'); await p.waitForTimeout(350);
 ok('o passo anda, e o quadro de baixo acompanha', (await colunas(p)).revisao.includes('ORT-1') && (await p.textContent('#cd-proximo')).trim() === 'Concluir', await colunas(p));
 await p.fill('#cd-coment', 'Rascunho que não foi enviado'); await p.click('.cd-etapas button:has-text("Em andamento")'); await p.waitForTimeout(300);
@@ -131,7 +131,7 @@ ok('da carga vai para o que está com a pessoa', await p.inputValue('[data-n-fil
 
 /* ---------- 9. fechado e só leitura ---------- */
 await ir(p, '#/atividades/GER', '.atv-fechado');
-ok('o fechado explica e diz como pedir', /quadro fechado/.test(await p.textContent('.atv-fechado')) && await p.locator('.atv-fechado a:has-text("Pedir acesso")').count() === 1);
+ok('o fechado diz que é fechado e como solicitar', /Quadro fechado/.test(await p.textContent('.atv-fechado')) && await p.locator('.atv-fechado a:has-text("Solicitar acesso")').count() === 1);
 ok('nada vaza dele', await p.locator('.n-kan-cartao').count() === 0 && await p.locator('button:has-text("Nova atividade")').count() === 0);
 ok('ele continua na troca de quadro', /GER/.test(await p.textContent('#atv-trocar')));
 await ir(p, '#/atividades/SIN', '.n-kan-cartao');

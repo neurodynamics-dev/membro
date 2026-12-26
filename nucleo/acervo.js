@@ -12,9 +12,9 @@ function familiaDoEmissor(prefixo){
   /* vai para um style: só as famílias da marca passam */
   return FAMILIAS_MARCA.some(([k]) => k === es[i].familia) ? es[i].familia : FAMILIAS_MARCA[i % FAMILIAS_MARCA.length][0];
 }
-/* sobre o primary, o dark da família; Retina e Nexo levam branco (o pareamento da marca) */
-const estiloFamilia = f => `--fam-l:var(--${f}-light);--fam-m:var(--${f}-medium);--fam-p:var(--${f}-primary);--fam-d:var(--${f}-dark);--fam-on:${
-  ['retina', 'nexo'].includes(f) ? 'var(--medula-light)' : `var(--${f}-dark)`}`;
+/* sobre a cor cheia, o escuro da família; Retina e Nexo levam branco (o pareamento da marca) */
+const estiloFamilia = f => `--fam-l:var(--${f}-claro);--fam-m:var(--${f}-medio);--fam-p:var(--${f});--fam-d:var(--${f}-escuro);--fam-on:${
+  ['retina', 'nexo'].includes(f) ? '#fff' : `var(--${f}-escuro)`}`;
 const FORMATOS = { docx:'DOCX', xlsx:'XLSX', pptx:'PPTX', md:'MD', pdf:'PDF', outro:'ARQ' };
 function formatoDe(r){
   const f = r?.formato || r?.serie_formato;

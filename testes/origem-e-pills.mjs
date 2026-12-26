@@ -36,11 +36,11 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
   await ir(p, '#/atividades/card/DEP-1');
   const o = await p.evaluate(() => ({ t:document.querySelector('#cd-origem h3')?.textContent, tx:document.querySelector('#cd-origem').textContent, campos:[...document.querySelectorAll('#cd-origem dt')].map(x => x.textContent), html:document.querySelector('#cd-origem').innerHTML }));
   confere('a origem: que tipo de pedido, de quem e o protocolo', /acesso/i.test(o.t || '') && /Carla Mendonça/.test(o.tx) && /SOL26-0001/.test(o.tx), o);
-  confere('os campos do pedido, sem os códigos internos', ['Quem pediu', 'Pedido', 'Situação', 'Item pedido', 'Justificativa', 'Por quanto tempo'].every(c => o.campos.includes(c)) && !o.campos.some(c => /_id/.test(c)), o.campos);
+  confere('os campos do pedido, sem os códigos internos', ['Solicitante', 'Solicitação', 'Situação', 'Item solicitado', 'Justificativa', 'Prazo'].every(c => o.campos.includes(c)) && !o.campos.some(c => /_id/.test(c)), o.campos);
   confere('o texto que a pessoa escreveu aparece literal, e não como HTML', o.html.includes('&lt;b&gt;nova') && await p.locator('#cd-origem b:text-is("nova")').count() === 0);
 
   /* ---------- 3. decidir pela peça do pedido ---------- */
-  confere('o próximo passo é decidir o pedido', await texto(p, '#cd-proximo') === 'Decidir o pedido');
+  confere('o próximo passo é decidir o pedido', await texto(p, '#cd-proximo') === 'Decidir solicitação');
   await p.click('#cd-proximo'); await p.waitForSelector('.dec-folha[open] [data-dec="recusar"]');
   await p.click('.dec-folha [data-dec="recusar"]'); await p.click('.dec-folha [data-dec="recusar-ok"]'); await p.waitForTimeout(250);
   confere('recusar sem dizer por quê é barrado', /motivo/i.test(await texto(p, '#dec-nota-er') || ''), await texto(p, '#dec-nota-er'));
@@ -52,7 +52,7 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
   confere('aprovar vai com o pedido, a etapa e a decisão', d?.id === 's1' && !!d.etapa && d.decisao === 'aprovar', d);
   confere('pelo caminho novo, nunca pelo antigo', (await rpcs(p, 'pessoal_solicitacao_decidir')).length === 0 && await p.evaluate(() => window.__decisao === undefined));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
-  confere('fechar a decisão devolve o cartão, que já conta o resultado', await p.locator('.cd-folha[open]').count() === 1 && /Aprovada/.test(await texto(p, '#cd-origem') || '') && await texto(p, '#cd-proximo') !== 'Decidir o pedido', [await texto(p, '#cd-origem'), await texto(p, '#cd-proximo')]);
+  confere('fechar a decisão devolve o cartão, que já conta o resultado', await p.locator('.cd-folha[open]').count() === 1 && /Aprovada/.test(await texto(p, '#cd-origem') || '') && await texto(p, '#cd-proximo') !== 'Decidir solicitação', [await texto(p, '#cd-origem'), await texto(p, '#cd-proximo')]);
   confere('sem erro de página', !erros.length, erros);
   await ctx.close();
 }

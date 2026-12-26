@@ -70,20 +70,20 @@ function pageRelatorios(){
   /* portaria, assinatura, autorizados e o quadro mostram a equipe inteira: ficam com
      podeVerFicha() (admin, pessoal, liderança). O Comitê de Seleção precisa dos e-mails dos candidatos. */
   const ve = podeVerFicha(), l = [
-    ['Para imprimir', [ve && ['porta', 'Lista para a portaria', 'Quem pode entrar na Escola de Engenharia, com espaço para assinatura e envio à SLOG.', 'PDF', 'modalPortaria()'],
-      ve && ['assinatura', 'Lista de assinatura em evento', 'Os ativos da equipe, com o nome do evento e a data.', 'PDF', 'modalAssinatura()'],
-      ve && ['chave', 'Lista de autorizados', 'Quem tem acesso ativo a um sistema, local ou documento.', 'PDF', 'modalAutorizados()']]],
-    ['Para copiar ou enviar', [['email', 'Lista de e-mails', 'Os e-mails da equipe, por grupo e situação.', 'Texto', 'modalEmails()'],
-      podeSelecao() && ['selecao', 'E-mails dos candidatos', 'Quem se inscreveu no processo seletivo, por fase.', 'Texto', 'modalEmailsCandidatos()'],
-      ['megafone', 'Full mailer', 'Um e-mail no padrão da NeuroDynamics, com a cor da área que assina.', 'E-mail', '#/admin/emails']]],
-    ['Para trabalhar na planilha', [ve && ['tabela', 'Quadro completo', 'Todas as fichas, com filtros. É o arquivo que Importar planilha lê de volta.', 'Excel ou PDF', 'modalQuadro()']]]];
-  $('#sec-relatorios').innerHTML = l.map(([titulo, itens]) => { const v = itens.filter(Boolean); return !v.length ? '' : UI.secao({ titulo, corpoHtml:UI.lista(v.map(([icone, nome, texto, sai, faz]) => UI.item({ [faz[0] === '#' ? 'href' : 'onclick']:faz, iconeHtml:UI.quadro(icone), titulo:nome, detalhe:texto, quebra:true, classe:'rel-item', fimHtml:`<span class="adp-fraco">${sai}</span>` }))) }); }).join('')
-    + '<p class="n-ajuda">Tudo o que sai daqui é claro, também no tema escuro: é para imprimir ou para um e-mail.</p>';
+    ['Para imprimir', [ve && ['porta', 'Lista para a portaria', 'Entrada na Escola de Engenharia, para a SLOG', 'PDF', 'modalPortaria()'],
+      ve && ['assinatura', 'Lista de assinatura em evento', 'Presença em evento', 'PDF', 'modalAssinatura()'],
+      ve && ['chave', 'Lista de autorizados', 'Acessos ativos por sistema, local ou documento', 'PDF', 'modalAutorizados()']]],
+    ['Para copiar ou enviar', [['email', 'Lista de e-mails', 'Equipe, por grupo e situação', 'Texto', 'modalEmails()'],
+      podeSelecao() && ['selecao', 'E-mails dos candidatos', 'Processo seletivo, por fase', 'Texto', 'modalEmailsCandidatos()'],
+      ['megafone', 'Full mailer', 'E-mail no padrão da marca', 'E-mail', '#/admin/emails']]],
+    ['Para exportar', [ve && ['tabela', 'Quadro completo', 'Todas as fichas, com filtros', 'Excel ou PDF', 'modalQuadro()']]]];
+  $('#sec-relatorios').innerHTML = l.map(([titulo, itens]) => { const v = itens.filter(Boolean); return !v.length ? '' : UI.secao({ titulo, corpoHtml:UI.lista(v.map(([icone, nome, texto, sai, faz]) => UI.item({ [faz[0] === '#' ? 'href' : 'onclick']:faz, iconeHtml:UI.quadro(icone), titulo:nome, detalhe:texto, quebra:true, classe:'rel-item', fimHtml:`<span class="adp-fraco">${sai}</span>` }))) }); }).join('');
+
 }
 
 function grupoCheckboxes(idPrefix, selecionados){
   const gs = gruposDaEquipe();
-  if(!gs.length) return '<div class="muted small">Nenhum grupo cadastrado no quadro.</div>';
+  if(!gs.length) return '<div class="muted small">Nenhum grupo cadastrado.</div>';
   return `<div class="multi">${gs.map((g,i)=>`<label class="check">
     <input type="checkbox" class="${idPrefix}" value="${esc(g)}" ${selecionados&&selecionados.includes(g)?'checked':''}> ${esc(g)}</label>`).join('')}</div>`;
 }
@@ -248,19 +248,19 @@ async function gerarRelatorioMembro(){
     }
     pdfRodape(doc, `SOMA, uso interno${temPess?', CONFIDENCIAL (LGPD)':''}, gerado por ${quemSouEu()} em ${new Date().toLocaleDateString('pt-BR')}`);
     doc.save(`NRO-PES_ficha_${pad3(m.registro)}_${hojeISO()}.pdf`);
-    toast('Relatório do membro gerado.');
-  }catch(e){ falha(e,'Erro ao gerar o relatório'); }
+    toast('PDF gerado.');
+  }catch(e){ falha(e,'Não foi possível gerar o PDF'); }
 }
 
 /* ---------------- relatórios ---------------- */
 
 /* --- 1. lista para acesso na portaria --- */
 function modalPortaria(){
-  abreModal(`<h3>Lista para acesso na portaria</h3>
+  abreModal(`<h3>Lista para a portaria</h3>
     <div class="form-grid">
-      <div class="fld full"><label>Grupos (vazio = todos)</label>${grupoCheckboxes('g-port')}</div>
+      <div class="fld full"><label>Grupos (em branco, todos)</label>${grupoCheckboxes('g-port')}</div>
       <div class="fld full"><label>Status</label>${statusCheckboxes('s-port',['Ativo'])}</div>
-      <div class="fld full"><label>Locais de acesso solicitados</label>
+      <div class="fld full"><label>Locais de acesso</label>
         <div class="multi" style="max-height:none">${LOCAIS_PORTARIA.map(l=>`<label class="check">
           <input type="checkbox" class="l-port" value="${l}"> ${l}</label>`).join('')}</div></div>
       <div class="fld"><label>Data do acesso</label><input id="rp-data" type="date"></div>
@@ -275,11 +275,11 @@ async function gerarListaPortaria(){
   const grupos = marcados('g-port'), sts = marcados('s-port'), locais = marcados('l-port');
   const respNome = $('#rp-nome').value.trim(), respTel = $('#rp-tel').value.trim();
   const dataAc = $('#rp-data').value, horaAc = $('#rp-hora').value.trim();
-  if(!locais.length){ toast('Selecione pelo menos um local de acesso.', true); return; }
+  if(!locais.length){ toast('Selecione um local de acesso.', true); return; }
   if(!respNome || !respTel){ toast('Informe o nome e o telefone do responsável.', true); return; }
   try{
     const lista = filtraPorSelecao(sts.length?sts:['Ativo'], grupos);
-    if(!lista.length){ toast('Nenhum membro com esses filtros.', true); return; }
+    if(!lista.length){ toast('Nenhuma pessoa com esses filtros.', true); return; }
     const mats = await buscarMatriculas(lista.map(m=>m.registro));
     const doc = pdfNovo();
     const sub = `Locais: ${locais.join(' e ')}`
@@ -314,22 +314,21 @@ Departamento de Pessoal, NeuroDynamics`;
     const assunto = `Autorização de acesso, NeuroDynamics${dataAc?', '+fmtD(dataAc):''}`;
     const mailtoHref = `mailto:slog@eng.ufmg.br?cc=marcondes@neurodynamics.dev&subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
     const gmailHref = gmailCompose({to:'slog@eng.ufmg.br', cc:'marcondes@neurodynamics.dev', su:assunto, body:corpo});
-    abreModal(`<h3>Lista gerada</h3>
-      <p style="line-height:1.6">PDF baixado. O e-mail para a Seção de Logística abre com o texto e cópia para
-      marcondes@neurodynamics.dev. <b>Anexe o PDF antes de enviar.</b></p>
+    abreModal(`<div class="n-tit"><h3>Lista gerada</h3>${UI.info('O e-mail abre com o texto pronto e cópia para marcondes@neurodynamics.dev. "App de e-mail" usa o programa padrão do computador.', 'Sobre o envio')}</div>
+      <p style="line-height:1.6">PDF baixado. <b>Anexe ao e-mail para a Seção de Logística antes de enviar.</b></p>
       <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Fechar</button>
       <a class="btn ghost" href="${esc(mailtoHref)}"
         onclick="abrirEmail(this.href);setTimeout(fechaModal,400);return false">${ic('mail')} App de e-mail</a>
       <a class="btn solid" href="${esc(gmailHref)}" target="_blank" rel="noopener"
         onclick="setTimeout(fechaModal,400)">${ic('mail')} Abrir no Gmail</a></div>
-      <p class="small muted" style="margin-top:10px">“App de e-mail” usa o programa padrão do computador. Sem programa configurado, use o Gmail.</p>`, true);
-  }catch(e){ falha(e,'Erro ao gerar a lista'); }
+      `, true);
+  }catch(e){ falha(e,'Não foi possível gerar a lista'); }
 }
 /* --- 2. lista para assinatura em evento --- */
 function modalAssinatura(){
-  abreModal(`<h3>Lista para assinatura em evento</h3>
+  abreModal(`<h3>Lista de assinatura em evento</h3>
     <div class="form-grid">
-      <div class="fld full"><label>Grupos (vazio = todos os ativos)</label>${grupoCheckboxes('g-ass')}</div>
+      <div class="fld full"><label>Grupos (em branco, todos os ativos)</label>${grupoCheckboxes('g-ass')}</div>
       <div class="fld"><label>Nome do evento</label><input id="as-nome" placeholder="ex.: Reunião Geral de Julho"></div>
       <div class="fld"><label>Data do evento</label><input id="as-data" type="date" value="${hojeISO()}"></div>
     </div>
@@ -341,7 +340,7 @@ async function gerarListaAssinatura(){
   if(!nomeEv){ toast('Informe o nome do evento.', true); return; }
   try{
     const lista = filtraPorSelecao(['Ativo'], grupos);
-    if(!lista.length){ toast('Nenhum membro ativo com esses filtros.', true); return; }
+    if(!lista.length){ toast('Nenhuma pessoa ativa com esses filtros.', true); return; }
     const mats = await buscarMatriculas(lista.map(m=>m.registro));
     const doc = pdfNovo();
     const y = pdfCabecalho(doc, 'LISTA DE PRESENÇA: '+nomeEv.toUpperCase(),
@@ -355,13 +354,13 @@ async function gerarListaAssinatura(){
     pdfRodape(doc);
     doc.save(`NRO-PES_lista_assinatura_${hojeISO()}.pdf`);
     fechaModal(); toast('PDF gerado.');
-  }catch(e){ falha(e,'Erro ao gerar a lista'); }
+  }catch(e){ falha(e,'Não foi possível gerar a lista'); }
 }
 /* --- 3. lista de e-mails --- */
 function modalEmails(){
   abreModal(`<h3>Lista de e-mails</h3>
     <div class="form-grid">
-      <div class="fld full"><label>Grupos (vazio = todos)</label>${grupoCheckboxes('g-eml')}</div>
+      <div class="fld full"><label>Grupos (em branco, todos)</label>${grupoCheckboxes('g-eml')}</div>
       <div class="fld full"><label>Status</label>${statusCheckboxes('s-eml',['Ativo'])}</div>
     </div>
     <div id="eml-result"></div>
@@ -376,16 +375,16 @@ function gerarEmails(){
   const mailtoHref = `mailto:${eu}?bcc=${encodeURIComponent(emails.join(','))}`;
   const gmailHref = gmailCompose({to:eu, bcc:emails.join(',')});
   $('#eml-result').innerHTML = emails.length ? `
-    <div class="fld" style="margin-top:4px"><label>${emails.length} e-mail(s), separados por vírgula</label>
+    <div class="fld" style="margin-top:4px"><label>${emails.length === 1 ? '1 e-mail' : `${emails.length} e-mails`}</label>
       <textarea id="eml-texto" readonly style="min-height:110px;font-size:12.5px">${esc(emails.join(', '))}</textarea></div>
-    ${semEmail.length?`<p class="small muted">Atenção: ${semEmail.length} membro(s) sem e-mail cadastrado: ${esc(semEmail.map(m=>m.nome).join('; '))}</p>`:''}
+    ${semEmail.length?`<p class="small muted">Sem e-mail cadastrado, ${semEmail.length}: ${esc(semEmail.map(m=>m.nome).join('; '))}</p>`:''}
     <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
       <button class="btn ghost" onclick="copiar(document.getElementById('eml-texto').value)">${ic('copy')} Copiar</button>
       <a class="btn ghost" id="eml-mailto" href="${esc(mailtoHref)}" onclick="return abrirEmail(this.href)">${ic('mail')} App de e-mail (Cco)</a>
       <a class="btn ghost" href="${esc(gmailHref)}" target="_blank" rel="noopener">${ic('mail')} Abrir no Gmail (Cco)</a>
     </div>
-    ${eu?`<p class="small muted" style="margin-top:6px">Destinatário: ${esc(eu)}; os demais em Cco. Sem programa de e-mail configurado, use o Gmail.</p>`:''}`
-    : '<div class="empty">Nenhum e-mail encontrado com esses filtros.</div>';
+    ${eu?`<p class="small muted" style="margin-top:6px">Para ${esc(eu)}, com os demais em Cco.</p>`:''}`
+    : '<div class="empty">Nenhum e-mail com esses filtros.</div>';
 }
 /* --- 3c. lista de e-mails dos candidatos (processo seletivo) ---
    Só aparece para quem acessa o módulo Seleção. Busca os candidatos da
@@ -405,7 +404,7 @@ const PS_CONJ_EMAIL = [
   ['Todos', null]
 ];
 async function modalEmailsCandidatos(){
-  abreModal('<h3>Lista de e-mails dos candidatos</h3><div class="empty">Carregando o processo seletivo…</div>');
+  abreModal('<h3>E-mails dos candidatos</h3><div class="empty">Carregando o processo seletivo…</div>');
   try{
     if(!REL_PS.edicoes){
       const {data, error} = await sb.from('ps_edicoes').select('id,nome,slug').order('criado_em',{ascending:false});
@@ -414,28 +413,28 @@ async function modalEmailsCandidatos(){
     }
   }catch(e){ fechaModal(); falha(e,'Não foi possível carregar as edições'); return; }
   if(!REL_PS.edicoes.length){
-    abreModal(`<h3>Lista de e-mails dos candidatos</h3>
-      <div class="empty">Nenhuma edição do processo seletivo cadastrada.</div>
+    abreModal(`<h3>E-mails dos candidatos</h3>
+      <div class="empty">Nenhuma edição do processo seletivo.</div>
       <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Fechar</button></div>`);
     return;
   }
-  abreModal(`<h3>Lista de e-mails dos candidatos</h3>
+  abreModal(`<h3>E-mails dos candidatos</h3>
     <div class="form-grid">
       <div class="fld full"><label>Edição</label>
         <select id="emlc-ed" onchange="relEmlCandsLimpa()">
           ${REL_PS.edicoes.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></div>
-      <div class="fld full"><label>Status no processo seletivo <span class="muted">(vazio = todos)</span></label>
+      <div class="fld full"><label>Status no processo seletivo <span class="muted">(em branco, todos)</span></label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
           ${PS_CONJ_EMAIL.map(([l],i)=>`<button class="btn sm" onclick="relEmlCandsConj(${i})">${esc(l)}</button>`).join('')}
         </div>
         <div class="multi">${Object.keys(PS_ST).map(s=>`<label class="check">
           <input type="checkbox" class="s-emlc" value="${s}" onchange="relEmlCandsLimpa()"> ${esc(PS_ST[s][0])}</label>`).join('')}</div></div>
-      <div class="fld full"><label>Assunto do e-mail <span class="muted">(opcional, vai preenchido na tela de envio)</span></label>
+      <div class="fld full"><label>Assunto do e-mail <span class="muted">(opcional)</span></label>
         <input id="emlc-assunto" placeholder="ex.: Processo Seletivo 2026, resultado da 1ª fase"></div>
       <div class="fld full"><label>Destinatários</label>
         <select id="emlc-modo">
-          <option value="bcc">Cco: para mim, candidatos em cópia oculta (recomendado)</option>
-          <option value="to">Para: candidatos visíveis entre si</option>
+          <option value="bcc">Cópia oculta (recomendado)</option>
+          <option value="to">Visíveis entre si</option>
         </select></div>
     </div>
     <div id="emlc-result"></div>
@@ -466,15 +465,15 @@ async function gerarEmailsCandidatos(){
   $('#emlc-result').innerHTML = emails.length ? `
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 10px">
       ${Object.keys(porStatus).map(s=>`<span class="chip">${esc((PS_ST[s]||[s])[0])}: ${porStatus[s]}</span>`).join('')}</div>
-    <div class="fld"><label>${emails.length} e-mail(s), separados por vírgula <span class="muted">(editável)</span></label>
+    <div class="fld"><label>${emails.length === 1 ? '1 e-mail' : `${emails.length} e-mails`} <span class="muted">(editável)</span></label>
       <textarea id="emlc-texto" style="min-height:110px;font-size:12.5px">${esc(emails.join(', '))}</textarea></div>
     <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
       <button class="btn ghost" onclick="copiar(document.getElementById('emlc-texto').value)">${ic('copy')} Copiar</button>
       <button class="btn ghost" onclick="relEmlCandsEnviar('mailto')">${ic('mail')} App de e-mail</button>
       <button class="btn ghost" onclick="relEmlCandsEnviar('gmail')">${ic('mail')} Abrir no Gmail</button>
     </div>
-    ${emails.length>60?`<p class="small muted" style="margin-top:6px">Listas longas podem ser truncadas pelo programa de e-mail. Se necessário, copie a lista para o Cco ou divida o envio.</p>`:''}
-    ${eu?`<p class="small muted" style="margin-top:6px">Em Cco, o destinatário é ${esc(eu)}. Sem programa de e-mail configurado, use o Gmail.</p>`:''}`
+    ${emails.length>60?`<p class="small muted" style="margin-top:6px">Acima de 60 e-mails, o programa de e-mail pode cortar a lista: copie para o Cco ou divida o envio.</p>`:''}
+    ${eu?`<p class="small muted" style="margin-top:6px">Na cópia oculta, o destinatário é ${esc(eu)}.</p>`:''}`
     : `<div class="empty">Nenhum candidato ${todos.length?'com esses status':'inscrito nesta edição'}.</div>`;
 }
 function relEmlCandsEnviar(via){
@@ -493,12 +492,12 @@ function relEmlCandsEnviar(via){
 }
 /* --- 4. lista de autorizados --- */
 function modalAutorizados(){
-  if (!podeVerFicha()) return toast('Este relatório é da administração.', true);
+  if (!podeVerFicha()) return toast('Sem permissão para este relatório.', true);
   abreModal(`<h3>Lista de autorizados</h3>
     <div class="form-grid">
       <div class="fld full"><label>Sistema, local ou documento</label>
         <select id="au-item">${state.itensAcesso.map(i=>`<option value="${i.id}">${esc(i.nome)}</option>`).join('')}</select></div>
-      <div class="fld full"><label>Grupos (vazio = todos)</label>${grupoCheckboxes('g-aut')}</div>
+      <div class="fld full"><label>Grupos (em branco, todos)</label>${grupoCheckboxes('g-aut')}</div>
       <div class="fld full"><label>Status</label>${statusCheckboxes('s-aut',['Ativo'])}</div>
     </div>
     <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
@@ -512,7 +511,7 @@ async function gerarAutorizados(){
     if(error) throw error;
     const desde = new Map((data||[]).map(a=>[a.registro, a.concedido_em]));
     const lista = filtraPorSelecao(sts, grupos).filter(m=>desde.has(m.registro));
-    if(!lista.length){ toast('Ninguém com acesso ativo a esse item nesses filtros.', true); return; }
+    if(!lista.length){ toast('Nenhum acesso ativo com esses filtros.', true); return; }
     const doc = pdfNovo();
     const y = pdfCabecalho(doc, 'AUTORIZADOS: '+item.nome.toUpperCase(),
       `${CAT_LABEL[item.categoria]}, ${lista.length} pessoa(s) com acesso ativo`
@@ -526,19 +525,16 @@ async function gerarAutorizados(){
     pdfRodape(doc);
     doc.save(`NRO-PES_autorizados_${hojeISO()}.pdf`);
     fechaModal(); toast('PDF gerado.');
-  }catch(e){ falha(e,'Erro ao gerar a lista'); }
+  }catch(e){ falha(e,'Não foi possível gerar a lista'); }
 }
 /* --- 5. quadro completo --- */
 function modalQuadro(){
-  if (!podeVerFicha()) return toast('Este relatório é da administração.', true);
-  abreModal(`<h3>Exportar quadro completo</h3>
+  if (!podeVerFicha()) return toast('Sem permissão para este relatório.', true);
+  abreModal(`<div class="n-tit"><h3>Quadro completo</h3>${UI.info('Dados sensíveis, como CPF, endereço e autodeclarações, não entram. O Excel pode ser editado e devolvido em Gestão, Configurações, Importar planilha.', 'Sobre a exportação')}</div>
     <div class="form-grid">
-      <div class="fld full"><label>Grupos (vazio = todos)</label>${grupoCheckboxes('g-qd')}</div>
-      <div class="fld full"><label>Status (vazio = todos)</label>${statusCheckboxes('s-qd',[])}</div>
+      <div class="fld full"><label>Grupos (em branco, todos)</label>${grupoCheckboxes('g-qd')}</div>
+      <div class="fld full"><label>Status (em branco, todos)</label>${statusCheckboxes('s-qd',[])}</div>
     </div>
-    <p class="small muted" style="margin:4px 0 0">Inclui registro, nome, status, departamento, cargo, gestor, grupos, e-mails, telefone e datas.
-    Dados sensíveis (CPF, endereço, autodeclarações) nunca entram nos relatórios.
-    O Excel gerado pode ser editado e reimportado em Operações → Importar planilha, para manutenção em massa.</p>
     <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
     <button class="btn ghost" onclick="exportarExcelQuadro()">Excel</button>
     <button class="btn solid" onclick="exportarPDFQuadro()">PDF</button></div>`);
@@ -561,7 +557,7 @@ function exportarExcelQuadro(){
     XLSX.utils.book_append_sheet(wb, ws, 'QUADRO');
     XLSX.writeFile(wb, `NRO-PES_quadro_${hojeISO()}.xlsx`);
     fechaModal(); toast('Excel gerado.');
-  }catch(e){ falha(e,'Erro ao exportar'); }
+  }catch(e){ falha(e,'Não foi possível exportar'); }
 }
 function exportarPDFQuadro(){
   try{
@@ -582,7 +578,7 @@ function exportarPDFQuadro(){
     pdfRodape(doc);
     doc.save(`NRO-PES_quadro_${hojeISO()}.pdf`);
     fechaModal(); toast('PDF gerado.');
-  }catch(e){ falha(e,'Erro ao exportar'); }
+  }catch(e){ falha(e,'Não foi possível exportar'); }
 }
 
 
@@ -603,8 +599,8 @@ registrarBusca({
     if (podeVerFicha()) itens.push(
       { titulo:'Lista para a portaria', sub:'Autorização de entrada', href:'#/admin/relatorios' },
       { titulo:'Lista de assinatura em evento', sub:'Presença para imprimir', href:'#/admin/relatorios' },
-      { titulo:'Lista de autorizados', sub:'Quem tem acesso a quê', href:'#/admin/relatorios' },
-      { titulo:'Quadro completo', sub:'Exportar em Excel ou PDF', href:'#/admin/relatorios' });
+      { titulo:'Lista de autorizados', sub:'Acessos ativos por sistema', href:'#/admin/relatorios' },
+      { titulo:'Quadro completo', sub:'Excel ou PDF', href:'#/admin/relatorios' });
     return filtrarSimples(itens, t, 5);
   }
 });

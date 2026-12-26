@@ -7,7 +7,7 @@
 import { chromium } from 'playwright';
 import https from 'node:https';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,7 +58,9 @@ let falhas = 0;
 const confere = (nome, ok, detalhe) => { console.log(`${ok ? '  ok ' : 'FALHA'}  ${nome}${ok || detalhe === undefined ? '' : ' → ' + JSON.stringify(detalhe)}`); if (!ok) falhas++; };
 const erros = [];
 async function navegador() { const c = await nav.newContext({ ignoreHTTPSErrors:true }); c.setDefaultTimeout(8000); return c; }
-async function app(ctx, origem, op = {}, caminho = '/') {
+/* o interruptor nasce em 'local'; aqui se testa ligado */
+async function app(ctx, origem, opcoes = {}, caminho = '/') {
+  const op = { modo:'cookie', ...opcoes };
   const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message));
   await p.goto(`${origem}${caminho}?op=${encodeURIComponent(JSON.stringify(op))}`); return p;
 }
@@ -200,6 +202,15 @@ try {
     await ctx.close();
   }
 
+  {
+    const { ana } = novo(), ctx = await navegador();
+    const a = await app(ctx, M, { antiga:true }); await entrar(a, ana.email);
+    const m = await ctx.newPage(); await m.goto(`${M}/?op=%7B%7D`);
+    confere('como vem de fábrica (local), usa a sessão do portal no lugar dela, sem mexer', await email(m) === ana.email && (await cookies(ctx)).length === 0 && await a.evaluate(k => !!JSON.parse(localStorage[k]).refresh_token, CHAVE));
+    confere('cliente(): só o cliente, com a mesma sessão', await m.evaluate(async () => (await NROSSO.cliente({}).auth.getSession()).data.session.user.email) === ana.email);
+    await ctx.close();
+  }
+
   console.log('Sair');
   {
     const { ana } = novo(), ctx = await navegador(), outro = await navegador();
@@ -251,7 +262,7 @@ try {
     const { ana } = novo(), ctx = await navegador(), m = await app(ctx, M);
     const url = await m.evaluate(async () => (await sb.auth.signInWithOAuth({ provider:'google', options:{ skipBrowserRedirect:true, redirectTo:location.origin + '/' } })).data.url);
     const k = auth.codigoPara(ana, new URL(url).searchParams.get('code_challenge'));
-    await m.goto(`${M}/?code=${k}`);
+    await m.goto(`${M}/?code=${k}&op=${encodeURIComponent('{"modo":"cookie"}')}`);
     confere('volta do Google com PKCE', await email(m) === ana.email);
     const texto = await m.evaluate(() => document.cookie + JSON.stringify({ ...localStorage }) + JSON.stringify(sso.loja.agora()));
     const claro = (await cookies(ctx)).map(c => Buffer.from(c.value.split('.')[2], 'base64url').toString()).join('');
@@ -266,7 +277,7 @@ try {
     const falso = (await cookies(ctx))[0];
     const outro = await navegador(), x = await app(outro, M); await entrar(x, bruno.email); const dele = (await cookies(outro))[0]; await outro.close();
     await ctx.addCookies([{ name:falso.name, value:dele.value, domain:'membro.neurodynamics.dev', path:'/', secure:true, sameSite:'Lax' }]);
-    await m.goto(`${M}/?op=%7B%7D`);
+    await m.goto(`${M}/?op=${encodeURIComponent('{"modo":"cookie"}')}`);
     confere('dois cookies com o mesmo nome: não escolhe, sai', await email(m) === null && (await cookies(ctx)).length === 0, await email(m));
     await ctx.close();
   }
@@ -297,7 +308,7 @@ try {
   {
     novo(); const ctx = await navegador(), m = await app(ctx, M);
     const d = v => m.evaluate(x => NROSSO.destino(x), v);
-    for (const [v, nome] of [[`${P}/q/12?x=1#a`, 'Projetos'], [`${M}/#/pedidos/7`, 'SOMA'], [`${M}/labbio/#/agenda`, 'LABBIO'], [`${D}/`, 'Documentos'], [`${M}/oauth/consent/?authorization_id=1`, 'o pedido de conexão']]) {
+    for (const [v, nome] of [[`${P}/q/12?x=1#a`, 'Projects'], [`${M}/#/pedidos/7`, 'SOMA'], [`${M}/labbio/#/agenda`, 'LABBIO'], [`${D}/`, 'Docs'], [`${M}/oauth/consent/?authorization_id=1`, 'solicitação de conexão']]) {
       const r = await d(v); confere(`${nome}`, r?.nome === nome && r.href === v, r);
     }
     const maus = ['https://evil.com/', 'http://projects.neurodynamics.dev/', 'https://projects.neurodynamics.dev.evil.com/', 'https://evil.neurodynamics.dev/', 'https://membro.neurodynamics.dev@evil.com/', 'https://a:b@membro.neurodynamics.dev/',
@@ -320,6 +331,9 @@ try {
     confere('importa como módulo', typeof m.iniciar === 'function' && m.default.VERSAO === m.VERSAO);
     await ctx.close();
   }
+  /* o Projects leva uma cópia: se este arquivo mudar, copie de novo */
+  const copia = join(RAIZ, '../projects/src/sso');
+  if (existsSync(copia)) for (const f of ['nro-sso.js', 'nro-sso.mjs']) confere(`a cópia do Projects é igual: ${f}`, readFileSync(join(copia, f), 'utf8') === readFileSync(join(RAIZ, 'sso', f), 'utf8'));
   confere('sem erro de página', erros.length === 0, erros);
 } finally { await nav.close(); servidor.close(); rmSync(pasta, { recursive:true, force:true }); }
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');

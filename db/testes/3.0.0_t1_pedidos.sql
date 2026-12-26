@@ -6,7 +6,7 @@ declare r jsonb; v jsonb; v_id text; v_id2 text; v_p text; n integer; e record;
 begin
   raise notice 'O catálogo e a prévia';
   r := como(511, 'servicos_lista()');
-  perform ok(st(r) = 'ok' and jsonb_array_length(r -> 'servicos') = 12, 'doze serviços para quem é da equipe');
+  perform ok(st(r) = 'ok' and jsonb_array_length(r -> 'servicos') = 13, 'treze serviços para quem é da equipe');
   r := como(511, 'itens_para_pedir(''{"busca":"forja"}'')');
   perform ok(r #>> '{itens,0,chave}' = 'forja', 'procura o que pedir');
   r := como(511, 'itens_para_pedir(''{}'')');
@@ -175,5 +175,5 @@ begin
   perform ok(st(como(511, 'fluxo_salvar(''{"nome":"Atalho","etapas":[]}'')')) = 'sem_permissao' and st(como(511, 'servico_salvar(''{"chave":"atalho","nome":"Atalho"}'')')) = 'sem_permissao', 'membro comum não muda caminho nem serviço');
   r := como(17, 'fluxo_salvar(''{"nome":"Só o gestor","etapas":[{"chave":"g","nome":"Gestor","quem":{"tipo":"gestor"},"regra":"um","sla_horas":24}]}'')');
   perform ok(st(r) = 'ok', 'o Pessoal cria um caminho');
-  perform ok(st(como(17, 'servico_salvar(''{"chave":"carta","nome":"Carta de apoio","grupo":"Comprovar o que faço aqui"}'')')) = 'ok', 'e um serviço');
+  perform ok(st(como(17, 'servico_salvar(''{"chave":"carta","nome":"Carta de apoio","grupo":"Comprovantes"}'')')) = 'ok', 'e um serviço');
 end $$;

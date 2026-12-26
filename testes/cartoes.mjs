@@ -190,7 +190,7 @@ console.log('\nAtividades: os cartões mais completos');
 
   /* atividade nova com pessoas e etiquetas */
   await ir(p, '#/atividades/ORT', 1000);
-  await p.click('[aria-label="Mais do quadro"]'); await p.click('.n-menu [role^=menuitem]:has-text("Nova atividade com todos os campos")'); await p.waitForTimeout(300);
+  await p.click('[aria-label="Mais do quadro"]'); await p.click('.n-menu [role^=menuitem]:has-text("Nova atividade detalhada")'); await p.waitForTimeout(300);
   await p.fill('#na-tit', 'Montar o suporte novo');
   await p.click('#na-pes label:has(input[value="17"])');
   await p.click('#na-ets-sug [data-et="Firmware"]');
@@ -211,7 +211,7 @@ console.log('\nAtividades: os cartões mais completos');
   const v = await p.evaluate(() => ({ addPessoa: !!document.getElementById('cd-add-pessoa'), addEt: !!document.getElementById('cd-add-etiqueta'),
     novaCk: !!document.querySelector('#cd-checks .head .btn') }));
   await p.click('#cd-mais'); await p.waitForTimeout(250);
-  v.arquivar = await p.locator('.n-menu [role^=menuitem]').filter({ hasText:/^(Arquivar|Sinalizar|Mudar o título|Espelhar)/ }).count() > 0;
+  v.arquivar = await p.locator('.n-menu [role^=menuitem]').filter({ hasText:/^(Arquivar|Sinalizar|Editar título|Espelhar)/ }).count() > 0;
   confere('no quadro que só lê: sem pôr pessoa, etiqueta, checklist ou arquivar', !v.addPessoa && !v.addEt && !v.novaCk && !v.arquivar, v);
   confere('sem erro de página', !erros.length, erros);
   await ctx.close();

@@ -31,13 +31,16 @@
 
   const VERSAO = '1.0.0';
 
-  /* A volta: troque modo para 'local' e publique. Cada aplicativo volta a
-     guardar a sessão no próprio localStorage, na chave de sempre, e a
-     sessão que estiver no cookie é trazida para ela. */
+  /* O interruptor. Em 'local', cada endereço guarda a sua sessão no próprio
+     localStorage, na chave de sempre: nada muda para ninguém. Em 'cookie', a
+     sessão é uma só para todos os subdomínios. Ligue quando TODAS as páginas
+     da lista do _3.0/SSO.md usarem este arquivo: página de fora da lista não
+     enxerga o cookie. Para voltar, ponha 'local' de novo: a sessão que estiver
+     no cookie vem para o localStorage do primeiro aplicativo aberto. */
   const PADRAO = {
     url: 'https://rxzmkyjttzzpwtodqkve.supabase.co',
     chave: 'sb_publishable_MJFR-aaQqTS1BthxYJG2kg_5XGhs9wg',   // pública por desenho
-    modo: 'cookie',
+    modo: 'local',
     nome: 'nro-sso',
     dominio: 'neurodynamics.dev',
     dias: 30,                 // sem usar por este tempo, o navegador esquece
@@ -52,11 +55,11 @@
        novo entra aqui no dia em que o endereço existir, não antes: endereço
        sem dono na lista é porta aberta. */
     destinos: [
-      { chave:'conectar', nome:'o pedido de conexão', origem:'https://membro.neurodynamics.dev', caminho:'/oauth/consent/' },
+      { chave:'conectar', nome:'solicitação de conexão', origem:'https://membro.neurodynamics.dev', caminho:'/oauth/consent/' },
       { chave:'labbio', nome:'LABBIO', origem:'https://membro.neurodynamics.dev', caminho:'/labbio/' },
       { chave:'soma', nome:'SOMA', origem:'https://membro.neurodynamics.dev', caminho:'/' },
-      { chave:'projetos', nome:'Projetos', origem:'https://projects.neurodynamics.dev', caminho:'/' },
-      { chave:'documentos', nome:'Documentos', origem:'https://docs.neurodynamics.dev', caminho:'/' },
+      { chave:'projects', nome:'Projects', origem:'https://projects.neurodynamics.dev', caminho:'/' },
+      { chave:'docs', nome:'Docs', origem:'https://docs.neurodynamics.dev', caminho:'/' },
     ],
   };
 
@@ -64,7 +67,10 @@
      mesmo da biblioteca oficial (@supabase/ssr, 3180), com folga. */
   const CORTE = 3180;
   const MAX_PARTES = 6;
-  const FORTES = ['totp', 'mfa/webauthn', 'mfa/phone', 'mfa/recovery_code'];
+  /* as provas que contam como segunda etapa: a mesma lista de
+     sessao_segunda_etapa_em(), no banco. O código de recuperação fica de fora:
+     ele abre a porta para cadastrar outro aparelho, não para aprovar. */
+  const FORTES = ['totp', 'phone', 'webauthn', 'mfa/totp', 'mfa/phone', 'mfa/webauthn'];
 
   /* ---------------- miudezas ---------------- */
 
@@ -560,18 +566,20 @@
     };
   }
 
-  /** Tudo de uma vez: o armazém, o cliente e a sincronização. */
-  function iniciar(op) {
+  function montar(op) {
     const c = { ...ajustar(op), __pronto:true };
     const criar = c.criarCliente || (g.supabase && g.supabase.createClient);
     if (!criar) throw new Error('NROSSO: carregue a supabase-js antes, ou passe criarCliente.');
     const loja = armazem(c);
-    const sb = criar(c.url, c.chave, { auth: opcoesDeAuth(loja, c) });
-    return ligar(sb, loja, c);
+    return { c, loja, sb:criar(c.url, c.chave, { auth: opcoesDeAuth(loja, c) }) };
   }
+  /** Tudo de uma vez: o armazém, o cliente e a sincronização. */
+  function iniciar(op) { const { c, loja, sb } = montar(op); return ligar(sb, loja, c); }
+  /** Só o cliente, com a sessão no lugar certo: para página avulsa que já cuida da própria tela. */
+  const cliente = op => montar(op).sb;
 
   return {
-    VERSAO, PADRAO, iniciar, ligar, armazem, opcoesDeAuth,
+    VERSAO, PADRAO, iniciar, cliente, ligar, armazem, opcoesDeAuth,
     destino: (v, op) => destino(v, op),
     enderecoDaEntrada: (v, extra, op) => enderecoDaEntrada(v, extra, op),
     irParaEntrada: (v, extra, op) => lugar().replace(enderecoDaEntrada(v === undefined ? lugar().href : v, extra, op)),

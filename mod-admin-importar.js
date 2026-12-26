@@ -62,13 +62,13 @@ function normLinhas(ws){
 }
 function pageImportar(){
   pacote = null;
-  $('#sec-importar').innerHTML = UI.secao({ titulo:'Escolher o arquivo', corpoHtml:`<div class="imp-solta" ondragover="event.preventDefault();this.classList.add('sobre')" ondragleave="this.classList.remove('sobre')" ondrop="event.preventDefault();this.classList.remove('sobre');lerArquivo(event.dataTransfer.files[0])">
-      <p><b>NRO-PES-005</b>, com as abas INSTITUCIONAL, FORM e ACESSOS, ou o <b>Excel do SOMA</b>, de Relatórios, Quadro completo.</p>
-      <label class="btn solid" for="imp-file">${UI.ic('subir')}Escolher a planilha</label><input id="imp-file" class="sr" type="file" accept=".xlsx,.xls,.csv" onchange="lerArquivo(this.files[0])"><p class="n-ajuda">Ou solte o arquivo aqui. Só as colunas que vierem nele mudam, e importar de novo não duplica ninguém.</p></div>` }) + '<div id="imp-resumo"></div>';
+  $('#sec-importar').innerHTML = UI.secao({ titulo:'Arquivo', corpoHtml:`<div class="imp-solta" ondragover="event.preventDefault();this.classList.add('sobre')" ondragleave="this.classList.remove('sobre')" ondrop="event.preventDefault();this.classList.remove('sobre');lerArquivo(event.dataTransfer.files[0])">
+      <p><b>NRO-PES-005</b>, com as abas INSTITUCIONAL, FORM e ACESSOS, ou o <b>Excel do SOMA</b>, de Relatórios, Quadro completo. XLSX, XLS ou CSV.</p>
+      <label class="btn solid" for="imp-file">${UI.ic('subir')}Escolher arquivo</label><input id="imp-file" class="sr" type="file" accept=".xlsx,.xls,.csv" onchange="lerArquivo(this.files[0])"></div>` }) + '<div id="imp-resumo"></div>';
 }
 async function lerArquivo(file){
   if(!file) return;
-  if(!window.XLSX){ toast('Preparando o leitor de planilha.');
+  if(!window.XLSX){ toast('Carregando o leitor de planilha.');
     try{ await carregarLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }
     catch(e){ toast('Não foi possível carregar o leitor de planilha. Confira a conexão.', true); return; } }
   try{
@@ -124,10 +124,10 @@ async function lerArquivo(file){
     pacote = {membros, pess, acessos, arquivo:file.name};
     const nNovos = membros.filter(m=>!jaExiste.has(m.registro)).length;
     const parte = (id, n, titulo, detalhe) => `<label class="n-opcao"><input type="checkbox" id="${id}" ${n ? 'checked' : 'disabled'}><b>${esc(titulo)}</b><small>${esc(detalhe)}</small></label>`, nVelhos = membros.length - nNovos;
-    $('#imp-resumo').innerHTML = UI.secao({ titulo:`O que veio em ${file.name}`, corpoHtml:`<div class="n-opcoes">
-        ${parte('ck-m', membros.length, `${membros.length} ${membros.length === 1 ? 'pessoa' : 'pessoas'}`, membros.length ? `${nNovos === 1 ? '1 nova' : `${nNovos} novas`} e ${nVelhos === 1 ? '1 que já está na equipe' : `${nVelhos} que já estão na equipe`}. Colunas que mudam: ${colunasInst.join(', ')}.` : 'A aba INSTITUCIONAL não veio.')}
-        ${parte('ck-p', pess.length, `${pess.length} ${pess.length === 1 ? 'ficha' : 'fichas'} de dados pessoais`, pess.length ? 'Da aba FORM, ligadas pelo nome completo.' : 'A aba FORM não veio.')}
-        ${parte('ck-a', acessos.length, `${acessos.length} ${acessos.length === 1 ? 'acesso marcado' : 'acessos marcados'}`, acessos.length ? 'Da aba ACESSOS, ligados pelo nome.' : 'A aba ACESSOS não veio.')}</div>
+    $('#imp-resumo').innerHTML = UI.secao({ titulo:`Conteúdo de ${file.name}`, corpoHtml:`<div class="n-opcoes">
+        ${parte('ck-m', membros.length, `${membros.length} ${membros.length === 1 ? 'pessoa' : 'pessoas'}`, membros.length ? `${nNovos === 1 ? '1 nova' : `${nNovos} novas`} e ${nVelhos === 1 ? '1 já cadastrada' : `${nVelhos} já cadastradas`}. Colunas alteradas: ${colunasInst.join(', ')}.` : 'Sem a aba INSTITUCIONAL')}
+        ${parte('ck-p', pess.length, `${pess.length} ${pess.length === 1 ? 'ficha' : 'fichas'} de dados pessoais`, pess.length ? 'Aba FORM, pelo nome completo' : 'Sem a aba FORM')}
+        ${parte('ck-a', acessos.length, `${acessos.length} ${acessos.length === 1 ? 'acesso marcado' : 'acessos marcados'}`, acessos.length ? 'Aba ACESSOS, pelo nome' : 'Sem a aba ACESSOS')}</div>
       <div class="n-acoes"><button type="button" class="btn ghost" onclick="pageImportar()">Escolher outro arquivo</button><button type="button" class="btn solid" id="imp-go" onclick="NRO.ocupado(this, executarImport)">Importar</button></div>
       <div id="imp-log" class="log" role="log" aria-label="Andamento da importação" tabindex="0" hidden></div>` });
     $('#imp-resumo').scrollIntoView({ block:'nearest' });
@@ -146,12 +146,12 @@ async function executarImport(){
       const linhas = pacote.membros.map(({_gestor_nome, ...m})=>m);
       const novos  = linhas.filter(m=>!jaExiste.has(m.registro)).map(m=>({status:'Ativo', ...m}));
       const atuais = linhas.filter(m=> jaExiste.has(m.registro));
-      diz(`Importando ${linhas.length} pessoas: ${novos.length} novas, ${atuais.length} que já estão na equipe.`);
+      diz(`Importando ${linhas.length} pessoas: ${novos.length} novas, ${atuais.length} já cadastradas.`);
       if(atuais.length) await upsertLotes('membros', atuais, 'registro');
       if(novos.length)  await upsertLotes('membros', novos, 'registro');
       const {data} = await sb.from('membros').select('*').order('registro');
       state.membros = data||[];
-      diz(`Pessoas importadas. O quadro tem ${state.membros.length} registros.`);
+      diz(`Pessoas importadas. Total de registros: ${state.membros.length}.`);
       /* 2ª passada: coluna "Gestor imediato" (arquivo exportado pelo SOMA)
          traz o nome do gestor — resolvida aqui, depois que todos os membros
          do arquivo já existem no quadro. Célula vazia desfaz o vínculo. */
@@ -197,15 +197,15 @@ async function executarImport(){
       });
       diz(`Importando ${linhas.length} acessos.`);
       await importarAcessos(linhas, diz);
-      if(semMembro) diz(`Atenção: ${semMembro} acessos de fora: o nome não está no quadro.`);
-      if(semItem) diz(`Atenção: ${semItem} acessos de fora: o sistema não está no catálogo.`);
+      if(semMembro) diz(`Atenção: ${semMembro} acessos de fora: nome não encontrado na equipe.`);
+      if(semItem) diz(`Atenção: ${semItem} acessos de fora: sistema fora do catálogo.`);
     }
     diz('');
-    diz('Importação concluída. Confira em Pessoas, Diretório.');
+    diz('Importação concluída. Confira em Pessoas.');
     toast('Importação concluída.');
   }catch(e){
-    diz('A importação parou: ' + (e?.message || e));
-    falha(e, 'A importação foi interrompida');
+    diz('Importação interrompida: ' + (e?.message || e));
+    falha(e, 'Importação interrompida');
   }finally{
     /* o botão volta ao normal aconteça o que acontecer — sem isto, um erro
        aqui deixava "Importar" desabilitado até recarregar a página */
@@ -216,14 +216,14 @@ async function executarImport(){
 /* Os acessos entram por acessos_importar (3.0.0): quem assina, o motivo e o que foi recusado ficam no registro. Sem a 3.0 no
    banco a função não existe, e a gravação direta de antes continua valendo. */
 async function importarAcessos(linhas, diz){
-  const PORQUE = { nao_encontrado:'a pessoa não está na equipe ou o sistema saiu do catálogo', tela_propria:'a biometria do LABBIO tem a tela dela', usar_fluxo:'sistema crítico só entra por pedido',
-    proprio_pedido:'ninguém concede acesso a si mesmo', ja_tem:'a pessoa já tinha', invalido:'o nível não existe nesse sistema' };
+  const PORQUE = { nao_encontrado:'pessoa fora da equipe ou sistema fora do catálogo', tela_propria:'biometria do LABBIO tem tela própria', usar_fluxo:'sistema crítico exige solicitação',
+    proprio_pedido:'acesso para si mesmo', ja_tem:'acesso já concedido', invalido:'nível inexistente no sistema' };
   let entraram = 0; const fora = {};
   for (let i = 0; i < linhas.length; i += 1000){
     const lote = linhas.slice(i, i + 1000), { data, error } = await sb.rpc('acessos_importar', { p:{ motivo:`Importação da planilha ${pacote.arquivo || ''}`.trim().slice(0, 200), linhas:lote.map(l => ({ registro:l.registro, item_id:l.item_id })) } });
     if (caixaFaltaFuncao(error)){ await upsertLotes('acessos_concedidos', linhas, 'registro,item_id'); return diz('Acessos importados.'); }
     if (error) throw error;
-    if (data?.status !== 'ok') throw new Error(MOTIVO_RPC[data?.status] || 'O banco recusou os acessos');
+    if (data?.status !== 'ok') throw new Error(MOTIVO_RPC[data?.status] || 'Acessos recusados pelo banco');
     entraram += data.importados || 0; (data.recusados || []).forEach(r => { fora[r.motivo] = (fora[r.motivo] || 0) + 1; });
   }
   diz(entraram === 1 ? '1 acesso importado.' : `${entraram} acessos importados.`);
