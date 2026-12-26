@@ -81,6 +81,8 @@
   .sl-base,.sl-base>.txt{grid-template-columns:minmax(0,1fr)}.sl-base:has(>.txt){grid-template-columns:auto minmax(0,1fr)}.sl-base:has(>.txt:first-child){grid-template-columns:minmax(0,1fr)}
   .sl-base .acts{grid-column:1;grid-row:auto;margin-top:10px;justify-self:start}
   .sl-progresso{grid-template-columns:auto minmax(0,1fr)}.sl-progresso .acts{grid-column:2}
+  /* no estreito, a onda corre embaixo do texto */
+  .sl-base.sl-progresso{padding-bottom:58px}.sl-progresso>.n-onda{inset:auto 0 0;height:42px;border-radius:0;background:var(--miolo)}.sl-progresso>.n-onda svg{width:72px}.sl-progresso>.n-onda .n-onda-c{right:71px}
   .sl-hero h2,.sl-festas h2{font-size:var(--t-3)}
   .sl-base.sl-festas{grid-template-columns:minmax(0,1fr) auto}.festas-arte{width:76px;height:88px;margin:0}
 }
