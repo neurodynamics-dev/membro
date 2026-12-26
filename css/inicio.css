@@ -1,7 +1,7 @@
 /* Início: o dia, o que espera, a semana, os sistemas. */
 @layer telas{
 /* a agenda no mosaico */
-.mz-agenda .n-mz-n small a{color:inherit}.mz-agenda .n-mz-n small a:hover{text-decoration:underline;text-underline-offset:.2em}
+.mz-agenda .n-mz-n small{color:var(--tinta)}.mz-agenda .n-mz-n small a{color:inherit}.mz-agenda .n-mz-n small a:hover{text-decoration:underline;text-underline-offset:.2em}
 .mz-agenda .n-dia{margin-top:auto;padding-top:34px}.mz-tarefa .n-onda-f0{margin:0 0 var(--e3)}
 .mz-relogio{display:flex;align-items:center;gap:16px;margin-top:auto}
 .mz-relogio p{min-width:0;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.4}.mz-relogio b{display:block;font-weight:500;font-size:var(--t-base);color:var(--tinta);overflow-wrap:anywhere}

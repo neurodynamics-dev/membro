@@ -70,8 +70,8 @@ try{
   const t=await abrir('aviso','#/agenda',{}),{p}=t;
   confere('o painel de recadastro tem prioridade sobre o aviso',await p.locator('#rec-ov').count()===1&&await p.locator('#modal.open').count()===0);await fechar(t);
   const b=await abrir('obrigatoria','#/agenda',{dispensa:true});
-  confere('o bloqueio do recadastro tem prioridade',await b.p.evaluate(()=>location.hash==='#/servicos/recadastro'));
-  await ir(b.p,'#/servicos/dados');confere('Meus dados continua permitido no recadastro',await b.p.evaluate(()=>location.hash==='#/servicos/dados'));await fechar(b);
+  confere('o bloqueio do recadastro tem prioridade',await b.p.evaluate(()=>location.hash==='#/conta/recadastro'));
+  await ir(b.p,'#/servicos/dados');confere('Meus dados continua permitido no recadastro',await b.p.evaluate(()=>location.hash==='#/conta/dados'));await fechar(b);
  }
  {
   const t=await abrir(),{p}=t;

@@ -41,6 +41,9 @@
 .sl-progresso .w-num{grid-column:1;grid-row:1/span 4;align-self:center}.sl-progresso :is(.sl-tag,h2,p,.progresso){grid-column:2}.sl-progresso .acts{grid-column:3}
 /* a meta enche a própria faixa; a barra fica para o leitor de tela */
 .sl-progresso{background:var(--p4)}
+/* o texto do aviso fica à esquerda, por cima da luz */
+:root[data-tema="escuro"] .sl-base.sl-progresso p{color:var(--tinta)}
+.sl-base>n-pintura{--pintura-texto:1}
 @media (min-width:761px){
   .sl-progresso.media{grid-template-columns:minmax(0,1fr) auto auto}
   .sl-progresso.media :is(.sl-tag,h2,p){grid-column:1;max-width:calc((100% + 48px)*.01*var(--sl-n) - 72px)}
@@ -83,7 +86,7 @@
   .sl-progresso{grid-template-columns:auto minmax(0,1fr)}.sl-progresso .acts{grid-column:2}
   /* no estreito, a luz fica embaixo do texto e se desfaz para cima */
   .sl-base:not(.sl-progresso){padding-bottom:78px}
-  .sl-base:not(.sl-progresso)>n-pintura{inset:auto 0 0;height:104px;border-radius:0;-webkit-mask-image:linear-gradient(transparent,#000 62%);mask-image:linear-gradient(transparent,#000 62%)}
+  .sl-base:not(.sl-progresso)>n-pintura{--pintura-texto:0;inset:auto 0 0;height:104px;border-radius:0;-webkit-mask-image:linear-gradient(transparent,#000 62%);mask-image:linear-gradient(transparent,#000 62%)}
   :is(.sl-hero,.sl-destaque,.sl-festas){background:color-mix(in srgb,var(--p4) 60%,#020605)}
   .sl-base.sl-progresso{padding-bottom:66px;background:var(--superficie)}.sl-progresso>n-pintura{inset:auto 0 0;height:50px;border-radius:0}
   .sl-hero h2,.sl-festas h2{font-size:var(--t-3)}

@@ -96,7 +96,7 @@ console.log('O início do modo restrito');
   confere('a busca não aparece', !(await visivel(p, '#busca-abre')));
   await p.keyboard.press('/'); await p.waitForTimeout(200);
   confere('nem abre pelo teclado', await p.evaluate(() => !document.getElementById('paleta').open));
-  confere('o sino não aparece', !(await visivel(p, '#sino')));
+  confere('o sino não aparece', !(await visivel(p, '#topo-avisos')));
   confere('o rodapé só com a versão, e o tema continua à mão',
     await p.evaluate(() => [...document.querySelectorAll('#ft .so-equipe')].every(e => getComputedStyle(e).display === 'none'))
     && await p.locator('#ft .so-equipe').count() === 3 && await visivel(p, '#topo-tema'));

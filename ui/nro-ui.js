@@ -1050,6 +1050,10 @@
    a vizinha dela, que aparece na dispersão. A pintura ocupa quem a contém,
    atrás do texto, e nunca carrega informação sozinha: o número vai escrito.
 
+   Onde há texto à esquerda, por cima da pintura, o CSS do lugar diz
+   --pintura-texto:1 e a luz fica do meio para a direita, também em movimento;
+   com 2, para um bloco cheio de texto, ela fica só no canto de cima.
+
    Um só contexto de vídeo desenha todas; cada elemento guarda a sua cópia.
    Fica parada para quem pede menos movimento, fora da tela, na aba
    escondida, sem placa de vídeo, com NRO.pinturas.parar(true) e para quem
@@ -1064,7 +1068,7 @@
 
   const VERTICE = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FRAG = `precision highp float;
-uniform vec2 r;uniform float d,t,v,s,cena,esc;uniform vec3 p1,p2,p3,p4,p5,no,su;
+uniform vec2 r;uniform float d,t,v,s,cena,esc,tx;uniform vec3 p1,p2,p3,p4,p5,no,su;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,o=0.;for(int i=0;i<5;i++){o+=a*ru(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return o;}
@@ -1122,9 +1126,9 @@ vec3 horizonte(vec2 p){
 vec3 fitas(vec2 p){
   float H=r.y,W=r.x,x=p.x/max(W,H*1.6),y=p.y/H,q=t*.26;
   vec3 c=esc>.5?mix(no,p4,.30*smoothstep(0.,1.,x)*smoothstep(.1,1.,y)):mix(p1,su,.30*(1.-x));
-  float lg=smoothstep(5.,7.5,W/H);float env=smoothstep(mix(-.05,.24,lg),mix(.55,.82,lg),x);
+  float lg=tx;float env=smoothstep(mix(-.05,.38,lg),mix(.55,.92,lg),x);
   for(int i=0;i<6;i++){
-    float f=float(i),yi=mix(.93,1.03,lg*(1.-env))-.115*f*env*(.55+.45*sin(q*.6+f+s))-.17*env*sin(x*(3.1+.5*f)+q*(1.+.17*f)+f*.75+s)-.10*env*sin(x*(6.3-.4*f)-q*.8+f*1.3+s);
+    float f=float(i),yi=mix(.93,1.10,lg*(1.-env))-.115*f*env*(.55+.45*sin(q*.6+f+s))-.17*env*sin(x*(3.1+.5*f)+q*(1.+.17*f)+f*.75+s)-.10*env*sin(x*(6.3-.4*f)-q*.8+f*1.3+s);
     float dy=(y-yi)*H,b=smoothstep(-.8,.8,dy);
     vec3 cr=mod(f,3.)<1.?p2:mod(f,3.)<2.?mix(p3,p2,esc>.5?.1:.45):mix(p5,p2,esc>.5?.35:.62);
     if(esc>.5){c=mix(c,mix(p4,cr,.55),b*exp(-max(dy,0.)/(H*.26))*.46);c=luz(c,cr*(.55*exp(-abs(dy)/(H*.045))+.0));c=luz(c,mix(cr,vec3(1.),.72)*exp(-abs(dy)*1.0)*(.55+.45*sin(x*5.+q*2.+f*1.4)));}
@@ -1136,11 +1140,11 @@ vec3 fitas(vec2 p){
 vec3 seda(vec2 p){
   float H=r.y,W=r.x,L=max(H,min(W,H*2.6));vec2 u=p/L;float q=t*.13;
   vec2 w=u+vec2(.16*sin(u.y*3.1+q+s),.13*sin(u.x*2.7-q*1.2+s));
-  float al=smoothstep(.40,.85,H/W);float m=dot(w-vec2(W/L*.74,mix(.42,.20,al)),normalize(vec2(-.42,1.)));
+  float al=tx>1.5?1.:smoothstep(.40,.85,H/W),tl=tx>.5&&tx<1.5?1.:0.;float m=dot(w-vec2(W/L*.74,mix(.42,.20,al)),normalize(vec2(-.42,1.)));
   float f1=exp(-pow(m/.17,2.)),f2=exp(-pow((m+.36+.05*sin(u.x*4.+q))/.20,2.)),f3=exp(-pow((m-.40)/.24,2.));
-  float dir=smoothstep(mix(.10,.42,al),mix(.85,1.02,al),p.x/W)*mix(1.,1.-smoothstep(.14,.44,p.y/H),al);
+  float dir=smoothstep(mix(mix(.10,.42,al),.44,tl),mix(mix(.85,1.02,al),.86,tl),p.x/W)*mix(1.,1.-smoothstep(.14,.44,p.y/H),al);
   vec3 c;
-  if(esc>.5){c=mix(mix(no,p4,.62),p4,dir);c=mix(c,mix(p4,p3,.62),f2*(.35+.45*dir));c=mix(c,no,f3*.55);c=mix(c,mix(p3,p5,.45),f1*(.12+.72*dir));c=mix(c,mix(p5,p2,.62),f1*f1*f1*.62*dir);}
+  if(esc>.5){c=mix(mix(no,p4,.62),p4,dir);c=mix(c,mix(p4,p3,.62),f2*(mix(.35,.18,min(tx,1.))+.45*dir));c=mix(c,no,f3*.55);c=mix(c,mix(p3,p5,.45),f1*(.12+.72*dir));c=mix(c,mix(p5,p2,.62),f1*f1*f1*.62*dir);}
   else{c=mix(p1,su,.35*(1.-dir));c=mix(c,p2,f2*(.30+.55*dir));c=mix(c,mix(p5,p2,.50),f1*(.10+.72*dir));c=mix(c,vec3(1.),f1*f1*f1*f1*.55*dir);c=mix(c,mix(p3,p2,.55),f3*.45*dir);}
   float gd=8.;vec2 g=mod(p,gd)-gd*.5;float an=.6*sin(u.x*3.+q)+.35;mat2 ro=mat2(cos(an),-sin(an),sin(an),cos(an));g=ro*g;
   float am=clamp(f1*1.25+f2*.35,0.,1.)*dir,rd=.35+1.15*am,dt=length(vec2(max(abs(g.x)-1.5*am,0.),g.y))-rd*.62;
@@ -1154,8 +1158,8 @@ vec3 ceu(vec2 p){
   vec3 c=mix(p3,p2,smoothstep(0.,.55,y));c=mix(c,p1,smoothstep(.40,1.,y));
   float nu=smoothstep(.36,.78,m+.30*(y-.35));
   c=mix(c,esc>.5?mix(p2,p1,.25):vec3(1.),nu*(esc>.5?.42:.80)*smoothstep(0.,.25,y+.12));
-  if(p5.x>=0.&&W>H*4.){float cl=smoothstep(.62,.10,p.x/W);c=mix(c,mix(p1,su,.3),cl*.72);}
-  if(esc>.5){c=mix(no,mix(p4,p3,.55),smoothstep(1.1,0.,y)*.50);c=mix(c,mix(p3,p2,.30),nu*.30*smoothstep(0.,.3,y+.15)*(W>H*4.?smoothstep(.12,.6,p.x/W):1.));}
+  if(p5.x>=0.&&tx>.5){float cl=smoothstep(.62,.10,p.x/W);c=mix(c,mix(p1,su,.3),cl*.72);}
+  if(esc>.5){c=mix(no,mix(p4,p3,.55),smoothstep(1.1,0.,y)*.50);c=mix(c,mix(p3,p2,.30),nu*.30*smoothstep(0.,.3,y+.15)*(tx>.5?smoothstep(.12,.6,p.x/W):1.));}
   c+=vec3(1.)*estrelas(p)*(1.-smoothstep(.15,.8,y))*step(.5,1.-step(.23,v)*step(v,.79));
   return c;}
 
@@ -1177,7 +1181,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,r.y*d-gl_FragCoord.y)/d;vec3 c;
       const peca = (tipo, fonte) => { const o = gl.createShader(tipo); gl.shaderSource(o, fonte); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
       const pr = gl.createProgram(); gl.attachShader(pr, peca(gl.VERTEX_SHADER, VERTICE)); gl.attachShader(pr, peca(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
-      uni = Object.fromEntries(['r', 'd', 't', 'v', 's', 'cena', 'esc', ...NOMES].map(n => [n, gl.getUniformLocation(pr, n)]));
+      uni = Object.fromEntries(['r', 'd', 't', 'v', 's', 'cena', 'esc', 'tx', ...NOMES].map(n => [n, gl.getUniformLocation(pr, n)]));
       tela.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; });
       tela.addEventListener('webglcontextrestored', () => { tentou = false; todas.forEach(x => x.sujar()); });
     } catch (e) { gl = null; console.warn('pintura', e.message); }
@@ -1223,10 +1227,10 @@ void main(){vec2 p=vec2(gl_FragCoord.x,r.y*d-gl_FragCoord.y)/d;vec3 c;
     pintar(agora = performance.now()) {
       const w = this.clientWidth, h = this.clientHeight; if (!w || !h || !pintor()) return;
       const cena = CENAS[this.getAttribute('cena')] ?? 2, d = Math.min(raiz.devicePixelRatio || 1, 2), W = Math.round(w * d), H = Math.round(h * d);
-      if (!this.cores) { const e = getComputedStyle(this); this.cores = NOMES.map(n => cor(e.getPropertyValue('--' + n).trim() || '#888')); this.esc = e.getPropertyValue('--pintura-noite').trim() === '1' ? 1 : 0; }
+      if (!this.cores) { const e = getComputedStyle(this); this.cores = NOMES.map(n => cor(e.getPropertyValue('--' + n).trim() || '#888')); this.esc = e.getPropertyValue('--pintura-noite').trim() === '1' ? 1 : 0; this.texto = +e.getPropertyValue('--pintura-texto') || 0; }
       if (this.tela.width !== W || this.tela.height !== H) { this.tela.width = W; this.tela.height = H; }
       if (tela.width < W || tela.height < H) { tela.width = Math.max(tela.width, W); tela.height = Math.max(tela.height, H); }
-      gl.viewport(0, 0, W, H); gl.uniform2f(uni.r, w, h); gl.uniform1f(uni.d, d); gl.uniform1f(uni.t, relogio + this.fase * 9); gl.uniform1f(uni.v, this.valor(agora)); gl.uniform1f(uni.s, this.fase); gl.uniform1f(uni.cena, cena); gl.uniform1f(uni.esc, this.esc);
+      gl.viewport(0, 0, W, H); gl.uniform2f(uni.r, w, h); gl.uniform1f(uni.d, d); gl.uniform1f(uni.t, relogio + this.fase * 9); gl.uniform1f(uni.v, this.valor(agora)); gl.uniform1f(uni.s, this.fase); gl.uniform1f(uni.cena, cena); gl.uniform1f(uni.esc, this.esc); gl.uniform1f(uni.tx, this.texto);
       NOMES.forEach((n, i) => gl.uniform3fv(uni[n], this.cores[i])); gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.tela.getContext('2d').drawImage(tela, 0, tela.height - H, W, H, 0, 0, W, H); this.suja = false; this.classList.add('pronta');
     }

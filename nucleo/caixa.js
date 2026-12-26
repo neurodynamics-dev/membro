@@ -32,7 +32,7 @@ async function caixaLer(){
   /* sem resposta do banco, a tela diz que não leu, em vez de "tudo em dia" */
   state.caixaErro = r.error && !caixaFaltaFuncao(r.error) ? r.error : null;
   state.caixaEm = Date.now(); state.caixaDe = eu;
-  state.caixa = itens.sort((a, b) => (b.atrasado || 0) - (a.atrasado || 0) || (b.peso || 0) - (a.peso || 0) || String(a.vence_em || '9').localeCompare(String(b.vence_em || '9')));
+  state.caixa = itens.sort((a, b) => (b.atrasado || 0) - (a.atrasado || 0) || (b.peso || 0) - (a.peso || 0) || String(a.vence_em || '9').localeCompare(String(b.vence_em || '9')) || String(a.titulo).localeCompare(String(b.titulo)) || String(a.ref ?? a.id).localeCompare(String(b.ref ?? b.id)));
   if (!state.caixaErro || itens.length) contar({ decidir: itens.filter(caixaDecide).length, fazer: itens.filter(i => !caixaDecide(i)).length });
   /* quem mostra a lista se redesenha: o Início, a Caixa */
   if (caixaMarca() !== antes) document.dispatchEvent(new CustomEvent('caixa', { detail:state.caixa }));

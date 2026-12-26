@@ -916,6 +916,155 @@ button.n-marca:hover{background:var(--toque-2)}
 .n-menu:has(.n-menu-eu){min-width:300px}
 }
 
+/* Calendário: dia, semana, mês, lista e o mês pequeno. O uso está em calendario.js.
+   O compromisso tem um desenho só em todo lugar: papel na cor do calendário
+   dele, com a borda cheia à esquerda. Contorno tracejado é o que ainda espera
+   a sua resposta. */
+@layer blocos{
+.n-cal{--n-cal-chao:var(--superficie);--n-cal-g:50px;min-width:0;margin:0 0 var(--vao);padding:var(--dentro);border-radius:var(--raio-g);background:var(--superficie);position:relative}
+.n-cal.solto{padding:0;margin:0;border-radius:0;background:none}
+:root[data-tema="escuro"] .n-cal:not(.solto){box-shadow:inset 0 0 0 1px var(--linha)}
+
+/* ---------- a barra ---------- */
+.n-cal-barra{display:flex;align-items:center;gap:8px;margin-bottom:var(--e4)}
+.n-cal-passos{display:inline-flex}
+.n-cal-tit{flex:1;min-width:0;margin:0;font-size:var(--t-3);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-cal-dir{display:flex;align-items:center;gap:8px}
+
+/* ---------- o compromisso ---------- */
+.n-cal-ev{--papel:color-mix(in srgb,var(--cc,var(--neutro)) 15%,var(--folha));display:block;min-width:0;padding:5px 8px 6px 10px;border:0;border-radius:var(--raio-p);background:var(--papel);box-shadow:inset 3px 0 0 var(--cc,var(--neutro));font:inherit;font-size:var(--t-menor);line-height:1.3;color:var(--tinta);text-align:left;text-decoration:none;overflow:hidden;cursor:pointer;transition:background-color var(--rapido)}
+.n-cal-ev:hover{--papel:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--folha))}
+.n-cal-ev :is(.h,.t,.l){display:block;overflow:hidden;text-overflow:ellipsis}
+.n-cal-ev .h{font-family:var(--f-codigo);font-size:11px;color:var(--tinta-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.n-cal-ev .l{font-size:var(--t-nota);color:var(--tinta-2);white-space:nowrap}
+.n-cal-ev.pend{background:var(--n-cal-chao);box-shadow:none;outline:1.5px dashed var(--cc,var(--neutro));outline-offset:-1.5px}
+.n-cal-ev.nao .t{text-decoration:line-through;color:var(--tinta-3)}
+.n-cal-ev.foi{opacity:.72}
+.n-cal-ev.move{cursor:grab}
+.n-cal-ev.na-mao{opacity:.45;cursor:grabbing}
+.n-cal-ev:focus-visible{outline:2px solid var(--acento);outline-offset:1px;z-index:5;opacity:1}
+.n-cal.pegou,.n-cal.pegou *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.n-cal-fantasma{position:fixed!important;z-index:200;pointer-events:none;box-shadow:inset 3px 0 0 var(--cc,var(--neutro)),var(--sombra)}
+
+/* ---------- dia e semana: a grade de horas ---------- */
+.n-cal-grade{position:relative;height:clamp(420px,calc(100dvh - 300px),920px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;outline:0}
+.n-cal-topo{position:sticky;top:0;z-index:6;background:var(--n-cal-chao);border-bottom:1px solid var(--linha)}
+.n-cal-cab,.n-cal-todo{display:grid;grid-template-columns:var(--n-cal-g) minmax(0,1fr)}
+.n-cal-cab{grid-template-columns:var(--n-cal-g) repeat(var(--n-cal-n),minmax(0,1fr));padding-bottom:4px}
+.n-cal-canto{position:sticky;left:0;z-index:3;display:flex;align-items:flex-start;justify-content:flex-end;padding:7px 8px 0 0;background:var(--n-cal-chao);font-size:var(--t-nota);line-height:1.2;color:var(--tinta-3);text-align:right}
+.n-cal-canto button{padding:0;border:0;background:none;font-size:var(--t-nota);color:var(--acento)}
+.n-cal-dcab{display:flex;align-items:center;gap:6px;min-width:0;min-height:36px;margin:0 2px;padding:0 6px;border:0;border-radius:var(--raio);background:none;font-size:var(--t-menor);color:var(--tinta-3)}
+button.n-cal-dcab:hover{background:var(--toque)}
+.n-cal-dcab b{display:grid;place-items:center;min-width:28px;height:28px;font-family:var(--f-titulo);font-size:var(--t-4);font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.n-cal-dcab.hoje{color:var(--acento);font-weight:600}
+.n-cal-dcab.hoje b,.n-cal-cel.hoje .n-cal-num{border-radius:var(--raio-p);background:var(--marca);color:var(--marca-tx);font-weight:600}
+.n-cal-todo-g{position:relative;display:grid;grid-template-columns:repeat(var(--n-cal-n),minmax(0,1fr));grid-template-rows:repeat(var(--n-cal-f),25px) minmax(6px,1fr);min-height:30px}
+.n-cal-todo-d{grid-column:var(--c0);grid-row:1/-1;border-left:1px solid var(--linha)}
+.n-cal-todo-d.hoje,.n-cal-col.hoje{background:color-mix(in srgb,var(--acento-fundo) 55%,transparent)}
+.n-cal-todo-g .n-cal-ev{grid-column:var(--c0)/var(--c1);grid-row:var(--f);margin:0 3px 3px;padding-block:2px}
+.n-cal-ev.faixa .t{white-space:nowrap}
+.n-cal-ev.antes{border-top-left-radius:0;border-bottom-left-radius:0}.n-cal-ev.depois{border-top-right-radius:0;border-bottom-right-radius:0}
+.n-cal-corpo{display:grid;grid-template-columns:var(--n-cal-g) minmax(0,1fr)}
+.n-cal-horas{position:sticky;left:0;z-index:4;height:calc(24*var(--n-cal-h));background:var(--n-cal-chao)}
+.n-cal-horas span{position:absolute;top:calc(var(--i)*var(--n-cal-h));right:8px;transform:translateY(-50%);font-family:var(--f-codigo);font-size:11px;color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.n-cal-cols{position:relative;display:grid;grid-template-columns:repeat(var(--n-cal-n),minmax(0,1fr));height:calc(24*var(--n-cal-h));background:repeating-linear-gradient(var(--linha) 0 1px,transparent 1px var(--n-cal-h))} /* auditar: ok, as linhas das horas */
+.n-cal-grade.dia .n-cal-todo .n-cal-todo-d,.n-cal-grade.dia .n-cal-cols .n-cal-col{background:none}
+.n-cal-cols:focus-visible{outline:2px solid var(--acento);outline-offset:-2px}
+.n-cal-col{position:relative;min-width:0;border-left:1px solid var(--linha)}
+.n-cal-col.fds{background:var(--toque)}.n-cal-col.fds.hoje{background:color-mix(in srgb,var(--acento-fundo) 55%,transparent)}
+.n-cal-col .n-cal-ev{position:absolute;top:calc(var(--a)*var(--n-cal-h) + 1px);height:calc(var(--d)*var(--n-cal-h) - 2px);left:calc(var(--c)*100%/var(--n) + 2px);width:calc(var(--s)*100%/var(--n) - 4px)}
+.n-cal-col .n-cal-ev .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.n-cal-col .n-cal-ev.medio .t{-webkit-line-clamp:1}.n-cal-col .n-cal-ev.medio{padding-block:3px}
+.n-cal-ev.curto{display:flex;align-items:center;gap:6px;padding-block:0}
+.n-cal-ev.curto .h{flex:none}.n-cal-ev.curto .t{display:block!important;white-space:nowrap}
+.n-cal-puxa{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize}
+.n-cal-agora{position:absolute;top:calc(var(--i)*var(--n-cal-h));left:0;right:0;z-index:3;border-top:2px solid var(--erro);pointer-events:none}
+.n-cal-agora::before{content:'';position:absolute;left:-1px;top:-6px;width:5px;height:10px;border-radius:0 3px 3px 0;background:var(--erro)}
+.n-cal-sombra{position:absolute;z-index:5;left:2px;right:2px;top:calc(var(--a)*var(--n-cal-h) + 1px);height:calc(var(--d)*var(--n-cal-h) - 2px);padding:4px 8px;border-radius:var(--raio-p);background:color-mix(in srgb,var(--cc,var(--acento)) 24%,var(--folha));box-shadow:inset 0 0 0 1.5px var(--cc,var(--acento));font-size:var(--t-menor);line-height:1.3;color:var(--tinta);overflow:hidden;pointer-events:none}
+.n-cal-sombra span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-cal-sombra .h{font-family:var(--f-codigo);font-size:11px;font-variant-numeric:tabular-nums}
+.n-cal-sombra.curto{padding-block:1px;line-height:1.2}.n-cal-sombra.curto .t{display:none}
+.n-cal-todo-d.alvo,.n-cal-cel.alvo{background:var(--acento-fundo);box-shadow:inset 0 0 0 1.5px var(--acento)}
+
+/* ---------- mês ---------- */
+.n-cal-mes-cab,.n-cal-mes-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.n-cal-mes-cab span{padding:0 8px 8px;font-size:var(--t-menor);color:var(--tinta-3)}
+.n-cal-mes-g{gap:1px;border-top:1px solid var(--linha);background:var(--linha)}
+.n-cal-cel{display:flex;flex-direction:column;gap:3px;min-width:0;min-height:max(118px,calc((100dvh - 330px)/var(--n-cal-s)));padding:4px 4px 6px;background:var(--n-cal-chao)}
+.n-cal-num{align-self:flex-start;min-width:28px;height:28px;min-height:0;padding:0 5px;border:0;border-radius:var(--raio-p);background:none;font-family:var(--f-titulo);font-size:var(--t-base);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.n-cal-num:hover{background:var(--toque-2)}
+.n-cal-cel.fds{background:linear-gradient(var(--toque),var(--toque)),var(--n-cal-chao)} /* auditar: ok, tinta lisa sobre o chão */
+.n-cal-cel.fora{background:color-mix(in srgb,var(--miolo) 60%,var(--n-cal-chao))}.n-cal-cel.fora .n-cal-num{color:var(--tinta-3)}
+.n-cal-cel .n-cal-ev{height:23px;padding-block:2px;flex:none}
+.n-cal-ev.chip{display:flex;align-items:center;gap:6px}.n-cal-ev.chip .h{flex:none}.n-cal-ev.chip .t{white-space:nowrap}
+.n-cal-cel .n-cal-ev.faixa{position:relative;z-index:1;width:calc(var(--v)*100% + var(--g)*9px)}
+.n-cal-vago{flex:none;height:23px}
+.n-cal-mais{align-self:flex-start;min-height:22px;padding:0 6px;border:0;border-radius:var(--raio-p);background:none;font-size:var(--t-nota);color:var(--tinta-2)}
+.n-cal-mais:hover{background:var(--toque-2);color:var(--tinta)}
+.n-cal-pts{display:flex;gap:3px;height:4px}
+.n-cal-pts i{width:4px;height:4px;border-radius:2px;background:var(--cc,var(--neutro))}
+
+/* ---------- lista ---------- */
+.n-cal-ld{display:grid;grid-template-columns:148px minmax(0,1fr);gap:4px 16px;padding:12px 0}
+.n-cal-ld+.n-cal-ld{border-top:1px solid var(--linha)}
+.n-cal-ld:first-child{padding-top:0}
+.n-cal-ld h3{margin:0;font-family:var(--f-texto);font-size:var(--t-base);font-weight:500;letter-spacing:0}
+.n-cal-ld h3 button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:2px 8px;border:0;border-radius:var(--raio);background:none;color:var(--tinta);text-align:left}
+.n-cal-ld h3 button:hover{background:var(--toque)}
+.n-cal-ld h3 b{min-width:34px;font-family:var(--f-titulo);font-size:var(--t-2);font-weight:500;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.n-cal-ld h3 span{line-height:1.25}.n-cal-ld h3 small{display:block;font-size:var(--t-nota);font-weight:400;color:var(--tinta-3)}
+.n-cal-ld.hoje :is(h3 b,h3 span){color:var(--acento)}
+.n-cal-li{display:flex;flex-direction:column;gap:4px;margin:0;padding:2px 0;list-style:none}
+.n-cal-li .n-cal-ev{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:baseline;gap:12px;width:100%;padding:9px 12px 9px 14px;border-radius:var(--raio);font-size:var(--t-base)}
+.n-cal-li .n-cal-ev .h{font-size:var(--t-nota)}
+.n-cal-li .n-cal-ev .l{margin-top:1px;font-size:var(--t-menor)}
+.n-cal-li .n-cal-ev.move{cursor:pointer}
+.n-cal-nada{margin:0;padding:12px 0;color:var(--tinta-3)}
+.n-cal-vazio{padding:var(--e5) 0}
+
+/* ---------- o mês pequeno ---------- */
+.n-calm-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.n-calm-topo b{font-size:var(--t-base);font-weight:550}
+.n-calm-topo span{display:inline-flex}
+.n-calm-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px}
+.n-calm-g>span{padding:4px 0;font-size:var(--t-nota);color:var(--tinta-3);text-align:center}
+.n-calm-g button{position:relative;width:100%;min-width:0;min-height:0;height:30px;padding:0;border:0;border-radius:0;background:none;font-size:var(--t-menor);font-variant-numeric:tabular-nums;text-align:center;color:var(--tinta)}
+.n-calm-g button:hover{background:var(--toque-2);border-radius:var(--raio-p)}
+.n-calm-g button.fora{color:var(--tinta-3)}
+.n-calm-g button.sel{background:var(--acento-fundo)}
+.n-calm-g button.a{border-top-left-radius:var(--raio-p);border-bottom-left-radius:var(--raio-p)}.n-calm-g button.b{border-top-right-radius:var(--raio-p);border-bottom-right-radius:var(--raio-p)}
+.n-calm-g button.hoje{border-radius:var(--raio-p);background:var(--marca);color:var(--marca-tx);font-weight:600}
+.n-calm-g button.tem::after{content:'';position:absolute;left:50%;bottom:3px;width:10px;height:2px;margin-left:-5px;border-radius:1px;background:currentColor;opacity:.45}
+
+/* ---------- celular: um dia por vez, a semana em cima ---------- */
+.n-cal-tira{display:none}
+@media (max-width:760px){
+  .n-cal:not(.solto){padding:12px}
+  .n-cal-barra{flex-wrap:wrap;gap:4px 4px;margin-bottom:10px}
+  .n-cal-barra>.btn{min-height:44px;order:2}.n-cal-passos{order:3}.n-cal-passos .n-bic{width:44px;height:44px}
+  .n-cal-tit{order:1;font-size:var(--t-4)}
+  .n-cal-dir{order:4;flex-basis:100%}.n-cal-dir .n-recorte{flex:1}.n-cal-dir .n-recorte>*{flex:1;justify-content:center;min-height:44px;padding-inline:6px}
+  .n-cal-tira{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:8px}
+  .n-cal-tira button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:6px 0;border:0;border-radius:var(--raio);background:none;font-size:var(--t-nota);color:var(--tinta-3)}
+  .n-cal-tira b{font-family:var(--f-titulo);font-size:var(--t-4);font-weight:500;line-height:1.1;color:var(--tinta)}
+  .n-cal-tira .hoje :is(b,span){color:var(--acento)}.n-cal-tira .hoje b{font-weight:600}
+  .n-cal-tira button[aria-pressed="true"]{background:var(--marca)}.n-cal-tira button[aria-pressed="true"] :is(b,span){color:var(--marca-tx)}
+  .n-cal-grade{height:calc(100dvh - 330px);min-height:380px;--n-cal-g:44px}
+  .n-cal-grade.dia .n-cal-cab{display:none}
+  .n-cal-grade.semana .n-cal-topo,.n-cal-grade.semana .n-cal-corpo{width:calc(var(--n-cal-g) + 7*108px)}
+  .n-cal-canto{padding-right:6px}
+  .n-cal-mes-cab span{padding:0 0 6px;text-align:center}
+  .n-cal-mes-g{gap:0;background:none}
+  .n-cal-cel,.n-cal-cel:is(.fds,.fora){align-items:center;min-height:52px;padding:2px 0;gap:3px;background:none}
+  .n-cal-cel .n-cal-num{align-self:center;width:36px;height:36px}
+  .n-cal-num[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--acento)}
+  .n-cal-ld{grid-template-columns:minmax(0,1fr);padding:10px 0}
+  .n-cal-ld.solta{margin-top:8px;border-top:1px solid var(--linha)}.n-cal-ld.solta h3{padding:4px 0}
+  .n-cal-li .n-cal-ev{grid-template-columns:minmax(0,1fr);gap:1px;min-height:44px}
+}
+@media (prefers-reduced-motion:no-preference){.n-cal-num,.n-cal-dcab,.n-calm-g button{transition:background-color var(--rapido)}}
+}
+
 /* ---------- o caminho de pé ----------
    As mesmas etapas, uma embaixo da outra: para a lateral, a folha e o
    painel estreito. UI.caminho(etapas, rotulo, { dePe:true }).
@@ -1014,7 +1163,7 @@ button.n-marca:hover{background:var(--toque-2)}
 .n-mosaico{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--vao);align-items:stretch;margin:0 0 var(--vao)}
 .n-mosaico>.n-mz{min-height:164px;display:flex;flex-direction:column;position:relative}
 .n-mz>header{gap:10px;justify-content:flex-start;margin-bottom:var(--e3)}
-.n-mz>header h2{flex:1;min-width:0}.n-mz>header h2 a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-mz>header h2{flex:1;min-width:0}.n-mz>header h2 a{display:block;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere}
 .n-mz :is(p,b,small) a{text-decoration:none;border:0}.n-mz :is(p,b,small) a:hover{text-decoration:underline;text-underline-offset:.2em}
 /* o bloco inteiro abre; o que há dentro dele fica por cima */
 .n-mz>header h2 a::after{content:'';position:absolute;inset:0;border-radius:var(--raio-g)}
@@ -1025,10 +1174,11 @@ button.n-marca:hover{background:var(--toque-2)}
 @media (hover:none){.n-mz .n-mz-op{opacity:1}}
 .luz .n-mz-op{color:var(--tinta-2)}
 .luz>header .n-quadro{background:rgba(255,255,255,.16);color:#fff}
+.n-mz.luz>n-pintura{--pintura-texto:2}
 /* nos blocos claros a pintura nasce da própria superfície: só o que é luz tem cor */
 .n-mz:not(.luz) .n-mz-arte n-pintura{--p1:var(--superficie);--no:var(--superficie);background:none}
 /* as fitas ocupam o que sobra do bloco, sem passar por trás de texto nenhum */
-.n-mz-arte{position:relative;flex:1;min-height:72px;margin:var(--e2) calc(var(--dentro)*-1) calc(var(--dentro)*-1);border-radius:0 0 var(--raio-g) var(--raio-g);pointer-events:none}
+.n-mz-arte{position:relative;flex:1;min-height:72px;margin:var(--e2) calc(1px - var(--dentro)) calc(1px - var(--dentro));border-radius:0 0 calc(var(--raio-g) - 1px) calc(var(--raio-g) - 1px);pointer-events:none}
 .n-mz:has(>.n-mz-arte)>.n-mz-pe{margin-top:0}
 /* o número do bloco */
 .n-mz-n{display:flex;align-items:baseline;gap:8px;font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:36px;line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
@@ -1048,7 +1198,7 @@ button.n-marca:hover{background:var(--toque-2)}
 .n-mz-l{display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:var(--e4)}
 .n-mz-l>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:9px 9px 9px 12px;border-radius:var(--raio-m);background:var(--miolo)}
 .n-mz-l b{display:block;font-weight:500;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.n-mz-l small{display:block;font-size:var(--t-menor);color:var(--tinta-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-mz-l small{display:block;font-size:var(--t-menor);line-height:1.35;color:var(--tinta-2);text-wrap:pretty}
 .n-mz-l .erro{color:var(--erro)}
 .n-mz-zero{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0;padding:2px 4px;font-size:var(--t-menor);color:var(--tinta-3)}.n-mz-zero svg{width:15px;height:15px;color:var(--ok)}
 @media (max-width:1180px){.n-mosaico>.n-mz{grid-column:span 6!important;grid-row:auto!important}.n-mosaico>.n-mz.g{grid-column:1/-1!important}.n-mosaico>.n-mz:last-of-type:nth-of-type(even){grid-column:1/-1!important}}
@@ -1093,7 +1243,7 @@ button.n-marca:hover{background:var(--toque-2)}
 @layer blocos{
 :has(>n-pintura){position:relative;isolation:isolate;overflow:hidden}
 .noite{color:var(--tinta)}
-n-pintura{--no:color-mix(in srgb,var(--p4) 46%,#020605);--su:var(--superficie);--pintura-noite:0;
+n-pintura{--no:color-mix(in srgb,var(--p4) 46%,#020605);--su:var(--superficie);--pintura-noite:0;--pintura-texto:0;
   position:absolute;inset:0;z-index:-1;display:block;border-radius:inherit;overflow:hidden;pointer-events:none;
   background:linear-gradient(100deg,var(--p1),var(--p2))} /* auditar: ok, a pintura da casa sem WebGL: só tons da família */
 :root[data-tema="escuro"] n-pintura:not([dia]),n-pintura[noite],:is(.luz,.noite) n-pintura{--pintura-noite:1;background:linear-gradient(100deg,var(--no),var(--p4))} /* auditar: ok, o mesmo, no escuro */
