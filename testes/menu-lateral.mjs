@@ -272,7 +272,9 @@ for (const [papel, gestao, gere] of [['leitura', null, false], ['selecao', 'Pain
   const arv = await arvore(p), g = filhosDe(arv, 'Gestão');
   confere(`${papel}: Gestão ${gestao ? 'mostra só o que o papel abre' : 'não aparece'}`, gestao ? g?.join('|') === gestao : g === null && arv.length === 2, g);
   const vistos = Object.entries(DE_GESTOR).flatMap(([l, fs]) => fs.filter(f => filhosDe(arv, l).includes(f)));
-  confere(`${papel}: o que é de quem gere ${gere ? 'aparece' : 'não aparece'} em Pedidos, Pessoas e Acessos`, vistos.length === (gere ? 7 : 0), vistos);
+  /* contas_lista() só responde a admin e Depto. de Pessoal: a liderança não vê a porta que o banco fecha */
+  const espera = Object.values(DE_GESTOR).flat().filter(f => gere && (f !== 'Contas' || papel === 'pessoal'));
+  confere(`${papel}: o que é de quem gere ${gere ? 'aparece' : 'não aparece'} em Pedidos, Pessoas e Acessos`, vistos.join('|') === espera.join('|'), vistos);
   await ctx.close();
 }
 
