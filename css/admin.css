@@ -22,7 +22,7 @@
 html:has(>.av-celular-corpo){scrollbar-gutter:auto}
 .av-duas{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:var(--vao);align-items:start}
 .av-duas>.av-lista{margin:0}
-.av-fora{opacity:.72}
+.av-fora .n-quadro{opacity:.5}
 #av-form>:is(section,.n-superficie):last-of-type{margin-bottom:var(--vao)}
 .av-cor{margin:var(--e5) 0 var(--e3);font:500 var(--t-menor)/1.3 var(--f-texto);color:var(--tinta-2)}
 /* cada modelo é o aviso de verdade, reduzido: --k vem da largura do botão */
@@ -44,7 +44,9 @@ html:has(>.av-celular-corpo){scrollbar-gutter:auto}
 @media (max-width:1100px){.av-duas{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.lay-tela{width:390px;height:210px}.lay-arte{height:calc(210px*var(--k,.24))}#av-form .lay-opcoes{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e2)}.av-previa{position:static;padding-top:0}#av-form .fam-opcoes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* ---------- importar ---------- */
+/* ---------- importar e links ---------- */
+#imp-resumo .n-acoes{margin-top:var(--e4)}
+h3+.fld:has(#lk-tit){margin-top:var(--e4)}
 .imp-solta{display:grid;justify-items:start;gap:var(--e3);padding:var(--e5);border-radius:var(--raio-m);background:var(--miolo);transition:box-shadow var(--rapido)}
 .imp-solta p{margin:0;max-width:64ch}.imp-solta.sobre{box-shadow:inset 0 0 0 2px var(--acento)}
 .imp-solta:has(input:focus-visible) .btn{outline:2px solid var(--acento);outline-offset:2px}

@@ -514,7 +514,13 @@
   window.__dominio = { membros:D.membros, sistemas:I, fluxos:F, servicos:S, pedidos:T, acessos:A, perfis:PF, revisoes:REV, jornadas:J, agentes:AG, contas:CT, pendentes:PEND, convites:CV, registro:R, contasExternas:CONTAS_EXT, fora:FORA, RPC };
   const falta = nome => ({ data:null, error:{ code:'PGRST202', message:`Could not find the function public.${nome} in the schema cache` } });
   window.supabase.createClient = function(){
-    const k = base.apply(this, arguments), rpc0 = k.rpc;
+    const k = base.apply(this, arguments), rpc0 = k.rpc, from0 = k.from;
+    /* antes da 3.0.0 a tabela existe, mas sem as colunas novas: os acessos que só a 3.0.0 guarda não vêm, e filtrar por situacao é erro */
+    k.from = tabela => {
+      const b = from0.call(k, tabela); if (tabela !== 'acessos_concedidos' || window.__teste?.sem3 !== true) return b;
+      const then0 = b.then, in0 = b.in; b.then = ok => then0.call(b, r => ok({ ...r, data:Array.isArray(r.data) ? r.data.filter(x => x.situacao === undefined) : r.data }));
+      b.in = (c, v) => { if (c !== 'situacao') return in0.call(b, c, v); b.then = ok => Promise.resolve(ok({ data:null, error:{ code:'42703', message:'column acessos_concedidos.situacao does not exist' } })); return b; }; return b;
+    };
     k.rpc = async (nome, args) => {
       const sem = window.__teste?.sem3, a = { ...(args || {}) }, anota = () => (window.__rpcs ||= []).push({ nome, p:a.p ?? a });
       if (antigas[nome]){ const r = antigas[nome](a); if (!r) return rpc0(nome, args); anota(); return { data:structuredClone(r), error:null }; }

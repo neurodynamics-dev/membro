@@ -90,7 +90,7 @@ function repTelaLista(){
    acoes:souAdmin()?[`<button class="btn ghost" onclick="repPDF()">${ic('doc')}Baixar reporte unificado</button>`,`<a class="btn ghost" href="#/servicos/reporte/config">Configurar ciclo</a>`]:[]})
  +`<div class="metricas" style="margin-bottom:18px">${m('Semana de',fmtD(c.semana))}${m('Prazo',fmtDT(c.prazo))}${m('Reunião',fmtDT(c.reuniao_em))}${m('Enviados',`${enviados} de ${d.frentes.length}`)}</div>`
  +(d.frentes.length?`<div class="card" style="padding:0"><div class="wrap"><table class="tabela trabalho"><thead><tr><th>Frente</th><th>Responsável</th><th>Situação</th><th>Enviado em</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div></div>`
-  :estado.vazio({texto:'Nenhuma frente atribuída. Cadastre o responsável em Administração, Grupos.',acao:souAdmin()?'<a class="btn ghost mini" href="#/admin/grupos">Abrir Grupos</a>':''}));
+  :estado.vazio({texto:'Nenhuma frente atribuída. Cadastre o responsável em Pessoas, Grupos.',acao:souAdmin()?'<a class="btn ghost mini" href="#/pessoas/grupos">Abrir Grupos</a>':''}));
 }
 
 /* ---------------- F: preencher ---------------- */

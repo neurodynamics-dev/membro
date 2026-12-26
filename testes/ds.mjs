@@ -15,8 +15,10 @@ for (const f of ['tokens.css', 'neuro.css', 'casca.css', 'casca.js', 'select.css
 const index = readFileSync(new URL('index.html', raiz), 'utf8');
 /* desde a 3.0.0 o CSS do SOMA mora em css/*.css, um arquivo por assunto (era o soma.css) */
 const doSoma = [...index.matchAll(/href="(css\/[\w-]+\.css)\?v=/g)].map(m => m[1]);
-const ordem = ['ds/tokens.css', 'ds/neuro.css', 'ds/casca.css', doSoma[0]].map(f => index.indexOf(`href="${f}?v=`));
-confere('index.html carrega tokens, neuro, casca e só depois o CSS do SOMA', ordem.every(i => i > 0) && ordem.every((v, i) => !i || v > ordem[i - 1]), ordem.join(','));
+/* e a base é a biblioteca NRO UI (ui/). ds/ segue só para as páginas avulsas que ainda não passaram para ela */
+const ordem = ['ui/nro-ui.css', doSoma[0]].map(f => index.indexOf(`href="${f}?v=`));
+confere('index.html carrega a biblioteca e só depois o CSS do SOMA, e nada de ds/', !/(href|src)="ds\//.test(index));
+confere('a biblioteca vem antes do CSS do SOMA', ordem.every(i => i > 0) && ordem.every((v, i) => !i || v > ordem[i - 1]), ordem.join(','));
 const naPasta = readdirSync(new URL('css/', raiz)).filter(f => f.endsWith('.css')).map(f => 'css/' + f);
 const soltos = naPasta.filter(f => !doSoma.includes(f)), sumidos = doSoma.filter(f => !naPasta.includes(f));
 confere('todo arquivo de css/ é carregado pelo index.html, e vice-versa', !soltos.length && !sumidos.length, 'fora do index: ' + soltos.join(', ') + '; não existe: ' + sumidos.join(', '));
@@ -30,6 +32,9 @@ if (existsSync(brand)){
   try { execFileSync('node', [brand.pathname, '../membro', '--check'], { cwd: new URL('../../brand/', import.meta.url).pathname, stdio: 'pipe' });
     confere('ds/ em sincronia com o brand', true); }
   catch (e){ confere('ds/ em sincronia com o brand', false, String(e.stdout || e.stderr).trim().split('\n').slice(-1)[0]); }
+  try { execFileSync('node', ['scripts/distribuir-biblioteca.mjs', '--check', '../membro'], { cwd: new URL('../../brand/', import.meta.url).pathname, stdio: 'pipe' });
+    confere('ui/ em sincronia com a biblioteca do brand', true); }
+  catch (e){ confere('ui/ em sincronia com a biblioteca do brand', false, String(e.stdout || e.stderr).trim().split('\n').slice(-1)[0]); }
 } else console.log('  --   brand não está ao lado: a sincronia não foi conferida');
 console.log(falhas ? `\n${falhas} falha(s).` : '\nTudo certo.');
 process.exit(falhas ? 1 : 0);

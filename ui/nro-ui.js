@@ -854,6 +854,10 @@
   const lerDica = (pontos, series, un, meta) => i => dica(pontos[i], [...series.map((s, k) => [num(s.valores[i]) + (un && s.valores[i] != null ? ` ${un}` : ''), series.length > 1 ? s.nome : s.previsto != null && i >= s.previsto ? 'previsto' : '', cor(s, k)]), ...(meta ? [[num(meta.v), meta.nome, '']] : [])]);
   /* com muitos pontos, só alguns nomes aparecem embaixo; o último sempre */
   const passoX = n => n <= 12 ? 1 : Math.ceil(n / 8);
+  /* e, quando o gráfico é estreito para os nomes que tem, some um sim, um não (m1) e depois mais metade (m2): a classe
+     x-N diz quantos pixels os nomes pedem (mais, na linha: o primeiro e o último encostam nas pontas), e a consulta de contêiner em grafico.css faz o resto */
+  const pedeX = (pontos, nasPontas) => { const n = Math.ceil(pontos.length / passoX(pontos.length)), maior = Math.max(...pontos.map(p => String(p).length)); return `x-${Math.min(1000, Math.max(100, Math.ceil((nasPontas ? (n - 1) * (maior * 9.6 + 8) : n * (maior * 6.4 + 10)) / 100) * 100))}`; };
+  const metadeX = (pontos, i) => { const j = (pontos.length - 1 - i) / passoX(pontos.length); return j % 2 === 1 ? 'm1' : j % 4 === 2 ? 'm2' : ''; };
   const nomesX = pontos => { const k = passoX(pontos.length), u = pontos.length - 1; return pontos.map((p, i) => (u - i) % k ? '' : p); };
   const plano = (marcas, topo, meta, un) => `<div class="n-g-eixo" aria-hidden="true">${marcas.map(m => `<span style="bottom:${m / topo * 100}%">${esc(num(m))}</span>`).join('')}</div>${meta ? `<div class="n-g-meta" aria-hidden="true" style="bottom:${meta.v / topo * 100}%"><span>${esc(`${meta.nome}: ${num(meta.v)}`)}</span></div>` : ''}`;
 
@@ -865,7 +869,7 @@
     return moldura('colunas', rotulo, `${legenda(series)}<div class="n-g-area" role="group" aria-label="${esc(rotulo)}">${plano(marcas, topo, meta, un)}
       <div class="n-g-cols${empilha ? ' pilha' : ''}" style="--n:${pontos.length}">${pontos.map((p, i) => `<div class="n-g-col" tabindex="${i ? -1 : 0}" role="img" data-gd="${d(i)}" aria-label="${esc(`${p}: ${series.map(s => `${series.length > 1 ? s.nome + ' ' : ''}${num(s.valores[i])}`).join(', ')}`)}">
         ${series.map((s, k) => `<i class="${s.previsto != null && i >= s.previsto ? 'prev' : ''}" style="${cor(s, k)};height:${(val(s, i) / topo * 100).toFixed(2)}%">${i === fim && (!empilha || k === series.length - 1) ? `<b>${esc(num(empilha ? somas[i] : s.valores[i]))}</b>` : ''}</i>`).join('')}</div>`).join('')}</div></div>
-      <div class="n-g-x" aria-hidden="true" style="--n:${pontos.length}">${nx.map(p => `<span>${esc(p)}</span>`).join('')}</div>`, tabela ? tabDados(pontos, series, un) : '', { altura });
+      <div class="n-g-x ${pedeX(pontos)}" aria-hidden="true" style="--n:${pontos.length}">${nx.map((p, i) => `<span class="${metadeX(pontos, i)}">${esc(p)}</span>`).join('')}</div>`, tabela ? tabDados(pontos, series, un) : '', { altura });
   }
 
   function linhas({ rotulo, pontos, series, un, meta, area, altura, tabela = true }) {
@@ -881,7 +885,7 @@
         return `<g style="${cor(s, q)}">${area && series.length === 1 && ch ? `<path class="a" d="${ch}L${px(f)} 100L0 100Z"/>` : ''}<path class="l" d="${ch}"/>${s.previsto != null ? `<path class="l prev" d="${traco(s, f, u)}"/>` : ''}</g>`; }).join('')}</svg>
       ${series.map((s, q) => { const u = ult(s), h = s.previsto != null ? Math.max(0, s.previsto - 1) : u; return s.valores[h] == null ? '' : `<span class="n-g-ponto" style="${cor(s, q)};left:${px(h)}%;top:${py(s.valores[h])}%" aria-hidden="true">${series.length === 1 ? `<b class="${px(h) > 90 ? 'fim' : ''}">${esc(num(s.valores[h]))}</b>` : ''}</span>${afastadas ? `<span class="n-g-nome" style="top:${py(s.valores[u])}%" aria-hidden="true">${esc(s.nome)}</span>` : ''}`; }).join('')}
       <div class="n-g-faixas">${pontos.map((p, i) => `<div tabindex="${i ? -1 : 0}" role="img" data-gd="${d(i)}" aria-label="${esc(`${p}: ${series.map(s => `${series.length > 1 ? s.nome + ' ' : ''}${num(s.valores[i])}`).join(', ')}`)}" style="left:${px(i)}%;--l:${100 / n}%">${series.map((s, q) => s.valores[i] == null ? '' : `<i style="${cor(s, q)};top:${py(s.valores[i])}%"></i>`).join('')}</div>`).join('')}</div></div>
-      <div class="n-g-xl" aria-hidden="true">${pontos.map((p, i) => (pontos.length - 1 - i) % k ? '' : `<span class="${!i ? 'ini' : i === pontos.length - 1 ? 'fim' : ''}" style="left:${px(i)}%">${esc(p)}</span>`).join('')}</div>`, tabela ? tabDados(pontos, series, un) : '', { altura });
+      <div class="n-g-xl ${pedeX(pontos, true)}" aria-hidden="true">${pontos.map((p, i) => (pontos.length - 1 - i) % k ? '' : `<span class="${!i ? 'ini' : i === pontos.length - 1 ? 'fim' : ''} ${metadeX(pontos, i)}" style="left:${px(i)}%">${esc(p)}</span>`).join('')}</div>`, tabela ? tabDados(pontos, series, un) : '', { altura });
   }
 
   /* ranking: o nome em cima da barra, o número no fim. Já é legível sem tabela */

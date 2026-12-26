@@ -267,7 +267,7 @@ console.log('\nTema');
 /* ---------- 6: por papel ---------- */
 console.log('\nPor papel');
 const DE_GESTOR = { Pedidos:['Atendimento', 'Fluxos'], Pessoas:['Entradas e saídas'], Acessos:['Contas', 'Agentes', 'Revisões', 'Registro'] };
-for (const [papel, gestao, gere] of [['leitura', null, false], ['selecao', 'Painel|Seleção', false], ['pessoal', 'Painel|Seleção|Relatórios', true], ['lideranca', 'Painel|Seleção|Comunicação|Reporte semanal|Relatórios', true]]){
+for (const [papel, gestao, gere] of [['leitura', null, false], /* 3.0.0: o Painel com os números é de quem administra; os ajustes viraram Configurações */ ['selecao', 'Seleção|Configurações', false], ['pessoal', 'Painel|Seleção|Relatórios|Configurações', true], ['lideranca', 'Seleção|Comunicação|Reporte semanal|Relatórios|Configurações', true]]){
   const { ctx, p } = await abrir({ stub:stubDe(papel) });
   const arv = await arvore(p), g = filhosDe(arv, 'Gestão');
   confere(`${papel}: Gestão ${gestao ? 'mostra só o que o papel abre' : 'não aparece'}`, gestao ? g?.join('|') === gestao : g === null && arv.length === 2, g);

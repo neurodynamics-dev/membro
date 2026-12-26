@@ -129,9 +129,9 @@ function adpParado(d){
   if (!d.abertos && !d.jornadas.ok) return adpBloco({ titulo:'Fora do prazo', tam:'w12', corpoHtml:adpFalta({ status:d.porque }, 'A conta aparece') });
   const l = adpEspera(d), tarde = l.filter(x => x.tarde), por = adpPorPessoa(l), tipo = (n, nome, href) => [n, nome, href, ''];
   const de = t => tarde.filter(t).length, pri = tarde.find(x => x.vence), ha = pri ? Math.max(1, Math.round((adpZero(Date.now()) - adpZero(pri.vence)) / ADP_DIA)) : 0;
-  const luz = `<section class="n-widget w4 luz adp-luz">${UI.pintura('seda', { noite:true })}<header><h3>Fora do prazo</h3></header><div class="n-widget-corpo">
-    <p class="n-mz-n">${tarde.length}<small>de ${adpQtd(l.length, 'coisa em aberto', 'coisas em aberto')}</small></p>
-    <p class="adp-frase">${d.antigo ? 'Os pedidos ainda não têm prazo. Eles passam a ter quando o banco receber a versão 3.0.' : !tarde.length ? 'Nada passou do prazo.' : pri ? `O mais antigo venceu há ${adpQtd(ha, 'dia', 'dias')}${pri.com.length ? ` e está com ${esc(adpLista(pri.com.map(p => p.nome)))}` : ''}.` : ''}</p>
+  const luz = `<section class="n-widget w4 luz adp-luz">${UI.pintura('seda', { noite:true })}<header><h3>${d.antigo ? 'Em aberto' : 'Fora do prazo'}</h3></header><div class="n-widget-corpo">
+    <p class="n-mz-n">${d.antigo ? `${l.length}<small>${l.length === 1 ? 'pedido' : 'pedidos'}</small>` : `${tarde.length}<small>de ${adpQtd(l.length, 'coisa em aberto', 'coisas em aberto')}</small>`}</p>
+    <p class="adp-frase">${d.antigo ? 'Quantos passaram do prazo, o portal ainda não sabe: os pedidos ganham prazo quando o banco receber a versão 3.0.' : !tarde.length ? 'Nada passou do prazo.' : pri ? `O mais antigo venceu há ${adpQtd(ha, 'dia', 'dias')}${pri.com.length ? ` e está com ${esc(adpLista(pri.com.map(p => p.nome)))}` : ''}.` : ''}</p>
     ${UI.tipos([tipo(de(x => x.tipo === 'Pedido'), 'dos pedidos', '#/pedidos/atendimento'), tipo(de(x => ['Entrada', 'Mudança', 'Saída'].includes(x.tipo)), 'das entradas e saídas', '#/pessoas/entrada'), tipo(de(x => x.tipo === 'Revisão'), 'das revisões', '#/acessos/revisoes')])}</div></section>`;
   const semDono = l.filter(x => !x.com.length && x.tipo !== 'Revisão').length, mais = por.slice(6);
   const quem = adpBloco({ titulo:'Com quem está o que espera?', tam:'w8', corpoHtml:!por.length ? UI.vazio(d.antigo ? { titulo:'Falta o dado', texto:'O portal passa a dizer com quem está cada pedido quando o banco receber a versão 3.0.' } : { titulo:'Ninguém com nada em aberto', texto:'Quando um pedido ou uma entrada esperar alguém, o nome aparece aqui.' })
@@ -145,7 +145,7 @@ function adpParado(d){
       { chave:'desde', nome:'Desde', cel:'nao', valor:x => x.desde, html:x => esc(UI.dataCurta(x.desde)) },
       { chave:'vence', nome:'Prazo', cel:'fim', valor:x => x.vence, html:x => !x.vence ? '<span class="adp-fraco">Sem prazo</span>' : x.tarde ? `<span class="adp-tarde">${esc(maiuscula(UI.prazo(x.vence)))}</span>` : esc(maiuscula(UI.prazo(x.vence))) }],
     vazio:{ titulo:'Nada em aberto', texto:'Pedidos, entradas, saídas e revisões aparecem aqui enquanto esperam alguém.' } });
-  return luz + quem + adpBloco({ titulo:'O que espera, do mais atrasado ao mais recente', tam:'w12', acaoHtml:'<a href="#/pedidos/atendimento">Abrir o atendimento</a>', corpoHtml:tabela });
+  return luz + quem + adpBloco({ titulo:'O que espera, do mais atrasado ao mais recente', tam:'w12', acaoHtml:d.antigo ? '<a href="#/admin/solicitacoes">Abrir as solicitações</a>' : '<a href="#/pedidos/atendimento">Abrir o atendimento</a>', corpoHtml:tabela });
 }
 
 /* ---------- 2. quanto a equipe resolve, e em quanto tempo ---------- */

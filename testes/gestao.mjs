@@ -70,8 +70,8 @@ await parte('Painel: os números batem', {}, async () => {
 await parte('Painel: sem dado, diz o que falta', { antes:() => { window.__teste = { sem3:true }; } }, async () => {
   await ir('#/admin'); const x = await t('#adp');
   ok(await n('#adp > section') === 4 && !/undefined|NaN/.test(x), 'antes da 3.0 no banco, as quatro perguntas continuam');
-  ok(/ainda não têm prazo/.test(x) && (x.match(/quando o banco receber a versão 3\.0/g) || []).length >= 3, 'e cada bloco sem dado diz o que falta para ele existir', x.slice(0, 900));
-  ok(!await n('#adp-acessos .n-g-cols[data-vazio]') && !/0 fora do prazo/.test(x), 'sem inventar número');
+  ok(/ganham prazo quando o banco receber/.test(x) && /^Em aberto \d+ ?pedidos?/.test(await t('.adp-luz')) && !/Fora do prazo/.test(await t('.adp-luz')) && (x.match(/quando o banco receber a versão 3\.0/g) || []).length >= 3, 'e cada bloco sem dado diz o que falta para ele existir', x.slice(0, 900));
+  ok(/Donos, prazos e revisões aparecem quando o banco receber/.test(x) && !await n('#adp-acessos .n-g-cols') && !/Nenhum acesso vence|0 fora do prazo|Nada passou do prazo/.test(x), 'sem inventar número: a falta de prazo não vira zero', await t('#adp-acessos'));
 });
 await parte('Painel: a leitura falha', {}, async () => {
   await p.evaluate(() => { const de = sb.rpc.bind(sb); sb.rpc = (k, a) => /pedidos_atendimento|jornadas_lista|revisoes_lista|sistemas_lista/.test(k) ? Promise.resolve({ data:null, error:{ code:'500', message:'rede' } }) : de(k, a); });
@@ -86,7 +86,7 @@ await parte('Quem vê o quê', {}, async () => {
   const ruins = []; for (const [x, href] of await p.evaluate(() => [...document.querySelectorAll('.adm-config a.n-item')].map(a => [a.querySelector('b').textContent, a.getAttribute('href')]))){ await ir(href); if (await n('#main h1') !== 1 || /Sem permissão|não existe/i.test(await t()) || !await cabe()) ruins.push([x, href, await t('#main h1')]); }
   ok(!ruins.length, 'e cada linha abre uma tela', ruins);
   await p.evaluate(() => window.__demo.entrarComo(21)); await ir('#/admin/config'); const dp = await lista(); ok(dp.includes('Ouvidoria') && !dp.includes('Painel do LABBIO'), 'o Depto. de Pessoal não vê o Painel do LABBIO', dp);
-  await p.evaluate(() => { window.__demo.entrarComo(11); state.perfil.papeis = ['lideranca', 'leitura']; }); await ir('#/admin'); ok(await n('#adp-parado') === 1 && !/sem ficha/.test(await t('#adp-acessos')), 'a liderança tem o Painel, sem a parte de contas');
+  await p.evaluate(() => window.__demo.entrarComo(11)); await p.waitForTimeout(350); await p.evaluate(() => { state.perfil.papeis = ['lideranca', 'leitura']; }); await ir('#/admin'); ok(await n('#adp-parado') === 1 && !/sem ficha/.test(await t('#adp-acessos')), 'a liderança tem o Painel, sem a parte de contas', [await p.evaluate(() => [state.perfil, location.hash]), (await t()).slice(0, 200)]);
   await ir('#/admin/config'); ok(JSON.stringify(await lista()) === JSON.stringify(['Quadro de avisos', 'Links úteis', 'E-mails', 'Site institucional']), 'e só os quatro ajustes dela', await lista());
   await ir('#/admin/ouvidoria'); ok(await t('#main h1') === 'Configurações', 'um endereço que não é dela volta para Configurações');
   await p.evaluate(() => { state.perfil.papeis = ['selecao', 'leitura']; }); await ir('#/admin'); ok(await t('#main h1') === 'Configurações' && !await n('#adp') && JSON.stringify(await lista()) === '["E-mails"]', 'o Comitê de Seleção não vê o Painel', await lista());
@@ -156,6 +156,16 @@ await parte('Importar', {}, async () => {
   await p.setInputFiles('#imp-file', { name:'nada.xlsx', mimeType:'application/octet-stream', buffer:Buffer.from('x') }); await p.waitForTimeout(500);
   const x = await t('#imp-resumo'); ok(/O que veio em nada\.xlsx/.test(x) && /2 pessoas/.test(x) && /1 nova/.test(x), 'antes de gravar, diz o que veio e quem é novo', x); ok(await p.isDisabled('#ck-a') && await p.isChecked('#ck-m') && !(await escritas('membros')).length, 'só marca o que veio, e ainda não gravou');
   await clica('#imp-go'); await p.waitForTimeout(1200); ok(/Importação concluída/.test(await t('#imp-log')) && (await escritas('membros')).length >= 1, 'importar grava e conta o que fez', await t('#imp-log'));
+  /* os acessos entram pela função do domínio, com motivo, e a tela conta o que ficou de fora e por quê */
+  await ir('#/admin'); await ir('#/admin/importar');
+  await p.evaluate(() => { const eu = state.membros.find(m => m.registro === 14).nome, abas = { INSTITUCIONAL:[{ 'REGISTRO':14, 'NOME':eu, 'CARGO':'Bolsista' }], ACESSOS:[{ 'NOME':eu, 'ACESSO AO TIME CANVA':'TRUE', 'ACESSO BIOMÉTRICO AO LABBIO':'TRUE' }] };
+    window.XLSX = { read:() => ({ SheetNames:Object.keys(abas), Sheets:abas }), utils:{ sheet_to_json:s => s } };
+    window.__imp = null; const de = sb.rpc.bind(sb); sb.rpc = (n, a) => n === 'acessos_importar' ? (window.__imp = a.p, Promise.resolve({ data:{ status:'ok', importados:1, recusados:[{ registro:14, item_id:'x', motivo:'tela_propria' }] }, error:null })) : de(n, a); });
+  await p.setInputFiles('#imp-file', { name:'acessos.xlsx', mimeType:'application/octet-stream', buffer:Buffer.from('x') }); await p.waitForTimeout(500);
+  ok(await p.isChecked('#ck-a'), 'a planilha com acessos marca os acessos', await t('#imp-resumo'));
+  await clica('#imp-go'); await p.waitForTimeout(1200); const imp = await p.evaluate(() => window.__imp), log = await t('#imp-log');
+  ok(imp?.motivo === 'Importação da planilha acessos.xlsx' && imp.linhas.length >= 1 && imp.linhas.every(l => l.registro === 14 && l.item_id) && !(await escritas('acessos_concedidos')).length, 'os acessos vão pela função, com o motivo, e nada é gravado direto', imp);
+  ok(/1 acesso importado/.test(log) && /1 ficou de fora: a biometria do LABBIO tem a tela dela/.test(log), 'e a tela diz o que ficou de fora e por quê', log);
 });
 
 for (const tema of ['claro', 'escuro']) await parte(`Celular, ${tema}`, { largura:390, altura:844, tema }, async () => {

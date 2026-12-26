@@ -1166,6 +1166,19 @@ button.n-cal-dcab:hover{background:var(--toque)}
 /* dica do gráfico */
 .n-gd{font-variant-numeric:tabular-nums}.n-gd>span{opacity:.75}.n-gd p{display:flex;align-items:center;gap:7px}.n-gd p i{width:12px;height:3px;border-radius:2px;background:var(--c)}.n-gd p b{font-weight:550}.n-gd p span{opacity:.8}
 @media (forced-colors:active){.n-g-col i,.n-gb i,.n-gf i,.n-gc i,.n-g-ponto{forced-color-adjust:none}}
+
+/* os nomes do eixo que não cabem: x-N é a largura que eles pedem (grafico.js) */
+.n-g-x,.n-g-xl{container-type:inline-size}
+@container (max-width:100px){.x-100 .m1{visibility:hidden}}@container (max-width:50px){.x-100 .m2{visibility:hidden}}
+@container (max-width:200px){.x-200 .m1{visibility:hidden}}@container (max-width:100px){.x-200 .m2{visibility:hidden}}
+@container (max-width:300px){.x-300 .m1{visibility:hidden}}@container (max-width:150px){.x-300 .m2{visibility:hidden}}
+@container (max-width:400px){.x-400 .m1{visibility:hidden}}@container (max-width:200px){.x-400 .m2{visibility:hidden}}
+@container (max-width:500px){.x-500 .m1{visibility:hidden}}@container (max-width:250px){.x-500 .m2{visibility:hidden}}
+@container (max-width:600px){.x-600 .m1{visibility:hidden}}@container (max-width:300px){.x-600 .m2{visibility:hidden}}
+@container (max-width:700px){.x-700 .m1{visibility:hidden}}@container (max-width:350px){.x-700 .m2{visibility:hidden}}
+@container (max-width:800px){.x-800 .m1{visibility:hidden}}@container (max-width:400px){.x-800 .m2{visibility:hidden}}
+@container (max-width:900px){.x-900 .m1{visibility:hidden}}@container (max-width:450px){.x-900 .m2{visibility:hidden}}
+@container (max-width:1000px){.x-1000 .m1{visibility:hidden}}@container (max-width:500px){.x-1000 .m2{visibility:hidden}}
 }
 
 /* ---------- MOSAICO (NRO.mosaico) ---------- */

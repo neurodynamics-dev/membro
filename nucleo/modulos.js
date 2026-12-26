@@ -115,15 +115,16 @@ function acoesDaCasca(){
     ['Avaliação de candidatos', 'Notas por critério e o consolidado da fase', '#/selecao/avaliacao'],
     ['Dinâmica em grupo', 'Painel, roteiro, desafio, critérios e janelas', '#/selecao/dinamica'],
     ['Publicações do processo seletivo', 'Edital, avisos e resultados no site', '#/selecao/publicacoes']);
-  if (can() || podeSelecao()) a.push(['Administração', 'Os painéis da gestão', '#/admin']);
+  if (can()) a.push(['Painel da gestão', 'O que está parado, com quem e em quanto tempo se resolve', '#/admin']);
+  if (can() || podeSelecao()) a.push(['Configurações do portal', 'Avisos, links, e-mails, recadastro e agendas', '#/admin/config']);
   if (podeQuadro()) a.push(
     ['Quadro de pessoal', 'A lista inteira, com filtros', '#/pessoas'],
     ['Relatórios', 'Portaria, e-mails, autorizados, quadro completo', '#/admin/relatorios']);
   if (can()) a.push(
     ['Importar planilha', 'Atualizar o quadro em massa', '#/admin/importar'],
-    ['Contas e perfis', 'Papéis de acesso e vínculo com o quadro', '#/admin/contas'],
-    ['Catálogo de acessos', 'Sistemas, locais e documentos', '#/admin/acessos'],
-    ['Auditoria', 'Quem mudou o quê', '#/admin/auditoria']);
+    ['Contas', 'Quem entra no portal, com que papel e em que ficha', '#/acessos/contas'],
+    ['Sistemas', 'O catálogo: o que se pede, quem cuida e quem decide', '#/acessos/sistemas'],
+    ['Registro', 'Quem fez o quê, e quando', '#/acessos/registro']);
   return a.map(([titulo, sub, href]) => ({ titulo, sub, href }));
 }
 

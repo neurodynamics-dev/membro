@@ -1899,7 +1899,7 @@ function psComiteHTML(){
   const pessoas = [...new Map(grupos.flatMap(g => membrosDoGrupo(g.nome).map(m => [m.registro, { m, via:g.nome }]))).values()]
     .sort((a, b) => a.m.nome.localeCompare(b.m.nome, 'pt-BR'));
   const legado = (PS.perfis || []).filter(p => p.papel === 'selecao');
-  return `${grupos.length ? '' : `<div class="empty">Nenhum grupo com o papel Seleção.${admin ? ' <a href="#/admin/grupos" style="text-decoration:underline">Definir em Grupos</a>' : ''}</div>`}
+  return `${grupos.length ? '' : `<div class="empty">Nenhum grupo com o papel Seleção.${admin ? ' <a href="#/pessoas/grupos" style="text-decoration:underline">Definir em Grupos</a>' : ''}</div>`}
     ${pessoas.map(({ m, via }) => `<div class="ps-linha">
         ${avatarFoto(m, 28, 10)}
         <span style="flex:1"><b>${esc(m.nome)}</b> <span class="dim small">via ${esc(via)}</span></span></div>`).join('')}

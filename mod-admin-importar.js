@@ -121,7 +121,7 @@ async function lerArquivo(file){
     if(!membros.length && !pess.length && !acessos.length){
       toast('Nenhuma coluna conhecida neste arquivo. Use a NRO-PES-005 ou o Excel de Relatórios, Quadro completo.', true); return;
     }
-    pacote = {membros, pess, acessos};
+    pacote = {membros, pess, acessos, arquivo:file.name};
     const nNovos = membros.filter(m=>!jaExiste.has(m.registro)).length;
     const parte = (id, n, titulo, detalhe) => `<label class="n-opcao"><input type="checkbox" id="${id}" ${n ? 'checked' : 'disabled'}><b>${esc(titulo)}</b><small>${esc(detalhe)}</small></label>`, nVelhos = membros.length - nNovos;
     $('#imp-resumo').innerHTML = UI.secao({ titulo:`O que veio em ${file.name}`, corpoHtml:`<div class="n-opcoes">
@@ -196,8 +196,7 @@ async function executarImport(){
         linhas.push({registro:reg, item_id:item, ativo:true, responsavel:'Importação da planilha'});
       });
       diz(`Importando ${linhas.length} acessos.`);
-      await upsertLotes('acessos_concedidos', linhas, 'registro,item_id');
-      diz('Acessos importados.');
+      await importarAcessos(linhas, diz);
       if(semMembro) diz(`Atenção: ${semMembro} acessos de fora: o nome não está no quadro.`);
       if(semItem) diz(`Atenção: ${semItem} acessos de fora: o sistema não está no catálogo.`);
     }
@@ -212,6 +211,23 @@ async function executarImport(){
        aqui deixava "Importar" desabilitado até recarregar a página */
     const b = $('#imp-go'); if (b) b.disabled = false;
   }
+}
+
+/* Os acessos entram por acessos_importar (3.0.0): quem assina, o motivo e o que foi recusado ficam no registro. Sem a 3.0 no
+   banco a função não existe, e a gravação direta de antes continua valendo. */
+async function importarAcessos(linhas, diz){
+  const PORQUE = { nao_encontrado:'a pessoa não está na equipe ou o sistema saiu do catálogo', tela_propria:'a biometria do LABBIO tem a tela dela', usar_fluxo:'sistema crítico só entra por pedido',
+    proprio_pedido:'ninguém concede acesso a si mesmo', ja_tem:'a pessoa já tinha', invalido:'o nível não existe nesse sistema' };
+  let entraram = 0; const fora = {};
+  for (let i = 0; i < linhas.length; i += 1000){
+    const lote = linhas.slice(i, i + 1000), { data, error } = await sb.rpc('acessos_importar', { p:{ motivo:`Importação da planilha ${pacote.arquivo || ''}`.trim().slice(0, 200), linhas:lote.map(l => ({ registro:l.registro, item_id:l.item_id })) } });
+    if (caixaFaltaFuncao(error)){ await upsertLotes('acessos_concedidos', linhas, 'registro,item_id'); return diz('Acessos importados.'); }
+    if (error) throw error;
+    if (data?.status !== 'ok') throw new Error(MOTIVO_RPC[data?.status] || 'O banco recusou os acessos');
+    entraram += data.importados || 0; (data.recusados || []).forEach(r => { fora[r.motivo] = (fora[r.motivo] || 0) + 1; });
+  }
+  diz(entraram === 1 ? '1 acesso importado.' : `${entraram} acessos importados.`);
+  Object.entries(fora).forEach(([m, n]) => diz(`${m === 'ja_tem' ? '' : 'Atenção: '}${n === 1 ? '1 ficou' : `${n} ficaram`} de fora: ${PORQUE[m] || m}.`));
 }
 
 /* Upsert em lotes de 100 — o PostgREST tem limite de tamanho de corpo,

@@ -37,12 +37,14 @@ function espacosDoMenu(){
     { k:'pessoas', rot:'Publicações', ic:'pessoas', href:'#/servicos/feed', casa:'^servicos/feed' }] }];
   const gere = docGestor(), adm = can(), c = state.contagens || {};
   const gestao = [
-    ...(adm || podeSelecao() ? [f('Painel', '#/admin', '^admin(?!/relatorios)')] : []),
+    ...(adm ? [f('Painel', '#/admin', '^admin$')] : []),
     ...(podeSelecao() ? [f('Seleção', '#/selecao', '^selecao')] : []),
     ...(podeRI() ? [f('Relações institucionais', '#/ri', '^ri')] : []),
     ...(tenhoPapel('lideranca') || state.feedEditor ? [f('Comunicação', '#/servicos/newsletter', '^servicos/newsletter')] : []),
     ...(tenhoPapel('lideranca') ? [f('Reporte semanal', '#/servicos/reporte', '^servicos/reporte')] : []),
-    ...(podeQuadro() ? [f('Relatórios', '#/admin/relatorios', '^admin/relatorios')] : [])];
+    ...(podeQuadro() ? [f('Relatórios', '#/admin/relatorios', '^admin/relatorios')] : []),
+    /* os ajustes do portal, por último: mexe-se pouco. O Comitê de Seleção também tem os seus */
+    ...(adm || podeSelecao() ? [f('Configurações', '#/admin/config', '^admin/(?!relatorios)')] : [])];
   return [
     { nome:'Meu dia', itens:[
       { k:'home', rot:'Início', ic:'inicio', href:'#/', casa:'^$' },
