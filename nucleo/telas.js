@@ -134,10 +134,8 @@ function fbTecla(e, id, i){
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); ops[(at + (e.key === 'ArrowDown' ? 1 : -1) + ops.length) % ops.length].focus(); }
 }
 document.addEventListener('mousedown', e => { if (_fbAberto && !_fbAberto.gr.contains(e.target)) fbFechar(); });
-/* Sem zoom por gesto (2.19.2). O iOS ignora user-scalable=no no Safari, mas respeita estes eventos; o zoom ao focar
-   um campo é tratado no CSS (campos de 16 px) e o do toque duplo, com touch-action. Quem precisa ampliar usa o zoom do sistema. */
-['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive:false }));
-document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive:false });
+/* O zoom é da pessoa: ampliar com dois dedos funciona (3.0.0). O zoom sem querer é evitado no CSS: campos de 16 px no
+   toque (o iPhone não amplia ao focar) e touch-action:manipulation para o toque duplo. */
 
 /* Ordenar qualquer tabela (.tabela) por coluna, clicando no cabeçalho (2.19.2): crescente, decrescente e de volta à ordem
    de origem. Números, datas (dd/mm/aaaa) e textos; vazio ("—") vai sempre para o fim. Quem tem ordem própria (th.ord, como o

@@ -600,7 +600,7 @@ function psTrDesenhar(){
   };
   const gestao = psTrGestao();
   const linhaQ = t => `<tr>
-      <td><a href="#/equipe/${t.registro}">${esc(t.nome)}</a> <span class="chip mini">Trainee</span></td>
+      <td><a href="#/pessoas/${t.registro}">${esc(t.nome)}</a> <span class="chip mini">Trainee</span></td>
       <td>${(t.areas_interesse || []).map(x => `<span class="chip mini">${esc(x)}</span>`).join(' ') || '—'}</td>
       <td class="ps-tr-aloc">${esc(t.alocacao || '—')}</td>
       <td>${esc(t.gestor_nome || '—')}</td>

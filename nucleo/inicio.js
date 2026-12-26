@@ -101,12 +101,12 @@ function blocosDoInicio(){
   const aprovar = cx.filter(caixaDecide), liberar = so('concessao', 'retirada', 'conta_pendente', 'sistema_sem_dono');
   const convites = convitesSemResposta().map(i => ({ id:'conv-' + i.ref, tipo:'convite', verbo:'Responder', titulo:i.titulo, detalhe:UI.dataCurta(i.de + 'T12:00') + (i.dia ? '' : ', ' + minHHMM(i.hi)), href:i.href, vence_em:null }));
   const responder = [...so('responder'), ...convites];
-  const cuidados = [...so('cofre', 'treinamento', 'reporte', 'recadastro', 'termo', 'jornada', 'acesso_vencendo'), ...(inicio.foto === false ? [{ id:'foto', tipo:'foto', verbo:'Enviar', titulo:'Você ainda não tem foto', detalhe:'Ela aparece no menu, nos cartões e no seu perfil', href:'#/conta' }] : [])];
+  const cuidados = so('cofre', 'treinamento', 'reporte', 'recadastro', 'termo', 'jornada', 'acesso_vencendo');
   /* o quadro: todas as abertas, não só as que já entraram na Caixa */
   const tf = (inicio.tarefas || []).map(t => { const pz = t.prazo ? String(t.prazo).slice(0, 10) : null; return { ...t, pz, vence_em:pz ? pz + 'T23:59:00' : null, atrasado:!!pz && pz < hoje }; })
     .sort((a, b) => (a.pz ? 0 : 1) - (b.pz ? 0 : 1) || String(a.pz).localeCompare(String(b.pz)) || String(a.codigo).localeCompare(String(b.codigo)));
   const ped = inicio.pedidos || [], fila = inicio.fila?.contagem;
-  const um = (n, a, b) => n === 1 ? a : b;
+  const eu = state.membros?.find(m => m.registro === state.perfil?.registro);
   return [
     { id:'aprovar', titulo:'Para aprovar', icone:'carimbo', href:'#/caixa', n:aprovar.length, zero:'aprovações', peso:pesoDe(55, aprovar), corpo:corpoDaCaixa(aprovar, ['decisão', 'decisões'], ['decisão espera por você', 'decisões esperam por você'], viva => faixaFeita(inicio.decididos, aprovar.length, 'resolvida', 'resolvidas', viva)), tom:'cortex' },
     { id:'responder', titulo:'Sua resposta', icone:'conversa', href:so('responder').length ? '#/caixa/fazer' : '#/agenda', n:responder.length, zero:'respostas', tom:'ion', arte:['fitas', { semente:4 }], peso:pesoDe(so('responder').length ? 58 : 36, responder), corpo:corpoDaCaixa(responder, ['resposta', 'respostas'], ['resposta sua faz algo andar', 'respostas suas fazem algo andar']) },
@@ -115,6 +115,8 @@ function blocosDoInicio(){
     { id:'cuidados', titulo:'Prazos e cuidados', icone:'relogio', href:'#/caixa/fazer', n:cuidados.length, zero:'prazos', peso:pesoDe(38, cuidados), corpo:corpoDaCaixa(cuidados, ['item', 'itens'], ['coisa sua para pôr em dia', 'coisas suas para pôr em dia'], null, l => UI.proximosDias(l.map(i => i.vence_em))), tom:'ritmo' },
     fila && { id:'fila', titulo:'Pedidos da equipe', icone:'atendimento', href:'#/pedidos/atendimento', n:(fila.decidir || 0) + (fila.conceder || 0) + (fila.outros || 0), zero:'pedidos da equipe', peso:26 + (fila.atrasados ? 14 : 0), corpo:f => corpoFila(f, fila) },
     { id:'pedidos', titulo:'Seus pedidos', icone:'pedidos', href:'#/pedidos', n:ped.length, zero:'pedidos', peso:20 + Math.min(ped.length, 9), corpo:f => corpoPedidos(f, ped) },
+    /* fora da conta da Caixa: é um lembrete, o menor dos pesos, e some quando a foto chega */
+    inicio.foto === false && { id:'foto', titulo:'Sua foto', icone:'camera', href:'#/conta/foto', n:null, peso:4, corpo:() => `<div class="mz-foto" data-id="foto">${UI.retrato(eu || { nome:state.perfil?.nome }, 'g')}<p><b>Você ainda não tem foto</b>Ela aparece no menu, nos cartões e no seu perfil.</p><a class="btn ghost mini" href="#/conta/foto">Enviar foto</a></div>` },
     { id:'agenda', titulo:`${maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long' }).replace('-feira', ''))}, ${UI.dataCurta(new Date())}`, icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda' + (ceuAgora() === 'noite' ? ' noite' : ''), tom:'ion', arte:['ceu', { hora:horaAgora() }], corpo:corpoAgenda }
   ].filter(Boolean);
 }
@@ -365,10 +367,10 @@ function desenharRodape(){
     <a class="ft-t" href="${p ? '#/agenda/evento/' + esc(p.ref) : '#/agenda'}">${ic('agenda')}
       <span class="tx"><span class="k">Próximo compromisso</span>
         <b>${p ? esc(p.titulo || '(sem título)') : 'Nenhum nos próximos 7 dias'}</b>${p ? `<span class="q">${esc(quando)}</span>` : ''}</span></a>
-    <a class="ft-t" href="#/equipe/presenca">${ic('local')}
+    <a class="ft-t" href="#/pessoas/presenca">${ic('local')}
       <span class="tx"><span class="k">No LABBIO agora</span><b>${d.agora.length} ${d.agora.length === 1 ? 'pessoa' : 'pessoas'}</b></span>
       <span class="av">${pessoas.slice(0, 4).map(m => avatarFoto(m, 24, 9)).join('')}</span></a>
-    <a class="ft-t" href="#/equipe/presenca">${ic('fogo')}
+    <a class="ft-t" href="#/pessoas/presenca">${ic('fogo')}
       <span class="tx"><span class="k">Sua sequência</span>
         <b>${d.eu ? `${d.eu.atual} ${d.eu.atual === 1 ? 'dia útil' : 'dias úteis'}` : d.placar ? 'Sem registro' : 'Indisponível'}</b>
         ${d.eu?.posicao ? `<span class="q">${d.eu.posicao}º no ranking do mês</span>` : ''}</span></a>`;
@@ -717,7 +719,7 @@ async function carregarPlacarInicio(){
   const pessoas = agora.map(r => (state.membros || []).find(m => m.registro === r) || { registro:r, nome:'Registro ' + r });
   el.innerHTML = `<header><h2>No LABBIO ${dica('Ranking: dias com check-in no mês. Sequência: dias úteis seguidos com check-in; fim de semana e feriado não contam nem quebram, e o dia de hoje sem check-in ainda não quebra.')}</h3></h2>
       <a href="#/pessoas/presenca">Presença</a></header>
-    <a class="plc-agora" href="#/equipe/presenca"><span class="av">${pessoas.slice(0, 5).map(m => avatarFoto(m, 24, 9)).join('')}</span>
+    <a class="plc-agora" href="#/pessoas/presenca"><span class="av">${pessoas.slice(0, 5).map(m => avatarFoto(m, 24, 9)).join('')}</span>
       <span><b>${agora.length}</b> no LABBIO agora</span></a>
     ${placarHTML(p, 4)}`;
 }

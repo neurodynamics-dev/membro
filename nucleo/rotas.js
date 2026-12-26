@@ -101,6 +101,15 @@ window.addEventListener('hashchange', e => {
   if(state.perfil){ render(route()); window.scrollTo({top:0,behavior:'instant'}); }
 });
 
+/* o nome da tela na aba do navegador. Telas que chegam aos poucos trocam o
+   título sozinhas: o observador espera o h1 mudar e copia */
+let abaVista = null;
+function tituloDaAba(){
+  const main = $('#main');
+  if (!abaVista && main){ let q = 0; abaVista = new MutationObserver(() => { q ||= setTimeout(() => { q = 0; tituloDaAba(); }, 120); }); abaVista.observe(main, { childList:true, subtree:true, characterData:true }); }
+  const h = main?.querySelector('h1'), nome = !location.hash || location.hash === '#/' ? 'Início' : h?.innerText.replace(/\s+/g, ' ').trim(), t = nome ? `${nome} | SOMA` : 'SOMA | NeuroDynamics';
+  if (document.title !== t) document.title = t;
+}
 async function render(rt){
   pararBoard();
   /* o modo restrito (2.22.0) abre o início, o aproveitamento e o feed;
@@ -144,6 +153,7 @@ async function render(rt){
   marcarMenu();
   document.querySelectorAll('.n-secoes').forEach(centrarAtual);
   registrarRecente(firme);
+  tituloDaAba();
   atualizarRodape(firme);
 }
 

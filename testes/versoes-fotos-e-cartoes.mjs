@@ -14,14 +14,7 @@
                endereço), a câmera na ficha só para quem pode;
      OKRs    — o título inteiro no cartão, a mesma altura na linha, a roda
                dá zoom e o Shift com a roda move;
-     cartões — etiquetas, pessoas e a conta da checklist no quadro, o
-               filtro por etiqueta; no cartão, a descrição em Markdown (com
-               a barra e o "Ver"), a checklist (marcar, somar, colar uma
-               lista, lista nova), as outras pessoas e as etiquetas pelo
-               seletor (criar uma), o @ que marca e avisa, corrigir o
-               próprio comentário, a menção antiga, espelhar ou mover para outro
-               quadro arquivando o original, os arquivados e restaurar,
-               a atividade nova com pessoas e etiquetas;
+     cartões — moram em cartoes.mjs desde a 3.0.0;
      e o celular, sem rolagem lateral, e nenhum erro de página.
    Rode com o portal servido da raiz: python3 -m http.server 8765 */
 import { chromium } from 'playwright';
@@ -74,7 +67,7 @@ console.log('\nA versão e as notas de versão');
   const toasts = await p.evaluate(() => [...document.querySelectorAll('#toast .toast')].map(t => t.textContent.replace(/\s+/g, ' ').trim()));
   confere('a versão nova não abre aviso sozinha, nem para quem já usava', !toasts.some(t => /SOMA|mudou/.test(t)), toasts);
   const ft = await p.evaluate(() => ({ txt: document.getElementById('ft-ver').textContent, href: document.getElementById('ft-ver').getAttribute('href'),
-    links: [...document.querySelectorAll('#ft nav[aria-label="Ajuda"] a')].map(a => a.getAttribute('href')) }));
+    links: [...document.querySelectorAll('#ft a')].map(a => a.getAttribute('href')) }));
   confere('o rodapé diz a versão no ar e leva às notas', ft.txt === 'SOMA ' + NO_AR && ft.href === '#/versoes', ft);
   confere('a ajuda do rodapé tem as notas e os bugs e sugestões', ft.links.includes('#/versoes') && ft.links.includes('#/versoes/comentarios'), ft.links);
 
@@ -187,9 +180,10 @@ console.log('\nBugs e sugestões');
 console.log('\nA foto enviada pelo portal');
 {
   const { ctx, p, erros } = await abrir();
-  await p.waitForSelector('#pend-foto', { timeout:12000 }).catch(() => {});
-  confere('o início avisa quem ainda não tem foto', /Você ainda não tem foto/.test(await texto(p, '#pend-foto') || ''), await texto(p, '#sec-pend'));
-  await p.click('#pend-foto'); await p.waitForTimeout(300);
+  /* 3.0.0: o aviso é um bloco do mosaico do Início, e o botão dele abre o envio em Conta */
+  await p.waitForSelector('[data-id="foto"]', { timeout:12000 }).catch(() => {});
+  confere('o início avisa quem ainda não tem foto', /Você ainda não tem foto/.test(await texto(p, '[data-id="foto"]') || ''), await texto(p, '#main'));
+  await p.click('[data-id="foto"] .btn'); await p.waitForSelector('#modal.open');
   confere('o aviso abre o envio', await texto(p, '#modal h3') === 'Sua foto' && !(await p.isEnabled('#fto-salvar')));
   const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 640; c.height = 420;
     const x = c.getContext('2d'); x.fillStyle = '#00594F'; x.fillRect(0, 0, 640, 420); x.fillStyle = '#CEDC00'; x.beginPath(); x.arc(420, 210, 120, 0, 7); x.fill();
@@ -210,9 +204,11 @@ console.log('\nA foto enviada pelo portal');
   const def = (await rpcs(p, 'membro_foto_definir'))[0];
   confere('e a ficha grava o caminho', def?.registro === 4 && def?.caminho === up[0]?.caminho, def);
   await p.waitForTimeout(800);
-  const depois = await p.evaluate(() => ({ menu: !!document.querySelector('#lt-avatar img'), aviso: !!document.getElementById('pend-foto'),
+  const depois = await p.evaluate(() => ({ menu: !!document.querySelector('#lt-avatar img'), camera: !!document.querySelector('.cta-foto img'),
     fechado: !document.getElementById('modal').classList.contains('open') }));
-  confere('a foto aparece no menu, o modal fecha e o aviso some', depois.menu && !depois.aviso && depois.fechado, depois);
+  confere('a foto aparece no menu e na conta, e o modal fecha', depois.menu && depois.camera && depois.fechado, depois);
+  await ir(p, '#/', 1500);
+  confere('e o aviso do início some', await p.locator('#mz-foto').count() === 0 && await p.locator('.n-mosaico').count() === 1);
 
   await ir(p, '#/equipe/11', 1200);
   confere('na ficha de outra pessoa, admin tem a câmera', await p.locator('.fic-foto .fic-camera').count() === 1);
@@ -232,7 +228,10 @@ console.log('\nA foto enviada pelo portal');
   confere('no organograma, a câmera no próprio cartão', await p.locator('.org-foco .fic-foto .fic-camera').count() === 1);
   await p.evaluate(() => focarOrg(11)); await p.waitForTimeout(300);
   confere('e não no cartão de outra pessoa', await p.locator('.org-foco .fic-foto .fic-camera').count() === 0);
-  confere('e a foto está em Sua conta, no rodapé', await p.isVisible('#ft-foto'));
+  /* 3.0.0: Sua conta saiu do rodapé e é o menu do retrato, no topo */
+  await p.click('#lt-conta'); await p.waitForTimeout(300);
+  confere('e a foto está em Sua conta, no menu do retrato', await p.locator('.n-menu [role^=menuitem]').filter({ hasText:/^(Enviar foto|Trocar a foto)$/ }).count() === 1);
+  await p.keyboard.press('Escape');
   confere('sem erro de página', !erros.length, erros);
   await ctx.close();
 }
@@ -271,177 +270,6 @@ console.log('\nOKRs: cartões maiores e a roda que dá zoom');
     const pai = document.querySelector('.okr-no[data-id="k1"]');
     return { d: f, base: parseFloat(pai.style.top) + pai.offsetHeight }; });
   confere('o fio sai do pé do cartão pai, qualquer que seja a altura', fios.d.startsWith(`M${160},${fios.base} `) || fios.d.includes(`,${fios.base} `), fios);
-  confere('sem erro de página', !erros.length, erros);
-  await ctx.close();
-}
-
-/* ================= OS CARTÕES ================= */
-console.log('\nAtividades: os cartões mais completos');
-{
-  const { ctx, p, erros } = await abrir({ hash:'#/atividades/ORT' });
-  await p.waitForSelector('.kb-card');
-  const c1 = await p.evaluate(() => { const c = [...document.querySelectorAll('.kb-card')].find(x => x.querySelector('.cod').textContent === 'ORT-1');
-    return { ets: [...c.querySelectorAll('.kb-ets .et')].map(e => e.textContent), rostos: c.querySelectorAll('.kb-rostos .avx').length,
-      ck: c.querySelector('.kb-meta .ck')?.textContent.trim(), cores: [...c.querySelectorAll('.kb-ets .et')].map(e => e.style.getPropertyValue('--et')) }; });
-  confere('o cartão mostra as etiquetas, cada uma com cor', c1.ets.join() === 'Firmware,Bancada 2' && c1.cores.every(Boolean) && c1.cores[0] !== c1.cores[1], c1);
-  confere('as duas pessoas (responsável e incluída) e a checklist 1/3', c1.rostos === 2 && c1.ck === '1/3', c1);
-  confere('o quadro filtra por etiqueta', await p.locator('.kb-filtros .et-f select').count() === 1);
-  await p.selectOption('.kb-filtros .et-f select', 'Bancada 2'); await p.waitForTimeout(200);
-  confere('só o que tem a etiqueta', (await p.evaluate(() => [...document.querySelectorAll('.kb-card .cod')].map(x => x.textContent))).join() === 'ORT-1');
-  await p.selectOption('.kb-filtros .et-f select', ''); await p.waitForTimeout(100);
-  await p.fill('.kb-filtros input', 'firmware'); await p.waitForTimeout(200);
-  confere('a busca acha pela etiqueta', (await p.evaluate(() => [...document.querySelectorAll('.kb-card .cod')].map(x => x.textContent))).sort().join() === 'ORT-1,ORT-2');
-  await p.fill('.kb-filtros input', ''); await p.waitForTimeout(100);
-
-  await ir(p, '#/atividades/card/ORT-1', 1200);
-  const card = await p.evaluate(() => ({
-    negrito: document.querySelector('#cd-desc strong')?.textContent,
-    tarefas: [...document.querySelectorAll('#cd-desc li.tarefa')].map(l => l.className),
-    pessoas: [...document.querySelectorAll('#cd-pessoas .pessoa-chip .nm')].map(x => x.textContent),
-    ets: [...document.querySelectorAll('#cd-etiquetas .et')].map(x => x.dataset.et),
-    itens: document.querySelectorAll('#ck-corpo .ck-item').length, conta: document.querySelector('.ck-topo .n')?.textContent,
-    link: document.querySelector('#ck-corpo .ck-item a.md-cod')?.getAttribute('href'),
-    marcou: document.querySelector('#cm-c1 .cm-marcou')?.textContent.replace(/\s+/g, ' ').trim()
-  }));
-  confere('a descrição se lê em Markdown, com as tarefas', card.negrito === 'multímetro' && card.tarefas.join() === 'tarefa feita,tarefa', card);
-  confere('as outras pessoas e as etiquetas no cartão', card.pessoas.join() === 'Ana Figueiredo' && card.ets.join() === 'Firmware,Bancada 2', card);
-  confere('a checklist com a conta, e o código no item vira link', card.itens === 3 && card.conta === '1/3' && card.link === '#/arquivos/NRO-PES-007', card);
-  confere('a menção antiga (sem @ no texto) aparece como "Marcou"', card.marcou === 'Marcou: @Bruno Tavares', card.marcou);
-
-  /* a checklist */
-  await p.click('#ck-corpo .ck-item:nth-child(2) input[type=checkbox]'); await p.waitForTimeout(500);
-  confere('marcar um item grava e soma', JSON.stringify((await rpcs(p, 'atividade_checklist')).at(-1)) === '{"acao":"item_marcar","item_id":"ci2","feito":true}'
-    && await texto(p, '.ck-topo .n') === '2/3', await texto(p, '.ck-topo .n'));
-  await p.fill('#ck-corpo textarea.ck-in', '- [x] Pedir o cabo\n- [ ] Trocar o conector');
-  await p.press('#ck-corpo textarea.ck-in', 'Enter'); await p.waitForTimeout(700);
-  confere('colar uma lista cria um item por linha, com o marcado', await texto(p, '.ck-topo .n') === '3/5'
-    && await p.evaluate(() => document.querySelectorAll('#ck-corpo .ck-item').length) === 5, await texto(p, '.ck-topo .n'));
-  await p.click('#cd-checks .head .btn'); await p.waitForTimeout(300);
-  await p.fill('#ckn-tit', 'Depois de ligar'); await p.fill('#ckn-itens', 'Anotar a leitura'); await p.click('#ckn-btn'); await p.waitForTimeout(800);
-  confere('uma checklist nova, com o título e o item', (await p.evaluate(() => [...document.querySelectorAll('.ck-topo h4')].map(h => h.textContent))).join() === 'Antes de ligar,Depois de ligar');
-
-  /* as pessoas e as etiquetas, pelo seletor */
-  await p.click('#cd-add-pessoa'); await p.waitForTimeout(200);
-  await p.fill('#sel-q', 'carla'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
-  const pes = (await rpcs(p, 'atividade_editar')).at(-1);
-  confere('o seletor inclui a Carla', JSON.stringify(pes?.pessoas) === '[4,17]', pes);
-  await p.mouse.click(1300, 120); await p.waitForTimeout(1000);
-  confere('ao fechar, o cartão volta com ela', (await p.evaluate(() => [...document.querySelectorAll('#cd-pessoas .pessoa-chip .nm')].map(x => x.textContent))).join() === 'Ana Figueiredo,Carla Mendonça');
-  await p.click('#cd-add-etiqueta'); await p.waitForTimeout(200);
-  const opcoes = await p.evaluate(() => [...document.querySelectorAll('.sel-op .nm')].map(x => x.textContent));
-  confere('as etiquetas do quadro são as opções', opcoes.includes('Firmware') && opcoes.includes('Bancada 2'), opcoes);
-  await p.fill('#sel-q', 'Urgente'); await p.waitForTimeout(150);
-  confere('o que não existe se cria', await p.locator('.sel-op:has-text("Criar \\"Urgente\\"")').count() === 1);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(500);
-  confere('e entra no cartão', JSON.stringify((await rpcs(p, 'atividade_editar')).at(-1)?.etiquetas) === '["Firmware","Bancada 2","Urgente"]');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(1000);
-
-  /* a descrição */
-  await p.click('#cd-desc p'); await p.waitForTimeout(200);
-  confere('editar a descrição tem a barra de formatação', await p.locator('#cd-desc .md-barra .md-bt').count() >= 6);
-  await p.fill('#cd-desc-in', 'Trocar o **conector** e ver ORT-2.');
-  await p.click('#cd-desc-alt'); await p.waitForTimeout(100);
-  confere('"Ver" mostra o texto desenhado, com o código como link', await p.evaluate(() => document.querySelector('#cd-desc-ver strong')?.textContent === 'conector'
-    && document.querySelector('#cd-desc-ver a.md-cod')?.getAttribute('href') === '#/atividades/card/ORT-2'));
-  await p.click('#cd-desc .btn.solid'); await p.waitForTimeout(900);
-  confere('salvar grava o Markdown', (await rpcs(p, 'atividade_editar')).at(-1)?.descricao === 'Trocar o **conector** e ver ORT-2.');
-
-  /* campos do cartão: salvam sem redesenhar, e o de texto espera ~1,5 s */
-  await p.evaluate(() => { const i = document.querySelector('.cd-campos input[type=number]'); i.dataset.marca = '1'; i.focus(); });
-  await p.keyboard.type('7');
-  const nAntes = (await rpcs(p, 'atividade_editar')).length;
-  await p.waitForTimeout(600);
-  confere('o texto não salva a cada tecla', (await rpcs(p, 'atividade_editar')).length === nAntes);
-  await p.waitForTimeout(1500);
-  confere('salva ~1,5 s após a última tecla, sem trocar o campo nem tirar o foco', (await rpcs(p, 'atividade_editar')).at(-1)?.estimativa_h === '74'
-    && await p.evaluate(() => document.activeElement?.dataset.marca === '1'));
-  await p.selectOption('.cd-campos select >> nth=2', { index: 0 }); await p.waitForTimeout(500);
-  confere('o campo de escolha salva na hora e continua o mesmo', await p.evaluate(() => document.querySelector('.cd-campos input[type=number]')?.dataset.marca === '1'));
-
-  /* o @ */
-  await p.click('#cd-coment'); await p.keyboard.type('Pode ver isso, @bru');
-  await p.waitForSelector('.menc-pop', { timeout:3000 }).catch(() => {});
-  const pop = await p.evaluate(() => ({ nomes: [...document.querySelectorAll('.menc-pop .menc-op .nm')].map(x => x.textContent),
-    perto: (() => { const a = document.querySelector('.menc-pop')?.getBoundingClientRect(), t = document.getElementById('cd-coment').getBoundingClientRect();
-      return a ? a.top >= t.top && a.top <= t.bottom + 30 : false; })() }));
-  confere('digitar @ abre a lista, filtrada, perto do cursor', pop.nomes.join() === 'Bruno Tavares' && pop.perto, pop);
-  await p.keyboard.press('Enter');
-  confere('Enter põe o nome no texto', await p.inputValue('#cd-coment') === 'Pode ver isso, @Bruno Tavares ');
-  await p.keyboard.type('e a @Carla Mendonça?'); await p.keyboard.press('Escape');
-  await p.click('#cd-btn'); await p.waitForTimeout(900);
-  const marcados = await p.evaluate(() => window.__comentario?.mencionados);
-  confere('comentar manda quem foi marcado', JSON.stringify(marcados) === '[11,17]', marcados);
-  const mencs = await p.evaluate(() => [...document.querySelectorAll('.cd-coments .cm:last-child .cm-cp a.mencao')].map(a => [a.textContent, a.getAttribute('href')]));
-  confere('e o comentário mostra as menções destacadas, com link', JSON.stringify(mencs) === '[["@Bruno Tavares","#/equipe/11"],["@Carla Mendonça","#/equipe/17"]]', mencs);
-
-  /* corrigir o próprio comentário */
-  await p.click('.cd-coments .cm:last-child .cm-acs button:text("Editar")'); await p.waitForTimeout(200);
-  await p.fill('.cd-coments textarea', 'Pode ver isso, @Carla Mendonça?');
-  await p.click('.cd-coments .btn.solid'); await p.waitForTimeout(900);
-  const ed = (await rpcs(p, 'atividade_comentario_editar'))[0];
-  confere('corrigir o comentário grava o texto e as menções novas', ed?.corpo === 'Pode ver isso, @Carla Mendonça?' && JSON.stringify(ed?.mencionados) === '[17]', ed);
-  confere('e ele fica marcado como editado', /editado/.test(await texto(p, '.cd-coments .cm:last-child .cm-tp')));
-
-  /* espelhar em outro quadro (2.18.0): o mesmo cartão nos dois */
-  await p.click('.acts .btn:has-text("Espelhar ou mover")'); await p.waitForTimeout(300);
-  const destinos = await p.evaluate(() => [...document.querySelectorAll('#cp-grupo option')].map(o => o.textContent.trim()));
-  confere('o destino é um quadro que você edita, fora os do cartão', destinos.join() === 'DEP Depto de Pessoal', destinos);
-  await p.selectOption('#cp-grupo', '3');
-  await p.click('#cp-btn'); await p.waitForTimeout(1500);
-  const es = (await rpcs(p, 'atividade_espelhar'))[0];
-  confere('espelhar é a opção padrão e manda o cartão e o quadro', es?.grupo_id === 3 && !!es?.id && !(await rpcs(p, 'atividade_mover')).length, es);
-  const qds = await p.evaluate(() => [...document.querySelectorAll('#cd-quadros .cd-quadro')].map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  confere('o cartão mostra os quadros, o dono primeiro', qds.length === 2 && /ORT Órtese, dono/.test(qds[0]) && /DEP Depto de Pessoal/.test(qds[1]), qds);
-  await ir(p, '#/atividades/DEP', 1100);
-  confere('e aparece no quadro do espelho, marcado', await p.locator('.kb-card:has(.cod:text("ORT-1")) .kb-esp').count() === 1);
-  await ir(p, '#/atividades/card/ORT-1', 1100);
-  await p.click('#cd-quadros .cd-quadro .x'); await p.waitForTimeout(300);
-  await p.click('#modal .btn.solid'); await p.waitForTimeout(1200);
-  const tira = (await rpcs(p, 'atividade_espelho_remover'))[0];
-  confere('tirar o espelho manda o quadro', tira?.grupo_id === 3 && await p.locator('#cd-quadros').count() === 0, tira);
-
-  /* mover: o cartão passa para o outro quadro e este fica arquivado */
-  await p.click('.acts .btn:has-text("Espelhar ou mover")'); await p.waitForTimeout(300);
-  await p.selectOption('#cp-grupo', '3'); await p.check('#cp-modo-mover');
-  await p.click('#cp-btn'); await p.waitForTimeout(1500);
-  const mv = (await rpcs(p, 'atividade_mover'))[0];
-  confere('mover manda o destino', mv?.grupo_id === 3, mv);
-  confere('e abre o cartão novo, que diz de onde veio', await hash(p) === '#/atividades/card/DEP-2' && /Cópia de ORT-1/.test(await texto(p, '.cd-copia') || ''), [await hash(p), await texto(p, '.cd-copia')]);
-
-  /* os arquivados */
-  await ir(p, '#/atividades/ORT/arquivadas', 1100);
-  const arq = await p.evaluate(() => [...document.querySelectorAll('.arq-lista .arq .cod')].map(x => x.textContent));
-  confere('o ORT-1 (movido, arquivado) e o ORT-4 estão nos arquivados', arq.sort().join() === 'ORT-1,ORT-4', arq);
-  await p.click('.arq:has(.cod:text("ORT-4")) .btn'); await p.waitForTimeout(900);
-  confere('restaurar devolve ao quadro', JSON.stringify((await rpcs(p, 'atividade_editar')).at(-1)) === '{"id":"t5","arquivada":false}'
-    && !(await p.evaluate(() => [...document.querySelectorAll('.arq-lista .arq .cod')].map(x => x.textContent))).includes('ORT-4'));
-  await ir(p, '#/atividades/card/ORT-1', 1100);
-  confere('o cartão arquivado abre pelo código, com o aviso e o restaurar', /Arquivada/.test(await texto(p, '.aviso-box.warn') || '')
-    && await p.locator('.aviso-box.warn .btn:text("Restaurar")').count() === 1);
-
-  /* atividade nova com pessoas e etiquetas */
-  await ir(p, '#/atividades/ORT', 1000);
-  await p.click('.cab-acoes .btn.solid'); await p.waitForTimeout(300);
-  await p.fill('#na-tit', 'Montar o suporte novo');
-  await p.check('.na-pes[value="17"]');
-  await p.click('#modal .et[data-et="Firmware"]');
-  await p.fill('#na-ets-in', 'firmware'); await p.press('#na-ets-in', 'Enter');
-  await p.fill('#na-ets-in', 'Mecânica'); await p.press('#na-ets-in', 'Enter');
-  confere('as etiquetas entram como pills, sem repetir a do quadro', (await p.evaluate(() =>
-    [...document.querySelectorAll('#na-ets-lista .pill-ed')].map(x => x.firstChild.textContent))).join() === 'Firmware,Mecânica');
-  await p.click('#na-btn'); await p.waitForTimeout(900);
-  const cr = (await rpcs(p, 'atividade_criar')).at(-1);
-  confere('a atividade nova vai com as outras pessoas e as etiquetas', JSON.stringify(cr?.pessoas) === '[17]' && JSON.stringify(cr?.etiquetas) === '["Firmware","Mecânica"]', cr);
-  confere('sem erro de página', !erros.length, erros);
-  await ctx.close();
-}
-{
-  /* quem só lê o quadro vê tudo, sem os controles */
-  const { ctx, p, erros } = await abrir({ hash:'#/atividades/card/SIN-1' });
-  await p.waitForTimeout(700);
-  const v = await p.evaluate(() => ({ addPessoa: !!document.getElementById('cd-add-pessoa'), addEt: !!document.getElementById('cd-add-etiqueta'),
-    novaCk: !!document.querySelector('#cd-checks .head .btn'), arquivar: [...document.querySelectorAll('.acts .btn')].some(b => /Arquivar/.test(b.textContent)) }));
-  confere('no quadro que só lê: sem pôr pessoa, etiqueta, checklist ou arquivar', !v.addPessoa && !v.addEt && !v.novaCk && !v.arquivar, v);
   confere('sem erro de página', !erros.length, erros);
   await ctx.close();
 }

@@ -58,9 +58,9 @@ function acoesDaCasca(){
     ['Agenda do mês', 'O mês inteiro', '#/agenda/mes'],
     ['Configurações da agenda', 'E-mails, lembretes, eventos predefinidos e o Google Agenda', '#/agenda/config'],
     ['Google Agenda', 'Assinar a agenda da equipe e mostrar a sua ocupação', '#/agenda/config/google'],
-    ['Presença e check-in', 'Quem está no LABBIO, ranking e sequência', '#/equipe/presenca'],
+    ['Presença e check-in', 'Quem está no LABBIO, ranking e sequência', '#/pessoas/presenca'],
     ['Atividades', 'O quadro do seu grupo', '#/atividades'],
-    ['Equipe', 'Organograma e fichas', '#/equipe'],
+    ['Equipe', 'Organograma e fichas', '#/pessoas/organograma'],
     ...(tenhoPapel('lideranca') ? [['Reporte semanal', 'Seu reporte da semana', '#/servicos/reporte']] : []),
     ['Feed da equipe', 'Publicações da equipe', '#/servicos/feed'],
     ['Serviços', 'Pedidos ao Depto. de Pessoal', '#/servicos'],
@@ -93,7 +93,7 @@ function acoesDaCasca(){
   ];
   /* a ficha é da gestão; para os outros, o organograma abre no próprio cartão */
   if (state.perfil?.registro != null)
-    a.push(['Foto de perfil', 'Enviar ou trocar a sua foto', podeQuadro() ? '#/equipe/' + state.perfil.registro : '#/equipe']);
+    a.push(['Foto de perfil', 'Enviar ou trocar a sua foto', podeQuadro() ? '#/pessoas/' + state.perfil.registro : '#/pessoas']);
   if (docGestor()) a.push(
     ['Novo projeto', 'Criar um projeto e a equipe dele', '#/projetos/novo'],
     ['Configurações de arquivos', 'Grupo revisor de cada série, emissores, padrão de projeto', '#/arquivos/config']);
@@ -117,7 +117,7 @@ function acoesDaCasca(){
     ['Publicações do processo seletivo', 'Edital, avisos e resultados no site', '#/selecao/publicacoes']);
   if (can() || podeSelecao()) a.push(['Administração', 'Os painéis da gestão', '#/admin']);
   if (podeQuadro()) a.push(
-    ['Quadro de pessoal', 'A lista inteira, com filtros', '#/equipe/quadro'],
+    ['Quadro de pessoal', 'A lista inteira, com filtros', '#/pessoas'],
     ['Relatórios', 'Portaria, e-mails, autorizados, quadro completo', '#/admin/relatorios']);
   if (can()) a.push(
     ['Importar planilha', 'Atualizar o quadro em massa', '#/admin/importar'],

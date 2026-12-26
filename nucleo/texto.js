@@ -97,7 +97,7 @@ function mdMencoes(t, mencoes){
   const rx = new RegExp('@(' + alvos.map(a => a.r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}\\p{N}])', 'gu');
   return t.replace(rx, (x, nome) => {
     const m = alvos.find(y => y.r === nome).m;
-    return `<a class="mencao${m.registro === eu ? ' eu' : ''}" href="#/equipe/${m.registro}">@${nome}</a>`;
+    return `<a class="mencao${m.registro === eu ? ' eu' : ''}" href="#/pessoas/${m.registro}">@${nome}</a>`;
   });
 }
 function mdInline(s, op){

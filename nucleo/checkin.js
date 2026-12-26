@@ -79,7 +79,7 @@ async function registrarCheckin(token){
 }
 async function sairDoCheckin(){
   const el = $('#v-checkin'); if (el) el.hidden = true;
-  history.replaceState(null, '', location.pathname + '#/equipe/presenca');
+  history.replaceState(null, '', location.pathname + '#/pessoas/presenca');
   // O check-in pode ter acontecido antes do portal abrir (o QR entra
   // direto na URL): nesse caso é aqui que ele abre.
   if (!state.perfil){ await abrirPortal(); return; }

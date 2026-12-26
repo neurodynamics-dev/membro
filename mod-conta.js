@@ -21,6 +21,8 @@ async function pageConta(sub){
   $('#main').innerHTML = UI.cab({ titulo:'Conta' }) + UI.secoes(CTA_SECOES, sec, 'Seções da conta') + `<div id="cta" data-sec="${sec}">${UI.esqueleto(5)}</div>`;
   const nav = $('#main .n-secoes'), a = nav?.querySelector('[aria-current]'); if (a) nav.scrollLeft = a.offsetLeft - 16;
   await { conta:ctaConta, seguranca:ctaSeguranca, avisos:ctaAvisos, aparencia:ctaAparencia }[sec]();
+  /* o aviso do Início traz direto para o envio; o endereço volta a ser o da conta, para o recarregar não reabrir a janela */
+  if (sub === 'foto' && ctaEl('conta')){ history.replaceState(null, '', location.pathname + location.search + '#/conta'); modalFoto(state.perfil?.registro); }
 }
 const ctaEl = sec => { const e = $('#cta'); return e?.dataset.sec === sec ? e : null; };
 /* chama o banco e devolve sempre a mesma forma. falta: a função ainda não chegou */

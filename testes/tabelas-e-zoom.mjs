@@ -95,8 +95,8 @@ try{
   }
   {
     const t = await abrir('#/arquivos'), { p } = t;
-    await p.waitForSelector('.arq-tab tbody tr');
-    confere('o Arquivo segue com a ordem própria (sem o ordenador genérico)', await p.locator('.arq-tab th.ord').count() > 0 && await p.locator('.arq-tab th.ord-auto').count() === 0);
+    await p.waitForSelector('#n-tab-arq-rol tbody tr');
+    confere('o Arquivo ordena pela tabela da biblioteca (sem o ordenador genérico)', await p.locator('#n-tab-arq-rol th [data-n-ordem]').count() === 5 && await p.locator('#n-tab-arq-rol th.ord-auto').count() === 0);
     await fim(t);
   }
 
@@ -104,31 +104,32 @@ try{
   {
     const t = await abrir('#/equipe/quadro', { celular:true }), { p } = t;
     await p.waitForSelector(PES + ' tbody tr');
-    const topo = () => p.evaluate(() => Math.round(document.getElementById('topo-m').getBoundingClientRect().bottom));
+    const topo = () => p.evaluate(() => Math.round(document.getElementById('topo').getBoundingClientRect().bottom));
     confere('aparece no topo', await topo() > 40);
     await p.evaluate(() => { document.body.style.minHeight = '3000px'; });
     const espera = f => p.waitForFunction(f, null, { timeout:3000 }).catch(() => {});
     for (let y = 100; y <= 700; y += 100){ await p.evaluate(v => window.scrollTo({ top:v, behavior:'instant' }), y); await p.waitForTimeout(30); }
-    await espera(() => document.body.classList.contains('topo-oculto') && document.getElementById('topo-m').getBoundingClientRect().bottom <= 0);
-    confere('rolando para baixo, ela some', await topo() <= 0 && await p.evaluate(() => document.body.classList.contains('topo-oculto')));
+    await espera(() => document.documentElement.classList.contains('topo-oculto') && document.getElementById('topo').getBoundingClientRect().bottom <= 0);
+    confere('rolando para baixo, ela some', await topo() <= 0 && await p.evaluate(() => document.documentElement.classList.contains('topo-oculto')));
     for (let y = 650; y >= 550; y -= 25){ await p.evaluate(v => window.scrollTo({ top:v, behavior:'instant' }), y); await p.waitForTimeout(30); }
-    await espera(() => document.getElementById('topo-m').getBoundingClientRect().bottom > 40);
+    await espera(() => document.getElementById('topo').getBoundingClientRect().bottom > 40);
     confere('rolando para cima, ela volta', await topo() > 40, await p.evaluate(() => [scrollY, document.body.className, document.activeElement?.id, location.hash]));
     await p.click('#burger'); await p.waitForTimeout(400);
-    const marca = await p.evaluate(() => [...document.querySelectorAll('#lt-marca img')].filter(i => getComputedStyle(i).display !== 'none').map(i => i.className));
-    confere('na gaveta, só a logo inteira (sem o símbolo ao lado)', JSON.stringify(marca) === '["lt-imagotipo"]', marca);
+    const marca = await p.evaluate(() => [...document.querySelectorAll('#lt-marca img')].filter(i => getComputedStyle(i).display !== 'none').map(i => i.getAttribute('src')));
+    confere('com a gaveta aberta, só a logo inteira (sem o símbolo ao lado)', JSON.stringify(marca) === '["ui/marca/soma.svg"]', marca);
     await fim(t);
   }
 
-  console.log('Sem zoom');
+  console.log('Zoom');
   {
     const t = await abrir('#/', { celular:true }), { p } = t;
     const v = await p.evaluate(() => document.querySelector('meta[name=viewport]').content);
-    confere('o viewport trava a escala', /maximum-scale=1/.test(v) && /user-scalable=no/.test(v), v);
-    const barrado = await p.evaluate(() => ['gesturestart', 'gesturechange', 'gestureend'].map(n => { const e = new Event(n, { cancelable:true, bubbles:true }); document.body.dispatchEvent(e); return e.defaultPrevented; }));
-    confere('os gestos de pinça do iOS são barrados', barrado.every(Boolean), barrado);
+    /* 3.0.0: ampliar deixou de ser barrado, porque quem enxerga pouco depende disso; o que evita o zoom sem querer continua cobrado abaixo */
+    confere('o viewport deixa ampliar', !/maximum-scale|user-scalable\s*=\s*no/.test(v) && /width=device-width/.test(v), v);
+    const solto = await p.evaluate(() => ['gesturestart', 'gesturechange', 'gestureend'].map(n => { const e = new Event(n, { cancelable:true, bubbles:true }); document.body.dispatchEvent(e); return e.defaultPrevented; }));
+    confere('a pinça do iOS funciona', !solto.some(Boolean), solto);
     const tm = await p.evaluate(() => { const e = new Event('touchmove', { cancelable:true, bubbles:true }); e.touches = [{}, {}]; document.body.dispatchEvent(e); return e.defaultPrevented; });
-    confere('e o movimento com dois dedos também', tm);
+    confere('e o movimento com dois dedos também', !tm);
     confere('toque duplo sem zoom (touch-action: manipulation)', await p.evaluate(() => getComputedStyle(document.documentElement).touchAction) === 'manipulation');
     await p.evaluate(() => { location.hash = '#/servicos/dados'; }); await p.waitForSelector('#t-nome_civil');
     const fs = await p.evaluate(() => [...document.querySelectorAll('#main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea')].filter(e => e.offsetParent).map(e => parseFloat(getComputedStyle(e).fontSize)));

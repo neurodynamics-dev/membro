@@ -62,6 +62,8 @@ function contar(novos){
   desenharMenu();
   document.querySelectorAll('[data-n-caixa]').forEach(e => { e.textContent = c.caixa > 99 ? '99+' : c.caixa || ''; e.hidden = !c.caixa; });
   document.querySelectorAll('[data-n-avisos]').forEach(e => { e.textContent = c.avisos > 99 ? '99+' : c.avisos || ''; e.hidden = !c.avisos; });
+  /* o número está à vista no sino: quem ouve a tela recebe o mesmo número */
+  document.getElementById('topo-avisos')?.setAttribute('aria-label', c.avisos ? `Avisos: ${c.avisos > 99 ? '99+' : c.avisos} ${c.avisos === 1 ? 'novo' : 'novos'}` : 'Avisos');
   try { if (navigator.setAppBadge) (c.caixa ? navigator.setAppBadge(c.caixa) : navigator.clearAppBadge()).catch(() => {}); } catch(e){ /* sem o ícone do app: só o menu */ }
 }
 
@@ -75,7 +77,7 @@ function abrirConta(bt){
   const eu = state.membros?.find(m => m.registro === state.perfil?.registro);
   NRO.menu(bt, [
     { eu:{ nome:$('#u-nome').textContent, foto_url:eu?.foto_url }, detalhe:state.user?.email || state.perfil?.email || $('#u-papel').textContent, seloHtml:`<span class="n-tag">${esc($('#u-papel').textContent)}</span>` }, '-',
-    ...(state.restrito ? [] : [{ texto:'Minha conta', icone:'pessoa', href:'#/conta' }, { texto:'Segurança e aparelhos', icone:'cadeado', href:'#/conta/seguranca' }, { texto:'Avisos', icone:'aviso', href:'#/conta/avisos' }, '-']),
+    ...(state.restrito ? [] : [{ texto:'Minha conta', icone:'pessoa', href:'#/conta' }, ...(podeFotoDe(state.perfil?.registro) ? [{ texto:eu?.foto_url ? 'Trocar a foto' : 'Enviar foto', icone:'camera', fazer:() => modalFoto(state.perfil.registro) }] : []), { texto:'Segurança e aparelhos', icone:'cadeado', href:'#/conta/seguranca' }, { texto:'Avisos', icone:'aviso', href:'#/conta/avisos' }, '-']),
     { linha:'Aparência', opcoes:[['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Auto']], valor:NRO.temaEscolhido(), aoMudar:aplicarTema }, '-',
     ...(state.restrito ? [] : [{ texto:'Atalhos do teclado', icone:'ajuda', atalho:'?', fazer:() => modalAtalhos() }]),
     { texto:'Sair', icone:'sair', fazer:() => sair() }], { rotulo:'Sua conta' });
