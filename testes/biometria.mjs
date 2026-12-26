@@ -17,7 +17,7 @@ async function abrir(hash, { nav = sem, bio, papel = 'admin' } = {}){
   await p.route(/fonts\.googleapis|raw\.githubusercontent/, r => r.abort());
   await p.addInitScript(b => { window.__teste = b ? { biometria:b } : {}; }, bio || null);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   return { ctx, p, erros };
 }
 async function fechar({ ctx, erros }){ confere('sem erro de página', erros.length === 0, erros); await ctx.close(); }

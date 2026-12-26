@@ -15,7 +15,7 @@ async function abrir(hash, estado = 'livre'){
   await p.route(/fonts\.googleapis|raw\.githubusercontent/, r => r.abort());
   await p.addInitScript(e => { window.__teste = { salaM:{ estado:e } }; }, estado);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   return { ctx, p, erros };
 }
 const fim = async ({ ctx, p, erros }) => {

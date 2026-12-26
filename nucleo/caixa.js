@@ -7,17 +7,46 @@
    atrasado, href, acao, peso }.
    ============================================================ */
 const CAIXA_DECIDIR = ['pedido', 'revisao_arquivo', 'revisao_acesso', 'evento', 'aacc', 'patrimonio'];
-const CAIXA_ICONE = { pedido:'pedido', concessao:'acessos', tarefa:'atividades', revisao_arquivo:'documento', revisao_acesso:'acessos', evento:'agenda', aacc:'treinamento', cofre:'cofre',
-  treinamento:'treinamento', patrimonio:'patrimonio', reporte:'documento', recadastro:'pessoa', termo:'assinatura', jornada:'pessoas', acesso_vencendo:'relogio', convite:'agenda', foto:'pessoa' };
+const CAIXA_ICONE = { pedido:'pedido', concessao:'acessos', retirada:'acessos', responder:'pedido', tarefa:'atividades', revisao_arquivo:'documento', revisao_acesso:'acessos', evento:'agenda', aacc:'treinamento', cofre:'cofre',
+  treinamento:'treinamento', patrimonio:'patrimonio', reporte:'documento', recadastro:'pessoa', termo:'assinatura', jornada:'pessoas', acesso_vencendo:'relogio', convite:'agenda', foto:'pessoa', conta_pendente:'pessoa', sistema_sem_dono:'sistema' };
+/* cada tipo pelo nome, um e vários: a Caixa e o Início dizem igual */
+const CAIXA_NOME = { pedido:['pedido', 'pedidos'], concessao:['acesso para liberar', 'acessos para liberar'], retirada:['acesso para retirar', 'acessos para retirar'], responder:['pergunta para você', 'perguntas para você'], tarefa:['tarefa', 'tarefas'],
+  revisao_arquivo:['documento para revisar', 'documentos para revisar'], revisao_acesso:['conferência de acessos', 'conferências de acessos'], evento:['evento', 'eventos'], aacc:['relatório de AACC', 'relatórios de AACC'], cofre:['senha do cofre', 'senhas do cofre'],
+  treinamento:['treinamento', 'treinamentos'], patrimonio:['pedido de patrimônio', 'pedidos de patrimônio'], reporte:['relatório da equipe', 'relatórios da equipe'], recadastro:['recadastro', 'recadastros'], termo:['termo para assinar', 'termos para assinar'], jornada:['passo de chegada ou saída', 'passos de chegada ou saída'],
+  acesso_vencendo:['acesso vencendo', 'acessos vencendo'], convite:['convite', 'convites'], foto:['foto para enviar', 'fotos para enviar'], conta_pendente:['conta nova', 'contas novas'], sistema_sem_dono:['sistema sem dono', 'sistemas sem dono'] };
+const caixaNome = (tipo, n = 2) => (CAIXA_NOME[tipo] || ['item', 'itens'])[n === 1 ? 0 : 1];
 const caixaDecide = i => CAIXA_DECIDIR.includes(i.tipo);
-async function lerCaixa(){
-  if (!state.perfil?.registro) return [];
-  const r = await sb.rpc('caixa_minha').then(x => x, () => ({ error:true }));
+/* a função ainda não chegou ao banco: é diferente de o banco não responder */
+const caixaFaltaFuncao = e => !!e && /PGRST202|42883|find the function|does not exist/i.test(`${e.code || ''} ${e.message || ''}`);
+/* duas telas pedindo ao mesmo tempo leem uma vez só */
+let caixaLendo = null;
+const lerCaixa = () => caixaLendo ||= caixaLer().finally(() => { caixaLendo = null; });
+/* o que a lista mostra, em texto: serve para saber se mudou */
+const caixaMarca = () => JSON.stringify([!!state.caixaErro, (state.caixa || []).map(i => [i.id, i.titulo, i.detalhe, i.verbo, i.vence_em, i.atrasado, i.href]), !!state.caixa]);
+async function caixaLer(){
+  const eu = state.perfil?.registro; if (!eu) return [];
+  const r = await sb.rpc('caixa_minha').then(x => x, e => ({ error:e || {} }));
   const itens = !r.error && Array.isArray(r.data?.itens) ? r.data.itens : await caixaDeAntes();
+  if (state.perfil?.registro !== eu) return [];   /* a conta mudou enquanto a resposta vinha */
+  const antes = caixaMarca();
+  /* sem resposta do banco, a tela diz que não leu, em vez de "tudo em dia" */
+  state.caixaErro = r.error && !caixaFaltaFuncao(r.error) ? r.error : null;
+  state.caixaEm = Date.now(); state.caixaDe = eu;
   state.caixa = itens.sort((a, b) => (b.atrasado || 0) - (a.atrasado || 0) || (b.peso || 0) - (a.peso || 0) || String(a.vence_em || '9').localeCompare(String(b.vence_em || '9')));
-  contar({ decidir: itens.filter(caixaDecide).length, fazer: itens.filter(i => !caixaDecide(i)).length });
+  if (!state.caixaErro || itens.length) contar({ decidir: itens.filter(caixaDecide).length, fazer: itens.filter(i => !caixaDecide(i)).length });
+  /* quem mostra a lista se redesenha: o Início, a Caixa */
+  if (caixaMarca() !== antes) document.dispatchEvent(new CustomEvent('caixa', { detail:state.caixa }));
   return state.caixa;
 }
+/* O número do menu em qualquer tela, sem disputar a primeira pintura: espera
+   a folga do navegador e só lê se ninguém leu há pouco. */
+function caixaEmDia(idade = 10e3){
+  const vez = () => { const eu = state.perfil?.registro; if (!eu || state.restrito || caixaLendo || (state.caixaDe === eu && Date.now() - state.caixaEm < idade)) return; lerCaixa().catch(() => {}); };
+  window.requestIdleCallback ? requestIdleCallback(vez, { timeout:4000 }) : setTimeout(vez, 1200);
+}
+/* quem volta à aba, ou anda pelo portal, vê o número de agora */
+document.addEventListener('visibilitychange', () => { if (document.hidden || !state.caixaEm || Date.now() - state.caixaEm < 2 * 60e3) return; caixaEmDia(2 * 60e3); carregarNotificacoes(); });
+window.addEventListener('hashchange', () => { if (state.caixaEm) caixaEmDia(60e3); });
 async function caixaDeAntes(){
   const conta = nome => sb.rpc(nome).then(r => r.error ? 0 : (Number(r.data) || 0), () => 0);
   const eu = state.perfil.registro, hoje = hojeISO();

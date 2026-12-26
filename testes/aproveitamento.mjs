@@ -101,7 +101,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/' } = {}){
   await rotas(p);
   await p.addInitScript(b64 => { window.__aaccPdf = b64; try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} }, Buffer.from(PDF_AAC5).toString('base64'));
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
   return { ctx, p, erros };
 }

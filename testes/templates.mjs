@@ -27,7 +27,7 @@ for (const tema of ['escuro', 'claro']) for (const vp of [{ width:1440, height:9
   await p.route('**/*supabase*.js', r => r.fulfill({ status:200, contentType:'application/javascript', body:stub }));
   await p.addInitScript(t => { try { localStorage.setItem('nd.tema', t); } catch(e){} }, tema);
   await p.goto('http://localhost:8765/index.html#/dev/templates', { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])'); await p.waitForTimeout(800);
+  await p.waitForSelector('#topo:not([hidden])'); await p.waitForTimeout(800);
   for (const s of SECOES){
     await p.evaluate(h => location.hash = h, '#/dev/templates' + (s ? '/' + s : '')); await p.waitForTimeout(500);
     const r = await p.evaluate(() => {

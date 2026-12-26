@@ -102,7 +102,7 @@ try{
   body:readFileSync(new URL('./stub-supabase.js',import.meta.url),'utf8').replace("papel:'admin'","papel:'leitura'")}));
  for(const hash of ['#/servicos/reporte','#/equipe/reporte/config']){
   await leitura.goto('http://localhost:8765/'+hash);
-  await leitura.waitForSelector('#hd:not([hidden])');
+  await leitura.waitForSelector('#topo:not([hidden])');
   await leitura.waitForFunction(()=>location.hash==='#/');
   assert.equal(await leitura.locator('#lt-nav a[href="#/servicos/reporte"]').count(),0);checks++;
   assert.ok(!await leitura.evaluate(()=>acoesDaCasca().some(a=>a.titulo==='Reporte semanal')));checks++;

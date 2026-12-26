@@ -5,7 +5,7 @@
    biblioteca: se um bloco mudar, esta página muda junto.
    ============================================================ */
 const IF_PARTES = [['', 'Regras', '#/interface'], ['texto', 'Texto', '#/interface/texto'], ['cor', 'Cor', '#/interface/cor'], ['icones', 'Ícones e estados', '#/interface/icones'],
-  ['blocos', 'Blocos', '#/interface/blocos'], ['padroes', 'Padrões', '#/interface/padroes']];
+  ['blocos', 'Blocos', '#/interface/blocos'], ['padroes', 'Padrões', '#/interface/padroes'], ['graficos', 'Gráficos', '#/interface/graficos']];
 const ifGente = () => (state.membros || []).slice(0, 5);
 /* um exemplo: o resultado em cima, o código embaixo, recolhido */
 function ifExemplo(titulo, quando, html, codigo){

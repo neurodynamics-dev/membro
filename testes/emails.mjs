@@ -45,7 +45,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
     r.fulfill({ path: new URL('../mailer/' + r.request().url().split('/').pop(), import.meta.url).pathname }));
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
   return { ctx, p, erros };
 }
@@ -161,16 +161,16 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('na fila, em ordem, com a contagem no seletor',
     (await p.locator('.ml-tab').first().locator('tbody tr').count()) === 2 && (await texto(p, '.nav1 a[href="#/admin/emails/programados"] .n')) === '2');
   confere('o histórico mostra o enviado, com quantos', (await texto(p, '#ml-historico .ml-tab')).includes('2 enviado(s)'));
-  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button[title="Reagendar"]').click(); await p.waitForTimeout(700);
+  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button:is([title="Reagendar"],[aria-label="Reagendar"])').click(); await p.waitForTimeout(700);
   confere('reagendar abre com a data e o destino que estavam', (await texto(p, '#modal.open h3')) === 'Reagendar envio'
     && await p.evaluate(() => document.querySelector('#mp-modo button.on').textContent) === 'Equipe toda');
   await p.fill('#mp-quando', dia(5) + 'T09:00'); await p.click('#mp-ok'); await p.waitForTimeout(1000);
   const re = (await rpcs(p, 'email_programar')).at(-1);
   confere('reagendar edita o mesmo programado', re?.id === 'e1' && re?.todos === true && new Date(re.enviar_em).getDate() === new Date(dia(5) + 'T09:00').getDate(), re);
-  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button[title="Ver o e-mail"]').click(); await p.waitForTimeout(600);
+  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button:is([title="Ver o e-mail"],[aria-label="Ver o e-mail"])').click(); await p.waitForTimeout(600);
   confere('ver mostra o e-mail com o nome de quem olha', await p.evaluate(() => document.querySelector('#modal .ml-ver').srcdoc.includes('Olá, Ana.')));
   await p.click('#modal button:has-text("Fechar")');
-  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button[title="Cancelar o envio"]').click(); await p.waitForTimeout(400);
+  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button:is([title="Cancelar o envio"],[aria-label="Cancelar o envio"])').click(); await p.waitForTimeout(400);
   await p.click('#modal button:has-text("Cancelar o envio")'); await p.waitForTimeout(1000);
   confere('cancelar tira da fila e passa ao histórico',
     JSON.stringify(await rpcs(p, 'email_programado_cancelar')) === '[{"p_id":"e1"}]'
@@ -247,12 +247,12 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('salvar grava a data e a hora', nd?.op === 'insert' && nd.dados.data_anual === '08-15' && nd.dados.hora_anual === '11:00', nd?.dados);
 
   await ir(p, '#/admin/emails/pilulas', 1100);
-  await p.locator('.ml-rot', { hasText:'PIL-07' }).locator('button[title="Pôr na série"]').click(); await p.waitForTimeout(800);
+  await p.locator('.ml-rot', { hasText:'PIL-07' }).locator('button:is([title="Pôr na série"],[aria-label="Pôr na série"])').click(); await p.waitForTimeout(800);
   const at = (await escritas(p, 'email_roteiros')).at(-1);
   confere('pôr na série grava o ativo', at?.op === 'update' && at.dados.ativo === true, at);
   confere('e a tela volta com ela na série', await p.locator('.ml-rot.off').count() === 0);
 
-  await p.locator('.ml-rot', { hasText:'PIL-05' }).locator('button[title="Editar"]').click(); await p.waitForTimeout(600);
+  await p.locator('.ml-rot', { hasText:'PIL-05' }).locator('button:is([title="Editar"],[aria-label="Editar"])').click(); await p.waitForTimeout(600);
   confere('editar traz o texto e os grupos', (await p.inputValue('#rt-cod')) === 'PIL-05' && (await p.inputValue('#rt-rem')) === 'ri');
   await p.fill('#rt-link', 'javascript:alert(1)'); await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(400);
   confere('link de botão que não é https:// nem #/ é recusado', (await aviso(p)).includes('começa com https:// ou #/')
@@ -268,7 +268,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
     (await p.inputValue('#rt-cod')) === 'PIL-100' && (await p.inputValue('#rt-corpo')).startsWith('Olá, {{primeiro_nome}}.'));
   await p.click('#modal button:has-text("Cancelar")');
 
-  await p.locator('.ml-rot', { hasText:'PIL-06' }).locator('button[title="Abrir no mailer"]').click(); await p.waitForTimeout(1200);
+  await p.locator('.ml-rot', { hasText:'PIL-06' }).locator('button:is([title="Abrir no mailer"],[aria-label="Abrir no mailer"])').click(); await p.waitForTimeout(1200);
   confere('abrir no mailer leva a pílula para o formulário', await p.evaluate(() => location.hash) === '#/admin/emails'
     && (await p.inputValue('#ml-rem')) === 'leadership' && (await p.inputValue('#ml-chamada')) === 'Os OKRs agora se leem como um mapa'
     && (await p.inputValue('#ml-ctaurl')) === '#/agenda');

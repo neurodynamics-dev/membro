@@ -1,5 +1,5 @@
 -- ============================================================
--- SOMA 3.0.0 (1 de 7): AS PORTAS, OS SISTEMAS, OS FLUXOS E O REGISTRO
+-- SOMA 3.0.0 (1 de 8): AS PORTAS, OS SISTEMAS, OS FLUXOS E O REGISTRO
 --
 -- Até a 2.43 um "acesso" era uma linha com nome e categoria: não tinha
 -- dono, nível, prazo nem quem aprovasse. Todo pedido caía no Depto. de
@@ -27,8 +27,9 @@
 --
 -- Pré-requisitos: 2.18.0 (papéis e conta_ativa), 19.0 (grupos_de),
 -- 2.19.2_solicitacoes (a triagem com o LABBIO) e 2.43.0 (conectores).
--- Idempotente: pode rodar de novo. Rode as sete partes em ordem, na
--- mesma janela: as funções de uma chamam as da outra.
+-- Idempotente: pode rodar de novo. Rode as partes 1 a 7 em ordem, na
+-- mesma janela: as funções de uma chamam as da outra. A parte 8 fecha
+-- as portas antigas e só entra junto com as telas novas.
 -- COMO USAR: cole o arquivo INTEIRO no SQL Editor e Run.
 -- ============================================================
 
@@ -122,13 +123,14 @@ returns text language plpgsql stable security definer set search_path = public a
 begin
   if auth.uid() is null then return 'sem_sessao'; end if;
   if not public.conta_ativa() then return 'conta_bloqueada'; end if;
-  if (p_ato_humano or p_critico) and not public.ato_humano() then return 'ato_humano'; end if;
-  if public.portal_registro_atual() is null and public.papel_atual() <> 'admin' then return 'sem_registro'; end if;
+  if (p_ato_humano or p_critico) and not public.ato_humano() then return 'so_no_portal'; end if;
+  -- conta_ativa() deixa passar a conta sem ficha (as contas técnicas, desde a 2.18.0); a 3.0 não
+  if public.portal_registro_atual() is null and public.papel_atual() <> 'admin' then return 'sem_ficha'; end if;
   if p_critico and not public.sessao_nivel_ok((select aal2_minutos from seguranca_config)) then return 'precisa_aal2'; end if;
   return null;
 end $$;
 comment on function public.acesso_barrado(boolean, boolean) is
-  'O motivo de a chamada não seguir (sem_sessao, conta_bloqueada, ato_humano, sem_registro, precisa_aal2), ou nulo. 3.0.0.';
+  'O motivo de a chamada não seguir (sem_sessao, conta_bloqueada, so_no_portal, sem_ficha, precisa_aal2), ou nulo. 3.0.0.';
 
 create or replace function public.eh_cuidador()
 returns boolean language sql stable security definer set search_path = public as $$
@@ -171,13 +173,34 @@ returns integer[] language sql stable security definer set search_path = public 
       from grupo_papeis gp join grupos g on g.id = gp.grupo_id and g.ativo where gp.papel = p_papel) x
 $$;
 
--- O fim de um prazo em dias é o fim do dia, no relógio de Brasília: um
--- acesso de 30 dias não morre às 9h17 porque foi concedido às 9h17.
-create or replace function public.fim_do_dia(p_dias integer)
-returns timestamptz language sql stable as $$
-  select case when p_dias is null then null else
-    (((now() at time zone 'America/Sao_Paulo')::date + p_dias + 1)::timestamp - interval '1 second') at time zone 'America/Sao_Paulo' end
-$$;
+-- O prazo de quem decide conta de segunda a sexta, no relógio de
+-- Brasília: 48 horas abertas na sexta às 10h vencem na terça às 10h.
+-- Feriado conta: a agenda da equipe não é a do governo.
+create or replace function public.horas_uteis(p_de timestamptz, p_horas integer)
+returns timestamptz language plpgsql immutable parallel safe as $$
+declare t timestamp := p_de at time zone 'America/Sao_Paulo'; v_min integer := greatest(coalesce(p_horas, 0), 0) * 60; v_resto integer;
+begin
+  loop
+    -- no fim de semana o relógio está parado até a segunda à meia-noite
+    if extract(isodow from t) in (6, 7) then t := date_trunc('day', t) + make_interval(days => 8 - extract(isodow from t)::integer); end if;
+    v_resto := ceil(extract(epoch from (date_trunc('day', t) + interval '1 day' - t)) / 60)::integer;
+    if v_min <= v_resto then return (t + make_interval(mins => v_min)) at time zone 'America/Sao_Paulo'; end if;
+    v_min := v_min - v_resto; t := date_trunc('day', t) + interval '1 day';
+  end loop;
+end $$;
+
+-- Um acesso vale até 23h59 do último dia, no relógio de Brasília. Data
+-- que cai no fim de semana anda para um dia em que há gente: o útil
+-- anterior no sistema crítico, o seguinte nos outros. Nunca para trás de hoje.
+create or replace function public.vence_no_dia(p_dias integer, p_critico boolean default false)
+returns timestamptz language plpgsql stable set search_path = public as $$
+declare v_hoje date := (now() at time zone 'America/Sao_Paulo')::date; d date; w integer;
+begin
+  if p_dias is null then return null; end if;
+  d := v_hoje + p_dias; w := extract(isodow from d)::integer;
+  if w > 5 then d := case when coalesce(p_critico, false) then greatest(d - (w - 5), v_hoje) else d + (8 - w) end; end if;
+  return ((d + 1)::timestamp - interval '1 second') at time zone 'America/Sao_Paulo';
+end $$;
 
 -- ============================================================
 -- 2. O REGISTRO: SÓ DE ACRESCENTAR
@@ -280,6 +303,11 @@ alter table public.itens_de_acesso add column if not exists provisao           t
 alter table public.itens_de_acesso add column if not exists provisao_cfg       jsonb not null default '{}'::jsonb;
 alter table public.itens_de_acesso add column if not exists instrucoes         text;
 alter table public.itens_de_acesso add column if not exists atualizado_em      timestamptz;
+-- o repositório aponta para o GitHub, a pasta para o Drive (um nível só)
+alter table public.itens_de_acesso add column if not exists pai_id             uuid references public.itens_de_acesso(id) on delete set null;
+-- como as pessoas chamam: "touca" acha nebula-firmware
+alter table public.itens_de_acesso add column if not exists apelidos           text[] not null default '{}';
+create index if not exists itens_de_acesso_pai on public.itens_de_acesso (pai_id) where pai_id is not null;
 create unique index if not exists itens_de_acesso_chave on public.itens_de_acesso (chave) where chave is not null;
 
 do $$
@@ -309,7 +337,7 @@ comment on column public.itens_de_acesso.niveis is
 comment on column public.itens_de_acesso.provisao is
   'Como o acesso acontece de verdade. grupo e link: automático. google, github e manual: alguém libera, com os passos de provisao_cfg.passos.';
 comment on column public.itens_de_acesso.provisao_cfg is
-  'grupo: {"grupo_id": 5}. Os outros: {"passos": ["…"], "passos_retirar": ["…"]} e o que a automação precisar '
+  'grupo: {"grupo_id": 5, "nivel": "leitura"}. Os outros: {"passos": ["…"], "passos_retirar": ["…"]} e o que a automação precisar '
   '(repositorio, pasta). Todo mundo que entra lê esta coluna: nunca ponha segredo aqui; segredo mora no Cofre.';
 comment on column public.itens_de_acesso.instrucoes is
   'O que a pessoa lê depois que o acesso sai: por onde entrar, com que conta. Sem segredo.';
@@ -404,23 +432,37 @@ returns boolean language sql stable security definer set search_path = public as
   select public.eh_cuidador() or coalesce(public.portal_registro_atual() = any(public.sistema_donos(p_item)), false)
 $$;
 
--- O sistema, na forma única das respostas.
+-- O sistema numa linha de lista, e por inteiro.
+create or replace function public.sistema_breve(i public.itens_de_acesso)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when i.id is null then null else jsonb_build_object('id', i.id, 'chave', i.chave, 'nome', i.nome, 'tipo', i.tipo,
+    'icone', i.icone, 'sensibilidade', i.sensibilidade, 'niveis', i.niveis, 'provisao', i.provisao, 'url', i.url,
+    'pai', (select jsonb_build_object('id', x.id, 'chave', x.chave, 'nome', x.nome) from itens_de_acesso x where x.id = i.pai_id)) end
+$$;
 create or replace function public.sistema_json(i public.itens_de_acesso)
 returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', i.id, 'chave', i.chave, 'nome', i.nome, 'tipo', i.tipo, 'categoria', i.categoria,
-    'descricao', i.descricao, 'url', i.url, 'icone', i.icone, 'sensibilidade', i.sensibilidade, 'niveis', i.niveis,
-    'prazo_padrao_dias', coalesce(i.prazo_padrao_dias, public.prazo_padrao(i.sensibilidade)), 'prazo_maximo_dias', i.prazo_maximo_dias,
-    'provisao', i.provisao, 'dono', public.pessoa_json(i.dono_registro),
-    'dono_grupo', (select jsonb_build_object('id', g.id, 'nome', g.nome, 'prefixo', g.prefixo) from grupos g where g.id = i.dono_grupo_id),
-    'ativo', coalesce(i.ativo, true),
+  select public.sistema_breve(i) || jsonb_build_object('categoria', i.categoria, 'descricao', i.descricao, 'apelidos', to_jsonb(i.apelidos),
+    'prazo_padrao_dias', coalesce(i.prazo_padrao_dias, least(public.prazo_padrao(i.sensibilidade), i.prazo_maximo_dias)), 'prazo_maximo_dias', i.prazo_maximo_dias,
+    'dono', public.pessoa_json(i.dono_registro),
+    'dono_grupo', (select jsonb_build_object('id', g.id, 'nome', g.nome) from grupos g where g.id = i.dono_grupo_id),
+    'instrucoes', i.instrucoes, 'ativo', coalesce(i.ativo, true),
+    'filhos', (select count(*) from itens_de_acesso f where f.pai_id = i.id and coalesce(f.ativo, true)),
     -- o que tem tela própria não se pede pelo formulário comum
     'rota', case when i.chave = 'labbio_biometria' then '#/servicos/biometria' end)
 $$;
--- o resumo que cabe numa linha de lista
-create or replace function public.sistema_breve(i public.itens_de_acesso)
-returns jsonb language sql stable set search_path = public as $$
-  select case when i.id is null then null else jsonb_build_object('id', i.id, 'chave', i.chave, 'nome', i.nome, 'tipo', i.tipo,
-    'icone', i.icone, 'sensibilidade', i.sensibilidade, 'niveis', i.niveis, 'provisao', i.provisao, 'url', i.url) end
+-- "GitHub, nebula-firmware": o nome que faz sentido fora da lista
+create or replace function public.sistema_nome(p_item uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce((select x.nome || ', ' from itens_de_acesso x where x.id = i.pai_id), '') || i.nome from itens_de_acesso i where i.id = p_item
+$$;
+-- grupo e link acontecem sozinhos; nos outros, alguém (ou a função de borda) libera e retira
+create or replace function public.provisao_automatica(p_provisao text)
+returns boolean language sql immutable parallel safe as $$ select coalesce(p_provisao in ('grupo', 'link'), false) $$;
+-- O que se faz para liberar e para retirar, uma linha por passo.
+create or replace function public.sistema_passos(i public.itens_de_acesso, p_chave text default 'passos')
+returns text[] language sql stable set search_path = public as $$
+  select case when jsonb_typeof(i.provisao_cfg -> p_chave) = 'array' then
+    array(select btrim(x) from jsonb_array_elements_text(i.provisao_cfg -> p_chave) x where btrim(x) <> '') else '{}' end
 $$;
 
 -- ============================================================
@@ -533,12 +575,12 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare v_b text := public.acesso_barrado();
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
-  if not public.eh_cuidador() then return jsonb_build_object('status', 'sem_permissao'); end if;
-  return jsonb_build_object('status', 'ok', 'fluxos', coalesce((
+  -- o caminho de um pedido não é segredo: todo mundo vê, só quem cuida muda
+  return jsonb_build_object('status', 'ok', 'pode_editar', public.eh_cuidador() and public.ato_humano(), 'fluxos', coalesce((
     select jsonb_agg(jsonb_build_object('id', f.id, 'chave', f.chave, 'nome', f.nome, 'descricao', f.descricao, 'etapas', f.etapas,
              'versao', f.versao, 'ativo', f.ativo, 'atualizado_em', f.atualizado_em,
-             'sistemas', (select count(*) from itens_de_acesso i where i.fluxo_id = f.id),
-             'servicos', (select count(*) from servicos_catalogo s where s.fluxo_id = f.id),
+             'sistemas', (select count(*) from itens_de_acesso i where i.fluxo_id = f.id and coalesce(i.ativo, true)),
+             'servicos', (select count(*) from servicos_catalogo s where s.fluxo_id = f.id and s.ativo),
              'em_andamento', (select count(*) from portal_solicitacoes p where p.fluxo ->> 'id' = f.id::text and p.status in ('aberta', 'em_analise')))
              order by f.ativo desc, f.nome) from fluxos_aprovacao f), '[]'::jsonb));
 end $$;
@@ -627,7 +669,7 @@ create or replace function public.sistema_salvar(p jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare
   v_b text := public.acesso_barrado(true, true); v_id uuid := nullif(p ->> 'id', '')::uuid; i itens_de_acesso; novo boolean := false;
-  v_cuida boolean; n jsonb; v_chaves text[] := '{}'; v_cfg jsonb; v_donos integer[];
+  v_cuida boolean; n jsonb; v_chaves text[] := '{}'; v_cfg jsonb; v_donos integer[]; v_sens text; v_grupo integer; v_pai uuid; v_apelidos text[]; k text;
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   v_cuida := public.eh_cuidador();
@@ -641,8 +683,8 @@ begin
     if not found then return jsonb_build_object('status', 'nao_encontrado'); end if;
     if not public.sistema_gere(v_id) then return jsonb_build_object('status', 'sem_permissao'); end if;
     if not v_cuida and p ?| array['tipo', 'dono_registro', 'dono_grupo_id', 'sensibilidade', 'fluxo_id', 'provisao', 'provisao_cfg',
-                                  'prazo_padrao_dias', 'prazo_maximo_dias', 'ativo'] then
-      return jsonb_build_object('status', 'so_quem_cuida'); end if;
+                                  'prazo_padrao_dias', 'prazo_maximo_dias', 'ativo', 'nome', 'pai_id'] then
+      return jsonb_build_object('status', 'sem_permissao', 'motivo', 'Dono, prazo, sensibilidade e caminho são do Depto. de Pessoal.'); end if;
   end if;
   if p ? 'niveis' then
     if jsonb_typeof(p -> 'niveis') <> 'array' or jsonb_array_length(p -> 'niveis') not between 1 and 8 then
@@ -655,7 +697,7 @@ begin
     -- nível em uso não some: o acesso de alguém ficaria sem nome
     if v_id is not null and exists (select 1 from acessos_concedidos a where a.item_id = v_id and a.situacao in ('preparando', 'ativo', 'suspenso')
                                       and a.nivel is not null and not a.nivel = any(v_chaves)) then
-      return jsonb_build_object('status', 'nivel_em_uso'); end if;
+      return jsonb_build_object('status', 'em_uso', 'campo', 'niveis'); end if;
   end if;
   if nullif(p ->> 'tipo', '') is not null and p ->> 'tipo' not in ('sistema', 'repositorio', 'pasta', 'local', 'documento', 'conta') then
     return jsonb_build_object('status', 'invalido', 'campo', 'tipo'); end if;
@@ -666,6 +708,11 @@ begin
   if nullif(btrim(p ->> 'url'), '') is not null and btrim(p ->> 'url') !~* '^https?://[^\s]+$' then
     return jsonb_build_object('status', 'invalido', 'campo', 'url'); end if;
   v_cfg := coalesce(p -> 'provisao_cfg', i.provisao_cfg, '{}'::jsonb);
+  foreach k in array array['tarefas', 'tarefas_retirar'] loop
+    continue when not p ? k;
+    if jsonb_typeof(p -> k) <> 'array' or jsonb_array_length(p -> k) > 12 then return jsonb_build_object('status', 'invalido', 'campo', k); end if;
+    v_cfg := v_cfg || jsonb_build_object(case k when 'tarefas' then 'passos' else 'passos_retirar' end, p -> k);
+  end loop;
   if coalesce(nullif(p ->> 'provisao', ''), i.provisao, 'manual') = 'grupo'
      and not exists (select 1 from grupos where id::text = v_cfg ->> 'grupo_id') then
     return jsonb_build_object('status', 'invalido', 'campo', 'provisao_cfg', 'motivo', 'Escolha o grupo que dá este acesso.'); end if;
@@ -675,6 +722,24 @@ begin
     return jsonb_build_object('status', 'invalido', 'campo', 'dono_grupo_id'); end if;
   if nullif(p ->> 'fluxo_id', '') is not null and not exists (select 1 from fluxos_aprovacao where id = (p ->> 'fluxo_id')::uuid and ativo) then
     return jsonb_build_object('status', 'invalido', 'campo', 'fluxo_id'); end if;
+  -- restrito e crítico têm um grupo por trás da pessoa: quando ela sai, alguém continua respondendo
+  v_sens := coalesce(nullif(p ->> 'sensibilidade', ''), i.sensibilidade, 'interno');
+  v_grupo := case when p ? 'dono_grupo_id' then nullif(p ->> 'dono_grupo_id', '')::integer else i.dono_grupo_id end;
+  if v_cuida and v_sens in ('restrito', 'critico') and v_grupo is null then
+    return jsonb_build_object('status', 'invalido', 'campo', 'dono_grupo_id', 'motivo', 'Sistema restrito ou crítico precisa também de um grupo dono.'); end if;
+  if nullif(p ->> 'pai_id', '') is not null then
+    select id into v_pai from itens_de_acesso where id::text = p ->> 'pai_id' or chave = p ->> 'pai_id';
+    if v_pai is null or v_pai = v_id or exists (select 1 from itens_de_acesso where id = v_pai and pai_id is not null)
+       or exists (select 1 from itens_de_acesso where pai_id = v_id) then
+      return jsonb_build_object('status', 'invalido', 'campo', 'pai_id', 'motivo', 'Um sistema fica dentro de outro num nível só.'); end if;
+  end if;
+  if p ? 'apelidos' then
+    if jsonb_typeof(p -> 'apelidos') <> 'array' then return jsonb_build_object('status', 'invalido', 'campo', 'apelidos'); end if;
+    v_apelidos := array(select distinct lower(btrim(x)) from jsonb_array_elements_text(p -> 'apelidos') x where btrim(x) <> '' limit 20);
+  end if;
+  if (p ->> 'ativo')::boolean is false and v_id is not null
+     and exists (select 1 from acessos_concedidos where item_id = v_id and situacao in ('preparando', 'ativo', 'suspenso', 'retirando')) then
+    return jsonb_build_object('status', 'em_uso', 'campo', 'ativo'); end if;
   if coalesce(case when p ? 'prazo_padrao_dias' then nullif(p ->> 'prazo_padrao_dias', '')::integer else i.prazo_padrao_dias end, 1)
      > coalesce(case when p ? 'prazo_maximo_dias' then nullif(p ->> 'prazo_maximo_dias', '')::integer else i.prazo_maximo_dias end, 3650) then
     return jsonb_build_object('status', 'invalido', 'campo', 'prazo_maximo_dias'); end if;
@@ -701,6 +766,8 @@ begin
     provisao_cfg = v_cfg,
     prazo_padrao_dias = case when p ? 'prazo_padrao_dias' then nullif(p ->> 'prazo_padrao_dias', '')::integer else prazo_padrao_dias end,
     prazo_maximo_dias = case when p ? 'prazo_maximo_dias' then nullif(p ->> 'prazo_maximo_dias', '')::integer else prazo_maximo_dias end,
+    pai_id = case when p ? 'pai_id' then v_pai else pai_id end,
+    apelidos = coalesce(v_apelidos, apelidos),
     ativo = coalesce((p ->> 'ativo')::boolean, ativo)
    where id = v_id returning * into i;
   perform public.registrar_ato('sistema', case when novo then 'criou' else 'mudou' end, i.nome, null, i.id, null, p - 'id');
@@ -723,7 +790,8 @@ end $$;
 -- os serviços ativos são lista pública da equipe; fluxos, registro e configuração, só pelas funções
 grant select on public.servicos_catalogo to authenticated;
 drop policy if exists servicos_ler on public.servicos_catalogo;
-create policy servicos_ler on public.servicos_catalogo for select to authenticated using (ativo or public.eh_cuidador());
+create policy servicos_ler on public.servicos_catalogo for select to authenticated
+  using ((ativo and public.portal_registro_atual() is not null) or public.eh_cuidador());
 
 do $$
 declare f text;
@@ -731,15 +799,16 @@ begin
   -- as peças: só as outras funções chamam
   foreach f in array array['pessoa_json(integer)', 'pessoas_json(integer[])', 'membro_nome(integer)', 'grupo_ativos(integer)',
     'papel_ativos(text)', 'so_acrescentar()', 'registrar_ato(text,text,text,integer,uuid,uuid,jsonb)', 'sistema_completar()',
-    'sistema_donos(uuid)', 'sistema_gere(uuid)', 'sistema_json(public.itens_de_acesso)', 'sistema_breve(public.itens_de_acesso)',
+    'sistema_donos(uuid)', 'sistema_gere(uuid)', 'sistema_json(public.itens_de_acesso)', 'sistema_breve(public.itens_de_acesso)', 'sistema_nome(uuid)',
+    'sistema_passos(public.itens_de_acesso,text)',
     'fluxo_problema(jsonb)', 'servico_posso_pedir(public.servicos_catalogo)', 'acesso_barrado(boolean,boolean)',
     'sessao_segunda_etapa_em()'] loop
     execute format('revoke execute on function public.%s from public, anon, authenticated', f);
   end loop;
   -- as que a tela e as políticas usam
   foreach f in array array['ato_humano()', 'eh_cuidador()', 'eh_lider()', 'texto_norm(text)', 'texto_chave(text)',
-    'membro_na_equipe(text)', 'niveis_padrao(text)', 'nivel_ordem(jsonb,text)', 'nivel_nome(jsonb,text)', 'fim_do_dia(integer)',
-    'prazo_padrao(text)', 'sessao_nivel_ok(integer)', 'seguranca_salvar(jsonb)',
+    'membro_na_equipe(text)', 'niveis_padrao(text)', 'nivel_ordem(jsonb,text)', 'nivel_nome(jsonb,text)', 'horas_uteis(timestamptz,integer)',
+    'vence_no_dia(integer,boolean)', 'provisao_automatica(text)', 'prazo_padrao(text)', 'sessao_nivel_ok(integer)', 'seguranca_salvar(jsonb)',
     'fluxos_lista()', 'fluxo_salvar(jsonb)', 'servico_salvar(jsonb)', 'sistema_salvar(jsonb)'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);

@@ -1,10 +1,11 @@
 /* ============================================================
    INÍCIO
-   O dia da pessoa: a saudação, o dia dela na área de cor, o que espera por
-   ela ao lado, a semana embaixo e, por fim, sistemas, publicações e
-   presença. Cada assunto na sua superfície.
+   No alto, o quadro de avisos da equipe. Depois, o que espera pela pessoa,
+   num mosaico que se arruma sozinho: o que mais precisa dela vem primeiro,
+   grande e na área de cor; o que zerou vira uma linha. Embaixo, a semana,
+   os sistemas, as publicações e a presença.
    ============================================================ */
-const inicio = { semana:0, pedido:0, itens:[], erro:null, ini:null, treinos:null };
+const inicio = { semana:0, pedido:0, itens:[], erro:null, ini:null, treinos:null, tarefas:null, pedidos:null, fila:null, foto:null, relogio:null };
 const saudacao = (h = new Date().getHours()) => h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 async function pageHome(){
   if (state.restrito) return pageHomeRestrito();
@@ -12,10 +13,9 @@ async function pageHome(){
   const w = (id, titulo, tam, corpo = UI.esqueleto(3)) => `<section class="n-widget ${tam}" id="${id}"><header><h2>${titulo}</h2></header>${corpo}</section>`;
   $('#main').innerHTML = `
     ${UI.cab({ titulo:`${saudacao()}${nome ? ', ' + nome : ''}`, guiaHtml:'<span id="ini-resumo" aria-live="polite">&nbsp;</span>' })}
+    <section id="sec-board" aria-label="Quadro de avisos" hidden></section>
+    <div id="sec-pend" class="n-mosaico"><section class="n-widget g" style="grid-column:span 6;grid-row:span 2">${UI.esqueleto(4)}</section>${('<section class="n-widget" style="grid-column:span 3">' + UI.esqueleto(2) + '</section>').repeat(4)}</div>
     <div class="n-widgets">
-      <section class="n-widget w7 luz" id="ini-dia" aria-labelledby="ini-dia-t"><header><h2 id="ini-dia-t">${esc(maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })))}</h2></header></section>
-      ${w('sec-pend', 'Espera por você', 'w5')}
-      <section class="n-widget w12 ini-board" id="sec-board" hidden></section>
       ${w('card-semana', 'Esta semana', 'w12', UI.esqueleto(2))}
       ${w('card-links', 'Abrir', 'w3', UI.esqueleto(4))}
       ${w('card-feed', 'Publicações', 'w4')}
@@ -26,34 +26,140 @@ async function pageHome(){
   carregarLinksInicio();
   carregarFeedInicio();
   carregarPlacarInicio();
-  const [caixa] = await Promise.all([carregarPendenciasInicio(), carregarSemana(0)]);
-  desenharDiaInicio();
-  const el = $('#ini-resumo'); if (el) el.textContent = resumoDoDia(caixa);
+  await carregarPendenciasInicio();
+}
+
+/* ---------- o que espera a pessoa ---------- */
+const eventosDeHoje = () => { const h = hojeISO(); return (inicio.itens || []).filter(i => i.de <= h && i.ate >= h && !i.dia && i.hi != null && i.resposta !== 'nao').sort((a, b) => a.hi - b.hi); };
+const convitesSemResposta = () => { const h = hojeISO(); return (inicio.itens || []).filter(i => i.camada === 'eventos' && i.convidado && i.resposta === 'pendente' && i.ate >= h).sort((a, b) => a.de.localeCompare(b.de) || (a.hi ?? 0) - (b.hi ?? 0)); };
+const fimDoEvento = i => Math.min(i.hf ?? i.hi + 60, 1439);
+const minutosAgora = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
+/* Cada fonte chega na sua hora. O mosaico espera um pouco pelas primeiras,
+   desenha com o que há e se rearruma quando as outras chegam. */
+async function carregarPendenciasInicio(){
+  const eu = state.perfil?.registro, m = eu ? state.membros.find(x => x.registro === eu) : null, vazio = () => null;
+  const rpc = (nome, p) => sb.rpc(nome, p).then(r => r.error || r.data?.status !== 'ok' ? null : r.data, vazio);
+  const fontes = [
+    carregarSemana(0),
+    eu ? lerCaixa() : null,
+    eu ? lerMinhasTarefas(eu).then(r => { inicio.tarefas = r.error ? null : (r.data || []).filter(t => t.status !== 'backlog'); }, vazio) : null,
+    eu ? rpc('pedidos_meus', { p_estado:'andamento' }).then(async d => { inicio.pedidos = d ? d.pedidos || [] : await pedidosDeAntes(eu); }) : null,
+    eu && (can() || podeGerir()) ? rpc('pedidos_atendimento', { p:{ limite:20 } }).then(d => { inicio.fila = d?.vejo_todos ? d : null; }) : null,
+    m ? temFoto(m).then(f => { inicio.foto = f; }, vazio) : null
+  ].map(f => Promise.resolve(f).then(() => { if (inicio.pronto) desenharPendencias(); }, () => {}));
+  inicio.pronto = false;
+  await Promise.race([Promise.all(fontes), new Promise(ok => setTimeout(ok, 1200))]);
+  inicio.pronto = true;
+  desenharPendencias();
+  /* a hora anda: o compromisso que se aproxima sobe sozinho */
+  clearInterval(inicio.relogio);
+  inicio.relogio = setInterval(() => { if (!$('#sec-pend')) return clearInterval(inicio.relogio); if (!document.hidden) desenharPendencias(); }, 60e3);
+  await Promise.all(fontes);
+}
+document.addEventListener('caixa', () => { if (inicio.pronto) desenharPendencias(); });
+/* sem as funções da 3.0.0, os pedidos abertos vêm da tabela de sempre */
+const pedidosDeAntes = eu => sb.from('portal_solicitacoes').select('id,protocolo,titulo,status,criado_em').eq('registro', eu).in('status', ['aberta', 'em_analise']).order('criado_em', { ascending:false })
+  .then(r => (r.data || []).map(p => ({ ...p, estado:p.status, etapa:null, com:[] })), () => null);
+
+/* quem pesa mais aparece antes: o tipo dá a base; o atraso, o prazo de hoje e a quantidade somam */
+const pesoDe = (base, l) => base + (l.some(i => i.atrasado) ? 40 : 0) + (l.some(i => i.vence_em && isoDia(new Date(i.vence_em)) === hojeISO()) ? 15 : 0) + Math.min(l.length, 9);
+/* "3 pedidos", "1 evento": quantos de cada tipo, com a cor do assunto e o caminho para só aqueles */
+function tiposDe(l){
+  const c = new Map(); l.forEach(i => c.set(i.tipo, (c.get(i.tipo) || 0) + 1));
+  return [...c].sort((a, b) => b[1] - a[1]).map(([t, n]) => [n, caixaNome(t, n), '#/caixa?tipo=' + t, UI.tomDe(CAIXA_ICONE[t])]);
+}
+const quandoDe = i => i.vence_em ? UI.prazo(i.vence_em) : i.desde ? UI.quando(i.desde) : '';
+const atrasoDe = l => { const n = l.filter(i => i.atrasado).length; return n ? `<span class="erro">${n === l.length && n === 1 ? 'fora do prazo' : `${n} fora do prazo`}</span>` : ''; };
+const numeroMz = (n, un, extraHtml = '') => `<p class="n-mz-n">${esc(String(n))}<small>${esc(un)}${extraHtml ? `<br>${extraHtml}` : ''}</small></p>`;
+const peMz = (titulo, detalhe, tarde) => `<div class="n-mz-pe"><b>${esc(titulo)}</b><span class="${tarde ? 'cx-atraso' : ''}">${esc(detalhe)}</span></div>`;
+const linhaMz = (i, k) => { const decide = i.acao?.tipo === 'decidir';
+  return `<li data-id="${esc(i.id)}" data-tipo="${esc(i.tipo)}">${i.de ? UI.retrato(i.de) : UI.quadro(CAIXA_ICONE[i.tipo] || 'caixa')}<div><b>${esc(i.titulo)}</b><small>${esc(i.detalhe || '')}${i.detalhe && quandoDe(i) ? ', ' : ''}<span class="${i.atrasado ? 'erro' : ''}">${esc(quandoDe(i))}</span></small></div>
+    ${decide ? `<button type="button" class="btn ${k ? 'ghost' : 'solid'} mini" onclick="decidirNoInicio('${esc(i.id)}')" aria-haspopup="dialog">${esc(i.verbo || 'Decidir')}</button>` : `<a class="btn ${k ? 'ghost' : 'solid'} mini" href="${esc(i.href)}">${esc(i.verbo || 'Abrir')}</a>`}</li>`; };
+/* o corpo de um bloco que é uma lista da Caixa, nos quatro tamanhos */
+function corpoDaCaixa(l, un, unG){
+  return f => { const t = tiposDe(l), p = l[0];
+    if (f === 'g') return `${numeroMz(l.length, l.length === 1 ? unG[0] : unG[1], atrasoDe(l))}${t.length > 1 ? UI.tipos(t) : ''}<ul class="n-mz-l">${l.slice(0, 3).map(linhaMz).join('')}</ul>`;
+    return `${numeroMz(l.length, t.length === 1 ? t[0][1] : l.length === 1 ? un[0] : un[1], atrasoDe(l))}${f !== 'p' && t.length > 1 ? UI.tipos(t) : ''}${peMz(p.titulo, [p.detalhe, quandoDe(p)].filter(Boolean).join(', '), p.atrasado && l.length === 1)}`; };
+}
+function blocosDoInicio(){
+  const cx = state.caixa || [], so = (...ts) => cx.filter(i => ts.includes(i.tipo)), hoje = hojeISO();
+  const aprovar = cx.filter(caixaDecide), liberar = so('concessao', 'retirada', 'conta_pendente', 'sistema_sem_dono');
+  const convites = convitesSemResposta().map(i => ({ id:'conv-' + i.ref, tipo:'convite', verbo:'Responder', titulo:i.titulo, detalhe:UI.dataCurta(i.de + 'T12:00') + (i.dia ? '' : ', ' + minHHMM(i.hi)), href:i.href, vence_em:null }));
+  const responder = [...so('responder'), ...convites];
+  const cuidados = [...so('cofre', 'treinamento', 'reporte', 'recadastro', 'termo', 'jornada', 'acesso_vencendo'), ...(inicio.foto === false ? [{ id:'foto', tipo:'foto', verbo:'Enviar', titulo:'Você ainda não tem foto', detalhe:'Ela aparece no menu, nos cartões e no seu perfil', href:'#/conta' }] : [])];
+  /* o quadro: todas as abertas, não só as que já entraram na Caixa */
+  const tf = (inicio.tarefas || []).map(t => { const pz = t.prazo ? String(t.prazo).slice(0, 10) : null; return { ...t, pz, vence_em:pz ? pz + 'T23:59:00' : null, atrasado:!!pz && pz < hoje }; })
+    .sort((a, b) => (a.pz ? 0 : 1) - (b.pz ? 0 : 1) || String(a.pz).localeCompare(String(b.pz)) || String(a.codigo).localeCompare(String(b.codigo)));
+  const ped = inicio.pedidos || [], fila = inicio.fila?.contagem;
+  const um = (n, a, b) => n === 1 ? a : b;
+  return [
+    { id:'aprovar', titulo:'Para aprovar', icone:'carimbo', href:'#/caixa', n:aprovar.length, zero:'aprovações', peso:pesoDe(55, aprovar), corpo:corpoDaCaixa(aprovar, ['decisão', 'decisões'], ['decisão espera por você', 'decisões esperam por você']) },
+    { id:'responder', titulo:'Sua resposta', icone:'conversa', href:so('responder').length ? '#/caixa/fazer' : '#/agenda', n:responder.length, zero:'respostas', peso:pesoDe(so('responder').length ? 58 : 36, responder), corpo:corpoDaCaixa(responder, ['resposta', 'respostas'], ['resposta sua faz algo andar', 'respostas suas fazem algo andar']) },
+    { id:'liberar', titulo:'Acessos para cuidar', icone:'acessos', href:'#/caixa/fazer', n:liberar.length, zero:can() ? 'acessos' : null, peso:pesoDe(52, liberar), corpo:corpoDaCaixa(liberar, ['pendência', 'pendências'], ['acesso depende de você', 'acessos dependem de você']) },
+    { id:'tarefas', titulo:'Suas tarefas', icone:'atividades', href:'#/atividades', n:tf.length, zero:'tarefas', peso:pesoDe(34, tf), corpo:f => corpoTarefas(f, tf) },
+    { id:'cuidados', titulo:'Prazos e cuidados', icone:'relogio', href:'#/caixa/fazer', n:cuidados.length, zero:'prazos', peso:pesoDe(38, cuidados), corpo:corpoDaCaixa(cuidados, ['item', 'itens'], ['coisa sua para pôr em dia', 'coisas suas para pôr em dia']) },
+    fila && { id:'fila', titulo:'Pedidos da equipe', icone:'atendimento', href:'#/pedidos/atendimento', n:(fila.decidir || 0) + (fila.conceder || 0) + (fila.outros || 0), zero:'pedidos da equipe', peso:26 + (fila.atrasados ? 14 : 0), corpo:f => corpoFila(f, fila) },
+    { id:'pedidos', titulo:'Seus pedidos', icone:'pedidos', href:'#/pedidos', n:ped.length, zero:'pedidos', peso:20 + Math.min(ped.length, 9), corpo:f => corpoPedidos(f, ped) },
+    { id:'agenda', titulo:maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })), icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda', corpo:corpoAgenda }
+  ].filter(Boolean);
+}
+const chaveFixo = () => 'nd.inicio.fixo.' + (state.perfil?.registro || 'conta');
+function desenharPendencias(){
+  const el = $('#sec-pend'); if (!el) return;
+  let fixo = null; try { fixo = localStorage.getItem(chaveFixo()); } catch(e){}
+  NRO.mosaico(el, blocosDoInicio(), { rotulo:'O que espera por você', fixo, aoFixar:v => { try { v ? localStorage.setItem(chaveFixo(), v) : localStorage.removeItem(chaveFixo()); } catch(e){} } });
+  const r = $('#ini-resumo'), t = resumoDoDia(state.caixa); if (r && r.textContent !== t) r.textContent = t;
+}
+function decidirNoInicio(id){
+  const i = (state.caixa || []).find(x => x.id === id); if (!i) return;
+  abrirDecisao(i.acao.protocolo, async () => { if (caixaLendo) await caixaLendo.catch(() => {}); await lerCaixa(); desenharPendencias(); });
 }
 /* uma frase, com o que a pessoa faria primeiro */
 function resumoDoDia(caixa){
   const n = caixa?.length || 0, tarde = (caixa || []).filter(i => i.atrasado).length;
-  const agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes(), hoje = hojeISO();
-  const prox = eventosDeHoje().find(e => (e.hi ?? 0) >= min);
+  const min = minutosAgora(), prox = eventosDeHoje().find(e => (e.hi ?? 0) >= min);
   const extenso = x => ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'][x] || x;
-  const a = !n ? 'Nada espera por você agora.' : `${maiuscula(String(extenso(n)))} ${n === 1 ? 'coisa espera' : 'coisas esperam'} por você${tarde ? `, ${extenso(tarde)} fora do prazo` : ''}.`;
+  const a = state.caixaErro ? 'Não deu para ler o que espera por você.' : !n ? 'Nada espera por você agora.' : `${maiuscula(String(extenso(n)))} ${n === 1 ? 'coisa espera' : 'coisas esperam'} por você${tarde ? `, ${extenso(tarde)} fora do prazo` : ''}.`;
   const b = prox ? ` ${prox.titulo} é às ${minHHMM(prox.hi)}.` : eventosDeHoje().length ? ' Os compromissos de hoje já passaram.' : inicio.erro ? '' : ' O dia está sem compromissos.';
   return a + b;
 }
-const eventosDeHoje = () => { const h = hojeISO(); return (inicio.itens || []).filter(i => i.de <= h && i.ate >= h && !i.dia && i.hi != null && i.resposta !== 'nao').sort((a, b) => a.hi - b.hi); };
-/* a área de cor: o que vem agora, em número grande, e o dia inteiro em riscos */
-function desenharDiaInicio(){
-  const el = $('#ini-dia'); if (!el) return;
-  const h = hojeISO(), em = m => `${h}T${minHHMM(m)}:00`, evs = eventosDeHoje(), agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes();
-  const fim = i => Math.min(i.hf ?? i.hi + 60, 1439), ja = evs.find(i => i.hi <= min && fim(i) > min), prox = evs.find(i => i.hi > min), e = ja || prox;
+const linkTarefa = t => '#/atividades/card/' + encodeURIComponent(t.codigo);
+function corpoTarefas(f, l){
+  const c = s => l.filter(t => !t.atrasado && t.status === s).length, tarde = l.filter(t => t.atrasado).length, p = l[0];
+  const quadro = UI.partes([[tarde, 'erro', 'atrasadas'], [c('fazendo'), '', 'em andamento'], [c('revisao'), 'info', 'em revisão'], [c('a_fazer'), 'falta', 'a fazer']]);
+  const num = numeroMz(l.length, l.length === 1 ? 'aberta' : 'abertas', tarde ? `<span class="erro">${tarde} fora do prazo</span>` : '');
+  const nomes = UI.tipos([[c('fazendo'), 'em andamento', null, 'cortex'], [c('revisao'), 'em revisão', null, 'retina'], [c('a_fazer'), 'a fazer']]);
+  const det = t => [t.codigo, (STATUS_TAREFA[t.status] || t.status).toLowerCase(), t.vence_em ? UI.prazo(t.vence_em) : 'sem prazo'].join(', ');
+  if (f === 'g') return `${num}${nomes}<ul class="n-mz-l">${l.slice(0, 3).map((t, k) => `<li data-id="atv-${esc(t.id)}" data-tipo="tarefa">${UI.quadro('atividades')}<div><b>${esc(t.titulo)}</b><small class="${t.atrasado ? 'erro' : ''}">${esc(det(t))}</small></div><a class="btn ${k ? 'ghost' : 'solid'} mini" href="${esc(linkTarefa(t))}">Abrir</a></li>`).join('')}</ul>`;
+  return `${num}${f === 'p' ? '' : nomes}<div class="n-mz-pe mz-tarefa">${quadro}<a href="${esc(linkTarefa(p))}"><b>${esc(p.titulo)}</b></a><span class="${p.atrasado ? 'cx-atraso' : ''}">${esc(p.vence_em ? UI.prazo(p.vence_em) : p.codigo)}</span></div>`;
+}
+/* cada pedido diz em que etapa está e com quem */
+function corpoPedidos(f, l){
+  const com = p => p.com?.length ? `com ${p.com[0].nome}${p.com.length > 1 ? ` e mais ${p.com.length - 1}` : ''}` : p.estado === 'em_analise' ? 'em análise' : 'enviado', href = p => '#/pedidos/' + encodeURIComponent(p.protocolo || p.id);
+  const etapas = p => p.etapa?.total ? UI.partes([[p.etapa.ordem - 1, 'fraco', 'cumpridas'], [1, '', 'agora: ' + p.etapa.nome], [p.etapa.total - p.etapa.ordem, 'falta', 'por vir']], `Etapa ${p.etapa.ordem} de ${p.etapa.total}: ${p.etapa.nome}`) : '', num = numeroMz(l.length, l.length === 1 ? 'aberto' : 'abertos'), p = l[0];
+  if (f === 'g' || f === 'm' || f === 'l') return `${num}<ul class="n-mz-l">${l.slice(0, f === 'g' ? 3 : 1).map(p => `<li data-id="ped-${esc(p.id)}">${UI.quadro(p.servico?.icone || 'pedidos')}<div><b>${esc(p.titulo)}</b><small>${esc([p.etapa?.nome, com(p)].filter(Boolean).join(', '))}</small></div><a class="btn ghost mini" href="${esc(href(p))}">Acompanhar</a></li>`).join('')}</ul>`;
+  return `${num}<div class="n-mz-pe mz-tarefa">${etapas(p)}<a href="${esc(href(p))}"><b>${esc(p.titulo)}</b></a><span>${esc(maiuscula(com(p)))}</span></div>`;
+}
+function corpoFila(f, c){
+  const n = (c.decidir || 0) + (c.conceder || 0) + (c.outros || 0), h = '#/pedidos/atendimento';
+  const t = [[c.decidir, 'com você', h, 'cortex'], [c.conceder, 'para liberar', h, 'nexo'], [c.outros, 'com outra pessoa', h, 'glia']];
+  return `${numeroMz(n, n === 1 ? 'aberto' : 'abertos', c.atrasados ? `<span class="erro">${c.atrasados} fora do prazo</span>` : '')}<div class="n-mz-pe mz-tarefa">${UI.partes([[c.decidir, '', 'com você'], [c.conceder, 'info', 'para liberar'], [c.outros, 'fraco', 'com outra pessoa']])}${f === 'p' ? `<span>${esc(c.decidir ? `${c.decidir} com você` : 'Nenhum com você')}</span>` : UI.tipos(t)}</div>`;
+}
+/* a agenda sobe quando o próximo compromisso se aproxima, e desce num dia livre */
+function pesoAgenda(){
+  const min = minutosAgora(), evs = eventosDeHoje(), falta = Math.min(...evs.filter(i => fimDoEvento(i) > min).map(i => i.hi - min));
+  return falta <= 15 ? 200 : falta <= 60 ? 98 : falta < Infinity ? 48 : 10;
+}
+function corpoAgenda(f){
+  const h = hojeISO(), em = m => `${h}T${minHHMM(m)}:00`, evs = eventosDeHoje(), min = minutosAgora(), fim = fimDoEvento;
+  const ja = evs.find(i => i.hi <= min && fim(i) > min), prox = evs.find(i => i.hi > min), e = ja || prox;
   const cheio = evs.reduce((n, i) => n + Math.max(0, fim(i) - Math.max(i.hi, min)), 0), livre = Math.max(0, 18 * 60 - Math.max(min, 8 * 60) - cheio);
-  const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
-  const n = evs.length, quantos = !n ? 'Sem compromissos' : n === 1 ? 'Um compromisso' : `${n} compromissos`;
-  el.innerHTML = `<header><h2 id="ini-dia-t">${$('#ini-dia-t').innerHTML}</h2><a class="btn ghost mini" href="#/agenda/dia">Abrir a agenda</a></header>
-    <p class="ini-agora">${e ? `<span>${ja ? 'Agora, até' : 'A seguir'}</span><a href="${esc(e.href)}"><b>${minHHMM(ja ? fim(ja) : e.hi)}</b> <i>${esc(e.titulo)}</i></a>`
-      : `<span>${n ? 'Os compromissos de hoje já passaram' : inicio.erro ? 'Não deu para ler a agenda' : 'Nada marcado hoje'}</span><b>${livre ? dur(livre) : n ? 'Até amanhã' : 'Dia livre'}</b>${livre ? ' <i>livres até as 18 h</i>' : ''}`}</p>
-    ${UI.dia({ eventos: evs.map(i => ({ inicio:em(i.hi), fim:em(fim(i)), titulo:i.titulo, href:i.href })) })}
-    <p class="ini-dia-pe"><span>${quantos}</span>${e && livre ? `<span>${dur(livre)} livres até as 18 h</span>` : ''}</p>`;
+  const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`, falta = prox ? prox.hi - min : 0;
+  const n = evs.length, quantos = !n ? 'Nenhum compromisso' : n === 1 ? 'Um compromisso' : `${n} compromissos`;
+  const num = e ? `<p class="n-mz-n">${minHHMM(ja ? fim(ja) : e.hi)}<small>${ja ? 'até lá,' : falta <= 90 ? `em ${dur(falta)},` : ''} <a href="${esc(e.href)}">${esc(e.titulo)}</a></small></p>`
+    : `<p class="n-mz-n">${livre ? dur(livre) : n ? 'Até amanhã' : 'Livre'}<small>${livre ? 'livres até as 18 h' : inicio.erro ? 'não deu para ler a agenda' : ''}</small></p>`;
+  return `${num}${n || f !== 'p' ? UI.dia({ eventos:evs.map(i => ({ inicio:em(i.hi), fim:em(fim(i)), titulo:i.titulo, href:i.href })) }) : ''}${f === 'p' && n ? '' : `<p class="ini-dia-pe"><span>${quantos}</span>${e && livre ? `<span>${dur(livre)} livres até as 18 h</span>` : ''}</p>`}`;
 }
 
 /* ---------- o início do modo restrito (2.22.0) ----------
@@ -101,26 +207,6 @@ function pageHomeRestrito(){
   carregarSemana(0);
   carregarLinksInicio();
   carregarFeedInicio();
-}
-
-/* ---------- o que espera a pessoa ----------
-   As seis primeiras da caixa. Sem foto, enviar a foto é a última: a
-   equipe inteira passa a reconhecer a pessoa (2.17.0). */
-async function carregarPendenciasInicio(){
-  if (!state.perfil?.registro) return [];
-  const eu = state.membros.find(m => m.registro === state.perfil.registro);
-  const [caixa, foto] = await Promise.all([lerCaixa(), eu ? temFoto(eu) : null]);
-  const el = $('#sec-pend'); if (!el) return caixa;
-  /* a primeira vem aberta, com o verbo num botão; as outras, em linha */
-  const [p, ...resto] = caixa, linhas = resto.slice(0, 4).map(linhaCaixa);
-  if (foto === false && linhas.length < 4) linhas.push(UI.item({ onclick:`modalFoto(${eu.registro})`, dados:{ id:'pend-foto' }, iconeHtml:UI.quadro('camera'),
-    titulo:'Você ainda não tem foto', detalhe:'Ela aparece no menu, nos cartões e no seu perfil', fimHtml:'<span class="cx-verbo">Enviar</span>' }));
-  el.innerHTML = `<header><h2>Espera por você${caixa.length ? ` <span class="q">${caixa.length}</span>` : ''}</h2>${caixa.length ? '<a href="#/caixa">Abrir a caixa</a>' : ''}</header>
-    ${p ? `<div class="n-miolo ini-primeira" data-tipo="${esc(p.tipo)}" data-id="${esc(p.id)}">${p.de ? UI.retrato(p.de) : UI.quadro(CAIXA_ICONE[p.tipo] || 'caixa')}
-      <div><b>${esc(p.titulo)}</b><small>${esc([p.detalhe, p.vence_em ? UI.prazo(p.vence_em) : p.desde ? UI.quando(p.desde) : ''].filter(Boolean).join(', '))}</small></div>
-      <a class="btn solid mini" href="${esc(p.href)}">${esc(p.verbo || 'Abrir')}</a></div>` : ''}
-    ${linhas.length || p ? UI.lista(linhas) : UI.vazio({ titulo:'Tudo em dia', texto:'Quando algo precisar de você, aparece aqui primeiro.' })}`;
-  return caixa;
 }
 
 /* ---------- os treinamentos que esperam por você ----------
@@ -308,6 +394,8 @@ const AVISO_LAYOUTS = {
   citacao:   { nome:'Citação',        tag:'Citação',          dica:'O corpo é a frase; o título, quem disse.' },
   festas:    { nome:'Boas festas',    tag:'Boas festas',      dica:'A árvore de neurônios, com sinais e neve. *palavra* em Synapse.' }
 };
+/* a cor de cada modelo quando o aviso não escolhe uma família */
+const AVISO_COR = { urgente:'impulso', evento:'ion', contagem:'ion', numero:'glia', progresso:'cortex', conquista:'lumen', lista:'glia', citacao:'dendrito' };
 const AVISO_FAMILIAS = ['cortex','ion','neuron','glia','retina','nexo','dendrito','lumen','ritmo','impulso','plexo','iris'];
 const AVISO_NOME_FAMILIA = {cortex:'Cortex',ion:'Ion',neuron:'Neuron',glia:'Glia',retina:'Retina',nexo:'Nexo',dendrito:'Dendrito',
   lumen:'Lumen',ritmo:'Ritmo',impulso:'Impulso',plexo:'Plexo',iris:'Iris'};
@@ -354,7 +442,7 @@ function avisoArteFestas(){
 }
 function slideAviso(a){
   const L = AVISO_LAYOUTS[a.layout] ? a.layout : 'padrao';
-  const fam = AVISO_FAMILIAS.includes(a.familia) ? ' fam f-' + a.familia : '';
+  const familia = AVISO_FAMILIAS.includes(a.familia) ? a.familia : AVISO_COR[L] || 'cortex', fam = (AVISO_FAMILIAS.includes(a.familia) ? ' fam f-' + a.familia : '') + ' tom-' + familia;
   const escura = L === 'hero' || L === 'destaque' || L === 'festas';
   const link = a.link_url ? `<div class="acts"><a class="btn ${escura ? 'solid' : 'ghost'}"
       href="${esc(a.link_url)}" target="_blank" rel="noopener">${esc(a.link_rotulo || 'Saiba mais')}</a></div>` : '';
@@ -403,15 +491,13 @@ function slideAviso(a){
   const h = L === 'conquista' ? `<b>${avisoTitulo(a.titulo)}</b>` : avisoTitulo(a.titulo);
   return `<div class="${cls}">${tag}${titulo(h)}${corpo}${link}</div>`;
 }
-/* 2.19.2: os avisos passam em rodízio; a grade saiu */
-function modoBoard(){ return 'rodizio'; }
 async function carregarBoard(){
   /* no modo restrito, os avisos vieram com inicio_restrito() */
   const { data, error } = state.restrito ? { data: state.restrito.avisos } : await sb.from('portal_avisos').select('*')
     .order('ordem').order('criado_em', {ascending:false});
   const el = $('#sec-board'); if(!el) return;
   if (error){
-    el.innerHTML = `<div class="aviso-box err">Não foi possível carregar o quadro de avisos: ${esc(error.message)}.
+    el.hidden = false; el.innerHTML = `<div class="aviso-box err">Não foi possível carregar o quadro de avisos: ${esc(error.message)}.
       A migração <b>soma_v10_portal.sql</b> já foi aplicada?</div>`;
     return;
   }
@@ -421,40 +507,39 @@ async function carregarBoard(){
 function desenharBoard(){
   const el = $('#sec-board'); if(!el) return;
   pararBoard();
-  el.hidden = !state.avisos.length; if (!state.avisos.length){ el.innerHTML = ''; return; }
-  const grade = modoBoard() === 'grade', n = state.avisos.length;
-  const largos = new Set(['hero','destaque']);
+  const n = state.avisos.length; el.hidden = !n;
+  if (!n){ el.innerHTML = ''; return; }
+  /* um aviso por vez, sempre da mesma altura; passa sozinho, para com o
+     mouse, com o foco e no botão, e não anda para quem pede menos movimento */
   el.innerHTML = `
-    <div class="board ${grade ? 'grade' : ''}" id="board" ${grade ? '' : 'aria-roledescription="carrossel"'}
-         onmouseenter="pausarBoard()" onmouseleave="retomarBoard()">
-      ${state.avisos.map((a,i)=>`<div class="slide ${i===0 || grade ? 'on' : ''} ${grade && largos.has(a.layout) ? 'larga' : ''}" data-ix="${i}">${slideAviso(a)}</div>`).join('')}
+    <div class="board" id="board" ${n > 1 ? 'aria-roledescription="carrossel"' : ''} onmouseenter="pausarBoard()" onmouseleave="retomarBoard()" onfocusin="pausarBoard()" onfocusout="retomarBoard()">
+      ${state.avisos.map((a, i) => `<div class="slide ${i ? '' : 'on'}" data-ix="${i}" ${i ? 'inert' : ''}>${slideAviso(a)}</div>`).join('')}
     </div>
-    ${n>1 ? `
-    <div class="board-ctl">
-      ${grade ? '' : `<div class="board-dots">${state.avisos.map((_,i)=>
-        `<button class="${i===0?'on':''}" data-dot="${i}" aria-label="Aviso ${i+1}" onclick="irBoard(${i})"></button>`).join('')}</div>`}
-      ${grade ? '' : `<div class="board-arrows">
-        <button aria-label="Aviso anterior" onclick="passoBoard(-1)">‹</button>
-        <button aria-label="Próximo aviso" onclick="passoBoard(1)">›</button>
-      </div>`}
-    </div>` : ''}`;
+    ${n > 1 ? `<div class="board-ctl">
+      <div class="board-dots">${state.avisos.map((a, i) => `<button type="button" class="${i ? '' : 'on'}" data-dot="${i}" aria-label="Aviso ${i + 1}: ${esc(String(a.titulo || '').replace(/\*/g, ''))}" ${i ? '' : 'aria-current="true"'} onclick="irBoard(${i})"></button>`).join('')}</div>
+      <div class="board-arrows">
+        <button type="button" class="n-bic p" aria-label="Aviso anterior" onclick="passoBoard(-1)">${UI.ic('esquerda')}</button>
+        <button type="button" class="n-bic p" id="board-pausa" onclick="alternarBoard()"></button>
+        <button type="button" class="n-bic p" aria-label="Próximo aviso" onclick="passoBoard(1)">${UI.ic('direita')}</button>
+      </div></div>` : ''}`;
   state.board.ix = 0;
-  if (!grade) iniciarBoard();
+  iniciarBoard();
 }
 function mostrarSlide(ix){
   const n = state.avisos.length; if(!n) return;
   state.board.ix = ((ix % n) + n) % n;
-  document.querySelectorAll('#board .slide').forEach(s =>
-    s.classList.toggle('on', Number(s.dataset.ix)===state.board.ix));
-  document.querySelectorAll('[data-dot]').forEach(d =>
-    d.classList.toggle('on', Number(d.dataset.dot)===state.board.ix));
+  document.querySelectorAll('#board .slide').forEach(s => { const on = Number(s.dataset.ix) === state.board.ix; s.classList.toggle('on', on); s.inert = !on; });
+  document.querySelectorAll('[data-dot]').forEach(d => { const on = Number(d.dataset.dot) === state.board.ix; d.classList.toggle('on', on); on ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current'); });
 }
+const boardParado = () => { try { return localStorage.getItem('nd.avisos.parado') === '1'; } catch(e){ return false; } };
 function iniciarBoard(){
   pararBoard();
-  if (state.avisos.length<2) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches, b = $('#board-pausa'), parado = boardParado();
+  if (b){ b.hidden = quieto; b.innerHTML = UI.ic(parado ? 'reproduzir' : 'pausar'); b.setAttribute('aria-label', parado ? 'Passar os avisos sozinho' : 'Parar os avisos'); }
+  if (state.avisos.length < 2 || quieto || parado) return;
   state.board.timer = setInterval(()=>{ if(!document.hidden) mostrarSlide(state.board.ix+1); }, 8000);
 }
+function alternarBoard(){ try { localStorage.setItem('nd.avisos.parado', boardParado() ? '0' : '1'); } catch(e){} iniciarBoard(); }
 function pararBoard(){ if(state.board.timer){ clearInterval(state.board.timer); state.board.timer=null; } }
 function pausarBoard(){ pararBoard(); }
 function retomarBoard(){ iniciarBoard(); }
@@ -522,8 +607,7 @@ function desenharSemana(){
       <div class="ini-evs">${doDia.slice(0, 4).map(chip).join('')}
         ${doDia.length > 4 ? `<${ag ? `a href="#/agenda/dia/${iso}"` : 'span'} class="ini-mais">mais ${doDia.length - 4}</${ag ? 'a' : 'span'}>` : ''}</div></div>`;
   }).join('');
-  const convites = inicio.itens.filter(i => i.camada === 'eventos' && i.convidado && i.resposta === 'pendente' && i.ate >= hoje)
-    .sort((a, b) => a.de.localeCompare(b.de) || (a.hi ?? 0) - (b.hi ?? 0));
+  const convites = convitesSemResposta();
   const quando = i => dataHora(i.de, 12*60).toLocaleDateString('pt-BR', { weekday:'short', day:'numeric', month:'short' }).replace(/\./g, '')
     + (i.dia ? '' : ', ' + minHHMM(i.hi));
   el.innerHTML = `<header class="ini-sem-topo">
@@ -553,14 +637,12 @@ async function responderConvite(id, resposta, bt){
   }
   toast('Resposta registrada.');
   inicio.itens.forEach(i => { if (i.ref === id && i.camada === 'eventos') i.resposta = resposta; });
-  desenharSemana();
+  desenharSemana(); desenharPendencias();
 }
 
 /* ---------- as suas tarefas ----------
    As do quadro de Atividades em que você é o responsável, ou uma das
-   outras pessoas atribuídas (2.17.0), e que não estão concluídas: as
-   atrasadas e as de prazo mais perto primeiro. */
-const PRIORIDADE_COR = { baixa:'var(--dim)', media:'var(--info)', alta:'var(--warn)', urgente:'var(--bad)' };
+   outras pessoas atribuídas (2.17.0), e que não estão concluídas. */
 const STATUS_TAREFA = { backlog:'Backlog', a_fazer:'A fazer', fazendo:'Em andamento', revisao:'Em revisão' };
 /* as minhas tarefas abertas: responsável ou incluída. Sem a 2.17.0 não há
    a coluna das pessoas, e a leitura volta a ser só a de responsável. */
@@ -571,26 +653,6 @@ function lerMinhasTarefas(eu, ajusta){
   return aj(base().or(`responsavel.eq.${eu},pessoas.cs.{${eu}}`))
     .then(r => r.error ? aj(base().eq('responsavel', eu)) : r);
 }
-async function carregarTarefasInicio(){
-  const eu = state.perfil?.registro;
-  const r = eu ? await lerMinhasTarefas(eu).then(x => x, e => ({ error:e }))
-    : { data:[] };
-  const el = $('#card-tarefas'); if (!el) return;
-  const head = n => `<div class="head"><h3>Suas tarefas${n ? ` <span class="n">${n}</span>` : ''}</h3><a href="#/atividades">Atividades</a></div>`;
-  if (r.error){ el.innerHTML = head() + `<p class="small muted">${esc(r.error.message || 'Não carregou.')}</p>`; return; }
-  const hoje = hojeISO();
-  const ts = (r.data || []).filter(t => t.status !== 'backlog').sort((a, b) =>
-    (a.prazo ? 0 : 1) - (b.prazo ? 0 : 1) || String(a.prazo || '').localeCompare(String(b.prazo || '')) || String(a.codigo).localeCompare(String(b.codigo)));
-  el.innerHTML = head(ts.length) + (ts.length ? `<div class="ini-tfs">${ts.slice(0, 6).map(t => {
-      const pz = t.prazo ? String(t.prazo).slice(0, 10) : null, atraso = pz && pz < hoje;
-      return `<a class="ini-tf" href="#/atividades/card/${encodeURIComponent(t.codigo)}">
-        <span class="pt" style="--cc:${PRIORIDADE_COR[t.prioridade] || 'var(--dim)'}" title="Prioridade ${esc(t.prioridade || '')}"></span>
-        <span class="tx"><b>${esc(t.titulo)}</b><span>${esc(t.codigo)}, ${esc(STATUS_TAREFA[t.status] || t.status)}</span></span>
-        <span class="pz${atraso ? ' atraso' : pz === hoje ? ' hoje' : ''}">${pz ? (pz === hoje ? 'hoje' : fmtD(pz)) : 'sem prazo'}</span></a>`; }).join('')}</div>
-      ${ts.length > 6 ? `<a class="small muted" href="#/atividades">e mais ${ts.length - 6}</a>` : ''}`
-    : '<p class="small muted">Nenhuma tarefa aberta.</p>');
-}
-
 /* ---------- o placar do LABBIO ----------
    O ranking do mês (dias com check-in) e as sequências em dias úteis
    (labbio_placar, v29). O início e Equipe › Presença desenham o mesmo. */

@@ -72,13 +72,13 @@ const LEVA = [
   [/^equipe$/, 'pessoas/organograma'], [/^okrs(\/|$)/, 'projetos/objetivos$1'],
   [/^servicos$/, 'pedidos'], [/^servicos\/(pedidos|solicitacoes)$/, 'pedidos/meus'],
   [/^servicos\/(acesso|afastamento|reuniao_1_1|desligamento|outro|ouvidoria)(\/|$)/, 'pedidos/novo/$1$2'],
-  [/^servicos\/(dados|recadastro|termo)$/, 'conta/$1'],
+  [/^servicos\/(dados|recadastro|termo)(\/|$)/, 'conta/$1$2'], [/^conta\/aparelhos$/, 'conta/seguranca'],
   [/^equipe\/quadro$/, 'pessoas'], [/^equipe\/(\d+)$/, 'pessoas/$1'],
   [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1']
 ];
 const ABRE = [
   [/^pessoas\/organograma$/, 'equipe'], [/^pessoas\/presenca$/, 'equipe/presenca'], [/^pessoas\/publicacoes$/, 'servicos/feed'],
-  [/^pessoas\/(\d+)$/, 'equipe/$1'], [/^conta\/(dados|recadastro|termo)$/, 'servicos/$1'],
+  [/^pessoas\/(\d+)$/, 'equipe/$1'], [/^conta\/(dados|recadastro|termo)(\/|$)/, 'servicos/$1$2'],
   [/^pedidos\/novo\/(afastamento|reuniao_1_1|desligamento|outro|ouvidoria)$/, 'servicos/$1'],
   [/^acessos\/cofre(\/|$)/, 'servicos/cofre$1'], [/^projetos\/objetivos(\/|$)/, 'okrs$1']
 ];

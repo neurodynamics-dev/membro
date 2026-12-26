@@ -76,7 +76,7 @@ Endereço antigo nunca quebra: a tabela `ALIAS` em `nucleo/rotas.js` leva ao nov
 **A marca que já existe, reorganizada.** Quem usa o SOMA de hoje precisa reconhecer o de amanhã: a mesa em Pia, os cartões claros, os verdes de Cortex, a luz no canto, o Void no escuro, as famílias de cor, o Synapse nas marcas pequenas. O que muda é a ordem: cada informação tem começo e fim.
 
 1. **Um assunto, uma superfície.** Três planos e só três: `--fundo` (a mesa), `--superficie` (a folha: um assunto) e `--miolo` (o recorte dentro dela: um grupo do mesmo assunto). Nunca uma superfície dentro de outra. O cabeçalho da tela é o único conteúdo que fica direto na mesa.
-2. **O mesmo espaço entre superfícies**, sempre `--vao`. Cantos concêntricos: superfície `--raio-g`, miolo `--raio-m`, item `--raio`. O que se aperta é pílula. Linhas de 1 px só dentro da superfície, entre itens da mesma lista.
+2. **O mesmo espaço entre superfícies**, sempre `--vao`. Cantos concêntricos: superfície `--raio-g`, miolo `--raio-m`, item `--raio`. O que se aperta usa `--raio`, a etiqueta `--raio-p` (14, 10, 8 e 5 px). Pílula só em escolha entre várias opções (`UI.escolhas({ varias:true })`, como grupos de acesso); nunca em rótulo, estado, etapa, botão ou aba (decisão do usuário). Linhas de 1 px só dentro da superfície, entre itens da mesma lista.
 3. **Toda superfície tem cabeça**: título à esquerda, o que se faz com ela à direita. Na mesma fileira, todas têm a mesma altura e as bordas se alinham.
 4. **A cor é da Neuro, e cada uma tem um serviço.**
    - `--marca` (Cortex; no escuro, Cortex médio): botão principal, etapa atual, escolha marcada.
@@ -88,7 +88,7 @@ Endereço antigo nunca quebra: a tabela `ALIAS` em `nucleo/rotas.js` leva ao nov
 6. **Título em Archivo.** A NRO Serif não entra na interface. Texto em Instrument Sans, 15 px; nada abaixo de 12 px (11 px só na hora, em Plex Mono, dentro de um compromisso). Plex Mono em código, protocolo e hora de agenda.
 7. **Número grande, leve, com a unidade em cinza ao lado** (`UI.metricas`). A forma do dado vai no pé: `UI.riscos` (série), `UI.partes` (partes de um todo).
 8. **Hachura é o que ainda não aconteceu**: etapa que falta, previsto, reservado. Cheio é o que aconteceu.
-9. **Etapas em pílulas** (`UI.caminho`): cumprida com visto, atual cheia, o que falta hachurado; embaixo, quem e quando.
+9. **Etapas em blocos** (`UI.caminho`): cumprida com visto, atual cheia, o que falta hachurado; embaixo, quem e quando.
 10. **Sem** desenho de pulso ou batimento, sombra em repouso, eyebrow, emoji, ponto médio, travessão separador, caixa alta com tracking, seta no fim do texto. Gradiente só na luz e no brilho da mesa.
 11. **Alinhado à esquerda**, sempre.
 12. **Movimento curto** (120 a 220 ms), só para mostrar de onde algo veio ou que algo mudou; `prefers-reduced-motion` desliga.

@@ -1,2 +1,81 @@
+/* Acessos: o que tenho, os sistemas, a matriz, as contas, os agentes, as
+   revisões e o registro. O resto vem da biblioteca. */
 @layer telas{
+/* o que se usa em todas as telas do espaço */
+.acs-fraco{color:var(--tinta-3)}
+.acs-logo{color:var(--atencao);font-weight:500}
+.acs-liga{color:var(--acento)}
+.acs-liga:hover{text-decoration:underline;text-underline-offset:.2em}
+.acs-ate{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+@media (min-width:1240px){.acs-ate{flex-wrap:nowrap}}
+/* onde: o quadro do assunto, o nome e para que serve */
+.acs-onde{display:inline-flex;align-items:center;gap:12px;min-width:0;vertical-align:middle}
+.acs-onde>span:last-child{min-width:0}
+.acs-onde b{display:block;font-weight:500;line-height:1.35}
+.acs-onde small{display:block;font-size:var(--t-menor);font-weight:400;color:var(--tinta-3);line-height:1.35}
+.acs-form{display:flex;flex-direction:column;margin-top:var(--e5)}
+.acs-form .n-rot{margin-bottom:2px}
+.acs-form .n-acoes{justify-content:flex-end;margin-top:var(--e2)}
+/* o que já passou fica dobrado */
+.acs-dobra{margin-top:var(--vao)}
+.acs-dobra>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:30px}
+.acs-dobra>summary::-webkit-details-marker{display:none}
+.acs-dobra>summary h2{font-family:var(--f-titulo);font-size:var(--t-4);font-weight:550;letter-spacing:-.018em}
+.acs-dobra>summary>svg{margin-left:auto;color:var(--tinta-3);transition:transform var(--medio) var(--curva)}
+.acs-dobra[open]>summary{margin-bottom:var(--e2)}
+.acs-dobra[open]>summary>svg{transform:rotate(180deg)}
+
+/* catálogo e ficha */
+.acs-gente{display:inline-flex;align-items:center;gap:8px}
+.acs-dono{display:block;margin-bottom:var(--e2);border-radius:var(--raio)}
+.acs-dono:hover b{text-decoration:underline;text-underline-offset:.2em}
+.acs-voce{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;align-items:center;gap:6px var(--e5)}
+.acs-voce b{display:block;font-weight:500}
+.acs-voce small{display:block;margin-top:2px;font-size:var(--t-menor);color:var(--tinta-3)}
+.n-folha .acs-voce{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin-bottom:var(--e4)}
+@media (max-width:640px){.acs-voce,.n-folha .acs-voce{grid-template-columns:minmax(0,1fr)}}
+.acs-niveis>li{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;padding:11px 0}
+.acs-niveis>li+li{border-top:1px solid var(--linha)}
+.acs-niveis .n-medida{align-self:center;font-weight:500}
+.acs-niveis span:nth-child(2){color:var(--tinta-2)}
+.acs-niveis small{font-size:var(--t-menor);color:var(--tinta-3)}
+@media (max-width:640px){.acs-niveis>li{grid-template-columns:minmax(0,1fr) auto}.acs-niveis span:nth-child(2){grid-column:1/-1;grid-row:2;font-size:var(--t-menor)}}
+.acs-sub{margin:var(--e4) 0 4px;font-family:var(--f-texto);font-size:var(--t-menor);font-weight:500;color:var(--tinta-3)}
+.acs-passos{counter-reset:p}
+.acs-passos>li{counter-increment:p;display:grid;grid-template-columns:20px minmax(0,1fr);padding:4px 0}
+.acs-passos>li::before{content:counter(p);color:var(--tinta-3)}
+.acs-tipico{font-size:var(--t-menor)}
+.acs-tit{margin:var(--e5) 0 var(--e3);font-family:var(--f-titulo);font-size:var(--t-4);font-weight:550;letter-spacing:-.018em}
+.acs-feitos{margin-bottom:var(--e4)}
+.acs-feitos label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}
+.acs-feitos li+li{border-top:1px solid var(--linha)}
+.acs-dir{margin-left:auto}
+.acs-so-cel{display:none}
+@media (max-width:760px){.acs-so-cel{display:inline}}
+
+#acs-caminho .n-caminho.de-pe>li{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+
+/* quem tem o quê: a marca de cada cruzamento */
+.acs-tiles .n-metrica[aria-current="true"]{box-shadow:inset 0 0 0 1.5px var(--acento)}
+.acs-tiles .n-metrica[href]{cursor:pointer}
+@media (max-width:760px){.acs-tiles .n-metricas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acs-cel{display:inline-flex;align-items:center;min-height:26px;padding:0 8px;margin-left:-8px;border-radius:var(--raio-p)}
+.acs-cel.logo{background:var(--atencao-fundo);color:var(--atencao);font-weight:500}
+.acs-cel.prep{background:var(--info-fundo);color:var(--info)}
+.acs-cel.sai{background:var(--erro-fundo);color:var(--erro);text-decoration:line-through}
+.acs-cel.susp{color:var(--tinta-3);text-decoration:line-through}
+.acs-cel.grupo{color:var(--tinta-3)}
+.acs-legenda{display:flex;flex-wrap:wrap;gap:6px 20px;padding-top:var(--e4);font-size:var(--t-menor);color:var(--tinta-3)}
+.acs-legenda li{display:inline-flex;align-items:center;gap:8px}
+.acs-legenda i{width:14px;height:14px;min-height:0;margin:0;padding:0}
+.acs-legenda i.grupo{background:var(--toque-2)}
+.n-cruza thead a:hover,.n-cruza tbody th a:hover span:last-child{text-decoration:underline;text-underline-offset:.2em}
+
+/* criar e editar um sistema */
+.acs-dois{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e4)}
+.acs-nivel{display:grid;grid-template-columns:26px minmax(0,2fr) minmax(0,5fr) auto;align-items:center;gap:8px;margin-top:8px}
+.acs-nivel-a{display:inline-flex}
+#ed-previa .n-pares{margin-top:var(--e3)}
+@media (max-width:700px){.acs-dois{grid-template-columns:minmax(0,1fr)}
+  .acs-nivel{grid-template-columns:26px minmax(0,1fr) auto;padding-bottom:10px;border-bottom:1px solid var(--linha)}.acs-nivel>input:nth-of-type(2){grid-column:2/-1;grid-row:2}}
 }

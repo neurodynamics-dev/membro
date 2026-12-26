@@ -46,7 +46,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
   await p.route(/fonts\.googleapis|raw\.githubusercontent|youtube\.com|ytimg/, r => r.abort());
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
   return { ctx, p, erros };
 }
@@ -98,11 +98,11 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   confere('ver fica registrado como ver', JSON.stringify((await rpcs(p, 'cofre_revelar')).pop()) === JSON.stringify({ p_id:C1, p_campo:'senha', p_acao:'ver' }));
   await p.click(`#cofv-${C1}`); await p.waitForTimeout(150);
   confere('o olho esconde de novo', /^•+$/.test(await texto(p, `#cofs-${C1}`)));
-  await p.click(`#cof-${C1} button[title="Copiar a senha"]`); await p.waitForTimeout(500);
+  await p.click(`#cof-${C1} button:is([title="Copiar a senha"],[aria-label="Copiar a senha"])`); await p.waitForTimeout(500);
   confere('copiar põe a senha na área de transferência', await area(p) === 'Gw!8vQ#2mZr4Tn%6');
   confere('e fica registrado como copiar', (await rpcs(p, 'cofre_revelar')).pop()?.p_acao === 'copiar' && /limpa em 60 segundos/.test(await toasts(p)));
   const antes = (await rpcs(p, 'cofre_revelar')).length;
-  await p.click(`#cof-${C1} button[title="Copiar o usuário"]`); await p.waitForTimeout(300);
+  await p.click(`#cof-${C1} button:is([title="Copiar o usuário"],[aria-label="Copiar o usuário"])`); await p.waitForTimeout(300);
   confere('o usuário não é segredo: copia sem ir ao cofre', await area(p) === 'equipe@neurodynamics.dev' && (await rpcs(p, 'cofre_revelar')).length === antes);
 
   /* o código de duas etapas */
@@ -110,7 +110,7 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   const cod = await p.getAttribute(`#cofc-${C1} .cof-cod`, 'data-cod');
   confere('o código de duas etapas é o da RFC 6238', codigoValido(cod), cod);
   confere('com a contagem regressiva', /^\d+$/.test(await texto(p, `#cofc-${C1} .cof-anel b`)));
-  await p.click(`#cofc-${C1} button[title="Copiar o código"]`); await p.waitForTimeout(300);
+  await p.click(`#cofc-${C1} button:is([title="Copiar o código"],[aria-label="Copiar o código"])`); await p.waitForTimeout(300);
   confere('copiar o código leva só os dígitos', await area(p) === cod);
   confere('gerar ficou registrado', (await rpcs(p, 'cofre_codigo')).length === 1);
 
@@ -119,7 +119,7 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   confere('as notas secretas abrem num modal', /1234 5678/.test(await texto(p, '#modal .cof-notas')));
   await p.evaluate(() => fechaModal());
   await p.click(`#cof-${C2} button:has-text("Senha anterior")`); await p.waitForTimeout(250);
-  await p.click('#modal button[title="Mostrar"]'); await p.waitForTimeout(500);
+  await p.click('#modal button:is([title="Mostrar"],[aria-label="Mostrar"])'); await p.waitForTimeout(500);
   confere('a senha anterior, para quem mantém', await texto(p, '#cofant') === 'Velha-Senha-01'
     && (await rpcs(p, 'cofre_revelar')).pop()?.p_campo === 'anterior');
   await p.evaluate(() => fechaModal());

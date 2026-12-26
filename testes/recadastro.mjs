@@ -36,7 +36,7 @@ async function abrir(rec, hash = '#/'){
   await p.route('**/cdnjs.cloudflare.com/**/pdf-lib.min.js', r => r.fulfill({ status:200, contentType:'application/javascript', body:PDFLIB }));
   await p.addInitScript(t => { window.__teste = { rec: t }; }, rec && { sha: SHA, ...rec });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])'); await p.waitForTimeout(900);
+  await p.waitForSelector('#topo:not([hidden])'); await p.waitForTimeout(900);
   return { ctx, p, erros };
 }
 

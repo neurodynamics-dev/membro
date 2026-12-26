@@ -54,7 +54,7 @@ async function abrir({ hash = '#/', vp = { width:1366, height:900 }, teste = {},
       return window.__sub || null; };
   }, { teste, permissao, semPush });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(800);
   return { ctx, p, erros };
 }

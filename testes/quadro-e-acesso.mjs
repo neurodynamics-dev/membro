@@ -12,7 +12,7 @@ await p.route('**/*supabase*.js', r => r.fulfill({ status:200, contentType:'appl
 await p.route('**/fonts.googleapis.com/**', r => r.abort());
 await p.route('**/raw.githubusercontent.com/**', r => r.abort());
 await p.goto('http://localhost:8765/index.html', { waitUntil:'domcontentloaded' });
-await p.waitForSelector('#hd:not([hidden])', { timeout:9000 });
+await p.waitForSelector('#topo:not([hidden])', { timeout:9000 });
 const out = {};
 
 /* ---------- 1. sem abas; um seletor só ---------- */
@@ -102,7 +102,7 @@ await p.waitForSelector('#gr-arvore .gr-link', { timeout:9000 });
 out.painel = {
   grupos: await p.locator('#gr-arvore .gr-link').count(),
   escolhido: (await p.locator('.gr-cab .cod-pf').textContent()).trim(),
-  fechados: await p.locator('#gr-arvore [title="Quadro fechado"]').count()
+  fechados: await p.locator('#gr-arvore :is([title="Quadro fechado"],[aria-label="Quadro fechado"])').count()
 };
 await p.click('#gr-detalhe button:has-text("Quem enxerga o quadro")');
 await p.waitForSelector('#ac-quem', { timeout:5000 });

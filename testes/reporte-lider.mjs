@@ -18,7 +18,7 @@ async function abrir(op={},hash='#/servicos/reporte/1',papel='lideranca',quando=
  await p.route('**/raw.githubusercontent.com/**',r=>r.abort());
  await p.addInitScript(op=>{window.__teste={reporteLider:op};},op);
  await p.goto('http://localhost:8765/index.html'+hash,{waitUntil:'domcontentloaded'});
- await p.waitForSelector('#hd:not([hidden])');
+ await p.waitForSelector('#topo:not([hidden])');
  await p.waitForSelector('#main .etapas, #main .estado-vazio, #main .vazio');
  return {ctx,p,erros};
 }

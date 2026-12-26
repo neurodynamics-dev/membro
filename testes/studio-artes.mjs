@@ -37,7 +37,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/' } = {}){
   await p.route('**/raw.githubusercontent.com/**', r => r.abort());
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1000);
   return { ctx, p, erros };
 }
@@ -77,11 +77,11 @@ const arq = (name, buffer, mimeType = 'image/png') => ({ name, mimeType, buffer 
   await p.setInputFiles('#sa-arq', [arq('quadrada.jpg', d, 'image/jpeg')]); await p.waitForTimeout(400);
   confere('mais imagens entram depois das que já estavam', (await ordem(p)).join() === 'mit-01.png,mit-02.png,mit-10.png,quadrada.jpg', await ordem(p));
   confere('tamanhos diferentes avisam', /tamanhos diferentes \(1440 × 1800, 1080 × 1080\)/.test(await p.evaluate(() => $('#sa-aviso').textContent)));
-  await p.click('#sa-lista figure:nth-child(4) button[title="Tirar"]'); await p.waitForTimeout(200);
+  await p.click('#sa-lista figure:nth-child(4) button:is([title="Tirar"],[aria-label="Tirar"])'); await p.waitForTimeout(200);
   confere('tirar uma imagem, e o aviso de tamanho sai', (await ordem(p)).length === 3 && !/tamanhos diferentes/.test(await p.evaluate(() => $('#sa-aviso').textContent)));
-  await p.click('#sa-lista figure:nth-child(1) button[title="Para depois"]'); await p.waitForTimeout(200);
+  await p.click('#sa-lista figure:nth-child(1) button:is([title="Para depois"],[aria-label="Para depois"])'); await p.waitForTimeout(200);
   confere('mudar a ordem', (await ordem(p)).join() === 'mit-02.png,mit-01.png,mit-10.png', await ordem(p));
-  await p.click('#sa-lista figure:nth-child(2) button[title="Para antes"]'); await p.waitForTimeout(200);
+  await p.click('#sa-lista figure:nth-child(2) button:is([title="Para antes"],[aria-label="Para antes"])'); await p.waitForTimeout(200);
   confere('e voltar', (await ordem(p)).join() === 'mit-01.png,mit-02.png,mit-10.png', await ordem(p));
 
   await p.click('#modal .btn:has-text("Salvar e mandar para aprovação")'); await p.waitForTimeout(400);

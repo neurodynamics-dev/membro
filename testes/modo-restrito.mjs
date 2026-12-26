@@ -40,7 +40,7 @@ async function abrir({ hash = '#/', teste = RESTRITA, casca = true, largura = 14
   await p.addInitScript(([t, tm]) => { window.__teste = t || {};
     try { localStorage.setItem('nd.menu', 'aberto'); if (tm) localStorage.setItem('nd.tema', tm); } catch(e){} }, [teste, tema]);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  if (casca) await p.waitForSelector('#hd:not([hidden])');
+  if (casca) await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1200);
   return { ctx, p, erros };
 }

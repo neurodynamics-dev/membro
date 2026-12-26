@@ -45,7 +45,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
   await p.route(/fonts\.googleapis|raw\.githubusercontent|youtube\.com|ytimg/, r => r.abort());
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
   return { ctx, p, erros };
 }
@@ -173,7 +173,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('a externa aparece como externa, com o e-mail (quem gere vê)', /Helena Prado externo.*helena\.prado@exemplo\.org/.test(linhas[1] || ''), linhas);
   confere('o e-mail que falhou diz que falhou', /falhou/.test(linhas[1]) && /enviado/.test(linhas[0]), linhas);
   confere('as duas aprovações, com o parecer', /Carla Mendonça/.test(await texto(p, '.evx-quem')) && /Confere com a programação/.test(await texto(p, '.evx-quem')));
-  await p.click('.evx-tab tr:has-text("Helena") button[title="Mandar o e-mail de novo"]'); await p.waitForTimeout(700);
+  await p.click('.evx-tab tr:has-text("Helena") button:is([title="Mandar o e-mail de novo"],[aria-label="Mandar o e-mail de novo"])'); await p.waitForTimeout(700);
   confere('mandar o e-mail de novo', (await rpcs(p, 'evento_ext_reenviar')).map(x => x.p_participante).join() === 'pt2' && /entra na fila/.test(await toasts(p)));
 
   /* aprovar o que falta */
@@ -185,7 +185,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   const dec = await rpcs(p, 'evento_ext_decidir');
   confere('aprovar manda a decisão com o parecer', dec.length === 1 && dec[0].id === 'ev2' && dec[0].decisao === 'aprovar' && dec[0].parecer === 'Confere com a lista de presença.', dec);
   confere('e as declarações saem', /Saíram 2 declarações/.test(await toasts(p)) && /Aprovado/.test(await texto(p, '.evx-selos'))
-    && await p.locator('.evx-tab tbody tr button[title^="Baixar a declaração"]').count() === 2);
+    && await p.locator('.evx-tab tbody tr button:is([title^="Baixar a declaração"],[aria-label^="Baixar a declaração"])').count() === 2);
 
   /* registrar */
   await ir(p, '#/servicos/eventos/novo', 900);

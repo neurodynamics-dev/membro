@@ -18,7 +18,7 @@ async function abrir(hash, stub){
   await p.route('**/*supabase*.js', r => r.fulfill({ contentType:'application/javascript', body:stub }));
   await p.route(/fonts\.googleapis|raw\.githubusercontent/, r => r.abort());
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   return { ctx, p, erros };
 }
 async function fechar({ ctx, erros }){ confere('sem erro de página', erros.length === 0, erros); await ctx.close(); }

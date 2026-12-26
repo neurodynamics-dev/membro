@@ -23,7 +23,7 @@ Leia nesta ordem: `MISSAO.md`, `DOMINIO.md`, `SUPERVISAO.md` (partes 1 a 3 e a s
 | Lista | `UI.lista([UI.item({ href|onclick, iconeHtml, titulo, detalhe, fimHtml })], vazio)` |
 | Pessoa | `UI.retrato(p, 'p'|'g'|'gg')`, `UI.pessoa(p, sub)`, `UI.pessoas(lista)` |
 | Estado | `UI.estado('espera', 'Com a Ana')`: marca e palavra |
-| Etapas de um pedido | `UI.caminho([{ nome, situacao:'feito'|'agora'|'falta'|'parou', texto, pessoa }])`: pílulas |
+| Etapas de um pedido | `UI.caminho([{ nome, situacao:'feito'|'agora'|'falta'|'parou', texto, pessoa }])`: blocos |
 | Histórico | `UI.tempo([{ autor, textoHtml, quando, fala, icone }])` |
 | Pares nome e valor | `UI.pares([[nome, html]])` |
 | Partes de um todo, série miúda | `UI.partes([[n, 'ok'|'atencao'|'falta'|'tom-ion'…, nome]])`, `UI.riscos([1,4,2,…])` |

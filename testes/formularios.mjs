@@ -46,7 +46,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
   /* 2.23.0: as pastas são o padrão de Arquivos; este teste confere a lista (trabalhos.mjs confere as pastas) */
   await p.addInitScript(() => { try { localStorage.setItem('nd.arq.visao', 'lista'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
   return { ctx, p, erros };
 }
@@ -162,8 +162,8 @@ async function previa(p, ctx){
   await cel(1, 1).locator('textarea').fill('Aplicar 2 N·m');
   await cel(1, 4).locator('select').selectOption('falhou');
   await cel(2, 1).locator('textarea').fill('linha que sai');
-  await p.locator('[data-campo="roteiro"] tbody tr').nth(2).locator('button[title="Tirar"]').click(); await p.waitForTimeout(150);
-  await p.locator('[data-campo="roteiro"] tbody tr').nth(1).locator('button[title="Subir"]').click(); await p.waitForTimeout(150);
+  await p.locator('[data-campo="roteiro"] tbody tr').nth(2).locator('button:is([title="Tirar"],[aria-label="Tirar"])').click(); await p.waitForTimeout(150);
+  await p.locator('[data-campo="roteiro"] tbody tr').nth(1).locator('button:is([title="Subir"],[aria-label="Subir"])').click(); await p.waitForTimeout(150);
   const linhas = await p.evaluate(() => [...document.querySelectorAll('[data-campo="roteiro"] tbody tr')].map(r => r.querySelector('textarea').value));
   confere('a tabela do roteiro: pôr, tirar e subir linhas', linhas.join('|') === 'Aplicar 2 N·m|Ligar a bancada', linhas);
   const t = await previa(p, ctx);

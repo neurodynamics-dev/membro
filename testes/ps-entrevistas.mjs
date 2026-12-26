@@ -38,7 +38,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/selecao/agenda
   await p.route(/fonts\.googleapis|raw\.githubusercontent/, r => r.abort());
   await p.addInitScript(() => { window.__teste = { ps31:true }; try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1300);
   return { ctx, p, erros };
 }
@@ -94,7 +94,7 @@ const entrevistas = async p => { await p.click('#sel-corpo .chip:has-text("Entre
   const m = await texto(p, '#modal');
   confere('mostra o link e quem abriu', m.includes('meet.google.com/abc-defg-hij') && m.includes('Aberta por Ana Figueiredo'), m);
   confere('e o último e-mail do candidato', m.includes('Lia Moreira') && m.includes('Confirmação enviada'), m);
-  await p.click('#modal button[title="Reagendar este candidato"]'); await p.waitForTimeout(300);
+  await p.click('#modal button:is([title="Reagendar este candidato"],[aria-label="Reagendar este candidato"])'); await p.waitForTimeout(300);
   confere('reagendar lista os horários livres da fase', await p.locator('#modal input[name="pr-slot"]').count() === 2);
   await p.click('#modal button:has-text("Reagendar e avisar")'); await p.waitForTimeout(200);
   confere('sem escolher, não reagenda', (await aviso(p)).includes('Escolha o novo horário') && (await rpcs(p, 'ps_reagendar')).length === 0);
@@ -194,7 +194,7 @@ const entrevistas = async p => { await p.click('#sel-corpo .chip:has-text("Entre
   confere('no mês também', (await p.locator('.calm-chip').allTextContents()).some(t => t.includes('Entrevista: Lia Moreira')));
 
   await p.evaluate(() => location.hash = '#/'); await p.waitForTimeout(1500);
-  if (new Date(dia(1) + 'T12:00:00').getDay() === 1){ await p.click('#card-semana button[title="Próxima semana"]'); await p.waitForTimeout(900); }
+  if (new Date(dia(1) + 'T12:00:00').getDay() === 1){ await p.click('#card-semana button:is([title="Próxima semana"],[aria-label="Próxima semana"])'); await p.waitForTimeout(900); }
   const sem = await p.evaluate(() => ({ chips: [...document.querySelectorAll('#card-semana .ini-ev')].map(a => ({ t: a.textContent.replace(/\s+/g, ' ').trim(),
     href: a.getAttribute('href') })), res: document.querySelector('#card-semana .ini-sem-res')?.textContent }));
   const chip = sem.chips.find(c => c.t.includes('Entrevista: Lia Moreira'));

@@ -14,7 +14,7 @@ async function abrir(hash, { celular = false, teste = null } = {}){
   await p.route(/fonts\.googleapis|raw\.githubusercontent|github\.com\/.*\.png|google\.com\/s2/, r => r.abort());
   await p.addInitScript(({ teste }) => { try { localStorage.setItem('nd.menu', 'recolhido'); } catch(e){} if (teste) window.__teste = teste; }, { teste });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   return { ctx, p, erros };
 }
 const fim = async ({ ctx, p, erros }) => {

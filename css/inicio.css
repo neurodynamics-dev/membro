@@ -1,18 +1,13 @@
 /* Início: o dia, o que espera, a semana, os sistemas. */
 @layer telas{
-.ini-agora{display:flex;flex-direction:column;gap:2px;margin:var(--e2) 0 var(--e5)}
-.ini-agora>span{color:var(--tinta-2)}
-.ini-agora a{align-self:flex-start;border-radius:var(--raio)}
-.ini-agora a:hover i{text-decoration:underline;text-underline-offset:.2em}
-.ini-agora b{font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:clamp(40px,4.4vw,64px);line-height:1.05;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
-.ini-agora i{font-style:normal;font-size:var(--t-guia);color:var(--tinta-2);margin-left:4px}
-#ini-dia .n-dia{margin-top:auto}
-.ini-dia-pe{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:var(--e3);padding-top:var(--e3);border-top:1px solid var(--linha);font-size:var(--t-menor);color:var(--tinta-2)}
-#ini-dia{min-height:320px}
-.ini-primeira{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;margin-bottom:4px}
-.ini-primeira b{font-weight:500;display:block;line-height:1.35}
-.ini-primeira small{font-size:var(--t-menor);color:var(--tinta-3)}
-@media (max-width:480px){.ini-primeira{grid-template-columns:auto minmax(0,1fr)}.ini-primeira .btn{grid-column:1/-1;margin-top:8px}}
+/* a agenda no mosaico */
+.mz-agenda .n-mz-n small a{color:inherit}.mz-agenda .n-mz-n small a:hover{text-decoration:underline;text-underline-offset:.2em}
+.mz-agenda .n-dia{margin-top:auto;padding-top:var(--e3)}
+.mz-agenda.p .n-dia-g{height:44px}.mz-agenda.p .n-dia-hs span:nth-child(even){display:none}
+.mz-agenda.p .n-mz-n small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ini-dia-pe{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:var(--e3);font-size:var(--t-menor);color:var(--tinta-2)}
+.mz-agenda.p .ini-dia-pe{margin-top:auto}
+.mz-tarefa .n-partes{margin-bottom:10px}
 /* a caixa: o verbo à direita, em tinta */
 .cx-verbo{color:var(--acento);font-weight:500}
 .cx-atraso{color:var(--erro)}
@@ -52,7 +47,7 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 .ini-conv .t:hover{text-decoration:underline;text-underline-offset:.2em}
 .ini-conv .q{font-size:var(--t-menor);color:var(--tinta-3)}
 .ini-conv .rsvp{display:inline-flex;gap:6px}
-.ini-conv .rsvp button{min-height:30px;padding:0 13px;border:1px solid var(--linha-2);border-radius:var(--pilula);background:var(--folha);font-size:var(--t-menor)}
+.ini-conv .rsvp button{min-height:30px;padding:0 13px;border:1px solid var(--linha-2);border-radius:var(--raio-p);background:var(--folha);font-size:var(--t-menor)}
 .ini-conv .rsvp button:hover{border-color:var(--tinta);background:var(--toque)}
 .ini-conv .rsvp button:disabled{opacity:.5}
 .ini-grp{display:flex;align-items:center;gap:6px;padding:14px 0 4px;font-size:var(--t-menor);color:var(--tinta-3)}
@@ -78,7 +73,7 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 .plc-l li{display:flex;align-items:center;gap:10px;min-height:38px;font-size:var(--t-menor);min-width:0}
 .plc-l .pos{width:16px;color:var(--tinta-3);font-variant-numeric:tabular-nums}
 .plc-l .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plc-l .bar{width:56px;height:5px;border-radius:var(--pilula);background:var(--toque-2);overflow:hidden}.plc-l .bar i{display:block;height:100%;border-radius:inherit;background:var(--acento)}
+.plc-l .bar{width:56px;height:5px;border-radius:var(--raio-p);background:var(--toque-2);overflow:hidden}.plc-l .bar i{display:block;height:100%;border-radius:inherit;background:var(--acento)}
 .plc-l .v{min-width:20px;text-align:right;font-variant-numeric:tabular-nums}
 .plc-l li.eu .nm{font-weight:600;color:var(--acento)}
 
@@ -94,7 +89,7 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 .vidro-forma i.l,.vidro-forma i.d,.vidro-forma i.a{width:var(--w)}.vidro-forma i.a,.vidro-forma i.n{margin-left:auto}.vidro-forma i.n{width:20px}
 .vidro-forma i.c,.vidro-forma i.q{width:24px;height:24px}.vidro-forma i.p1,.vidro-forma i.p2{width:8px}.vidro-forma i.caixa{flex:1;height:48px;background:none;border:1px solid var(--linha)}
 .ini-vidro .vidro{position:absolute;inset:48px var(--dentro) 0;display:flex;align-items:center;justify-content:center}
-.ini-vidro .selo{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--pilula);background:var(--miolo);font-size:var(--t-menor)}
+.ini-vidro .selo{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--raio-p);background:var(--miolo);font-size:var(--t-menor)}
 .ini-vidro .selo svg{width:16px;height:16px}
 .modo-restrito :is(.so-equipe,#busca-abre,#busca-abre-m){display:none}
 .pend-faixa{background:var(--superficie);border-radius:var(--raio-g);margin-bottom:var(--vao)}

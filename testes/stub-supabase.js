@@ -883,6 +883,10 @@
         from: (t, ...resto) => { (window.__tabelas ||= []).push(t); return builder(t, ...resto); },
         rpc: async (nome, args) => {
           (window.__chamadas ||= []).push(nome);
+          /* Este stub é o banco sem a 3.0.0: o que ela cria não existe aqui, e quem chama recebe o que o
+             PostgREST responde. Os dados da 3.0.0 estão em stub-acessos.js, carregado depois. */
+          if (/^(acesso_|acessos_|agente_|agentes_|caixa_|conta_(bloquear|externa_salvar|pedir_vinculo|recusar|sessoes_encerrar|situacao|vincular)$|contas_(lista|pendentes)$|convite_|convites_|diretorio$|fluxo_|fluxos_|itens_para_pedir$|jornada_|jornadas_|pedido_|pedidos_|perfil_salvar$|perfis_lista$|pessoa_ver$|provisao_|registro_buscar$|revisao_|revisoes_|rotina_acessos$|seguranca_salvar$|servico_salvar$|servicos_lista$|sessao_|sessoes_|sistema_|sistemas_|substituto_salvar$)/.test(nome))
+            return { data:null, error:{ code:'PGRST202', message:`Could not find the function public.${nome} in the schema cache` } };
           /* ---- 2.19.2: Relações institucionais (window.__riDB). Sem window.__teste.ri, só a indicação funciona. ---- */
           if (/^ri_/.test(nome)){
             (window.__rpcs ||= []).push({ nome, p:args });
