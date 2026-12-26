@@ -140,6 +140,11 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
       /* sem espaço embaixo, a lista abre em cima da linha do cursor */
       return a ? (a.top >= t.top && a.top <= t.bottom + 30) || (a.bottom <= t.bottom && a.bottom >= t.top - 30) : false; })(), caixas: (() => { const f = q => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && [r.top, r.bottom].map(Math.round); }; return [f('.menc-pop'), f('#cd-coment'), innerHeight]; })() }));
   confere('digitar @ abre a lista, filtrada, perto do cursor', pop.nomes.join() === 'Bruno Tavares' && pop.perto, pop);
+  /* com a lista aberta, o que vem acima do campo cresce: a lista acompanha */
+  const anda = await p.evaluate(async () => { const q = x => document.querySelector(x).getBoundingClientRect(), dist = () => Math.round(q('.menc-pop').top - q('#cd-coment').top), y0 = q('#cd-coment').top, d0 = dist();
+    const n = document.createElement('div'); n.style.height = '60px'; document.querySelector('#cd-sec-conversa').prepend(n); await new Promise(r => setTimeout(r, 120));
+    const y1 = q('#cd-coment').top, b = q('.menc-pop'), t = q('#cd-coment'), perto = (b.top >= t.top && b.top <= t.bottom + 30) || (b.bottom <= t.bottom && b.bottom >= t.top - 30); n.remove(); await new Promise(r => setTimeout(r, 60)); return { andou:Math.round(y1 - y0), perto, d0 }; });
+  confere('se o campo anda com a lista aberta, ela vai junto', anda.andou !== 0 && anda.perto, anda);
   await p.keyboard.press('Enter');
   confere('Enter põe o nome no texto', await p.inputValue('#cd-coment') === 'Pode ver isso, @Bruno Tavares ');
   await p.keyboard.type('e a @Carla Mendonça?'); await p.keyboard.press('Escape');
@@ -241,7 +246,8 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
 {
   const { ctx, p, erros } = await abrir({ vp:{ width:1340, height:1100 }, hash:'#/pessoas/4' });
   await p.waitForSelector('#ficha-body', { timeout:9000 });
-  await p.evaluate(() => { gestao.ficha.editando = true; renderFicha(); }); await p.waitForSelector('.pills-ed', { timeout:9000 });
+  /* na 3.0 editar troca de parte: ficEditar abre os dados, e os grupos estão lá */
+  await p.waitForFunction(() => gestao.ficha?.pronta, null, { timeout:9000 }); await p.click('button:has-text("Editar dados")'); await p.waitForSelector('.pills-ed', { timeout:9000 });
   const g = () => p.inputValue('#f-grupos');
   confere('os grupos da pessoa entram como pílulas', (await p.locator('.pill-ed').allTextContents()).length === 2 && await g() === 'Órtese, Gestão', await g());
   confere('o campo sugere os grupos do catálogo', await p.locator('#dl-grupos-ed option').count() > 3);

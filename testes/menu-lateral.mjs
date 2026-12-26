@@ -95,7 +95,7 @@ console.log('\nAberto (admin, 1440 px)');
   confere('três blocos, com os lugares na ordem', JSON.stringify(arv.map(b => [b.nome, b.itens.map(i => i.rot).join('|')])) === JSON.stringify([
     ['Meu dia', 'Início|Caixa|Agenda|Atividades'], ['A equipe', 'Pedidos|Pessoas|Acessos|Recursos|Projetos'], ['Gestão', 'Gestão']]), arv);
   confere('todo lugar tem ícone', arv.flatMap(b => b.itens).every(i => i.icone > 20), arv);
-  confere('Atividades lista os quadros dos grupos da pessoa, e a carga', filhosDe(arv, 'Atividades').join('|') === 'Órtese|Carga da equipe', filhosDe(arv, 'Atividades'));
+  confere('Atividades lista as da pessoa, os quadros dos grupos dela e a carga', filhosDe(arv, 'Atividades').join('|') === 'Minhas|Órtese|Carga da equipe', filhosDe(arv, 'Atividades'));
   confere('no Início, nenhum lugar aberto', (await abertos(p)).length === 0, await abertos(p));
   await p.click('#lt-nav [data-k="agenda"] .n-espaco'); await p.waitForTimeout(700);
   confere('clicar num lugar vai para ele e mostra o que há dentro', await onde(p) === '#/agenda' && (await abertos(p)).join() === 'agenda', await abertos(p));

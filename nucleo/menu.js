@@ -52,7 +52,7 @@ function espacosDoMenu(){
       { k:'agenda', rot:'Agenda', ic:'agenda', href:'#/agenda', casa:'^agenda', filhos:[
         f('Calendário', '#/agenda', '^agenda(?!/config)'), f('Configurações', '#/agenda/config', '^agenda/config')] },
       { k:'atividades', rot:'Atividades', ic:'atividades', href:'#/atividades', casa:'^atividades', filhos:[
-        ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] }] },
+        f('Minhas', '#/atividades', '^atividades$'), ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] }] },
     { nome:'A equipe', itens:[
       { k:'pedidos', rot:'Pedidos', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
         f('Pedir', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),

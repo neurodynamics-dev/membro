@@ -32,7 +32,7 @@
 @media (max-width:640px){.atv-carga>li{grid-template-columns:32px minmax(0,1fr)}.atv-carga-b{grid-column:2}}
 
 /* ---------- a nova atividade ---------- */
-.atv-form{margin-top:var(--e4)}.atv-form fieldset{border:0;padding:0;margin:0;min-width:0}.atv-form legend{padding:0;margin-bottom:6px}
+.atv-form{margin-top:var(--e4)}.atv-form fieldset{border:0;padding:0;margin:0 0 var(--e4);min-width:0}.atv-form>p{margin:0 0 var(--e3)}.atv-form legend{padding:0;margin-bottom:6px}
 @media (min-width:640px){.atv-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .atv-outras{max-height:168px;overflow:auto;scrollbar-width:thin}
 .atv-ets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:var(--alvo);padding:5px 8px;border-radius:var(--raio);background:var(--folha);box-shadow:inset 0 0 0 1px var(--linha-campo);cursor:text}

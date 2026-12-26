@@ -143,17 +143,7 @@ await p.keyboard.press('Enter'); await p.waitForSelector('.cd-ficha'); ok('o car
 await ir(p, '#/atividades/ORT/arquivadas', '.arq'); ok('o arquivado aparece na lista', /Trocar o cabo do sensor/.test(await p.textContent('#arq-lista')));
 await p.click('.arq button:has-text("Restaurar")'); await p.waitForTimeout(400); ok('e volta ao quadro', /Nenhuma atividade arquivada/.test(await p.textContent('#arq-lista')) && await p.evaluate(() => window.__stubDados.atividades_quadro.find(a => a.codigo === 'ORT-4').arquivada === false));
 
-/* ---------- 11. o painel de grupos: quem enxerga o quadro ---------- */
-/* desde a v19 o painel é uma árvore, com o grupo escolhido ao lado */
-await ir(p, '#/admin/grupos/ORT', '#gr-arvore .gr-link');
-ok('a árvore de grupos abre no escolhido', await p.locator('#gr-arvore .gr-link').count() > 3 && (await p.locator('.gr-cab .cod-pf').textContent()).trim() === 'ORT');
-ok('e marca os quadros fechados', await p.locator('#gr-arvore :is([title="Quadro fechado"],[aria-label="Quadro fechado"])').count() > 0);
-await p.click('#gr-detalhe button:has-text("Quem enxerga o quadro")'); await p.waitForSelector('#ac-quem', { timeout:5000 });
-ok('há pessoas para dar acesso', await p.locator('#ac-quem option').count() > 1);
-await p.selectOption('#ac-quem', { index:1 }); await p.selectOption('#ac-nivel', 'leitura'); await p.click('#ac-btn'); await p.waitForTimeout(500);
-const ac = await p.evaluate(() => window.__acessoSalvo ?? null); ok('o acesso vai com pessoa e nível', !!ac && /leitura/.test(JSON.stringify(ac)), ac);
-
-/* ---------- 12. celular: uma coluna por vez ---------- */
+/* ---------- 11. celular: uma coluna por vez ---------- */
 const c = await abrir({ width:390, height:844 }, { hasTouch:true, isMobile:true });
 await ir(c, '#/atividades/ORT', '.n-kan-cartao'); await c.waitForTimeout(300);
 const vista = () => c.evaluate(() => { const g = document.querySelector('.n-kan-grade'), r = g.getBoundingClientRect(); return { etapa:document.querySelector('.n-kan-etapas [aria-pressed=true]')?.dataset.nEtapa, inteiras:[...g.children].filter(k => { const q = k.getBoundingClientRect(); return q.left >= r.left - 2 && q.right <= r.right + 2; }).map(k => k.dataset.col), lateral:document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
@@ -162,6 +152,17 @@ await c.click('[data-n-etapa="a_fazer"]'); await c.waitForTimeout(400); v = awai
 await c.locator(`${cartao('ORT-2')} [data-n-menu]`).tap(); await c.click('#n-menu-aberto button:has-text("Em revisão")'); await c.waitForTimeout(400); ok('mover pelo menu, no toque', (await colunas(c)).revisao.includes('ORT-2'), await colunas(c));
 await c.locator(`${cartao('ORT-16')} .n-cobre`).tap(); await c.waitForSelector('#cd-sec-conversa'); const f = await c.evaluate(() => { const r = document.querySelector('.cd-folha').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), document.querySelector('.cd-folha .n-folha-corpo').scrollWidth - document.querySelector('.cd-folha .n-folha-corpo').clientWidth]; });
 ok('o cartão ocupa a tela e não rola de lado', f[0] === 390 && f[1] === 844 && f[2] <= 0, f);
+
+/* ---------- 12. o painel de grupos: quem enxerga o quadro ---------- */
+/* fica por último: é tela de Pessoas, e uma quebra lá não pode esconder as conferências do quadro.
+   Na 3.0 a árvore é a de Pessoas, o código do grupo está na ficha dele e "Quem enxerga o quadro" entrou no menu. */
+await ir(p, '#/admin/grupos/ORT', '#gr-arvore .org-p');
+ok('a árvore de grupos abre no escolhido', await p.locator('#gr-arvore .org-p').count() > 3 && await p.locator('#gr-arvore .org-p[aria-current="page"]').count() === 1 && (await p.locator('.gru-marcas .n-cod').textContent()).trim() === 'ORT');
+ok('e marca os quadros fechados', await p.locator('#gr-arvore .org-p .sr', { hasText:'quadro fechado' }).count() > 0);
+await p.click('.gru-topo [aria-haspopup="menu"]'); await p.click('#n-menu-aberto button:has-text("Quem enxerga o quadro")'); await p.waitForSelector('#ac-quem', { timeout:5000 });
+ok('há pessoas para dar acesso', await p.locator('#ac-quem option').count() > 1);
+await p.selectOption('#ac-quem', { index:1 }); await p.selectOption('#ac-nivel', 'leitura'); await p.click('#ac-btn'); await p.waitForTimeout(500);
+const ac = await p.evaluate(() => window.__acessoSalvo ?? null); ok('o acesso vai com pessoa e nível', !!ac && /leitura/.test(JSON.stringify(ac)), ac);
 
 ok('nenhum erro na página', erros.length === 0, erros);
 console.log(falhas ? `\n${falhas} de ${n} falharam` : `\n${n} verificações passaram`);

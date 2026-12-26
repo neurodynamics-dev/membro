@@ -344,7 +344,7 @@ function topoQuadro(g, visivel){
   const edito = posso.editar(g);
   return cabecalho({ titulo:g.nome, meta: visivel && !edito ? [`<span class="atv-leitura">${UI.ic('ver', 'p')}Você acompanha este quadro, sem mexer</span>`] : [],
     lead: visivel ? atvLead(atvDoQuadro(g.id)) : '', secoes:atvSecoes('quadros'),
-    acoes:[`<button type="button" class="btn ghost" id="atv-trocar" onclick="atvTrocar(this)" aria-haspopup="menu" aria-label="Trocar de quadro">${UI.ic('quadro')}<span class="atv-pf">${esc(g.prefixo)}</span><span class="atv-largo">Trocar de quadro</span></button>`,
+    acoes:[`<button type="button" class="btn ghost" id="atv-trocar" onclick="atvTrocar(this)" aria-haspopup="menu" aria-label="${esc(g.prefixo)} Trocar de quadro">${UI.ic('quadro')}<span class="atv-pf">${esc(g.prefixo)}</span> <span class="atv-largo">Trocar de quadro</span></button>`,
       visivel ? `<button type="button" class="n-bic" onclick="atvMaisQuadro(this)" aria-haspopup="menu" aria-label="Mais do quadro" data-dica="Mais">${UI.ic('opcoes')}</button>` : '',
       visivel && edito ? atvAcaoNova : ''] });
 }
@@ -1402,11 +1402,21 @@ function mencaoAtualizar(ta, grupoId){
     mencao.el.className = 'menc-pop'; mencao.el.setAttribute('role', 'listbox'); mencao.el.setAttribute('aria-label', 'Marcar alguém');
     atvPorCima(mencao.el, ta);
   }
-  mencaoDesenhar();
-  const p = posicaoDoCursor(ta);
-  const w = 300, h = mencao.el.offsetHeight;
+  mencaoDesenhar(); mencaoPousar(); mencaoSeguir(mencao.el);
+}
+function mencaoPousar(){
+  const p = posicaoDoCursor(mencao.ta), w = 300, h = mencao.el.offsetHeight;
   mencao.el.style.left = Math.max(12, Math.min(p.x, innerWidth - w - 12)) + 'px';
   mencao.el.style.top = (p.y + 6 + h > innerHeight - 8 ? Math.max(8, p.y - p.alto - h - 6) : p.y + 6) + 'px';
+}
+/* o campo pode andar com a lista aberta (a conversa termina de carregar, a
+   folha rola): a lista vai junto */
+function mencaoSeguir(el){
+  if (el.dataset.segue) return; el.dataset.segue = '1';
+  const onde = () => { const r = mencao.ta?.getBoundingClientRect(); return r ? `${r.left},${r.top},${r.width}` : ''; };
+  let antes = onde();
+  const olha = () => { if (mencao.el !== el || !el.isConnected) return; const o = onde(); if (o !== antes){ antes = o; mencaoPousar(); } requestAnimationFrame(olha); };
+  requestAnimationFrame(olha);
 }
 function mencaoDesenhar(){
   if (!mencao.el) return;

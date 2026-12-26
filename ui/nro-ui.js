@@ -559,12 +559,15 @@
   const ordem = (a, b) => (comHora(a) ? 1 : 0) - (comHora(b) ? 1 : 0) || a.de.localeCompare(b.de) || (a.hi || 0) - (b.hi || 0) || (b.hf || 0) - (a.hf || 0) || String(a.titulo).localeCompare(String(b.titulo), 'pt');
   const foi = i => { const h = hoje(), a = i.ate || i.de; return a < h || (a === h && comHora(i) && (i.hf ?? i.hi) <= agoraMin()); };
   const mexe = (t, i) => !!t.c.aoMover && (!t.c.podeMover || t.c.podeMover(i));
-  const porExtenso = i => [i.titulo, (i.ate || i.de) !== i.de ? `${longa(i.de)} a ${longa(i.ate)}` : longa(i.de), comHora(i) ? `${hm(i.hi)} a ${hm(i.hf ?? i.hi)}` : (i.ate || i.de) === i.de ? 'o dia inteiro' : '', i.sub, i.pend && 'espera a sua resposta', i.nao && 'você não vai'].filter(Boolean).join(', ');
+  /* o nome para quem ouve começa pelo que está escrito, na mesma ordem, e completa com o que não coube */
+  const porExtenso = (i, html) => { const dito = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return [dito, ...[(i.ate || i.de) !== i.de ? `${longa(i.de)} a ${longa(i.ate)}` : longa(i.de), comHora(i) ? `${hm(i.hi)} a ${hm(i.hf ?? i.hi)}` : (i.ate || i.de) === i.de ? 'o dia inteiro' : '', i.sub, i.pend && 'espera a sua resposta', i.nao && 'você não vai'].filter(Boolean).map(esc).filter(x => !dito.includes(x))].join(', '); };
+  const curta = d => `${CURTO[dow(d)]} ${longa(d).split(', ')[1]}`;
   const classes = (t, i) => ['n-cal-ev', i.pend && 'pend', i.nao && 'nao', foi(i) && 'foi', mexe(t, i) && 'move', i.classe].filter(Boolean).join(' ');
   /* o href deixa abrir em outra aba; sem ele, é botão */
   function ev(t, i, { cls = '', css = '', dentro, titulo:tt = true } = {}) {
-    const tag = i.href ? 'a' : 'button';
-    return `<${tag} ${i.href ? `href="${esc(i.href)}" draggable="false"` : 'type="button"'} class="${classes(t, i)}${cls ? ' ' + cls : ''}" data-id="${esc(i.id)}" style="${i.cor ? `--cc:${esc(i.cor)};` : ''}${css}" aria-label="${esc(porExtenso(i))}"${tt ? ` title="${esc(i.titulo)}${comHora(i) ? ', ' + hm(i.hi) + ' a ' + hm(i.hf ?? i.hi) : ''}${i.dica ? ', ' + esc(i.dica) : ''}"` : ''}>${dentro ?? `<span class="t">${esc(i.titulo)}</span>`}</${tag}>`;
+    const tag = i.href ? 'a' : 'button', miolo = (dentro ?? `<span class="t">${esc(i.titulo)}</span>`).replace(/<\/span><span/g, '</span> <span');
+    return `<${tag} ${i.href ? `href="${esc(i.href)}" draggable="false"` : 'type="button"'} class="${classes(t, i)}${cls ? ' ' + cls : ''}" data-id="${esc(i.id)}" style="${i.cor ? `--cc:${esc(i.cor)};` : ''}${css}" aria-label="${porExtenso(i, miolo)}"${tt ? ` title="${esc(i.titulo)}${comHora(i) ? ', ' + hm(i.hi) + ' a ' + hm(i.hf ?? i.hi) : ''}${i.dica ? ', ' + esc(i.dica) : ''}"` : ''}>${miolo}</${tag}>`;
   }
   /* faixas: o que dura mais de um dia fica na mesma linha do começo ao fim */
   function faixas(l, dias) {
@@ -599,13 +602,13 @@
   /* no celular, a semana em cima do dia: trocar de dia sem voltar */
   function tira(t, l) {
     return `<div class="n-cal-tira" role="group" aria-label="Dias da semana">${fila(segunda(t.ref), 7).map(d => { const q = noDia(l, d);
-      return `<button type="button" data-n-dia="${d}" aria-pressed="${d === t.ref}"${d === hoje() ? ' class="hoje"' : ''} aria-label="${longa(d)}, ${conta(q.length)}"><span>${CURTO[dow(d)]}</span><b>${nDia(d)}</b>${pontos(q)}</button>`; }).join('')}</div>`;
+      return `<button type="button" data-n-dia="${d}" aria-pressed="${d === t.ref}"${d === hoje() ? ' class="hoje"' : ''} aria-label="${curta(d)}, ${conta(q.length)}"><span>${CURTO[dow(d)]}</span> <b>${nDia(d)}</b>${pontos(q)}</button>`; }).join('')}</div>`;
   }
   const pontos = q => `<span class="n-cal-pts" aria-hidden="true">${q.slice(0, 3).map(i => `<i style="${i.cor ? `--cc:${esc(i.cor)}` : ''}"></i>`).join('')}</span>`;
 
   function grade(t, l) {
     const { dias } = periodo(t), h = t.c.hora || 48, hj = hoje(), fx = faixas(l.filter(largo), dias), nf = Math.max(0, ...fx.map(x => x.f + 1)), teto = t.todoAberto ? nf : Math.min(nf, nf === 4 ? 4 : 3), some = fx.filter(x => x.f >= teto).length;
-    const cab = dias.map(d => `<${t.visao === 'dia' ? 'span' : 'button type="button"'} class="n-cal-dcab${d === hj ? ' hoje' : ''}" data-n-dia="${d}"${d === hj ? ' aria-current="date"' : ''} aria-label="${longa(d)}, ${conta(noDia(l, d).length)}"><span>${CURTO[dow(d)]}</span><b>${nDia(d)}</b></${t.visao === 'dia' ? 'span' : 'button'}>`).join('');
+    const cab = dias.map(d => `<${t.visao === 'dia' ? 'span' : 'button type="button"'} class="n-cal-dcab${d === hj ? ' hoje' : ''}" data-n-dia="${d}"${d === hj ? ' aria-current="date"' : ''} aria-label="${curta(d)}, ${conta(noDia(l, d).length)}"><span>${CURTO[dow(d)]}</span> <b>${nDia(d)}</b></${t.visao === 'dia' ? 'span' : 'button'}>`).join('');
     const horas = Array.from({ length:24 }, (_, k) => `<span style="--i:${k}">${k ? z(k) + ':00' : ''}</span>`).join('');
     const col = d => `<div class="n-cal-col${d === hj ? ' hoje' : ''}${dow(d) > 4 ? ' fds' : ''}" data-dia="${d}">${colunas(l.filter(i => comHora(i) && i.de === d)).map(({ i, a, c, n, s }) => {
       const dur = Math.max((i.hf ?? i.hi) - i.hi, 25), curto = dur * h / 60 < 40, hora = `<span class="h">${hm(i.hi)}${curto || dur * h / 60 < 56 && n > 1 ? '' : ' a ' + hm(i.hf ?? i.hi)}</span>`;
@@ -643,7 +646,7 @@
   function lista(t, l) {
     const { dias } = periodo(t), hj = hoje(), com = dias.map(d => [d, noDia(l, d)]).filter(([d, q]) => q.length || d === hj);
     if (!com.some(([, q]) => q.length)) return `<div class="n-cal-vazio">${UI.vazio ? UI.vazio(typeof t.c.vazio === 'object' ? t.c.vazio : { titulo:'Nada marcado nestes dias', texto:t.c.vazio || 'As setas mostram os dias antes e depois.' }) : 'Nada marcado nestes dias'}</div>`;
-    return `<div class="n-cal-lista">${com.map(([d, q]) => `<section class="n-cal-ld${d === hj ? ' hoje' : ''}${d < hj ? ' foi' : ''}"><h3><button type="button" data-n-dia="${d}" aria-label="${longa(d)}"><b>${nDia(d)}</b><span>${d === hj ? 'hoje' : DIAS[dow(d)]}<small>${MESES[nMes(d)]}</small></span></button></h3>${linhas(t, q, d) || '<p class="n-cal-nada">Nada marcado para hoje.</p>'}</section>`).join('')}</div>`;
+    return `<div class="n-cal-lista">${com.map(([d, q]) => `<section class="n-cal-ld${d === hj ? ' hoje' : ''}${d < hj ? ' foi' : ''}"><h3><button type="button" data-n-dia="${d}"><b>${nDia(d)}</b> <span>${d === hj ? 'hoje' : DIAS[dow(d)]} <small>${MESES[nMes(d)]}</small></span></button></h3>${linhas(t, q, d) || '<p class="n-cal-nada">Nada marcado para hoje.</p>'}</section>`).join('')}</div>`;
   }
 
   function desenhar(t) {
@@ -1068,7 +1071,7 @@
 
   const VERTICE = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FRAG = `precision highp float;
-uniform vec2 r;uniform float d,t,v,s,cena,esc,tx;uniform vec3 p1,p2,p3,p4,p5,no,su;
+uniform vec2 r;uniform float d,t,v,s,esc,tx;uniform vec3 p1,p2,p3,p4,p5,no,su;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,o=0.;for(int i=0;i<5;i++){o+=a*ru(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return o;}
@@ -1164,30 +1167,51 @@ vec3 ceu(vec2 p){
   return c;}
 
 void main(){vec2 p=vec2(gl_FragCoord.x,r.y*d-gl_FragCoord.y)/d;vec3 c;
-  if(cena<.5)c=veu(p);else if(cena<1.5)c=horizonte(p);else if(cena<2.5)c=fitas(p);else if(cena<3.5)c=seda(p);else c=ceu(p);
+  c=CENA(p);
   c+=(h1(gl_FragCoord.xy+fract(t))-.5)/170.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;
   const CENAS = { veu:0, horizonte:1, fitas:2, seda:3, ceu:4 }, NOMES = ['p1', 'p2', 'p3', 'p4', 'p5', 'no', 'su'];
 
   /* ---------- um pintor para todos ---------- */
-  let gl = null, tela = null, uni = null, tentou = false, forte = false, lento = 0, quadros = 0;
+  let gl = null, tela = null, tentou = false, forte = false, lento = 0, quadros = 0, junto = null;
+  const programas = new Map();
   function pintor() {
     if (tentou) return gl; tentou = true;
     try {
       tela = doc.createElement('canvas'); const op = { alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'low-power' };
-      gl = tela.getContext('webgl', { ...op, failIfMajorPerformanceCaveat:true }); forte = !!gl;
-      if (!gl) { tela = doc.createElement('canvas'); gl = tela.getContext('webgl', op); }
+      const abrir = o => { const c = doc.createElement('canvas'), g = c.getContext('webgl2', o) || c.getContext('webgl', o); if (g) tela = c; return g; };
+      gl = abrir({ ...op, failIfMajorPerformanceCaveat:true }); forte = !!gl;
+      if (!gl) gl = abrir(op);
       if (!gl) return null;
       const nome = gl.getExtension('WEBGL_debug_renderer_info'); if (nome && /swiftshader|llvmpipe|software/i.test(gl.getParameter(nome.UNMASKED_RENDERER_WEBGL))) forte = false;
-      const peca = (tipo, fonte) => { const o = gl.createShader(tipo); gl.shaderSource(o, fonte); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
-      const pr = gl.createProgram(); gl.attachShader(pr, peca(gl.VERTEX_SHADER, VERTICE)); gl.attachShader(pr, peca(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
-      uni = Object.fromEntries(['r', 'd', 't', 'v', 's', 'cena', 'esc', 'tx', ...NOMES].map(n => [n, gl.getUniformLocation(pr, n)]));
-      tela.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; });
+      junto = gl.getExtension('KHR_parallel_shader_compile');
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      tela.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; programas.clear(); });
       tela.addEventListener('webglcontextrestored', () => { tentou = false; todas.forEach(x => x.sujar()); });
     } catch (e) { gl = null; console.warn('pintura', e.message); }
     return gl;
   }
   /* o CSS resolve a cor; aqui só vira número */
+  /* ler a tela espera tudo o que está na fila da placa: por isso ninguém desenha enquanto falta
+     preparar uma cena, e depois sai uma pintura por vez */
+  const soltar = () => { if ([...programas.values()].some(x => !x.fim)) return; const x = [...todas].find(x => x.suja && programas.get(x.cena())?.uni && x.clientWidth); if (x) { x.suja = false; x.pintar(); setTimeout(soltar, 0); } else girar(); };
+  /* cada cena é um programa à parte, preparado sem segurar a página: compila, desenha um ponto
+     e espera a placa responder. Até lá fica o degradê do CSS; depois a luz entra esmaecendo. */
+  function programa(cena) {
+    const ja = programas.get(cena); if (ja) return ja.uni ? ja : null;
+    const g = gl, pr = g.createProgram(), eu = { pr, uni:null, fim:false }; programas.set(cena, eu);
+    const pecas = [[g.VERTEX_SHADER, VERTICE], [g.FRAGMENT_SHADER, FRAG.replace('CENA(p)', cena + '(p)')]].map(([tipo, fonte]) => { const o = g.createShader(tipo); g.shaderSource(o, fonte); g.compileShader(o); g.attachShader(pr, o); return o; });
+    g.bindAttribLocation(pr, 0, 'a'); g.linkProgram(pr); g.flush();
+    const vivo = () => gl === g && programas.get(cena) === eu, espera = (pronto, fim) => { const ver = () => { if (!vivo()) return; if (pronto()) fim(); else setTimeout(ver, 16); }; setTimeout(ver, 0); };
+    espera(() => !junto || g.getProgramParameter(pr, junto.COMPLETION_STATUS_KHR), () => {
+      if (!g.getProgramParameter(pr, g.LINK_STATUS)) { eu.fim = true; soltar(); return console.warn('pintura', cena, pecas.map(o => g.getShaderInfoLog(o)).join(' ')); }
+      const uni = Object.fromEntries(['r', 'd', 't', 'v', 's', 'esc', 'tx', ...NOMES].map(n => [n, g.getUniformLocation(pr, n)]));
+      g.useProgram(pr); g.viewport(0, 0, 1, 1); g.drawArrays(g.TRIANGLES, 0, 3);
+      const sinal = g.fenceSync && g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush();
+      espera(() => !sinal || g.getSyncParameter(sinal, g.SYNC_STATUS) === g.SIGNALED, () => { if (sinal) g.deleteSync(sinal); eu.uni = uni; eu.fim = true; soltar(); });
+    });
+    return null;
+  }
+
   const regua = doc.createElement('canvas').getContext('2d', { willReadFrequently:true }), lidas = new Map();
   const cor = txt => { if (lidas.has(txt)) return lidas.get(txt); regua.clearRect(0, 0, 1, 1); regua.fillStyle = '#000'; regua.fillStyle = txt; regua.fillRect(0, 0, 1, 1); const c = [...regua.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => x / 255); lidas.set(txt, c); return c; };
 
@@ -1222,15 +1246,17 @@ void main(){vec2 p=vec2(gl_FragCoord.x,r.y*d-gl_FragCoord.y)/d;vec3 c;
     encher(de = 0) { this.nova = false; this.ir(+this.getAttribute('v'), de); }
     ir(ate, de) { pintor(); if (!move() || de === ate) { this.curso = null; return this.sujar(); } this.curso = { de, ate, t0:performance.now(), dur:1100 }; girar(); }
     valor(agora) { const c = this.curso, v = +(this.getAttribute('v') ?? .5); if (!c) return v; const k = Math.min(1, (agora - c.t0) / c.dur); if (k >= 1) this.curso = null; return c.de + (c.ate - c.de) * (1 - Math.pow(1 - k, 4)); }
+    cena() { const c = this.getAttribute('cena'); return c in CENAS ? c : 'fitas'; }
     anda() { return !!this.curso || this.sobre || (this.hasAttribute('vivo') && !this.closest('[inert]')); }
     sujar() { this.suja = true; this.cores = null; if (this.visivel || this.offsetWidth) this.pintar(); }
     pintar(agora = performance.now()) {
       const w = this.clientWidth, h = this.clientHeight; if (!w || !h || !pintor()) return;
-      const cena = CENAS[this.getAttribute('cena')] ?? 2, d = Math.min(raiz.devicePixelRatio || 1, 2), W = Math.round(w * d), H = Math.round(h * d);
+      const prog = programa(this.cena()); if (!prog || (!this.classList.contains('pronta') && [...programas.values()].some(x => !x.fim))) { this.suja = true; return; }
+      const { pr, uni } = prog, d = Math.min(raiz.devicePixelRatio || 1, 2), W = Math.round(w * d), H = Math.round(h * d);
       if (!this.cores) { const e = getComputedStyle(this); this.cores = NOMES.map(n => cor(e.getPropertyValue('--' + n).trim() || '#888')); this.esc = e.getPropertyValue('--pintura-noite').trim() === '1' ? 1 : 0; this.texto = +e.getPropertyValue('--pintura-texto') || 0; }
       if (this.tela.width !== W || this.tela.height !== H) { this.tela.width = W; this.tela.height = H; }
       if (tela.width < W || tela.height < H) { tela.width = Math.max(tela.width, W); tela.height = Math.max(tela.height, H); }
-      gl.viewport(0, 0, W, H); gl.uniform2f(uni.r, w, h); gl.uniform1f(uni.d, d); gl.uniform1f(uni.t, relogio + this.fase * 9); gl.uniform1f(uni.v, this.valor(agora)); gl.uniform1f(uni.s, this.fase); gl.uniform1f(uni.cena, cena); gl.uniform1f(uni.esc, this.esc); gl.uniform1f(uni.tx, this.texto);
+      gl.useProgram(pr); gl.viewport(0, 0, W, H); gl.uniform2f(uni.r, w, h); gl.uniform1f(uni.d, d); gl.uniform1f(uni.t, relogio + this.fase * 9); gl.uniform1f(uni.v, this.valor(agora)); gl.uniform1f(uni.s, this.fase); gl.uniform1f(uni.esc, this.esc); gl.uniform1f(uni.tx, this.texto);
       NOMES.forEach((n, i) => gl.uniform3fv(uni[n], this.cores[i])); gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.tela.getContext('2d').drawImage(tela, 0, tela.height - H, W, H, 0, 0, W, H); this.suja = false; this.classList.add('pronta');
     }

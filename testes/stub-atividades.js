@@ -25,7 +25,9 @@
   /* o pedido que abriu o DEP-1: a decisão é a do domínio (stub-acessos.js), e o cartão passa a contar como ficou */
   const T = window.__dominio?.pedidos; if (!T) return;
   const m = JSON.parse(JSON.stringify(T.find(q => q.estado === 'em_aprovacao' && q.etapas.length === 1)));
-  Object.assign(m, { id:'s1', protocolo:'SOL26-0001', de:17, para:17, motivo:'Montagem da bancada <b>nova</b>' }); m.etapas[0].l = [4]; T.push(m);
+  Object.assign(m, { id:'s1', protocolo:'SOL26-0001', de:17, para:17, motivo:'Montagem da bancada <b>nova</b>' }); m.etapas[0].l = [4];
+  /* o protocolo é o do cartão no stub da casca; se o do domínio numerou outro pedido igual, vale este */
+  T.splice(0, T.length, m, ...T.filter(q => q.protocolo !== m.protocolo));
   const criar = window.supabase.createClient;
   window.supabase.createClient = function(){
     const k = criar.apply(this, arguments), rpc = k.rpc;
