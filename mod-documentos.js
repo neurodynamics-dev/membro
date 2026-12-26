@@ -285,8 +285,8 @@ function evxDesenharPagina(){
     detalheHtml:`${esc(p.papel || 'Participante')}, ${evxHoras(p.horas || e.horas)}${p.registro == null ? ', de fora da equipe' : ''}${pode.emails && p.email ? `<br>${esc(p.email)}` : ''}`,
     fimHtml:e.status === 'aprovado' && pode.declaracoes && p.declaracao ? `<span class="n-cod">${esc(p.declaracao)}</span>
       ${p.envio_erro ? `<span title="${esc(p.envio_erro)}">${UI.estado('recusado', 'E-mail não saiu')}</span>` : p.enviado_em ? '<span>E-mail enviado</span>' : '<span>E-mail na fila</span>'}
-      <button type="button" class="n-bic" data-dica="Baixar" aria-label="Baixar a declaração de ${esc(p.nome)}" onclick="docSegundaVia('${esc(p.declaracao)}')">${UI.ic('baixar')}</button>
-      <button type="button" class="n-bic" data-dica="Mandar o e-mail de novo" aria-label="Mandar o e-mail de ${esc(p.nome)} de novo" onclick="evxReenviar('${esc(p.id)}')">${UI.ic('email')}</button>` : '' });
+      <span class="evx-bts"><button type="button" class="n-bic" data-dica="Baixar" aria-label="Baixar a declaração de ${esc(p.nome)}" onclick="docSegundaVia('${esc(p.declaracao)}')">${UI.ic('baixar')}</button>
+      <button type="button" class="n-bic" data-dica="Mandar o e-mail de novo" aria-label="Mandar o e-mail de ${esc(p.nome)} de novo" onclick="evxReenviar('${esc(p.id)}')">${UI.ic('email')}</button></span>` : '' });
   $('#main').innerHTML = `${UI.cab({ voltar:EVX_VOLTAR, titulo:e.nome, meta:['Evento registrado', `<span class="n-cod">${esc(e.codigo)}</span>`, e.versao > 1 ? `versão ${e.versao}` : ''].filter(Boolean),
       acoes:[pode.editar ? `<a class="btn ghost" href="#/servicos/eventos/${esc(e.codigo)}/editar">Editar</a>` : '', pode.enviar ? '<button type="button" class="btn solid" id="evx-envia" onclick="evxEnviar()">Enviar para aprovação</button>' : ''].filter(Boolean) })}
     <div class="n-objeto"><div class="dec-col">

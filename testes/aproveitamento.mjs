@@ -24,6 +24,7 @@
        e baixa a folha;
      As configurações — as etapas; e: a busca, o celular sem rolagem
        horizontal, nenhum ponto médio na tela, nenhum erro de página.
+     Quem saiu — no modo restrito, o pedido e a correção da ficha.
    Rode com o portal servido da raiz: python3 -m http.server 8765 */
 import { chromium } from 'playwright';
 import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -94,12 +95,13 @@ async function rotas(p){
     body: readFileSync(new URL('../fontes/' + new URL(r.request().url()).pathname.split('/').pop(), import.meta.url)) }));
   await p.route(/fonts\.googleapis|fonts\.gstatic|raw\.githubusercontent|youtube\.com|ytimg/, r => r.abort());
 }
-async function abrir({ vp = { width:1440, height:960 }, hash = '#/' } = {}){
+async function abrir({ vp = { width:1440, height:960 }, hash = '#/', teste = null } = {}){
   const ctx = await nav.newContext({ viewport: vp, acceptDownloads: true });
   const p = await ctx.newPage();
   const erros = []; p.on('pageerror', e => erros.push(e.message));
   await rotas(p);
   await p.addInitScript(b64 => { window.__aaccPdf = b64; try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} }, Buffer.from(PDF_AAC5).toString('base64'));
+  if (teste) await p.addInitScript(t => { window.__teste = t; }, teste);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
   await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
@@ -170,7 +172,7 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
   await p.locator('.aac-op:has(.cod:text-is("OUT")) input[type=radio]').check(); await p.waitForTimeout(200);
   confere('o OUT não tem alternativas e pede o enquadramento e a norma', await p.locator('.aac-op.alt').count() === 0
     && await p.locator('.aac-op input[type=checkbox]:not([disabled])').count() === 0 && await p.locator('#aac-outro').count() === 1
-    && await p.locator('#aac-norma').count() === 1 && (await texto(p, '.aac-op.pri .est')) === 'a definir pelo Colegiado');
+    && await p.locator('#aac-norma').count() === 1 && (await texto(p, '.aac-op.pri .est')) === 'O Colegiado define');
   await p.click('#aac-enq-btn'); await p.waitForTimeout(400);
   confere('sem o nome do enquadramento, não guarda', /Informe o nome do enquadramento/.test(await texto(p, '#aac-outro-er')));
   await p.fill('#aac-outro', 'Atividade complementar de extensão');
@@ -369,6 +371,24 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
     && /Nota final/.test(await texto(p, '#declarado')));
   const d = await baixa(p, () => p.click('#via'));
   confere('baixa a folha, em uma página', /FOLHA DE APROVAÇÃO/.test(d.nome) && (await PDFDocument.load(readFileSync(d.caminho))).getPageCount() === 1, d.nome);
+  confere('nenhum erro de página', erros.length === 0, erros);
+  await ctx.close();
+}
+
+/* ================= quem saiu da equipe (modo restrito) ================= */
+{
+  console.log('\nQuem saiu da equipe, no modo restrito');
+  const { ctx, p, erros } = await abrir({ hash:'#/servicos/aproveitamento', teste:{ restrita:{ status:'Egresso', avisos:[] } } });
+  await p.waitForTimeout(700);
+  confere('a egressa abre o próprio pedido, sem as listas de quem aprova', /Complete a ficha/.test(await texto(p, '.aac-onde')) && await p.locator('#main .n-secoes').count() === 0);
+  confere('o voltar leva ao Início: Pedidos não abre neste modo', await p.getAttribute('.n-voltar', 'href') === '#/' && await p.locator('#main a[href^="#/pedidos"]').count() === 0);
+  confere('a ficha diz que falta a data de saída', /A data de saída da equipe não está na ficha/.test(await texto(p, '#aac-p1')));
+  await p.click('#aac-p1 button:has-text("Pedir a correção")'); await p.waitForTimeout(300);
+  confere('a correção abre aqui mesmo, já escrita', /saída em branco/.test(await p.inputValue('#aac-cor')) && /aproveitamento$/.test(p.url()));
+  await p.fill('#aac-cor', 'A minha saída foi em 20/12/2025.'); await p.click('#aac-cor-bt'); await p.waitForTimeout(500);
+  confere('e sai pela função do modo restrito, com protocolo', (await rpcs(p, 'aacc_pedir_correcao'))[0]?.p_texto === 'A minha saída foi em 20/12/2025.' && /SOL26-0042/.test(await toasts(p)));
+  await p.click('#aac-p1 button:has-text("Pedir a correção")'); await p.waitForTimeout(300); await p.click('#aac-cor-bt'); await p.waitForTimeout(400);
+  confere('uma correção de cada vez', /Já há um pedido de correção aberto, o SOL26-0042/.test(await texto(p, '#aac-cor-er')));
   confere('nenhum erro de página', erros.length === 0, erros);
   await ctx.close();
 }

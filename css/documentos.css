@@ -5,14 +5,16 @@
 .dcl-previa .fld{margin-bottom:var(--e4)}
 .dcl-previa>.n-acoes{margin-top:var(--e4)}
 .dcl-mesa{margin-bottom:var(--e4)}
-.dcl-folha{max-width:640px;margin-inline:auto;padding:22px 26px 16px;border-radius:var(--raio-p);background:var(--paper);color:var(--sulco-medium);box-shadow:0 0 0 1px var(--linha-2);font-family:Arial,Helvetica,sans-serif;font-size:var(--t-menor);line-height:1.6}
+.dcl-folha{max-width:640px;margin-inline:auto;padding:22px 26px 16px;border-radius:var(--raio-p);background:#FFFFFF;color:#1D1D1F;box-shadow:0 0 0 1px var(--linha-2);font-family:Arial,Helvetica,sans-serif;font-size:var(--t-menor);line-height:1.6} /* auditar: ok, papel branco nos dois temas: é a folha do documento */
 .dcl-folha-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:10px;border-bottom:1px solid #D9D9D9} /* auditar: ok, cores da folha do documento (registro formal) */
-.dcl-folha-cab .lg{font-family:var(--f-titulo);font-weight:550;font-size:var(--t-base);letter-spacing:-.02em;color:var(--cortex-dark)}
+.dcl-folha-cab .lg{font-family:var(--f-titulo);font-weight:550;font-size:var(--t-base);letter-spacing:-.02em;color:#00352F} /* auditar: ok, cores da folha do documento (registro formal) */
 .dcl-folha-cab .dp{text-align:right;font-size:var(--t-nota);line-height:1.45;color:#3A3A3C} /* auditar: ok, cores da folha do documento (registro formal) */
 .dcl-folha p{text-align:justify;margin:18px 0}
 .dcl-folha-pe{display:flex;align-items:center;gap:6px;padding-top:6px;border-top:3px double #8E8E93;font-size:var(--t-nota);color:#6E6E73} /* auditar: ok, cores da folha do documento (registro formal) */
 .dcl-folha-pe svg{flex:none}
 :is(.dcl-via,.evx-linha,.evx-gente) small{line-height:1.5}
+.evx-bts{display:inline-flex}
+@media (max-width:640px){.evx-bts{margin-left:-12px}}
 .dcl-via small a{text-decoration:underline;text-underline-offset:.25em}
 /* o dia, no lugar do ícone */
 .evx-data{flex:none;display:grid;place-content:center;justify-items:center;width:48px;height:48px;border-radius:var(--raio);background:var(--miolo);font-size:var(--t-nota);line-height:1.15;color:var(--tinta-3)}

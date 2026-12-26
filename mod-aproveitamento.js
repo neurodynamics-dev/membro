@@ -356,8 +356,8 @@ function aacCorrecaoRestrita(d){
 /* ---------------- 2. o enquadramento ---------------- */
 function aacEstimativa(k){
   const c = AAC_CATALOGO[k], s = aac.sel;
-  if (c.base === 'horas') return 'conforme as horas declaradas';
-  if (c.base === 'colegiado') return 'a definir pelo Colegiado';
+  if (c.base === 'horas') return 'Pelas horas declaradas';
+  if (c.base === 'colegiado') return 'O Colegiado define';
   const n = c.sem === 'siex' ? s.siex.length : aacConta().length;
   return `${n * c.cred} ${n * c.cred === 1 ? 'crédito' : 'créditos'}`;
 }
@@ -620,9 +620,10 @@ async function aacPagina(codigo){
 /* o caminho: uma pessoa de cada etapa, e o professor no fim */
 function aacCaminho(r){
   const p = r.pedido, dec = (r.decisoes || []).filter(x => x.versao === p.versao), prof = p.prof_nome ? { nome:p.prof_nome } : null;
+  const passou = ['professor', 'concluido'].includes(p.status);
   return UI.caminho([...(r.etapas || []).map(e => {
     const a = dec.find(x => x.etapa === e.etapa && x.decisao === 'aprovada'), atual = p.status === 'analise' && p.etapa === e.etapa;
-    return { nome:e.rotulo, situacao:a ? 'feito' : atual ? 'agora' : 'falta', pessoa:a ? aacQuem(a.nome, a.registro) : null, texto:a ? UI.quando(a.criado_em) : e.grupo || 'Sem grupo' };
+    return { nome:e.rotulo, situacao:a || passou ? 'feito' : atual ? 'agora' : 'falta', pessoa:a ? aacQuem(a.nome, a.registro) : null, texto:a ? UI.quando(a.criado_em) : e.grupo || 'Sem grupo' };
   }), { nome:aacProfessora(p.prof_titulo) ? 'Professora' : 'Professor', situacao:p.status === 'concluido' ? 'feito' : p.status === 'professor' ? 'agora' : 'falta', pessoa:prof,
     texto:p.status === 'concluido' ? UI.quando(p.concluido_em) : p.status === 'professor' ? (p.prof_visto_em ? 'Já abriu o link' : 'Ainda não abriu') : prof ? '' : 'Indicado na última etapa' }], 'Etapas da aprovação');
 }
@@ -661,7 +662,7 @@ function aacDesenharPagina(){
       ${pode.decidir ? `<div class="n-decisao" id="aac-decidir"><p>${pode.indicar ? 'É a última etapa da equipe: você indica o professor.' : 'Aprovado, segue para a próxima etapa.'}</p><div class="n-acoes dir"><button type="button" class="btn ghost" onclick="aacDevolver()">Devolver</button><button type="button" class="btn confirma" onclick="aacAprovar()">Aprovar</button></div></div>` : ''}
     </div>
     <aside class="n-lateral">
-      ${UI.secao({ titulo:'O que aconteceu', id:'aac-hist', corpoHtml:UI.tempo((r.historico || []).map(aacHistoria)) })}
+      ${(r.historico || []).length ? UI.secao({ titulo:'O que aconteceu', id:'aac-hist', corpoHtml:UI.tempo(r.historico.map(aacHistoria)) }) : ''}
       ${pode.reabrir || pode.cancelar ? `<div class="n-acoes">${pode.reabrir ? `<button type="button" class="btn ghost" onclick="aacPedeMotivo('reabrir','${esc(p.id)}')">Reabrir o pedido</button>` : ''}${pode.cancelar ? `<button type="button" class="btn perigo" onclick="aacPedeMotivo('cancelar','${esc(p.id)}')">Cancelar o pedido</button>` : ''}</div>` : ''}
     </aside></div>`;
 }

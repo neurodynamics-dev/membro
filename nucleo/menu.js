@@ -57,7 +57,8 @@ function espacosDoMenu(){
       { k:'pedidos', rot:'Pedidos', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
         f('Pedir', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),
         f('Meus pedidos', '#/pedidos/meus', '^(pedidos/(?!novo|atendimento|fluxos)|servicos/pedidos)'),
-        ...(gere || adm ? [f('Atendimento', '#/pedidos/atendimento', null, c.atender), f('Fluxos', '#/pedidos/fluxos', '^pedidos/fluxos')] : [])] },
+        ...(gere || adm || c.atender ? [f('Atendimento', '#/pedidos/atendimento', null, c.atender)] : []),
+        ...(gere || adm ? [f('Fluxos', '#/pedidos/fluxos', '^pedidos/fluxos')] : [])] },
       { k:'pessoas', rot:'Pessoas', ic:'pessoas', href:'#/pessoas', casa:'^(pessoas|equipe|treinamentos|servicos/feed)', filhos:[
         f('Diretório', '#/pessoas', '^(pessoas/\\d+|equipe/(quadro|\\d+))'), f('Organograma', '#/pessoas/organograma', '^equipe$'),
         f('Grupos', '#/pessoas/grupos', '^pessoas/grupos'), f('Presença', '#/pessoas/presenca', '^equipe/presenca'),

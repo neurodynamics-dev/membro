@@ -137,7 +137,8 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
   await p.waitForSelector('.menc-pop', { timeout:3000 }).catch(() => {});
   const pop = await p.evaluate(() => ({ nomes: [...document.querySelectorAll('.menc-pop .menc-op .nm')].map(x => x.textContent),
     perto: (() => { const a = document.querySelector('.menc-pop')?.getBoundingClientRect(), t = document.getElementById('cd-coment').getBoundingClientRect();
-      return a ? a.top >= t.top && a.top <= t.bottom + 30 : false; })() }));
+      /* sem espaço embaixo, a lista abre em cima da linha do cursor */
+      return a ? (a.top >= t.top && a.top <= t.bottom + 30) || (a.bottom <= t.bottom && a.bottom >= t.top - 30) : false; })(), caixas: (() => { const f = q => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && [r.top, r.bottom].map(Math.round); }; return [f('.menc-pop'), f('#cd-coment'), innerHeight]; })() }));
   confere('digitar @ abre a lista, filtrada, perto do cursor', pop.nomes.join() === 'Bruno Tavares' && pop.perto, pop);
   await p.keyboard.press('Enter');
   confere('Enter põe o nome no texto', await p.inputValue('#cd-coment') === 'Pode ver isso, @Bruno Tavares ');
@@ -223,7 +224,20 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
   await ctx.close();
 }
 
-/* ---------- 6. os grupos na ficha ---------- */
+/* ---------- 6. a preferência de e-mail (em Conta, e grava na hora) ---------- */
+{
+  const { ctx, p, erros } = await abrir({ vp:{ width:1340, height:1100 }, hash:'#/conta/avisos' });
+  await p.waitForSelector('#pn-canais [data-cat]', { timeout:5000 });
+  confere('uma linha por assunto', await p.locator('#pn-canais [data-cat]').count() === 9, await p.locator('#pn-canais [data-cat]').count());
+  const em = '#pn-canais [data-cat="atividades"] select'; confere('atividades chega na hora', /hora|imediat/i.test(await p.locator(em + ' option:checked').textContent()), await p.inputValue(em));
+  await p.selectOption(em, 'nunca'); await p.waitForTimeout(500);
+  const pr = await p.evaluate(() => window.__canais?.canais?.find(c => c.categoria === 'atividades') ?? null); confere('escolher "nunca" grava', pr?.email === 'nunca', pr);
+  confere('sem erro de página', !erros.length, erros);
+  await ctx.close();
+}
+
+/* ---------- 7. os grupos na ficha ----------
+   Por último: é tela de Pessoas, e uma quebra lá não pode esconder as conferências das atividades. */
 {
   const { ctx, p, erros } = await abrir({ vp:{ width:1340, height:1100 }, hash:'#/pessoas/4' });
   await p.waitForSelector('#ficha-body', { timeout:9000 });
@@ -236,14 +250,7 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
   await p.fill('#pe-in', 'Firmware, Marca'); await p.press('#pe-in', 'Enter'); confere('colar uma lista com vírgulas vira várias', await p.locator('.pill-ed').count() === 5, await g());
   await p.locator('.pill-ed button').first().click(); confere('o x tira', !/Órtese/.test(await g()), await g());
   await p.press('#pe-in', 'Backspace'); confere('Backspace no campo vazio tira a última', await p.locator('.pill-ed').count() === 3, await g());
-
-  /* ---------- 7. a preferência de e-mail (agora em Conta, e grava na hora) ---------- */
-  await ir(p, '#/conta/avisos', 900); await p.waitForSelector('#pn-canais [data-cat]', { timeout:5000 });
-  confere('uma linha por assunto', await p.locator('#pn-canais [data-cat]').count() === 9, await p.locator('#pn-canais [data-cat]').count());
-  const em = '#pn-canais [data-cat="atividades"] select'; confere('atividades chega na hora', /hora|imediat/i.test(await p.locator(em + ' option:checked').textContent()), await p.inputValue(em));
-  await p.selectOption(em, 'nunca'); await p.waitForTimeout(500);
-  const pr = await p.evaluate(() => window.__canais?.canais?.find(c => c.categoria === 'atividades') ?? null); confere('escolher "nunca" grava', pr?.email === 'nunca', pr);
-  confere('sem erro de página', !erros.length, erros);
+  confere('sem erro de página na ficha', !erros.length, erros);
   await ctx.close();
 }
 console.log(falhas ? `\n${falhas} de ${n} falharam` : `\n${n} verificações passaram`);

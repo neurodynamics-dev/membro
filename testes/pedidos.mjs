@@ -16,12 +16,13 @@ let falhas = 0;
 const confere = (nome, ok, detalhe) => { console.log(`${ok ? '  ok ' : 'FALHA'}  ${nome}${ok || detalhe === undefined ? '' : '  → ' + JSON.stringify(detalhe)}`); if (!ok) falhas++; };
 const ANA = 4, BRUNO = 11, FABIO = 12, HELENA = 13, GABI = 21, ELISA = 31, RENATA = 33;
 
-async function abrir({ vp = { width:1440, height:960 }, hash = '#/pedidos', teste = null, quem = null } = {}){
+async function abrir({ vp = { width:1440, height:960 }, hash = '#/pedidos', teste = null, quem = null, dia = null } = {}){
   const ctx = await nav.newContext({ viewport:vp, reducedMotion:'reduce', hasTouch:vp.width < 700 }), p = await ctx.newPage(), erros = [];
   p.on('pageerror', e => erros.push(e.message));
   await p.route('**/*supabase*.js', r => r.fulfill({ status:200, contentType:'application/javascript', body:STUB }));
   await p.route(/fonts\.googleapis|raw\.githubusercontent|brand\.neurodynamics/, r => r.abort());
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(_){} });
+  if (dia) await p.clock.install({ time:new Date(dia) });
   if (teste) await p.addInitScript(t => { window.__teste = { ...(window.__teste || {}), ...t }; }, teste);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
   await p.waitForSelector('#topo:not([hidden])'); await p.waitForTimeout(900);
@@ -154,7 +155,8 @@ await parte('qual', async () => {
 
 /* ---------- aprovar vários e a segunda etapa do login ---------- */
 await parte('lote', async () => {
-  const { ctx, p, erros } = await abrir({ quem:BRUNO, hash:'#/pedidos/atendimento/decidir' });
+  /* o prazo conta dias úteis: numa quarta, a fila do Bruno tem um vencido */
+  const { ctx, p, erros } = await abrir({ quem:BRUNO, hash:'#/pedidos/atendimento/decidir', dia:'2026-12-23T12:00:00-03:00' });
   const linhas = await p.locator('#ped-tab tbody tr').count(), pode = await p.locator('#ped-tab [data-n-marca]').count();
   confere('só marca o que pode ir junto', pode > 0 && pode < linhas, [pode, linhas]);
   await p.fill('#ped-tab [data-n-busca]', 'zzz'); await p.waitForTimeout(300); confere('busca sem resultado diz isso', /Nada com esta busca/.test(await texto(p, '#ped-tab'))); await p.fill('#ped-tab [data-n-busca]', ''); await p.waitForTimeout(300);
@@ -175,6 +177,7 @@ await parte('servicos', async () => {
   confere('afastamento enviado, com as datas por extenso', /Com Bruno/.test(await texto(p, '.dec-agora')) && /20 de março/.test(await texto(p)), await prot(p));
   await ir(p, '#/pedidos/novo/reuniao_1_1'); confere('a conversa mostra o gestor', /Bruno Tavares/.test(await texto(p, '.ped-com'))); await p.fill('#ped-c-tema', 'O meu primeiro projeto.'); await p.click('#ped-envia'); await p.waitForTimeout(900); confere('conversa pedida', /^SOL/.test(await prot(p)));
   await ir(p, '#/pedidos/novo/desligamento'); await p.fill('#ped-c-data_prevista', '2030-03-20'); await p.fill('#ped-c-motivo', 'Intercâmbio.'); await p.click('#ped-envia'); confere('sair da equipe pede confirmação', /Marque para confirmar/.test(await texto(p)));
+  await ir(p, '#/pedidos/novo/outro?texto=Ficha&descricao=A%20minha%20entrada'); confere('o endereço também traz a descrição', await p.inputValue('#ped-c-descricao') === 'A minha entrada');
   await ir(p, '#/pedidos/novo/outro?texto=crach%C3%A1'); confere('o que foi buscado vira o assunto', await p.inputValue('#ped-c-titulo') === 'crachá'); await p.fill('#ped-c-descricao', 'Perdi o meu.'); await p.click('#ped-envia'); await p.waitForTimeout(900); confere('outro assunto enviado', /^SOL/.test(await prot(p)));
   await ir(p, '#/pedidos/novo/ouvidoria'); await p.fill('#ped-ouv-msg', 'Curto.'); await p.click('#ped-ouv-bt'); confere('ouvidoria: mínimo de 15 letras', /ao menos 15 letras/.test(await texto(p, '#ped-ouv-msg-er')));
   await p.fill('#ped-ouv-msg', 'O laboratório está sem ventilação.'); await p.click('#ped-ouv-bt'); await p.waitForTimeout(700); const o = (await chamadas(p, 'portal_ouvidoria_enviar')).at(-1);

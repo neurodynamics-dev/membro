@@ -123,26 +123,34 @@ console.log('O início do modo restrito');
 console.log('\nO aproveitamento e o feed');
 {
   const { ctx, p, erros } = await abrir({ hash:'#/servicos/aproveitamento' });
-  await p.waitForSelector('.aac-passos');
+  await p.waitForSelector('#aac-p1');
   confere('a página do aproveitamento abre', /Aproveitamento de AACC/.test(await p.textContent('#main h1')));
-  confere('sem "Para aprovar" nem configurações', await p.locator('#main nav.nav1').count() === 0);
+  confere('os cinco passos, parados na ficha', await p.locator('.aac-onde .n-caminho>li').count() === 5
+    && /^Ficha/.test(await p.textContent('.aac-onde li[aria-current="step"]')));
+  confere('sem "Para aprovar" nem configurações', await p.locator('#main .n-secoes').count() === 0
+    && await p.locator('#main a[href*="/aprovar"], #main a[href*="/todos"], #main a[href*="/config"]').count() === 0);
+  confere('o voltar leva ao Início, e nada aponta para Pedidos', await p.getAttribute('#main .n-voltar', 'href') === '#/'
+    && await p.locator('#main a[href^="#/pedidos"]').count() === 0);
   confere('a ficha mostra a egressa sem a data de saída', /A data de saída da equipe não está na ficha/.test(await p.textContent('#main')));
   await p.click('button:has-text("Pedir a correção")');
   await p.waitForSelector('#aac-cor');
   confere('o pedido de correção abre aqui mesmo, sem sair da página', await p.evaluate(() => location.hash) === '#/servicos/aproveitamento'
     && /saída em branco/.test(await p.inputValue('#aac-cor')));
   await p.fill('#aac-cor', 'A minha saída foi em 20/12/2025.');
-  await p.click('#modal button:has-text("Enviar o pedido")'); await p.waitForTimeout(400);
+  await p.click('dialog[open] button:has-text("Enviar o pedido")'); await p.waitForTimeout(400);
   const cor = await rpcs(p, 'aacc_pedir_correcao');
   confere('e sai pela função do modo restrito', cor.length === 1 && cor[0].p_texto === 'A minha saída foi em 20/12/2025.', cor);
   confere('com o protocolo no aviso', /SOL26-0042/.test(await p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' '))));
   await p.click('button:has-text("Pedir a correção")'); await p.waitForSelector('#aac-cor');
-  await p.click('#modal button:has-text("Enviar o pedido")'); await p.waitForTimeout(400);
-  confere('uma de cada vez', /Já há um pedido de correção aberto, o SOL26-0042/.test(await p.evaluate(() =>
-    [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' '))));
-  await p.evaluate(() => fechaModal());
+  await p.click('dialog[open] button:has-text("Enviar o pedido")'); await p.waitForTimeout(400);
+  confere('uma de cada vez, dito no campo', /Já há um pedido de correção aberto, o SOL26-0042/.test(await p.textContent('#aac-cor-er')));
+  await p.click('dialog[open] button:has-text("Cancelar")'); await p.waitForTimeout(300);
+  confere('e a janela fecha', await p.locator('dialog[open]').count() === 0);
   confere('a solicitação "outro" não foi chamada', (await rpcs(p, 'portal_abrir_solicitacao')).length === 0
-    && !(await chamadas(p)).includes('portal_abrir_solicitacao'));
+    && !(await chamadas(p)).some(n => ['portal_abrir_solicitacao', 'pedido_abrir'].includes(n)), await chamadas(p));
+  await ir(p, '#/servicos/aproveitamento/config');
+  confere('o endereço das configurações volta ao pedido', await p.evaluate(() => location.hash) === '#/servicos/aproveitamento' && await p.locator('#aac-cfg-btn').count() === 0);
+  confere('nenhuma tabela lida no aproveitamento, só as funções dele', JSON.stringify(await p.evaluate(() => window.__tabelas || [])) === '[]', await p.evaluate(() => window.__tabelas));
 
   await ir(p, '#/servicos/feed', 1400);
   const feed = await p.evaluate(() => [...document.querySelectorAll('#feed-lista article h2')].map(x => x.textContent.trim()));
