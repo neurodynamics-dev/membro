@@ -101,6 +101,9 @@
 .salam-outras [data-estado="evento"] .salam-ponto{background:var(--impulso)}
 .salam-outras [data-estado="ocupada"] .salam-ponto{background:var(--ritmo)}
 .salam-outras .n-seta{margin-left:auto}
+
+/* o ponto do trainee ao lado do nome, no organograma (pontoTrainee, em nucleo/dominio.js) */
+.ponto-trainee{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--plexo);box-shadow:0 0 0 3px color-mix(in srgb,var(--plexo) 22%,transparent)}
 }
 @layer antigo{
 /* o card "Últimas publicações" do início (2.19.1, F1) */
@@ -111,13 +114,6 @@
 .feed-ini-i .tt{font-size:var(--t-base);line-height:1.4;font-weight:500;overflow-wrap:anywhere;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .feed-ini-i .dt{font-size:var(--t-nota);color:var(--dim)}
-.erro-campo{color:var(--bad-tx);margin-top:4px}
-
-/* o trainee no organograma: o nome encolhe com reticências e o ponto fica sempre visível à direita */
-.org-card .nm-linha{display:flex;align-items:center;gap:7px;min-width:0}
-.org-card .nm-linha .nm{min-width:0}
-.ponto-trainee{flex:none;width:8px;height:8px;border-radius:50%;background:var(--plexo-medium);
-  box-shadow:0 0 0 3px rgba(255,185,211,.18),0 0 10px 1px var(--plexo-medium)} /* auditar: ok, o brilho do ponto é a cor Plexo médio */
 
 /* o local do check-in pela folha (admin, Equipe > Presença) */
 .pres-local{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
@@ -139,32 +135,6 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
    saía no tamanho padrão do SVG (enorme). :where() deixa a prioridade em zero: qualquer regra específica continua valendo. */
 :where(svg.ic){width:1.2em;height:1.2em}
 
-/* 2.19.2: no celular a gaveta mostra só a logo inteira; o símbolo é do trilho recolhido do computador */
-@media (max-width:900px){body.lt-recolhida .lt-marca>.lt-simbolo{display:none}}
-
-/* o reporte do líder (2.19.2): a grade Pessoa, Assiduidade, Entregas, Sinalizar */
-.rep-grade{border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:var(--s4)}
-.rep-g-cab,.rep-g-linha{display:grid;grid-template-columns:minmax(200px,1.5fr) auto auto minmax(150px,1fr);align-items:center;gap:var(--s4);padding:12px 18px}
-.rep-g-cab{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim);border-bottom:1px solid var(--line)}
-.rep-g-linha+.rep-g-linha{border-top:1px solid var(--line)}
-.rep-g-pessoa{display:flex;align-items:center;gap:12px;min-width:0}
-.rep-g-pessoa .tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.rep-g-pessoa b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rep-g-pessoa .tx span{font-size:var(--t-nota);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rep-g-sinal{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-@media (max-width:760px){
-  .rep-g-cab{display:none}
-  .rep-g-linha{grid-template-columns:1fr 1fr;gap:12px;padding:14px}
-  .rep-g-pessoa,.rep-g-sinal{grid-column:1/-1}
-  .rep-g-sinal{justify-content:flex-start}
-  .rep-g-chave::before{content:attr(data-rot);display:block;margin-bottom:6px;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);
-    color:var(--dim)}
-  .rep-g-chave .chave{display:flex;width:100%}
-  .rep-g-chave .chave button{flex:1;min-width:0;padding:0 6px;font-size:var(--t-nota)}
-}
-
-/* a escolha do tipo de acesso (2.19.2) */
-.srv-escolha{margin-top:var(--s4)}
 /* a aba "Dados pessoais" da ficha, em grupos (2.19.2) */
 .pess-grupo{grid-column:1 / -1;margin:18px 0 2px;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim)}
 .dl .pess-grupo:first-child,.form-grid .pess-grupo:first-child{margin-top:0}

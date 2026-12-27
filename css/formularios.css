@@ -1,71 +1,78 @@
-@layer antigo{
-/* ============ FORMULÁRIOS (v26) ============
-   Escrever o PN no portal (mod-formularios): as seções do template,
-   cada uma num cartão, e ao lado o documento — o que falta, o rascunho
-   que grava sozinho, a prévia e o envio. */
-.frm-h1-t{display:block;font-size:.62em;font-weight:500;color:var(--muted);margin-top:4px}
-.frm-cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
-@media (max-width:1040px){.frm-cols{grid-template-columns:minmax(0,1fr)}}
-.frm-corpo{display:flex;flex-direction:column;gap:14px;min-width:0}
-.frm-sec{padding:18px 20px 6px}
-.frm-sec h2{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);font-weight:500;color:var(--syn-tx);
-  display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.frm-sec h2::before{content:'';width:7px;height:7px;background:var(--syn)}
-.frm-fld textarea{line-height:1.6;min-height:64px}
-.frm-fld.erro input,.frm-fld.erro textarea,.frm-fld.erro select,.frm-fld.erro .frm-linhas{border-color:rgba(var(--bad-rgb),.6)}
-.frm-fld.erro>label{color:var(--bad-tx)}
-.frm-obr{color:var(--warn-tx)}
-.frm-lado{position:sticky;top:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
-@media (max-width:1040px){.frm-lado{position:static}}
-.frm-lado h3{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.frm-lado h3 .ic{width:17px;height:17px;color:var(--syn-tx)}
-.frm-ficha{grid-template-columns:1fr;margin-bottom:8px}
-.frm-status{font-size:var(--t-nota);color:var(--dim);margin:6px 0 8px;min-height:18px}
-.frm-status.sujo{color:var(--warn-tx)}
-.frm-status.bad{color:var(--bad-tx)}
-.frm-falta{font-size:var(--t-menor);line-height:1.55;color:var(--warn-tx);border:1px solid rgba(var(--warn-rgb),.35);
-  background:rgba(var(--warn-rgb),.06);border-radius:var(--raio);padding:8px 11px}
-.frm-pronto{font-size:var(--t-menor);color:var(--ok);display:flex;align-items:center;gap:6px}
-.frm-pronto .ic{width:15px;height:15px}
-.frm-acs{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-.frm-acs .btn{justify-content:center}
-.frm-redacao{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media (max-width:640px){.frm-redacao{grid-template-columns:1fr}}
-.frm-frase{font-style:italic}
-.frm-linhas{display:flex;flex-direction:column;gap:6px}
+/* Escrever o PN no portal e a definição dos formulários (mod-formularios.js):
+   só o que a biblioteca não tem. */
+@layer telas{
+.frm-corpo{display:flex;flex-direction:column;gap:var(--vao);min-width:0}
+.frm-corpo>.n-secao{margin:0}
+.frm-corpo textarea{line-height:1.6}
+.frm-frase{margin:-6px 0 var(--e4)}
+.frm-um :is(label,.n-rot){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.frm-um .fld:last-child,.frm-corpo .frm-um .fld{margin-bottom:0}
+
+/* pessoas, itens e linhas de tabela */
+.frm-linhas{display:flex;flex-direction:column;gap:8px}
 .frm-linhas:empty{display:none}
-.frm-pessoa{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
-.frm-item{display:grid;grid-template-columns:24px minmax(0,1fr) 30px;gap:6px;align-items:center}
-.frm-item .n{font-family:var(--fm);font-size:var(--t-nota);color:var(--syn-tx);text-align:right}
-.frm-linhas input{padding:7px 10px;font-size:var(--t-menor);min-width:0;width:100%}
-.frm-add{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.frm-tab-w{overflow-x:auto;border:1px solid var(--line);border-radius:var(--raio)}
-.frm-tab{width:100%;border-collapse:collapse;font-size:var(--t-menor);min-width:640px}
-.frm-tab th{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);font-weight:500;color:var(--dim);
-  text-align:left;padding:8px;border-bottom:1px solid var(--line2);background:rgba(var(--tom),.03)}
-.frm-tab td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}
-.frm-tab tr:last-child td{border-bottom:0}
-.frm-tab th.n,.frm-tab td.n{width:30px;text-align:center;font-family:var(--fm);font-size:var(--t-nota);color:var(--syn-tx);padding-top:12px}
-.frm-tab td.acs{width:72px;white-space:nowrap}
-.frm-tab td.acs .icon-btn{display:inline-grid}
-.frm-tab textarea,.frm-tab input,.frm-tab select{width:100%;padding:6px 8px;font-size:var(--t-menor);min-height:0;border-radius:var(--raio)}
-.frm-tab textarea{resize:none;overflow:hidden;line-height:1.45}
-/* configurações › formulários */
-.frm-modelo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.frm-json{font-size:var(--t-nota);line-height:1.55;min-height:320px;tab-size:2}
-.frm-ajuda{margin-top:12px;border:1px solid var(--line);border-radius:var(--raio);padding:10px 14px}
-.frm-ajuda summary{cursor:pointer;font-size:var(--t-menor);font-weight:500}
-.frm-ajuda-c{margin-top:10px;display:flex;flex-direction:column;gap:8px;color:var(--muted);line-height:1.6}
-.frm-ajuda-c ul{padding-left:18px}
-.frm-ajuda-c code{font-family:var(--fm);font-size:.92em;color:var(--ink)}
-/* em Arquivos: a série que se escreve no portal e a que não mora no rol */
-.arq-frm-nota{display:flex;gap:10px;align-items:flex-start;font-size:var(--t-menor);line-height:1.55;color:var(--muted);
-  border:1px solid rgba(var(--syn-rgb),.3);background:rgba(var(--syn-rgb),.05);border-radius:var(--raio);padding:10px 13px;margin-bottom:10px}
-.arq-frm-nota>.ic{width:17px;height:17px;color:var(--syn-tx);flex:none;margin-top:2px}
-.arq-frm-nota b{color:var(--ink);font-weight:500}
-.arq-pn-origem{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line2);border-radius:var(--raio);padding:14px 16px;
-  background:rgba(var(--tom),.03);font-size:var(--t-menor);line-height:1.6;color:var(--muted)}
-.arq-pn-origem>.ic{width:22px;height:22px;color:var(--syn-tx);flex:none}
-.arq-pn-origem .btn{margin-top:10px}
-.arq-pn-origem .btn .ic{width:14px;height:14px}
+.frm-pessoa{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.frm-item{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center}
+.frm-item .n{font-size:var(--t-menor);color:var(--tinta-3);text-align:right;font-variant-numeric:tabular-nums}
+.frm-linhas input{min-width:0;width:100%}
+.frm-add{display:flex;gap:8px;flex-wrap:wrap}
+:is(.frm-linhas:not(:empty),.frm-tab-w)+.frm-add{margin-top:10px}
+.frm-tab{width:100%;border-collapse:collapse;font-size:var(--t-menor)}
+.frm-tab th{text-align:left;font-weight:500;color:var(--tinta-3);padding:0 8px 8px 0}
+.frm-tab td{padding:0 8px 8px 0;vertical-align:top}
+.frm-tab td.n{width:26px;color:var(--tinta-3);font-variant-numeric:tabular-nums;padding-top:11px}
+.frm-tab td.acs{width:1%;white-space:nowrap;padding:4px 0 0}
+.frm-tab :is(textarea,input,select){width:100%;min-width:0}
+.frm-tab textarea{resize:none;overflow:hidden;min-height:var(--alvo);line-height:1.45}
+.frm-tab.lida td{padding:10px 16px 10px 0;border-top:1px solid var(--linha);white-space:pre-wrap;overflow-wrap:anywhere}
+.frm-fld.erro :is(.frm-pessoa,.frm-item,.frm-tab) :is(input,textarea,select){border-color:var(--erro)}
+
+/* o documento, ao lado */
+.frm-falta{margin-top:var(--e4);font-size:var(--t-menor);color:var(--tinta-2)}
+.frm-falta b{font-weight:550;color:var(--tinta)}
+#frm-faltam ul{list-style:none;margin:4px 0 0;padding:0}
+#frm-faltam li button{display:block;width:100%;min-height:32px;padding:5px 0;border:0;background:none;text-align:left;font:inherit;font-size:var(--t-menor);color:var(--acento);cursor:pointer;overflow-wrap:anywhere}
+#frm-faltam li button:hover{text-decoration:underline;text-underline-offset:.25em}
+@media (pointer:coarse){#frm-faltam li button{min-height:44px}}
+.frm-pronto{display:flex;align-items:center;gap:6px;margin-top:var(--e4);font-size:var(--t-menor);color:var(--ok)}
+.frm-pronto .ic,.frm-pronto svg{width:16px;height:16px;flex:none}
+.frm-status{margin-top:var(--e3)}
+.frm-status:empty{display:none}
+.frm-status.ruim{color:var(--erro)}
+.frm-acs{display:flex;flex-direction:column;gap:8px;margin-top:var(--e4)}
+
+/* registro aprovado, só para ler */
+.frm-longo{margin-top:var(--e4)}
+.frm-longo .n-rot{margin-bottom:6px}
+.frm-prosa{max-width:var(--medida);white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere}
+.frm-lido{margin:0;padding-left:18px}
+
+/* as janelas */
+.frm-jan{margin-top:var(--e4)}
+.frm-jan>.n-acoes{justify-content:flex-end;margin-top:var(--e4)}
+.frm-jan>.n-acoes>.perigo{margin-right:auto}
+.frm-modelo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:var(--e4)}
+.frm-json{font-family:var(--f-codigo);font-size:var(--t-menor);line-height:1.55;tab-size:2}
+.frm-probs{margin:0;padding-left:18px}
+#fc-probs .frm-pronto{margin-top:0}
+.frm-ajuda{margin-top:var(--vao);padding:12px 14px;border-radius:var(--raio-m);background:var(--miolo)}
+.frm-ajuda summary{cursor:pointer;font-size:var(--t-menor);font-weight:550}
+.frm-ajuda-c{display:flex;flex-direction:column;gap:8px;margin-top:10px;font-size:var(--t-menor);line-height:1.6;color:var(--tinta-2)}
+.frm-ajuda-c ul{margin:0;padding-left:18px}
+.frm-ajuda-c code{font-family:var(--f-codigo);color:var(--tinta)}
+.frm-fora{margin-top:var(--vao)}
+
+/* no celular, cada linha da tabela vira um bloco com o nome da coluna em cada campo */
+@media (max-width:720px){
+  .frm-tab,.frm-tab tbody{display:block}
+  .frm-tab thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .frm-tab tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px;border-radius:var(--raio-m);background:var(--miolo)}
+  .frm-tab tr+tr{margin-top:8px}
+  .frm-tab td,.frm-tab.lida td{padding:0;grid-column:1/-1;border:0}
+  .frm-tab td.n{width:auto;grid-column:1;grid-row:1;align-self:center;padding:0;font-weight:550}
+  .frm-tab td.acs{width:auto;grid-column:2;grid-row:1;padding:0}
+  .frm-tab td[data-rot]::before{content:attr(data-rot);display:block;margin-bottom:4px;color:var(--tinta-3)}
+  .frm-pessoa{grid-template-columns:minmax(0,1fr) auto}
+  .frm-pessoa>input:nth-of-type(2){grid-row:2}
+}
 }

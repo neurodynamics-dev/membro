@@ -28,59 +28,62 @@ try{
   console.log('Admitir');
   {
     const t = await abrir('#/selecao/trainees', comPapel('pessoal')), { p } = t;
-    await p.waitForSelector('#ps-tr-quadro, #sel-corpo .card');
-    await p.waitForSelector('#ps-tr-admitir');
-    confere('três pendentes', await p.locator('[id^="ps-tr-c-"]').count() === 3);
-    const bruno = p.locator('#ps-tr-c-c3');
-    confere('Bruno com a caixa desabilitada e o aviso', await bruno.locator('input[type=checkbox]').isDisabled()
-      && (await bruno.innerText()).includes('Já existe um membro com este e-mail (registro 11): confira antes.'));
-    confere('sem seleção, "Admitir" desabilitado', await p.locator('#ps-tr-admitir').isDisabled());
-    await p.check('#ps-tr-c-c1 input'); await p.check('#ps-tr-c-c2 input');
-    await p.click('#ps-tr-admitir');
-    await p.waitForSelector('#ps-tr-confirmar');
-    confere('a prévia tem uma linha por pessoa', await p.locator('[id^="ps-tr-p-"]').count() === 2);
-    confere('NRO_TRAINEE fixo', await p.locator('#ps-tr-p-0 label', { hasText:'NRO_TRAINEE' }).locator('input').isDisabled()
-      && await p.locator('#ps-tr-p-0 label', { hasText:'NRO_TRAINEE' }).locator('input').isChecked());
+    /* 3.0: as duas listas são UI.tabela; a admissão, a efetivação e a dispensa, NRO.janela */
+    const PEND = '[data-n-tab="ps-tr-pend"]', QUADRO = '[data-n-tab="ps-tr-quadro"]', JAN = 'dialog.n-janela[open]';
+    const pessoa = (tab, nome) => p.locator(`${tab} tbody tr[data-l]`, { hasText:nome });
+    const acao = async (nome, item) => { await pessoa(QUADRO, nome).locator('[data-n-acoes]').click(); await p.locator('#n-menu-aberto [role=menuitem]', { hasText:item }).click(); await p.waitForSelector(JAN); };
+    await p.waitForSelector(`${PEND} tbody tr[data-l]`);
+    confere('três pendentes', await p.locator(`${PEND} tbody tr[data-l]`).count() === 3);
+    const bruno = p.locator(`${PEND} tr[data-l="c3"]`);
+    confere('Bruno sem caixa para marcar e com o aviso', await bruno.locator('[data-n-marca]').count() === 0
+      && (await bruno.innerText()).includes('E-mail igual ao do registro 11'));
+    confere('sem seleção, não há "Admitir"', await p.locator(`${PEND} [data-n-lote]:visible`).count() === 0);
+    await pessoa(PEND, 'Paula Nunes').locator('[data-n-marca]').check(); await pessoa(PEND, 'Rafael Dias').locator('[data-n-marca]').check();
+    await p.click(`${PEND} [data-n-lote="0"]`);
+    await p.waitForSelector(`${JAN} #ps-tr-p-0`);
+    confere('a prévia tem uma parte por pessoa', await p.locator('.ps-tr-p').count() === 2);
+    confere('NRO_TRAINEE fixo: dito no rótulo e fora das escolhas', (await p.locator('#ps-tr-p-0 .ps-tr-grupos legend').innerText()).includes('NRO_TRAINEE')
+      && await p.locator('#ps-tr-p-0 [name="ps-tr-grupo-0"][value="NRO_TRAINEE"]').count() === 0);
     confere('área pré-escolhida pela primeira de interesse', await p.locator('#ps-tr-area-0').inputValue() === 'Mecânica');
-    await p.click('#ps-tr-confirmar');
-    await p.waitForSelector('#ps-tr-erro-0:not([hidden])');
-    confere('sem gestor: erro na linha', (await p.locator('#ps-tr-erro-0').innerText()) === 'Escolha um gestor ativo.');
+    await p.click('#ps-ok');
+    await p.waitForFunction(() => document.querySelector('#ps-tr-gestor-0-er')?.textContent.trim());
+    confere('sem gestor: erro no campo da pessoa', (await p.locator('#ps-tr-gestor-0-er').innerText()).trim() === 'Escolha um gestor ativo.');
     confere('e nada foi admitido', await p.evaluate(() => window.__trn.quadro.length) === 1);
     await p.selectOption('#ps-tr-gestor-0', '4'); await p.selectOption('#ps-tr-gestor-1', '4');
-    await p.locator('#ps-tr-p-0 label', { hasText:'Sinais' }).locator('input').check();
-    await p.click('#ps-tr-confirmar');
-    await p.waitForFunction(() => !document.querySelector('#modal').classList.contains('open'));
+    await p.locator('#ps-tr-p-0 .n-escolha', { hasText:'Sinais' }).click();
+    await p.click('#ps-ok');
+    await p.waitForFunction(() => !document.querySelector('dialog[open]'));
     const ult = (await rpcs(p, 'ps_admitir_trainees')).at(-1).p.p_itens;
     confere('ps_admitir_trainees com os dois, área, gestor e grupos', ult.length === 2 && ult[0].area === 'Mecânica' && ult[0].gestor === 4
       && ult[0].grupos.join() === 'NRO_TRAINEE,Sinais' && ult[1].grupos.join() === 'NRO_TRAINEE' && !('registro' in ult[0]), ult);
-    await p.waitForFunction(() => document.querySelectorAll('[id^="ps-tr-c-"]').length === 1);
-    confere('"Para admitir" fica com o Bruno', await p.locator('#ps-tr-c-c3').count() === 1);
+    await p.waitForFunction(() => document.querySelectorAll('[data-n-tab="ps-tr-pend"] tbody tr[data-l]').length === 1);
+    confere('"A admitir" fica com o Bruno', await bruno.count() === 1);
 
     console.log('No quadro');
-    await p.locator('.seg button', { hasText:'Simulação' }).click();
-    await p.waitForFunction(() => document.querySelectorAll('#ps-tr-quadro tbody tr').length === 1);
-    const linha = p.locator('#ps-tr-quadro tbody tr').first();
+    await p.selectOption(`${QUADRO} [data-n-filtro="area"]`, 'Simulação');
+    await p.waitForFunction(() => document.querySelectorAll('[data-n-tab="ps-tr-quadro"] tbody tr[data-l]').length === 1);
+    const linha = p.locator(`${QUADRO} tbody tr[data-l]`).first();
     confere('o filtro de interesse deixa só a Paula', (await linha.innerText()).includes('Paula Nunes'));
     confere('a alocação é a escolhida, não a de interesse', (await linha.locator('.ps-tr-aloc').innerText()) === 'Mecânica');
-    await p.locator('.seg button', { hasText:'Todas' }).click();
-    await p.waitForFunction(() => document.querySelectorAll('#ps-tr-quadro tbody tr').length === 3);
+    await p.selectOption(`${QUADRO} [data-n-filtro="area"]`, '');
+    await p.waitForFunction(() => document.querySelectorAll('[data-n-tab="ps-tr-quadro"] tbody tr[data-l]').length === 3);
 
     console.log('Efetivar e dispensar');
-    await p.locator('#ps-tr-quadro tr', { hasText:'Sara Lopes' }).getByRole('button', { name:'Efetivar' }).click();
-    await p.fill('#ps-tr-cargo', 'Trainee'); await p.getByRole('button', { name:'Efetivar', exact:true }).last().click();
-    confere('cargo Trainee não efetiva', (await p.locator('#ps-tr-ef-erro').innerText()).includes('não pode ser Trainee'));
-    await p.fill('#ps-tr-cargo', 'Engenheira de projetos'); await p.getByRole('button', { name:'Efetivar', exact:true }).last().click();
-    await p.waitForFunction(() => ![...document.querySelectorAll('#ps-tr-quadro tbody tr')].some(r => r.innerText.includes('Sara Lopes')));
-    confere('efetivada some do quadro', true);
+    await acao('Sara Lopes', 'Efetivar');
+    await p.fill('#ps-tr-cargo', 'Trainee'); await p.click('#ps-ok');
+    confere('cargo Trainee não efetiva', (await p.locator('#ps-tr-cargo-er').innerText()).includes('não pode ser Trainee')
+      && (await rpcs(p, 'trainee_efetivar')).length === 0);
+    await p.fill('#ps-tr-cargo', 'Engenheira de projetos'); await p.click('#ps-ok');
+    await p.waitForFunction(() => ![...document.querySelectorAll('[data-n-tab="ps-tr-quadro"] tbody tr')].some(r => r.innerText.includes('Sara Lopes')));
+    confere('efetivada some do quadro', (await rpcs(p, 'trainee_efetivar')).at(-1)?.p.p_cargo === 'Engenheira de projetos');
     const antes = (await rpcs(p, 'trainee_dispensar')).length;
-    await p.locator('#ps-tr-quadro tr', { hasText:'Paula Nunes' }).getByRole('button', { name:'Dispensar' }).click();
-    await p.locator('#modal').getByRole('button', { name:'Dispensar', exact:true }).click();
+    await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await acao('Paula Nunes', 'Dispensar'); await p.click('#ps-ok');
     confere('sem motivo não chama', (await rpcs(p, 'trainee_dispensar')).length === antes
-      && (await p.locator('#ps-tr-di-erro').innerText()).includes('motivo'));
-    await p.fill('#ps-tr-motivo', 'Não compareceu às atividades');
-    await p.locator('#modal').getByRole('button', { name:'Dispensar', exact:true }).click();
-    await p.waitForSelector('.toast', { hasText:'PES-31' });
-    confere('com motivo: toast com o card', (await p.locator('.toast').last().innerText()).includes('PES-31'));
+      && (await p.locator('#ps-tr-motivo-er').innerText()).includes('motivo'));
+    await p.fill('#ps-tr-motivo', 'Não compareceu às atividades'); await p.click('#ps-ok');
+    await p.waitForSelector('.toast:has-text("PES-31")');
+    confere('com motivo: toast com a atividade', (await p.locator('.toast').last().innerText()).includes('PES-31'));
     await fechar(t);
   }
 
@@ -90,15 +93,15 @@ try{
     await p.waitForFunction(() => typeof psCand === 'function' && PS.pronto);
     const id = await p.evaluate(() => PS.candidatos.find(c => c.status === 'trainee')?.id);
     await p.evaluate(id => psAbrirFicha(id), id);
-    await p.waitForSelector('#modal a[href="#/selecao/trainees"]', { state:'attached' });
-    confere('ficha de trainee aponta para Seleção › Trainees', (await p.locator('#modal').textContent()).includes('Para trainees, use'));
+    await p.waitForSelector('dialog.n-folha[open] a[href="#/selecao/trainees"]', { state:'attached' });
+    confere('ficha de trainee aponta para a seção Trainees', /ficam em\s+Trainees/.test(await p.locator('dialog.n-folha[open]').textContent()));
     await fechar(t);
   }
   {
     const t = await abrir('#/selecao/trainees', comPapel('leitura')), { p } = t;
     await p.waitForTimeout(500);
     confere('papel leitura: sem a aba Trainees', await p.locator('a[href="#/selecao/trainees"]').count() === 0);
-    confere('e a tela não abre', !(await p.locator('#main').innerText()).includes('Para admitir'));
+    confere('e a tela não abre', !(await p.locator('#main').innerText()).includes('A admitir'));
     await fechar(t);
   }
   {

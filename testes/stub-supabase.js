@@ -251,6 +251,8 @@
       { id:'c1', edicao_id:'ed1', numero:1, protocolo:'PS26-001', nome:'Joana Ribeiro', email:'joana@ufmg.br',
         telefone:'31 90000-0001', curso:'Eng. Elétrica', periodo:'5º', status:'inscrito',
         areas_interesse:['Hardware'], competencias:['Arduino'], competencias_desejadas:['PCB'],
+        instituicao:'UFMG', disponibilidade:'12 h por semana, manhã', como_soube:'Instagram', data_nascimento:'2005-03-14', cidade_origem:'Contagem', github:'github.com/exemplo',
+        motivacao:'Quero trabalhar com aquisição de sinais. Montei um eletrocardiógrafo de três derivações na iniciação e parei no ruído da rede.', background:'Monitora de Circuitos Elétricos. Um ano na equipe de robótica, na parte de potência.',
         criado_em:'2026-08-03T10:00:00Z' },
       { id:'c2', edicao_id:'ed1', numero:2, protocolo:'PS26-002', nome:'Marcos Lima', email:'marcos@ufmg.br',
         curso:'Eng. de Controle', periodo:'3º', status:'deferido', areas_interesse:['Software'],
@@ -896,11 +898,12 @@
               const c = (id, nome, extra) => ({ id, natureza:'pessoa', nome, cargo:null, organizacao_id:null, funcao:'stakeholder', proximidade:2, estagio:'identificado',
                 influencia:null, interesse:null, tags:[], cidade:null, resumo:null, responsavel:4, proximo_passo:null, proximo_em:null, ativo:true,
                 atualizado_em:'2026-10-01T12:00:00Z', canais:[], notas:null, origem:null, ...extra });
+              const dia = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
               return { seq:100, contatos:[
                   c(1, 'Hospital das Clínicas', { natureza:'organizacao', cargo:'Hospital', funcao:'saude', proximidade:3, estagio:'conhecendo' }),
                   c(2, 'Ana Souza', { cargo:'Diretora clínica', organizacao_id:1, funcao:'parceiro', proximidade:4, estagio:'colaborando', influencia:5, interesse:4,
-                    tags:['Reabilitação'], resumo:'Abre portas no HC.', canais:[{ tipo:'email', valor:'ana@hc.br' }] }),
-                  c(3, 'Bruno Lima', { funcao:'investidor', proximidade:2, estagio:'primeiro_contato' }),
+                    tags:['Reabilitação'], resumo:'Abre portas no HC.', canais:[{ tipo:'email', valor:'ana@hc.br' }], proximo_passo:'Marcar a visita ao centro de reabilitação', proximo_em:dia(4) }),
+                  c(3, 'Bruno Lima', { funcao:'investidor', proximidade:2, estagio:'primeiro_contato', proximo_passo:'Enviar a proposta', proximo_em:dia(-3) }),
                   c(4, 'Fundação Apoio', { natureza:'organizacao', funcao:'fomento', proximidade:1, estagio:'identificado' }),
                   c(5, 'Carla Dias', { funcao:'mentor', proximidade:5, estagio:'parceria', ativo:false })],
                 relacoes:[{ id:1, a:2, b:3, tags:['Amizade'], sinal:'positiva', forca:4, nota:null }],
