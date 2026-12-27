@@ -19,7 +19,6 @@ const RCS_TIPOS = [['software', 'Software'], ['extensao', 'Extensão'], ['reposi
 const RCS_ACESSO = [['gratis', 'Gratuito'], ['freemium', 'Plano gratuito'], ['pago', 'Pago'], ['estudante', 'Grátis para estudantes'], ['labbio', 'Licença NRO/LABBIO']];
 const RCS_PLATS = ['Windows', 'macOS', 'Linux', 'Web', 'VS Code', 'Chrome', 'Firefox', 'Edge', 'Safari', 'Android', 'iOS'];
 const RCS_ORDENS = [['destaque', 'Em destaque'], ['nome', 'Nome'], ['nota', 'Melhor avaliados'], ['comentarios', 'Mais comentados'], ['recentes', 'Mais recentes']];
-const RCS_ESTRELA = 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z';
 const rcsRot = (lista, k) => (lista.find(([v]) => v === k) || [, k])[1];
 const rcsFiltroVazio = () => ({ q:'', tipo:[], acesso:[], plat:[], tags:[], status:'ativo', padrao:false, nota:0, ordem:'destaque' });
 const rcsM = { lista:null, gestao:false, f:rcsFiltroVazio(), tagQ:'', tagsTodas:false, painel:false, item:null, form:null };
@@ -53,8 +52,8 @@ const rcsNum = n => Number(n).toLocaleString('pt-BR', { minimumFractionDigits:1,
 /* as estrelas: média em cinco estrelas preenchidas por partes, mais o texto */
 function rcsEstrelas(media, n, { texto = true } = {}){
   const m = Number(media) || 0, pct = Math.round(m / 5 * 100);
-  if (!n) return `<span class="rcs-est vazia" role="img" aria-label="Sem avaliações"><svg class="rcs-est-um" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="${RCS_ESTRELA}"/></svg><span class="rcs-est-tx">?</span></span>`;
-  const cinco = `<span class="rcs-cinco" aria-hidden="true">${Array.from({ length:5 }, () => `<svg width="14" height="14" viewBox="0 0 24 24"><path d="${RCS_ESTRELA}"/></svg>`).join('')}</span>`;
+  if (!n) return `<span class="rcs-est vazia" role="img" aria-label="Sem avaliações">${UI.ic('estrela', 'rcs-est-um')}<span class="rcs-est-tx">?</span></span>`;
+  const cinco = `<span class="rcs-cinco" aria-hidden="true">${Array.from({ length:5 }, () => UI.ic('estrela')).join('')}</span>`;
   const rot = `Nota ${rcsNum(m)} de 5, ${n} ${n === 1 ? 'avaliação' : 'avaliações'}`;
   return `<span class="rcs-est" role="img" aria-label="${rot}"><span class="rcs-est-f"><span class="rcs-est-base">${cinco}</span><span class="rcs-est-cheia" style="width:${pct}%">${cinco}</span></span>${texto
     ? `<span class="rcs-est-tx"><b>${rcsNum(m)}</b> (${n})</span>` : ''}</span>`;
@@ -255,7 +254,7 @@ function rcsAvaliacaoHTML(r){
   const minha = r.minha || 0;
   return `<div class="rcs-aval-media">${rcsEstrelas(r.media, r.avaliacoes)}</div>
     <div class="rcs-aval-minha" role="radiogroup" aria-label="Sua avaliação"><span class="rcs-aval-rot">Sua nota</span>
-      <span class="rcs-aval-bts">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${minha === n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}" class="rcs-estr${n <= minha ? ' on' : ''}" data-rcs-nota="${n}"><svg width="22" height="22" viewBox="0 0 24 24"><path d="${RCS_ESTRELA}"/></svg></button>`).join('')}</span>
+      <span class="rcs-aval-bts">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${minha === n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}" class="rcs-estr${n <= minha ? ' on' : ''}" data-rcs-nota="${n}">${UI.ic('estrela')}</button>`).join('')}</span>
       ${minha ? '<button type="button" class="rcs-liga" data-rcs-nota="0">Retirar nota</button>' : ''}</div>`;
 }
 function rcsComentarios(lista){

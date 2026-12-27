@@ -78,7 +78,7 @@ console.log('\nArquivos — o rol primeiro, a visão geral depois');
   const nav = await p.evaluate(() => [...document.querySelectorAll('#main nav[aria-label="Arquivos"] a')].map(a => ({
     t: a.textContent.replace(/\s+/g, ' ').trim(), on: a.getAttribute('aria-current') === 'page' })));
   confere('revisar, templates, visão geral e configurações ficam como secundários, numa linha abaixo do título',
-    nav.map(x => x.t).join('|') === 'Todos os arquivos|Para revisar1|Templates|Visão geral|Configurações'
+    nav.map(x => x.t).join('|') === 'Todos os arquivos|Para revisar 1|Templates|Visão geral|Configurações'
     && nav[0].on, nav);
   confere('e o menu acende Recursos, Arquivos', JSON.stringify(await atual(p)) === '["Arquivos"]', await atual(p));
   await p.click('#arq-fb .fb-btn:has-text("Emissor")'); await p.click('#arq-fb [role=option][data-v="PES"]'); await p.waitForTimeout(900);
@@ -201,7 +201,7 @@ console.log('\nEnviar uma revisão');
 {
   const { ctx, p, erros } = await abrir({ hash:'#/arquivos/NRO-PES-014' });
   await p.waitForSelector('.arq-lado');
-  await p.click('button:has-text("Submeter nova revisão")'); await p.waitForSelector('#ae-btn');
+  await p.click('button:has-text("Enviar nova revisão")'); await p.waitForSelector('#ae-btn');
   confere('o modal diz que a Rev. B fica pendente até o PMO aprovar',
     /A Rev\. B fica pendente até a aprovação de PMO/.test((await p.textContent('#modal')).replace(/\s+/g, ' ')));
   confere('e lista o pai para conferir', (await p.textContent('#ae-conf')).includes('NRO-PES-007'));
@@ -255,7 +255,7 @@ console.log('\nTemplate, registro, fila e templates');
     await p.locator('button:has-text("Anexar o arquivo desta revisão")').count() === 1);
 
   await ir(p, '#/arquivos/NRO-PRO-003-1');
-  confere('registro aprovado não oferece revisão', await p.locator('button:has-text("Submeter nova revisão")').count() === 0
+  confere('registro aprovado não oferece revisão', await p.locator('button:has-text("Enviar nova revisão")').count() === 0
     && /Registro aprovado não se altera/.test(await p.textContent('.arq-oque')));
   confere('e avisa que o template mudou — sem pedir revisão do registro',
     /, Rev\. A/.test(await p.textContent('.arq-nasce')) && /Template em vigor: Rev\. B/.test(await p.textContent('.arq-nasce')));

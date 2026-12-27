@@ -28,6 +28,20 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.0.0', data:'2026-12-27', titulo:'Portal com visual e organização novos', itens:[
+    ['novo', '**Início** com avisos no alto e as suas pendências logo abaixo: aprovações, atividades, eventos e solicitações em blocos que mudam de tamanho conforme o que pede atenção.'],
+    ['novo', '**Caixa**: tudo o que espera uma decisão ou uma ação sua num lugar só, com aprovação ali mesmo.'],
+    ['novo', '**Solicitações**: um catálogo de serviços e sistemas. Antes do envio, aparecem as etapas, quem decide e o prazo típico; depois, onde está e com quem.'],
+    ['novo', '**Acessos**: o que cada pessoa alcança, de onde veio, quem aprovou e quando vence, com renovação, revisão periódica e registro de tudo.'],
+    ['novo', '**Diretório Ativo**: solicitação de entrada em grupos, com aprovação dos gestores, e a ligação de cada grupo com pastas do Drive e repositórios do GitHub.'],
+    ['novo', '**Entrada única**: um só endereço para entrar, criar a conta e trocar a senha, com volta para a mesma tela. *Sair* encerra só o aparelho em uso.'],
+    ['melhoria', 'Menu lateral em três blocos (Meu dia, Equipe e Gestão), busca com `/` em qualquer tela e a mesma linguagem visual em todas as páginas, no tema claro e no escuro.'],
+    ['melhoria', 'Atividades, agenda, pessoas, projetos, treinamentos, recursos, marca, reporte, seleção, relações institucionais, LABBIO, quiz, sala e quiosque foram refeitos. Os endereços antigos continuam abrindo.'],
+    ['melhoria', 'Textos mais curtos e o mesmo nome em todas as telas: *solicitação*, *quadro de atividades*, *salvar*. A explicação que faz falta fica no (i) ao lado do título.'],
+    ['melhoria', 'O zoom por pinça funciona em todas as telas do celular.'],
+    ['correcao', 'Os PDF e as planilhas de **Relatórios** e a lista de e-mails de candidatos voltam a sair.'],
+    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e dos passos 3 e 4 da parte 9 de `_3.0/SSO.md`.']
+  ]},
   { v:'2.42.0', data:'2026-12-16', titulo:'Boas festas no quadro de avisos', itens:[
     ['novo', 'Layout **Boas festas** no quadro de avisos: uma árvore feita de rede neural, com os nós piscando, sinais correndo pelas ligações e neve de pontos de sinal. A banda fica escura também no tema claro, e com movimento reduzido a arte fica parada. *palavra* no título sai em Synapse.'],
     ['novo', 'O aviso de boas festas de 2026 já está no ar, até 6 de janeiro.'],

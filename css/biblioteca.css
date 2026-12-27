@@ -7,7 +7,7 @@
 /* ---------- a galeria ---------- */
 .rcs-barra .n-busca{flex:1 1 260px;max-width:420px}
 .rcs-barra .n-busca input{width:100%}
-/* a ordem sempre tem um valor: não se marca como filtro em uso */
+/* auditar: ok, a ordem sempre tem um valor e não se marca como filtro em uso */
 .rcs-barra .n-filtro.on:not(:hover,:focus-within){border-color:var(--linha-2)}
 .rcs-total{margin-left:auto;font-size:var(--t-menor);color:var(--tinta-3)}
 .rcs-total b{color:var(--tinta);font-weight:600}
@@ -32,17 +32,17 @@
 
 /* a logo fica sobre branco nos dois temas: quase todo ícone é feito para fundo claro. Sem imagem, as iniciais */
 .rcs-logo{position:relative;display:inline-grid;place-items:center;width:var(--px,52px);height:var(--px,52px);flex:none;border-radius:var(--raio);overflow:hidden;
-  background:#fff;box-shadow:inset 0 0 0 1px var(--linha-2);color:#33302b;font-weight:600;font-size:calc(var(--px,52px) * .34)}
+  background:#fff;box-shadow:inset 0 0 0 1px var(--linha-2);color:#33302b;font-weight:600;font-size:calc(var(--px,52px) * .34)} /* auditar: ok, a placa branca atrás da marca de terceiros, nos dois temas */
 .rcs-logo::before{content:attr(data-ini)}
-.rcs-logo img{position:absolute;inset:12%;width:76%;height:76%;object-fit:contain;background:#fff}
+.rcs-logo img{position:absolute;inset:12%;width:76%;height:76%;object-fit:contain;background:#fff} /* auditar: ok, a mesma placa */
 
 /* ---------- as estrelas ---------- */
 .rcs-est{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-menor);color:var(--tinta-3);white-space:nowrap}
 .rcs-est-f{position:relative;display:inline-block;line-height:0}
 .rcs-cinco{display:inline-flex;gap:1px}
-.rcs-cinco svg{width:14px;height:14px;flex:none;fill:currentColor}
+.rcs-cinco svg{width:14px;height:14px;flex:none;fill:currentColor;stroke:none}
 .rcs-est-base{color:var(--linha-2)}
-.rcs-est-um{width:14px;height:14px;flex:none;fill:var(--linha-campo)}
+.rcs-est-um{width:14px;height:14px;flex:none;fill:var(--linha-campo);stroke:none}
 .rcs-est-cheia{position:absolute;inset:0 auto 0 0;overflow:hidden;white-space:nowrap;color:var(--acento)}
 .rcs-est-tx b{color:var(--tinta);font-weight:600}
 
@@ -78,7 +78,7 @@
 .rcs-texto li::marker{color:var(--tinta-3)}
 .rcs-texto li{margin:0 0 6px}
 .rcs-texto a{overflow-wrap:anywhere}
-.rcs-texto code{padding:1px 6px;border-radius:var(--raio-p);background:var(--miolo);font-family:var(--fm);font-size:.9em}
+.rcs-texto code{padding:1px 6px;border-radius:var(--raio-p);background:var(--miolo);font-family:var(--fm);font-size:var(--t-menor)}
 .rcs-cod{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 6px 6px 14px;border-radius:var(--raio);background:var(--miolo)}
 .rcs-cod code{flex:1;min-width:0;padding:0;background:none;overflow-x:auto;white-space:pre;font-size:var(--t-menor)}
 .rcs-cod .btn{flex:none}
@@ -87,7 +87,7 @@
 .rcs-aval-rot{font-size:var(--t-menor);color:var(--tinta-3)}
 .rcs-aval-bts{display:flex;margin-left:-8px}
 .rcs-estr{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:var(--raio);background:none;color:var(--linha-campo);cursor:pointer}
-.rcs-estr svg{width:26px;height:26px;fill:currentColor}
+.rcs-estr svg{width:26px;height:26px;fill:currentColor;stroke:none}
 .rcs-estr.on,.rcs-aval-bts:hover .rcs-estr{color:var(--acento)}
 .rcs-aval-bts .rcs-estr:hover~.rcs-estr{color:var(--linha-campo)}
 .rcs-estr:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}

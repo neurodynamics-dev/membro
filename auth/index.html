@@ -25,7 +25,7 @@
   quem abre é de fora e, muitas vezes, imprime. Só o CSS desce; o que esta
   página tem de seu está no <style> abaixo.
 -->
-<link rel="stylesheet" href="../ui/nro-ui.css?v=0">
+<link rel="stylesheet" href="../ui/nro-ui.css?v=e6368535c9">
 <style>
 @layer telas{
 .va{width:min(100%,800px);margin-inline:auto;padding:clamp(20px,5svh,56px) var(--margem) var(--e6)}
@@ -35,12 +35,12 @@
 .va>header p{margin:var(--e2) 0 var(--e5);color:var(--tinta-3)}
 .va>section{margin:0 0 var(--vao)}
 .va h2{font-size:var(--t-4);font-weight:450;margin:0 0 var(--e4)}
-.va-form{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:0 var(--e3);align-items:start}
+.va-form{--alvo:44px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:0 var(--e3);align-items:start}
 .va-form .fld{margin:0}
-.va-form input{min-height:44px;font-family:var(--f-codigo);letter-spacing:.04em;text-transform:uppercase}
+.va-form input{min-height:44px;font-family:var(--f-codigo);letter-spacing:.04em;text-transform:uppercase} /* auditar: ok, o código do documento é escrito em maiúsculas */
 .va-form input::placeholder{text-transform:none}
-.va-form .btn{margin-top:24px;min-height:44px}
-@media (max-width:640px){.va-form{grid-template-columns:minmax(0,1fr);gap:var(--e4)}.va-form .btn{margin-top:0;width:100%;justify-content:center;min-height:48px}}
+.va-form .btn{margin-top:24px}
+@media (max-width:640px){.va-form{grid-template-columns:minmax(0,1fr);gap:var(--e4)}.va-form .btn{margin-top:0;width:100%;justify-content:center}}
 #res>:last-child{margin-bottom:0}
 .selo{margin:0 0 var(--e4)}
 .selo h3{font-size:var(--t-4);font-weight:450;margin:0 0 4px}
@@ -49,7 +49,7 @@
 .ficha :is(th,td){padding:10px 0;border-bottom:1px solid var(--linha);text-align:left;vertical-align:baseline;line-height:1.45}
 .ficha th{width:34%;padding-right:var(--e4);font-size:var(--t-menor);font-weight:400;color:var(--tinta-3)}
 .ficha td{overflow-wrap:anywhere}
-.ficha .mono{font-family:var(--f-codigo);font-size:.94em}
+.ficha .mono{font-family:var(--f-codigo);font-size:var(--t-menor)} /* auditar: ok, o código dentro da ficha */
 .confere{display:block;font-size:var(--t-menor);color:var(--ok)}
 .confere.erro{color:var(--erro)}
 @media (max-width:520px){.ficha,.ficha tbody,.ficha tr,.ficha th,.ficha td{display:block;width:auto}.ficha tr{padding:9px 0;border-bottom:1px solid var(--linha)}.ficha :is(th,td){padding:0;border:0}}
@@ -70,7 +70,7 @@
   body{background:none;font-size:12px}
   .va{width:auto;padding:0}
   #f-bloco,.va details,.va .n-acoes,.va footer .links{display:none!important}
-  .n-superficie{padding:0;background:none}
+  .n-superficie{padding:0;background:none} /* auditar: ok, no papel, a superfície sai */
   .ficha tr,#declarado blockquote{break-inside:avoid}
   .n-rola .n-tabela{min-width:0}
   .so-impresso{display:block;margin-top:var(--e4)}

@@ -135,6 +135,8 @@ const semRolagemLateral = p => p.evaluate(() => document.documentElement.scrollW
   /* o @ */
   await p.click('#cd-coment'); await p.keyboard.type('Pode ver isso, @bru');
   await p.waitForSelector('.menc-pop', { timeout:3000 }).catch(() => {});
+  /* a conversa pode terminar de carregar com a lista aberta, e o campo anda: a lista vai atrás no quadro seguinte */
+  await p.waitForFunction(() => { const r = q => document.querySelector(q)?.getBoundingClientRect(), a = r('.menc-pop'), t = r('#cd-coment'), o = `${t?.top},${a?.top}`, igual = window.__ondeMenc === o; window.__ondeMenc = o; return a && igual; }, null, { timeout:3000, polling:120 }).catch(() => {});
   const pop = await p.evaluate(() => ({ nomes: [...document.querySelectorAll('.menc-pop .menc-op .nm')].map(x => x.textContent),
     perto: (() => { const a = document.querySelector('.menc-pop')?.getBoundingClientRect(), t = document.getElementById('cd-coment').getBoundingClientRect();
       /* sem espaço embaixo, a lista abre em cima da linha do cursor */

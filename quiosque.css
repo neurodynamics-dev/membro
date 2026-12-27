@@ -9,7 +9,7 @@
 @layer telas{
 html:has(>body.quiosque){font-size:calc(100vh/56.25);overflow:hidden;scrollbar-gutter:auto}
 body.quiosque{--hora:var(--axon);margin:0;height:100vh;overflow:hidden;color:var(--tinta);font-size:1.1rem;line-height:1.4;cursor:none;
-  background:radial-gradient(60vw 70vh at 100% 0%,color-mix(in srgb,var(--hora) 34%,transparent),transparent 72%),var(--fundo)}
+  background:radial-gradient(60vw 70vh at 100% 0%,color-mix(in srgb,var(--hora) 34%,transparent),transparent 72%),var(--fundo)} /* auditar: ok, o brilho da mesa, na cor da hora */
 body.quiosque.cursor{cursor:default}
 body.fase-madrugada{--hora:var(--lumen-escuro)}
 body.fase-dia{--hora:var(--axon)}
@@ -37,7 +37,7 @@ body.fase-noite{--hora:var(--retina-escuro)}
 .layout-b .coluna{grid-column:2}
 .chegadas{flex:1}
 
-/* ---------- cada superfície ---------- */
+/* ---------- cada superfície ---------- auditar: ok, em rem, para acompanhar a TV */
 .widget{display:flex;flex-direction:column;gap:1.1rem;padding:1.5rem;background:var(--superficie);border-radius:1rem;min-height:0;overflow:hidden}
 .widget[hidden]{display:none}
 .widget>header{display:flex;align-items:baseline;gap:.9rem}
@@ -88,13 +88,13 @@ body.fase-noite{--hora:var(--retina-escuro)}
 
 /* ---------- barras e contagem, no tom do assunto ---------- */
 .ticks{height:.6rem;background:var(--toque-2)}
-.ticks i{display:block;height:100%;width:var(--p,0%);background:var(--tc,var(--ion))}
+.ticks i{display:block;height:100%;width:var(--p,0%);background:var(--tc,var(--serie-1))}
 .rank{display:grid;grid-template-columns:auto auto minmax(0,max-content) minmax(3rem,1fr) auto;column-gap:1rem;row-gap:1.2rem;align-items:center;margin:auto 0;font-size:1.3rem}
 .rank .k{color:var(--tinta-3)}
 .rank .nm,.seq-l .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank .v{text-align:right;font-variant-numeric:tabular-nums}
 .cadeia{display:flex;gap:.25rem;flex-wrap:wrap}
-.cadeia i{width:.8rem;height:.8rem;background:var(--tc,var(--ion))}
+.cadeia i{width:.8rem;height:.8rem;background:var(--tc,var(--serie-1))}
 .seq{display:flex;flex-direction:column;gap:1.1rem;margin:auto 0;font-size:1.3rem}
 .seq-l{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.6rem .9rem;align-items:center}
 .seq-l .cadeia{grid-column:2/4}
@@ -131,11 +131,11 @@ body.fase-noite{--hora:var(--retina-escuro)}
 .ck .cs,.ck .h{color:var(--tinta-3);font-variant-numeric:tabular-nums}
 
 /* ---------- a chegada: a tela inteira, por oito segundos ---------- */
-#chegada{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1rem;text-align:center;background:var(--cortex);color:#fff;opacity:0;transition:opacity var(--lento)}
+#chegada{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1rem;text-align:center;background:var(--cortex);color:var(--tinta);opacity:0;transition:opacity var(--lento)}
 #chegada.on{display:flex}
 #chegada.vis{opacity:1}
-#chegada .avk{width:15rem;height:15rem;font-size:4.4rem;background:var(--axon);color:#fff}
-#chegada h2{margin-top:1rem;font-size:7rem;font-weight:var(--peso-numero);line-height:1;letter-spacing:-.05em;color:#fff}
+#chegada .avk{width:15rem;height:15rem;font-size:4.4rem;background:var(--axon);color:inherit}
+#chegada h2{margin-top:1rem;font-size:7rem;font-weight:var(--peso-numero);line-height:1;letter-spacing:-.05em;color:inherit}
 #chegada .rot{font-size:2rem}
 #chegada .info{font-size:1.5rem;line-height:1.5;color:var(--cortex-medio)}
 #chegada .cadeia{justify-content:center;max-width:28rem;margin-top:.6rem;--tc:var(--cortex-medio)}

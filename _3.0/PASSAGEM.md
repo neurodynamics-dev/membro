@@ -26,10 +26,10 @@ Tudo está no branch `claude/funny-feynman-iqlw6c` dos três repositórios, em p
 
 ### 1. Antes de publicar a 3.0
 
-1. **Migrações**, na ordem dos números, num banco de teste do Supabase primeiro. `2.19.1_labbio_dados.sql` e as de dados têm asserções que param a transação se o banco real for diferente do esperado: leia a mensagem, não force.
+1. **Migrações**, num banco de teste do Supabase primeiro. A `_1` e, logo depois, a `_10`; então `_2` a `_7` e a `_9`. A `_8` só na mesma publicação das telas, porque com ela as telas antigas param de gravar. `2.19.1_labbio_dados.sql` e as de dados têm asserções que param a transação se o banco real for diferente do esperado: leia a mensagem, não force.
 2. **Entrada única.** O portal não tem mais formulário próprio: quem não tem sessão vai a `/auth/entrar/` e volta para a mesma tela. Faça antes os passos 3 e 4 da parte 9 do `SSO.md`. A sessão compartilhada entre endereços continua desligada (`modo: 'local'`) até o passo 9: ninguém é deslogado.
-3. **`VERSAO`**, notas da versão e `node scripts/carimbar.mjs`, por último, uma vez só.
-4. **Peso do Início.** Medido no celular com 4G lento: 141 KB de estilo para um limite de 50, 81 arquivos para 45, 4,1 s até o maior elemento e pulo de 0,42. Junte as folhas de `css/` e reserve a altura dos widgets em `nucleo/inicio.js` (`.n-widgets`).
+3. **Carimbo.** `VERSAO` e as notas da 3.0.0 já estão prontas. Se algum arquivo mudar, rode `node scripts/carimbar.mjs` por último, uma vez só, e confira a data da nota em `mod-versoes.js`.
+4. **Peso do Início.** Medido no celular com 4G lento: 141 KB de estilo para um limite de 50, 81 arquivos para 45 e 4,1 s até o maior elemento. Junte as folhas de `css/` e deixe para depois o que o Início não usa (`mod-criador.js`, por exemplo). A página não pula mais: o mosaico guarda a altura da última visita (`alturaDoInicio`, em `nucleo/inicio.js`).
 5. **Aparelho real, Safari, Firefox e leitor de tela.** Só foi testado no Chromium, com banco falso.
 
 ### 2. Tour
@@ -51,12 +51,12 @@ Depois dele, **`ds/` sai**: `css/fotos.css:110`, `scripts/vitrine.mjs:24`, `test
 
 ### 4. Marca e biblioteca
 
-`node ../brand/scripts/auditoria/marca.mjs --app membro --base ultima` acusa 120 desvios novos, quase todos em `quiosque.css`, `sala.css`, `auth/index.html`, `css/biblioteca.css` e `css/treinamentos.css`: tamanhos de letra fora da escala (52), classe da biblioteca redefinida (24) e cor escrita à mão (13). Quiosque e sala são lidos de longe e precisam de letra maior que a da escala. Para eles, a solução é um grupo de tamanhos na biblioteca, e não uma exceção por linha.
+`node ../brand/scripts/auditoria/marca.mjs --app membro --base ultima` passa sem desvio novo. O que é antigo está na linha de base e só pode diminuir: rode sem `--base` para ver a lista. As telas lidas de longe (`quiosque.css`, `sala.css`) têm letra própria, declarada em `deLonge` na ficha do auditor. As exceções estão no código, com o motivo em `auditar: ok`.
 
 - `mod-site.js:220`, `:302` e `:375` usam `abreModal`: trocar por `NRO.janela` com `UI.campo`.
 - Cores sem definição em `css/{00-antigo,criador,fotos}.css`, `css/recadastro.css:119`, `css/ri.css:34`, `css/atividades.css:10` e `css/avisos-layouts.css:108`.
 - `css/recadastro.css` termina com um bloco `@layer antigo` que serve a outras telas: leve `.feed-ini-i` para o Início, `.pres-local` para Presença e `.pess-grupo` para Gestão. `testes/tabelas-e-zoom.mjs` cobra as duas últimas regras dele.
-- Sem uso, a conferir e apagar: `.f-*`, `.artigo` e `.reacao` em `css/00-antigo.css`; `.site-*` em `css/admin.css`; `.marca-tile` e `.li-*` em `css/reporte.css`; `calMesHTML` e `calMesLigar` em `nucleo/agenda-comum.js`; `pontoTrainee` em `nucleo/dominio.js:48`; `secoesProjetos` em `nucleo/menu.js:167`; `ajustarAlturaQuadro` em `mod-atividades.js`; `org-*` e `.gru-*`.
+- Sem uso, a conferir e apagar: `.f-*`, `.artigo` e `.reacao` em `css/00-antigo.css`; `.site-*` em `css/admin.css`; `.marca-tile` e `.li-*` em `css/reporte.css`; `calMesHTML` e `calMesLigar` em `nucleo/agenda-comum.js`; `secoesProjetos` em `nucleo/menu.js:167`; `ajustarAlturaQuadro` em `mod-atividades.js`; `org-*` e `.gru-*`.
 - Na biblioteca: `UI.barras` desenha um pedaço quando o valor é zero; `UI.tabela` empurra a página com a letra a 200%; `dePe` de `UI.caminho` não tem estilo; o foco vai para o (i) quando uma janela abre (`focoNaJanela`).
 
 ### 5. Entrada única, a parte que falta
@@ -71,7 +71,7 @@ Detalhe na parte 8 do `SSO.md`.
 
 ### 6. Alvos de toque
 
-No celular, o auditor de acesso pede 44 px. Ficam entre 20 e 30: `.n-cab-meta > a`, `.btn.mini`, `.n-recorte > button`, `.n-bic.p` e `.n-voltar`. A correção é na biblioteca, com área de toque maior e o mesmo desenho, e vale para todos os sistemas.
+No celular, o auditor de acesso pede 44 px. A biblioteca já resolve botão pequeno, recorte, voltar, link de seção e legenda dos blocos. Restam casos de tela, como `a.ini-cfg` e `a.ir`: rode `node ../brand/scripts/auditoria/acesso.mjs --app membro --todas` e corrija por tela. Onde dois links ficam em linhas vizinhas, a área não chega a 44 px sem afastar as linhas; ficam em 24 px ou mais, o mínimo da WCAG 2.2.
 
 ### 7. Detalhes de tela
 
@@ -80,7 +80,6 @@ No celular, o auditor de acesso pede 44 px. Ficam entre 20 e 30: `.n-cab-meta > 
 - Atividades no celular mostra a mesma navegação duas vezes.
 - `mod-selecao.js:471`: travessão no e-mail ao candidato. "Onde — como entra na frase" vem do banco (`db/v26_formularios.sql:345`).
 - Recursos do LABBIO: "pela digital, com foto" descreve a biometria. Confirme com o laboratório.
-- `testes/LEIAME.md` não cita `avulsas.mjs`, `quiz.mjs` e `entrada-portal.mjs`.
 - Projects: a Carteira no celular não mostra as colunas; `public/marca` tem quatro arquivos sem uso; o quadro usa `n-kan-*` com o dnd-kit, à parte de `NRO.quadro`.
 - `auth/index.html`, no repositório que está no ar, precisa da pasta `ui/` ao lado.
 

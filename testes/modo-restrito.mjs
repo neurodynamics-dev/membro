@@ -133,18 +133,18 @@ console.log('\nO aproveitamento e o feed');
   confere('o voltar leva ao Início, e nada aponta para Pedidos', await p.getAttribute('#main .n-voltar', 'href') === '#/'
     && await p.locator('#main a[href^="#/pedidos"]').count() === 0);
   confere('a ficha mostra a egressa sem a data de saída', /A data de saída da equipe não está na ficha/.test(await p.textContent('#main')));
-  await p.click('button:has-text("Pedir a correção")');
+  await p.click('button:has-text("Solicitar correção")');
   await p.waitForSelector('#aac-cor');
-  confere('o pedido de correção abre aqui mesmo, sem sair da página', await p.evaluate(() => location.hash) === '#/servicos/aproveitamento'
+  confere('a solicitação de correção abre aqui mesmo, sem sair da página', await p.evaluate(() => location.hash) === '#/servicos/aproveitamento'
     && /saída em branco/.test(await p.inputValue('#aac-cor')));
   await p.fill('#aac-cor', 'A minha saída foi em 20/12/2025.');
-  await p.click('dialog[open] button:has-text("Enviar o pedido")'); await p.waitForTimeout(400);
+  await p.click('dialog[open] #aac-cor-bt'); await p.waitForTimeout(400);
   const cor = await rpcs(p, 'aacc_pedir_correcao');
   confere('e sai pela função do modo restrito', cor.length === 1 && cor[0].p_texto === 'A minha saída foi em 20/12/2025.', cor);
   confere('com o protocolo no aviso', /SOL26-0042/.test(await p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' '))));
-  await p.click('button:has-text("Pedir a correção")'); await p.waitForSelector('#aac-cor');
-  await p.click('dialog[open] button:has-text("Enviar o pedido")'); await p.waitForTimeout(400);
-  confere('uma de cada vez, dito no campo', /Já há um pedido de correção aberto, o SOL26-0042/.test(await p.textContent('#aac-cor-er')));
+  await p.click('button:has-text("Solicitar correção")'); await p.waitForSelector('#aac-cor');
+  await p.click('dialog[open] #aac-cor-bt'); await p.waitForTimeout(400);
+  confere('uma de cada vez, dito no campo', /Já há uma solicitação de correção aberta: SOL26-0042/.test(await p.textContent('#aac-cor-er')));
   await p.click('dialog[open] button:has-text("Cancelar")'); await p.waitForTimeout(300);
   confere('e a janela fecha', await p.locator('dialog[open]').count() === 0);
   confere('a solicitação "outro" não foi chamada', (await rpcs(p, 'portal_abrir_solicitacao')).length === 0

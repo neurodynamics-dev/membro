@@ -570,7 +570,7 @@ function agEventoDesenhar(){
           onkeydown="if(event.key==='Enter'){event.preventDefault();agAddPrimeiro()}" aria-label="Adicionar convidados">
           <div class="evp-res" id="ev-res" hidden></div></div>
         <div id="ev-conv-lista"></div>
-        <div class="evp-disp"><div class="evp-disp-topo"><div class="n-tit"><h3>Disponibilidade</h3>${UI.info('Clique na faixa de horários para mudar o início do evento.', 'Sobre a disponibilidade')}</div>
+        <div class="evp-disp"><div class="evp-disp-topo"><div class="n-tit"><h3>Disponibilidade</h3>${UI.info('O horário escolhido na faixa passa a ser o início do evento.', 'Sobre a disponibilidade')}</div>
           <button class="btn ghost mini" onclick="agProximoLivre()">Próximo horário livre</button></div>
           <div id="ev-disp">${UI.esqueleto(2)}</div></div>
       </aside>

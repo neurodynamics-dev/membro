@@ -294,7 +294,7 @@ function aacPassoFicha(d, bl, pode){
   return `${UI.pares([['Curso', esc(d.curso || 'Não informado')], ['Matrícula', esc(d.matricula || 'Não informada')], ['Ingresso no curso', esc(d.ingresso || d.periodo_ingresso || 'Não informado')],
       ['Situação', eg ? aacPron(d.pronomes, 'Egresso', 'Egressa', 'Egresse') : 'Membro ativo'], ['Entrada na equipe', d.inicio ? UI.dataCurta(d.inicio) : 'Não informada'],
       eg ? ['Saída da equipe', d.fim ? UI.dataCurta(d.fim) : 'Não informada'] : ['Cargo', esc(d.cargo || '')]])}
-    ${avisos.length ? UI.nota('atencao', `${avisos.map(esc).join(' ')} Quem registra a entrada e a saída é o Depto. de Pessoal.<div class="n-acoes"><button type="button" class="btn ghost" onclick="aacPedirCorrecao()">Solicitar a correção</button></div>`) : ''}
+    ${avisos.length ? UI.nota('atencao', `${avisos.map(esc).join(' ')} Quem registra a entrada e a saída é o Depto. de Pessoal.<div class="n-acoes"><button type="button" class="btn ghost" onclick="aacPedirCorrecao()">Solicitar correção</button></div>`) : ''}
     ${mostrar.length ? `<div class="aac-ficha">${falta.length && !aac.ficha ? `<p class="aac-falta">${falta.length === 1 ? 'Falta um campo' : `Faltam ${falta.length} campos`} do recadastro.</p>` : ''}
       <div class="dupla aac-campos">${mostrar.map(c => aacCampo(c, valor(c.k) || '')).join('')}</div>
       <div class="n-acoes"><button type="button" class="btn solid" id="aac-ficha-btn" onclick="aacSalvarFicha()">Salvar a ficha</button></div></div>`
@@ -341,7 +341,7 @@ function aacPedirCorrecao(){
 /* no modo restrito (2.22.0) a solicitação "outro" não abre: a mesma
    solicitação, com protocolo e card no quadro do Pessoal, sai por aqui */
 function aacCorrecaoRestrita(d){
-  const j = NRO.janela(`<h3>Solicitar a correção da ficha</h3><p>O Depto. de Pessoal registra a entrada e a saída.</p>
+  const j = NRO.janela(`<h3>Correção da ficha</h3><p>O Depto. de Pessoal registra a entrada e a saída.</p>
     ${UI.campo({ id:'aac-cor', rotulo:'O que corrigir', linhas:4, valor:aacCorrecaoTexto(d) })}
     <div class="n-acoes"><button type="button" class="btn" data-fecha="">Cancelar</button><button type="button" class="btn solid" id="aac-cor-bt">Enviar</button></div>`);
   j.querySelector('#aac-cor-bt').onclick = e => NRO.ocupado(e.currentTarget, async () => {

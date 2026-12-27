@@ -79,7 +79,7 @@ const stRedes = redes => (redes || []).map(r => STUDIO_REDES[r]?.l).filter(Boole
 
 /* ---------------- a rota ---------------- */
 const stEsqueleto = (n = 5) => UI.secao({ corpoHtml:UI.esqueleto(n) });
-const stFalhou = (titulo, e, fazer = 'stRecarregarTela()') => UI.nota('erro', `<b>${esc(titulo)}</b><p>${esc(e?.message || e || 'Erro inesperado')}. Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="${fazer}">Tentar de novo</button></div>`);
+const stFalhou = (titulo, e, fazer = 'stRecarregarTela()') => UI.nota('erro', `<b>${esc(titulo)}</b><p>${esc(e?.message || e || 'Sem resposta do banco')}. Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="${fazer}">Tentar de novo</button></div>`);
 /* carrega o módulo que a tela pede; devolve false se não veio ou se a pessoa já saiu dali */
 async function stModulo(nome, titulo){
   const h = location.hash;

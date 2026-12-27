@@ -36,7 +36,7 @@ button.gal-foto:focus-visible{outline-offset:-3px}
 #marca-sig-previa{display:block;width:100%;height:300px;margin:0 0 var(--e4);border:0;border-radius:var(--raio-m);background:#fff} /* auditar: ok, o papel do e-mail, igual nos dois temas */
 #marca-sig-previa.resposta{height:150px}
 #marca-sig-previa.foco{outline:2px solid var(--acento);outline-offset:2px}
-.gal .btn.mini{height:auto;padding-block:4px;white-space:normal} /* o nome longo quebra a linha quando a letra aumenta */
+.gal .btn.mini{height:auto;padding-block:4px;white-space:normal} /* auditar: ok, o nome longo quebra a linha quando a letra aumenta */
 .marca-passos{padding-left:20px;display:grid;gap:6px}
 @media (max-width:1080px){.marca-sig{grid-template-columns:minmax(0,1fr)}}
 
@@ -234,6 +234,6 @@ button.gal-foto:focus-visible{outline-offset:-3px}
 .ml-datas-aviso{margin-bottom:var(--vao)}
 .ml-fila-n{margin-top:var(--e4)}
 #ml-fila .n-acoes{margin-top:var(--e3)}
-@media (pointer:coarse){.ml-escolhe .check,.ml-redes .check{min-height:44px;align-items:center}.si-form .check,.check:has(>#sp-pub){min-height:44px}}
+@media (pointer:coarse){.ml-escolhe .check,.ml-redes .check{min-height:44px;align-items:center}.si-form .check,.check:has(>#sp-pub){min-height:44px}} /* auditar: ok, alvo de toque */
 @media (max-width:620px){.n-secao-topo:has(.ml-bts){flex-wrap:wrap}.ml-ver{height:52dvh}}
 }

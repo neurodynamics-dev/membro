@@ -1,5 +1,7 @@
 /* Início: o dia, o que espera, a semana, os sistemas. */
 @layer telas{
+/* enquanto as pendências chegam, o mosaico guarda o lugar (nucleo/inicio.js) */
+#sec-pend{min-height:var(--alt,0);align-content:start}
 /* a agenda no mosaico */
 .mz-agenda .n-mz-n small{color:var(--tinta)}.mz-agenda .n-mz-n small a{color:inherit}.mz-agenda .n-mz-n small a:hover{text-decoration:underline;text-underline-offset:.2em}
 .mz-agenda .n-dia{margin-top:auto;padding-top:34px}.mz-tarefa .n-onda-f0{margin:0 0 var(--e3)}
@@ -39,7 +41,7 @@
 a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--folha))}
 .ini-ev.pend{background:none;box-shadow:none;outline:1.5px dashed var(--cc);outline-offset:-1.5px}
 .ini-ev.nao .t{text-decoration:line-through;color:var(--tinta-3)}
-.ini-dia.passou .ini-ev{opacity:.72}
+.ini-dia.passou .ini-ev{opacity:.82}
 .ini-mais{font-size:var(--t-nota);color:var(--tinta-3)}
 .ini-conv-l{margin-top:var(--e3);padding:6px 16px;background:var(--miolo);border-radius:var(--raio-m)}
 .ini-conv-l .ini-grp{padding-top:8px}
@@ -48,6 +50,7 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 .ini-conv+.ini-conv{border-top:1px solid var(--linha)}
 .ini-conv .pt{display:none}
 .ini-conv .t{font-weight:500}
+@media (pointer:coarse){.ini-conv .t{display:inline-flex;align-items:center;min-height:44px}a.ini-dh{min-height:44px}}
 .ini-conv .t:hover{text-decoration:underline;text-underline-offset:.2em}
 .ini-conv .q{font-size:var(--t-menor);color:var(--tinta-3)}
 .ini-conv .rsvp{display:inline-flex;gap:6px}

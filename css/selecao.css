@@ -48,7 +48,7 @@
 .ps-previa{margin:0 0 var(--e3);color:var(--tinta-2)}
 .ps-previa b{color:var(--tinta);font-weight:550}
 .ps-agend+.ps-agend{border-top:1px solid var(--linha)}
-.ps-agend .n-item{border-bottom:0}
+.ps-agend .n-item{border-bottom:0} /* auditar: ok, um item só, sem linha embaixo */
 .ps-agend-pe{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 0 12px 48px}
 .ps-reag{display:flex;flex-direction:column;gap:var(--e4);max-height:min(340px,44dvh);overflow:auto;margin:0 -4px var(--e4);padding:4px}
 .ps-reag .n-rot{display:block;margin-bottom:6px}

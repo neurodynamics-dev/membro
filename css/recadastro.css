@@ -102,8 +102,6 @@
 .salam-outras [data-estado="ocupada"] .salam-ponto{background:var(--ritmo)}
 .salam-outras .n-seta{margin-left:auto}
 
-/* o ponto do trainee ao lado do nome, no organograma (pontoTrainee, em nucleo/dominio.js) */
-.ponto-trainee{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--plexo);box-shadow:0 0 0 3px color-mix(in srgb,var(--plexo) 22%,transparent)}
 }
 @layer antigo{
 /* o card "Últimas publicações" do início (2.19.1, F1) */

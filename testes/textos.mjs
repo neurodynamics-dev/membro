@@ -82,7 +82,8 @@ function julgar({ rota, titulos, vazios, paragrafos, textos }) {
 /* ---------------- a tela: roda na página ---------------- */
 function colher() {
   const limpo = e => (e.innerText || '').replace(/\s+/g, ' ').trim(), visto = e => e.checkVisibility?.({ visibilityProperty:true, opacityProperty:true }) ?? !!e.offsetParent;
-  const DE_GENTE = '.md,.n-fala,.fala,blockquote,q,[contenteditable],textarea,.sl-base', aqui = [...document.querySelectorAll('#main,dialog[open],[role=menu]')], q = s => aqui.flatMap(r => [...r.querySelectorAll(s)]).filter(e => visto(e) && !e.closest(DE_GENTE));
+  /* .cta-amostra é a prévia da fonte escolhida: o texto dela é amostra, não explicação */
+  const DE_GENTE = '.md,.n-fala,.fala,blockquote,q,[contenteditable],textarea,.sl-base,.cta-amostra', aqui = [...document.querySelectorAll('#main,dialog[open],[role=menu]')], q = s => aqui.flatMap(r => [...r.querySelectorAll(s)]).filter(e => visto(e) && !e.closest(DE_GENTE));
   /* o contador e o (i) moram dentro do título, mas não são o título */
   const nome = e => { const c = e.cloneNode(true); c.querySelectorAll('.n-info,.dica,.n-n,.sr,svg').forEach(x => x.remove()); return (c.textContent || '').replace(/\s+/g, ' ').trim(); };
   const confirma = e => !!e.closest('.n-pergunta,[role=alertdialog]') || !!e.closest('dialog')?.querySelector('.btn.perigo,.btn.confirma');

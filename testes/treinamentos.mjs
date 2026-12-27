@@ -83,7 +83,10 @@ const DO_AGENTE = '```markdown\n# Apresentação do Studio\n\n## Módulo 1: O qu
     document.querySelector('#lt-nav .lt-sec[data-k="pedidos"] .n-filhos a[aria-current="page"]')?.textContent) === 'Minhas solicitações');
 
   await ir(p, '#/');
-  confere('o início conta o obrigatório pendente nos prazos', /Prazos[\s\S]*1\s*treinamento\b/.test(await p.evaluate(() => document.querySelector('#sec-pend')?.innerText || '')));
+  /* o bloco muda de tamanho com o dia e a hora: grande, separa por tipo; pequeno, mostra só o total (a senha do cofre e o treinamento) */
+  const prazos = await p.evaluate(() => ({ texto: document.querySelector('#sec-pend')?.innerText || '', caixa: state.caixa.map(i => i.id) }));
+  confere('o início conta o obrigatório pendente nos prazos', prazos.caixa.includes('tre-NRO-TRE-001')
+    && /Prazos[\s\S]*(1\s*treinamento\b|2\s*itens\b)/.test(prazos.texto), prazos);
   await ir(p, '#/caixa/fazer');
   confere('a Caixa leva ao obrigatório pendente', await p.evaluate(() => !!document.querySelector('#main a[href="#/treinamentos/NRO-TRE-001"]')));
   confere('e não ao que já está concluído', await p.evaluate(() => !document.querySelector('#main [href="#/treinamentos/NRO-TRE-002"]')));

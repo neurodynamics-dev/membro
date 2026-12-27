@@ -39,7 +39,7 @@ const PS_DIN_CAMPOS = {
              ['fala','Apresentação','area','Uma linha sobre o que a pessoa faz na equipe.']]
 };
 /* [nome, com o artigo do "novo"] */
-const PS_DIN_ROTULO = {cartao:['cartão do painel','Novo'], regra:['regra','Nova'], bloco:['bloco','Novo'], caso:['caso','Novo'],
+const PS_DIN_ROTULO = {cartao:['cartão do painel','Novo'], regra:['regra','Nova'], bloco:['bloco','Novo'], caso:['caso','Novo'], /* auditar: ok, o cartão da dinâmica de seleção */
                        campo:['campo','Novo'], criterio:['critério','Novo'], avaliador:['avaliador','Novo']};
 
 const psDinItens = (tipo, slot)=> PS.dinItens.filter(i=> i.tipo===tipo

@@ -8,13 +8,13 @@
 <meta name="theme-color" content="#00352F"> <!-- auditar: ok, theme-color exige valor literal -->
 <title>Sala | LABBIO</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="ui/nro-ui.css?v=0">
-<link rel="stylesheet" href="deslizar.css?v=0">
-<link rel="stylesheet" href="sala.css?v=0">
+<link rel="stylesheet" href="ui/nro-ui.css?v=e6368535c9">
+<link rel="stylesheet" href="deslizar.css?v=e6368535c9">
+<link rel="stylesheet" href="sala.css?v=e6368535c9">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script defer src="vendor/qrcode-generator-1.4.4.js?v=0"></script>
-<script defer src="deslizar.js?v=0"></script>
-<script defer src="sala.js?v=0"></script>
+<script defer src="vendor/qrcode-generator-1.4.4.js?v=e6368535c9"></script>
+<script defer src="deslizar.js?v=e6368535c9"></script>
+<script defer src="sala.js?v=e6368535c9"></script>
 </head>
 <body class="sala" data-estado="carregando">
 <div class="sala-fundo" aria-hidden="true"></div>
@@ -24,7 +24,7 @@
     <div class="sala-topo-dir">
       <time id="sala-relogio" class="sala-relogio" aria-label="Hora atual"></time>
       <button id="sala-menu-bt" class="sala-ic" type="button" aria-haspopup="dialog" aria-controls="sala-opcoes" aria-expanded="false" aria-label="Opções da sala" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg> <!-- auditar: ok, o painel aparece antes do script -->
       </button>
     </div>
   </header>
@@ -68,7 +68,7 @@
 <div id="sala-veu" class="sala-veu" hidden></div>
 <section id="sala-opcoes" class="sala-opcoes" role="dialog" aria-modal="true" aria-labelledby="sala-opcoes-tit" hidden>
   <header class="sala-opcoes-cab"><h2 id="sala-opcoes-tit">Opções da sala</h2>
-    <button class="sala-ic" id="sala-opcoes-fechar" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <button class="sala-ic" id="sala-opcoes-fechar" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header> <!-- auditar: ok, o painel aparece antes do script -->
   <section id="sala-usar" aria-labelledby="sala-usar-tit" hidden>
     <h3 id="sala-usar-tit">Ocupar sem reserva</h3>
     <div class="sala-usar-bts">

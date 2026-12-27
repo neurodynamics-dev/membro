@@ -94,6 +94,7 @@
 .ped-q input{flex:1;min-width:0;min-height:56px;padding:0;border:0;background:none;box-shadow:none;outline:0;font-size:var(--t-guia);color:var(--tinta)}
 .ped-ex{font-size:var(--t-menor);color:var(--tinta-2)}
 .ped-ex button{min-height:30px;padding:0 4px;color:var(--tinta);font-weight:500;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--linha-2)}
+@media (pointer:coarse){.ped-ex button{min-height:44px}}
 .ped-ex button:hover{text-decoration-color:currentColor}
 #ped-meus .n-vazio{margin-block:auto}
 .ped-falta{color:var(--atencao);font-weight:500}

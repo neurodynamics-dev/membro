@@ -45,7 +45,6 @@ const grupoPorNome = n  => (state.grupos || []).find(g => g.nome === n) || null;
 const ehTrainee = m => /^trainee$/i.test(String(m?.cargo || '').trim());
 const chipTrainee = m => ehTrainee(m) ? ' <span class="chip mini">Trainee</span>' : '';
 /* no organograma, o trainee é um ponto luminoso Plexo ao lado do nome (2.19.2) */
-const pontoTrainee = m => ehTrainee(m) ? '<span class="ponto-trainee" role="img" aria-label="Trainee" title="Trainee"></span>' : '';
 const grupoPorId   = id => (state.grupos || []).find(g => g.id === id) || null;
 /* O grupo e os de cima, até a raiz. state.grupos só tem os ativos, então
    um grupo desativado no caminho interrompe a subida — como no banco. */

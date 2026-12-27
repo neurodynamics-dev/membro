@@ -240,7 +240,7 @@ function finLerTexto(bruto){
   p.corpo = corpo.join('\n').trim() || null;
   p.cronograma.sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'));
   if (!p.titulo) avisos.unshift('Falta o título. Inclua "titulo:" no cabeçalho.');
-  if (!p.prazo) avisos.push('Sem prazo de submissão. Inclua "prazo:" no cabeçalho.');
+  if (!p.prazo) avisos.push('Sem prazo de envio. Inclua "prazo:" no cabeçalho.');
   if (!p.checklist.length) avisos.push('Sem "## Checklist".');
   /* nomes que viram ligações: o responsável e a equipe (membros), os contatos (Conexões) */
   if (nomes.responsavel){ const m = (state.membros || []).find(x => norm(x.nome).includes(norm(nomes.responsavel))); if (m) p.responsavel = m.registro; else avisos.push(`Responsável "${nomes.responsavel}" não é um membro.`); }
@@ -311,7 +311,7 @@ async function finLista(){
       { chave:'etapa', nome:'Próxima etapa', cel:'rot', ordena:false, valor:e => e.proxima_etapa?.etapa || '', html:e => e.proxima_etapa ? `${esc(e.proxima_etapa.etapa)} <span class="n-ajuda">${esc(UI.dataCurta(e.proxima_etapa.data))}</span>` : '' },
       { chave:'checklist', nome:'Checklist', cel:'rot', ordena:false, valor:e => e.checklist_total ? `${e.checklist_feitos} de ${e.checklist_total}` : '', html:e => finProgresso(e.checklist_feitos, e.checklist_total) },
       { chave:'valor', nome:'Valor máximo', num:true, cel:'rot', ordena:false, valor:e => e.valor_maximo ?? '', html:e => esc(finMoeda(e.valor_maximo)) },
-      { chave:'submete', nome:'Quem submete', cel:'rot', ordena:false, valor:finSubmete },
+      { chave:'submete', nome:'Quem envia', cel:'rot', ordena:false, valor:finSubmete },
       { chave:'chamada', nome:'Chamada', escondida:true, valor:e => e.chamada || '' }, { chave:'responsavel', nome:'Responsável', escondida:true, valor:e => e.responsavel_nome || '' }, { chave:'temas', nome:'Temas', escondida:true, valor:e => (e.temas || []).join(', ') }, { chave:'link', nome:'Página', escondida:true, valor:e => e.link || '' }],
     csv:'editais-ri.csv', vazio:{ titulo:'Nenhum edital registrado.', acaoHtml:'<a class="btn solid" href="#/ri/financiamento/importar">Importar edital</a>' } });
 }
@@ -347,7 +347,7 @@ function finPrevia(texto){
   if (!texto.trim()){ prev.innerHTML = riNada('Nenhum texto colado.'); bt.disabled = true; return; }
   const { p, avisos } = finLerTexto(texto), e = { ...p, status:p.status || 'radar', proponente:p.proponente || 'coordenador', tipo:p.tipo || 'pesquisa' };
   prev.innerHTML = finAvisos(avisos) + (p.titulo ? `<h3 class="fin-tit">${esc(p.titulo)}</h3>${UI.pares([['Financiador', esc(e.financiador || '')], ['Tipo', esc(finRot(FIN_TIPOS, e.tipo))], ['Situação', UI.estado(FIN_ESTADO[e.status], finRot(FIN_STATUS, e.status))], ['Prazo', finPrazo(e)],
-      ['Valor máximo', esc(finMoeda(e.valor_maximo))], ['Quem submete', esc(finSubmete(e))], ['Cronograma', riConta(p.cronograma.length, 'etapa', 'etapas')], ['Checklist', riConta(p.checklist.length, 'item', 'itens')], ['Arranjo', riConta(p.arranjo.length, 'regra', 'regras')], ['Descrição', p.corpo ? 'Incluída' : '']])}` : '');
+      ['Valor máximo', esc(finMoeda(e.valor_maximo))], ['Quem envia', esc(finSubmete(e))], ['Cronograma', riConta(p.cronograma.length, 'etapa', 'etapas')], ['Checklist', riConta(p.checklist.length, 'item', 'itens')], ['Arranjo', riConta(p.arranjo.length, 'regra', 'regras')], ['Descrição', p.corpo ? 'Incluída' : '']])}` : '');
   bt.disabled = !p.titulo;
 }
 

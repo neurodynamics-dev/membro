@@ -3,7 +3,7 @@
    .tre-probs e .tre-pronto aparecem também em mod-formularios.js. O palco
    do vídeo é escuro e o papel do certificado é claro nos dois temas. */
 @layer telas{
-.tre-cod,.tre-mono{font-family:var(--f-codigo);font-size:.92em;letter-spacing:0}
+.tre-cod,.tre-mono{font-family:var(--f-codigo);font-size:.92em;letter-spacing:0} /* auditar: ok, o código acompanha o texto em volta, do título à linha */
 .tre-nada{color:var(--tinta-3)}
 .tre-conta{flex:none;font-size:var(--t-menor);color:var(--tinta-3);font-variant-numeric:tabular-nums}
 .tre-obr{background:var(--atencao-fundo);color:var(--atencao)}
@@ -75,7 +75,7 @@
 .tre-md li.tarefa::before{content:'';display:inline-block;width:13px;height:13px;margin-right:9px;border:1.5px solid var(--linha-campo);border-radius:3px;vertical-align:-1px}
 .tre-md li.tarefa.feita::before{border-color:var(--acento);background:var(--acento)}
 .tre-md strong{font-weight:600}
-.tre-md code{padding:1px 5px;border-radius:var(--raio-p);background:var(--toque-2);font-family:var(--f-codigo);font-size:.88em}
+.tre-md code{padding:1px 5px;border-radius:var(--raio-p);background:var(--toque-2);font-family:var(--f-codigo);font-size:var(--t-menor)}
 .tre-code{max-width:100%;padding:14px 16px;overflow-x:auto;border-radius:var(--raio-m);background:var(--miolo);font-family:var(--f-codigo);font-size:var(--t-menor);line-height:1.6;white-space:pre}
 .tre-md .tre-code code{padding:0;background:none;font-size:inherit}
 .tre-md blockquote{padding:2px 0 2px 16px;border-left:2px solid var(--linha-2);color:var(--tinta-2)}
@@ -150,7 +150,7 @@ label.tre-op:hover{border-color:var(--linha-2)}
 .tre-fim h3{margin-bottom:6px}
 .tre-conferir .btn{width:100%}
 .tre-verif-cert h2{margin:14px 0 6px;font-size:var(--t-2);font-weight:500;letter-spacing:-.02em}
-.tre-verif-cert .n-pares{margin-top:var(--e5);padding:0;background:none}
+.tre-verif-cert .n-pares{margin-top:var(--e5);padding:0;background:none} /* auditar: ok, os pares dentro do certificado, sem segundo fundo */
 .tre-cert-previa{aspect-ratio:297/210;max-width:760px;overflow:hidden;border-radius:var(--raio-m);background:var(--miolo)}
 .tre-cert-previa canvas{display:block;width:100%;height:auto}
 
@@ -193,7 +193,7 @@ label.tre-op:hover{border-color:var(--linha-2)}
 .tre-ed-previa{min-height:120px;padding:18px 20px}
 .tre-ed-sub{margin-top:var(--e6)}
 .tre-ed-sub h3{margin-bottom:10px;font-size:var(--t-base);font-weight:550}
-.tre-ed-sub h3 .n-opcional{font-size:var(--t-menor)}
+.tre-ed-sub h3 .n-opcional{font-size:var(--t-menor)} /* auditar: ok, ao lado de um h3 */
 .tre-ed-link{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr) auto;gap:6px;align-items:center;margin-bottom:8px}
 .tre-ed-q{display:grid;gap:8px;margin-bottom:8px;padding:12px 16px 16px}
 .tre-ed-q-hd{display:flex;align-items:center;gap:12px}
@@ -219,7 +219,7 @@ label.tre-op:hover{border-color:var(--linha-2)}
 }
 .tre-atr{max-height:380px;margin:0 -8px;padding:0 8px;overflow:auto}
 .tre-atr-l{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;min-height:var(--alvo);padding-left:calc(var(--prof)*16px)}
-.tre-atr-l .check{font-size:var(--t-menor)}
+.tre-atr-l .check{font-size:var(--t-menor)} /* auditar: ok, lista densa de pessoas */
 .tre-atr-l.on .check{font-weight:550}
 .tre-atr-l .n-recorte{margin-left:26px}
 .tre-revs{display:grid;gap:14px;margin:0;padding:0;list-style:none}

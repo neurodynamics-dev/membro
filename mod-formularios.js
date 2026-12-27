@@ -128,7 +128,7 @@ function frmDesenhar(){
             corpoHtml:`<div${um ? ' class="frm-um"' : ''}>${m.fechado ? frmLeituraHTML(s.campos) : um ? frmCampoHTML({ ...c, ajuda:'', obrigatorio:true }) : frmSecaoHTML(s.campos)}</div>` }); }).join('')}
       </div>
       <aside class="n-lateral">
-        ${UI.secao({ titulo:'Documento', info:m.fechado ? '' : `Um arquivo feito fora do portal entra por "${reg ? 'Enviar o registro' : 'Submeter nova revisão'}", na tela de ${r.codigo}.`, corpoHtml:`
+        ${UI.secao({ titulo:'Documento', info:m.fechado ? '' : `Um arquivo feito fora do portal entra por "${reg ? 'Enviar o registro' : 'Enviar nova revisão'}", na tela de ${r.codigo}.`, corpoHtml:`
           ${UI.pares([['Código', `<span class="cod">${esc(r.codigo)}</span>`], ['Revisão', revDoc ? esc(revDoc) : ''],
             ['Template', m.template_codigo ? `${esc(m.template_codigo)}${m.template_rev ? ', Rev. ' + esc(m.template_rev) : ''}` : ''], ['Revisão por', esc(frmRevisores(r))]])}
           <div id="frm-faltam"></div>

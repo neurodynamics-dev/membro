@@ -74,7 +74,7 @@ function arqTelaAcoes(t){
   const r = t.r, p = t.pend, v = t.vigente, a = [], fechado = r.natureza === 'registro' && !!v, vivo = t.editar && r.status !== 'obsoleto' && !p && !fechado, escreve = r.pn != null && !!arqFormulario(r);
   let cheio = !(p && t.podeRevisar);
   const cls = () => { const c = cheio ? 'btn solid' : 'btn ghost'; cheio = false; return c; };
-  const enviar = r.natureza === 'registro' ? 'Enviar o registro' : (r.rev_vigente || t.revs.some(x => x.estado === 'aprovada')) ? 'Submeter nova revisão' : 'Enviar a primeira versão';
+  const enviar = r.natureza === 'registro' ? 'Enviar o registro' : (r.rev_vigente || t.revs.some(x => x.estado === 'aprovada')) ? 'Enviar nova revisão' : 'Enviar a primeira versão';
   if (v?.caminho && t.ler) a.push(`<button type="button" class="${cls()}" onclick="arqBaixar('${v.id}')">${UI.ic('baixar')}Baixar ${v.rev ? 'a Rev. ' + esc(v.rev) : 'o registro'}</button>`);
   if (escreve && vivo) a.unshift(`<a class="${cls()}" href="#/arquivos/${esc(r.codigo)}/escrever">${UI.ic('escrever')}${t.rascunho ? 'Continuar escrevendo' : 'Escrever no portal'}</a>`);
   if (vivo) a.unshift(`<button type="button" class="${cls()}" onclick="arqModalEnviar()">${UI.ic('subir')}${escreve ? (r.natureza === 'registro' ? 'Enviar arquivo pronto' : 'Enviar revisão pronta') : enviar}</button>`);

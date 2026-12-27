@@ -6,9 +6,9 @@
 @layer telas{
 body.labbio{--marca:var(--retina);--marca-2:var(--retina-escuro);--marca-tx:#fff;--acento:var(--retina);--acento-fundo:var(--retina-claro);--serie-1:var(--retina);background:var(--fundo);min-height:100dvh} /* auditar: ok, exceção do LABBIO: Retina no lugar de Cortex, só no /labbio */
 :root[data-tema="escuro"] body.labbio{--marca-2:var(--retina-medio);--acento:var(--retina-medio);--acento-fundo:color-mix(in srgb,var(--retina-escuro) 72%,var(--superficie));--serie-1:var(--retina-medio)}
-:root[data-tema="escuro"] body.labbio .btn.solid:hover{--b-tx:var(--retina-escuro)}
+:root[data-tema="escuro"] body.labbio .btn.solid:hover{--b-tx:var(--retina-escuro)} /* auditar: ok, o acento do LABBIO, medido no tema escuro */
 .labbio [hidden]{display:none!important}
-.labbio .n-ic.ic-estrela{fill:currentColor;color:var(--acento)}
+.labbio .n-ic.ic-estrela{fill:currentColor;color:var(--acento)} /* auditar: ok, a estrela cheia do líder */
 
 /* cabeçalho: LABBIO primeiro, o traço, a NRO */
 .lb-topo{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px var(--e5);min-height:var(--alto);padding:8px max(var(--margem),calc((100% - 1200px)/2 + var(--margem)));background:var(--fundo)}
@@ -58,7 +58,7 @@ body.labbio{--marca:var(--retina);--marca-2:var(--retina-escuro);--marca-tx:#fff
 .lb-ferr .fld{margin:0;flex:0 1 170px}
 .lb-ferr .fld:has(#ck-reg){flex-basis:240px}
 .lb-ferr .n-erro:empty{display:none}
-.lb-ferr .n-recorte{min-height:var(--alvo)}
+.lb-ferr .n-recorte{min-height:var(--alvo)} /* auditar: ok, a mesma altura dos filtros ao lado */
 .lb-total{margin-left:auto;align-self:center;font-size:var(--t-menor);color:var(--tinta-3);font-variant-numeric:tabular-nums}
 .lb-sub,.lb-nada{font-size:var(--t-menor);color:var(--tinta-3)}
 .lb-nada{padding:4px 0 var(--e3)}
@@ -79,7 +79,7 @@ body.labbio{--marca:var(--retina);--marca-2:var(--retina-escuro);--marca-tx:#fff
 .lb-dash>.n-widget{grid-column:span 6}
 .lb-dash .n-rot{margin:var(--e4) 0 2px}
 .lb-dash .n-widget-corpo>.n-rot:first-child{margin-top:0}
-.lb-dash .n-item>.n-ic,.n-item-fim>.n-ic{width:16px;height:16px;color:var(--tinta-3)}
+.lb-dash .n-item>.n-ic,.n-item-fim>.n-ic{width:16px;height:16px;color:var(--tinta-3)} /* auditar: ok, a seta no fim da linha */
 .lb-hora{display:flex;flex-direction:column;min-width:48px;font-variant-numeric:tabular-nums;line-height:1.35}
 .lb-hora small{font-size:var(--t-menor);color:var(--tinta-3)}
 .lb-mais{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:var(--t-menor)}
@@ -151,7 +151,7 @@ body.labbio{--marca:var(--retina);--marca-2:var(--retina-escuro);--marca-tx:#fff
 .lb-semana .n-filtro input{width:auto;min-height:calc(var(--alvo) - 2px);padding:0 10px 0 7px;border:0;background:none;box-shadow:none;font-size:var(--t-menor)}
 #lb-ag-filtros{min-width:0;max-width:100%}
 .lb-ag-dia{margin:var(--e5) 0 0}
-.lb-ag-dia::first-letter{text-transform:uppercase}
+.lb-ag-dia::first-letter{text-transform:uppercase} /* auditar: ok, só a primeira letra da data */
 .lb-ag-dia:first-child{margin-top:0}
 .lb-ag-evento{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:6px var(--e4);align-items:start;padding:14px 0}
 .lb-ag-evento+.lb-ag-evento{border-top:1px solid var(--linha)}

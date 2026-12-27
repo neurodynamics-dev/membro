@@ -39,12 +39,12 @@
 .st-carrossel.espera{min-height:320px}
 .st-carrossel figure{display:none;margin:0}.st-carrossel figure.on{display:block}
 .st-carrossel img{display:block;width:100%;max-height:70dvh;object-fit:contain}
-.st-carrossel .n-bic{position:absolute;top:50%;translate:0 -50%;z-index:1;background:var(--superficie);color:var(--tinta)}
-.st-carrossel .n-bic:hover{background:var(--folha)}
+.st-carrossel .n-bic{position:absolute;top:50%;translate:0 -50%;z-index:1;background:var(--superficie);color:var(--tinta)} /* auditar: ok, o botão fica sobre a foto */
+.st-carrossel .n-bic:hover{background:var(--folha)} /* auditar: ok, o mesmo botão sobre a foto */
 .st-carrossel .ant{left:10px}.st-carrossel .prox{right:10px}
 .st-car-pts{display:flex;justify-content:center;flex-wrap:wrap;margin-top:var(--e2)}
 .st-car-pts button{width:28px;height:28px;padding:0;border:0;background:none;display:grid;place-items:center}
-.st-car-pts button::before{content:'';width:18px;height:4px;border-radius:2px;background:var(--linha-2)}
+.st-car-pts button::before{content:'';width:18px;height:4px;border-radius:var(--raio-p);background:var(--linha-2)}
 .st-car-pts button[aria-current]::before{background:var(--acento)}
 @media (pointer:coarse){.st-car-pts button{width:32px;height:44px}}
 .st-baixar{margin:var(--e3) 0 0}.st-baixar .total{margin:0 auto 0 0}

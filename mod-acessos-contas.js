@@ -139,7 +139,7 @@ function acsConvitePronto(p, email, r){
    recusa dele todo ato que muda quem entra em quê; a tela diz isso antes.
    ============================================================ */
 const ACS_NUNCA = ['Aprovar ou recusar solicitação', 'Conceder, renovar ou revogar acesso', 'Convidar, vincular ou bloquear conta', 'Alterar sistema, fluxo de aprovação ou revisão'];
-const ACS_ESCOPOS = ['ler', 'ler a agenda', 'abrir pedidos', 'comentar', 'criar cartão', 'escrever atas'];   /* o valor guardado no banco; na tela, acsEscopo */
+const ACS_ESCOPOS = ['ler', 'ler a agenda', 'abrir pedidos', 'comentar', 'criar cartão', 'escrever atas'];   /* auditar: ok, o valor guardado no banco; na tela, acsEscopo */
 const acsEscopo = e => ({ 'abrir pedidos':'abrir solicitações', 'criar cartão':'criar atividade' }[e] || e);
 const ACS_AG_EST = { ativo:['aprovado', 'Ativo'], suspenso:['espera', 'Suspenso'], vencido:['vencido', 'Vencido'], revogado:['cancelado', 'Revogado'] };
 async function pageAcsAgentes(id){

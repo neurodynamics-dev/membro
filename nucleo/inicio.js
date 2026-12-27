@@ -14,7 +14,7 @@ async function pageHome(){
   $('#main').innerHTML = `
     ${UI.cab({ titulo:`${saudacao()}${nome ? ', ' + nome : ''}`, guiaHtml:'<span id="ini-resumo" aria-live="polite">&nbsp;</span>' })}
     <section id="sec-board" aria-label="Quadro de avisos" hidden></section>
-    <div id="sec-pend" class="n-mosaico"><section class="n-widget g" style="grid-column:span 6;grid-row:span 2">${UI.esqueleto(4)}</section>${('<section class="n-widget" style="grid-column:span 3">' + UI.esqueleto(2) + '</section>').repeat(4)}</div>
+    <div id="sec-pend" class="n-mosaico" style="--alt:${alturaDoInicio()}"><section class="n-widget g" style="grid-column:span 6;grid-row:span 2">${UI.esqueleto(4)}</section>${('<section class="n-widget" style="grid-column:span 3">' + UI.esqueleto(2) + '</section>').repeat(4)}</div>
     <div class="n-widgets">
       ${w('card-semana', 'Esta semana', 'w12', UI.esqueleto(2))}
       ${w('card-links', 'Abrir', 'w3', UI.esqueleto(4))}
@@ -27,6 +27,14 @@ async function pageHome(){
   carregarFeedInicio();
   carregarPlacarInicio();
   await carregarPendenciasInicio();
+}
+
+/* A altura do mosaico na última visita, nesta largura de tela: guardar o lugar
+   evita que o resto da página pule quando ele chega. Na primeira, a tela inteira. */
+const alturaDoInicio = () => { let v; try { v = (localStorage.getItem('nd.ini.alt') || '').split(':'); } catch(e){} return v?.[0] === String(innerWidth) && +v[1] > 0 ? `${+v[1]}px` : '100svh'; };
+function soltarAlturaDoInicio(el){
+  el.style.removeProperty('--alt');
+  try { localStorage.setItem('nd.ini.alt', `${innerWidth}:${Math.round(el.offsetHeight)}`); } catch(e){}
 }
 
 /* ---------- o que espera a pessoa ---------- */
@@ -58,6 +66,7 @@ async function carregarPendenciasInicio(){
   clearInterval(inicio.relogio);
   inicio.relogio = setInterval(() => { if (!$('#sec-pend')) return clearInterval(inicio.relogio); if (!document.hidden) desenharPendencias(); }, 60e3);
   await Promise.all(fontes);
+  const el = $('#sec-pend'); if (el) soltarAlturaDoInicio(el);
 }
 /* o que a pessoa já resolveu nos últimos sete dias: é o que enche a frente
    de onda dos blocos. Sem a resposta do banco, o bloco fica sem ela. */
@@ -461,7 +470,7 @@ function slideAviso(a){
   const familia = AVISO_FAMILIAS.includes(a.familia) ? a.familia : AVISO_COR[L] || 'cortex', fam = (AVISO_FAMILIAS.includes(a.familia) ? ' fam f-' + a.familia : '') + ' tom-' + familia;
   const escura = L === 'hero' || L === 'destaque' || L === 'festas';
   const link = a.link_url ? `<div class="acts"><a class="btn ${escura ? 'solid' : 'ghost'}"
-      href="${esc(a.link_url)}" target="_blank" rel="noopener">${esc(a.link_rotulo || 'Saiba mais')}</a></div>` : '';
+      href="${esc(a.link_url)}" target="_blank" rel="noopener">${esc(a.link_rotulo || 'Abrir o link')}</a></div>` : '';
   const corpo = a.corpo ? `<p>${esc(a.corpo)}</p>` : '';
   const tag = `<span class="sl-tag">${AVISO_LAYOUTS[L].tag}</span>`;
   const cls = `sl-base sl-${L}${fam}${L === 'hero' || L === 'festas' ? ' ilha-escura' : ''}`;
