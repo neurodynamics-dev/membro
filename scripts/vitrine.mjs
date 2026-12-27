@@ -57,7 +57,7 @@ const primeiro = (l, novo) => l.forEach((m, i) => { html = html.replace(m[0], i 
 primeiro(folhas, '<link rel="stylesheet" href="soma.css">'); primeiro(scripts, '<script src="soma.js"></script>');
 html = html.replace(/(ui\/nro-ui\.(?:css|js))\?v=\w+/g, '$1');
 html = html.replace(/<link rel="manifest"[^>]*>\n/, '');
-html = troca(html, '<title>SOMA | NeuroDynamics</title>', '<title>SOMA 3.0</title>\n<meta name="claude:search" content="Vitrine navegável do SOMA 3.0, o portal interno de uma equipe: início com pendências, caixa de aprovações, pedidos, acessos, pessoas, quadro de atividades, agenda, projetos e gestão. Todas as pessoas e os dados são inventados. Uma barra em cima troca a pessoa por quem se vê o portal.">', 'index.html');
+html = troca(html, '<title>SOMA | NeuroDynamics</title>', '<title>SOMA 3.0</title>\n<meta name="claude:search" content="Vitrine navegável do SOMA 3.0, o portal interno de uma equipe: início com pendências, caixa de aprovações, solicitações, acessos, Diretório Ativo com grupos, pessoas, quadro de atividades, agenda, projetos e gestão. Todas as pessoas e os dados são inventados. Uma barra em cima troca a pessoa por quem se vê o portal.">', 'index.html');
 html = troca(html, '</head>', '<link rel="stylesheet" href="vitrine/barra.css">\n</head>', 'index.html');
 html = troca(html, '</body>', '<script src="vitrine/barra.js"></script>\n</body>', 'index.html');
 gravar('index.html', html);
