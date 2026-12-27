@@ -15,7 +15,7 @@ const VERSAO = '3.0.0';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = 'e6368535c9';
+const CARIMBO = '8e9fe92557';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
@@ -119,6 +119,13 @@ const sso = window.supabase && window.NROSSO
   ? NROSSO.iniciar({ url:CONFIG.SUPABASE_URL, chave:CONFIG.SUPABASE_ANON_KEY, lerEndereco:false, fluxo:'implicit' }) : null;
 const sb = sso && sso.sb;
 const $ = s => document.querySelector(s);
+/* o foco no campo principal logo depois que a janela abre; quem já começou a
+   escrever ou tocou em outro campo fica onde está */
+function focarAoAbrir(sel, ms = 30){
+  const fatos = ['pointerdown', 'keydown', 'input'], tira = () => { clearTimeout(t); fatos.forEach(f => removeEventListener(f, tira, true)); };
+  const t = setTimeout(() => { tira(); $(sel)?.focus(); }, ms);
+  fatos.forEach(f => addEventListener(f, tira, true));
+}
 const esc = v => v == null ? '' : String(v).replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');

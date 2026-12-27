@@ -223,7 +223,7 @@ function stModalPublicada(id){
     ${UI.campo({ id:'st-link', rotulo:'Link da publicação', tipo:'url', valor:p?.link || '', exemplo:'https://www.instagram.com/p/…', opcional:true })}
     <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button type="button" class="btn solid" onclick="NRO.ocupado(this,()=>stPublicadaOk('${id}'))">Marcar como publicada</button></div>`);
-  setTimeout(() => $('#st-link')?.focus(), 30);
+  focarAoAbrir('#st-link');
 }
 async function stPublicadaOk(id){ const l = $('#st-link').value.trim(); fechaModal(); await stMover(id, 'publicada', l); }
 
@@ -303,7 +303,7 @@ function stModalIdeia(texto = ''){
     ${stCampoRedes('mi-redes')}
     <div class="n-acoes"><a class="btn ghost" href="#/studio/criar" onclick="fechaModal()">Importar publicação por IA</a><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button type="button" class="btn solid" onclick="NRO.ocupado(this,stModalIdeiaOk)">Guardar</button></div>`, '', true);
-  setTimeout(() => $('#mi-txt')?.focus(), 30);
+  focarAoAbrir('#mi-txt');
 }
 async function stModalIdeiaOk(){
   const titulo = $('#mi-txt').value.trim(), tipo = $('#mi-tipo').value;

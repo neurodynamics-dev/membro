@@ -523,7 +523,7 @@ function telaNovoRelato(tipo){
     <div class="n-decisao"><a class="btn dir" href="#/versoes/comentarios">Cancelar</a><button class="btn solid" id="rl-btn">Enviar</button></div>
   </form>`;
   vsCarregar();
-  setTimeout(() => $('#rl-tit')?.focus(), 50);
+  focarAoAbrir('#rl-tit', 50);
 }
 function relatoTipo(t){
   versoes.novo.tipo = t;

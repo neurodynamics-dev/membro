@@ -104,7 +104,7 @@ function stModalDecidir(id, dec){
     ${UI.campo({ id:'dc-par', rotulo:sim ? 'Comentário' : 'O que precisa mudar', linhas:3, opcional:sim, exemplo:sim ? '' : 'Falta o crédito da foto.' })}
     <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button type="button" class="btn solid" onclick="NRO.ocupado(this,()=>stDecidirOk('${id}','${dec}'))">${sim ? 'Aprovar' : 'Devolver'}</button></div>`, '', true);
-  setTimeout(() => $('#dc-par')?.focus(), 30);
+  focarAoAbrir('#dc-par');
 }
 async function stDecidirOk(id, dec){
   const parecer = $('#dc-par').value.trim();

@@ -103,7 +103,7 @@ function admLinkEditar(id){
     <label class="check"><input type="checkbox" id="lk-ativo" ${!l || l.ativo ? 'checked' : ''}> Mostrar no Início</label>
     <p class="n-erro" id="lk-erro" role="alert"></p>
     <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button><button type="button" class="btn solid" onclick="NRO.ocupado(this, () => admLinkSalvar(${l ? `'${esc(l.id)}'` : 'null'}))">Salvar</button></div>`);
-  setTimeout(() => $('#lk-tit')?.focus(), 30);
+  focarAoAbrir('#lk-tit');
 }
 async function admLinkSalvar(id){
   const d = { titulo:$('#lk-tit').value.trim(), url:$('#lk-url').value.trim(), descricao:$('#lk-desc').value.trim() || null, grupo:$('#lk-grp').value.trim() || null, ativo:$('#lk-ativo').checked, criado_por:quemSouEu(), atualizado_em:new Date().toISOString() };

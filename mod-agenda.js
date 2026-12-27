@@ -484,7 +484,7 @@ async function agEventoNovo(s){
   if (r?.data_fim) f.data_fim = r.data_fim;
   if (r?.predefinido_id) agAplicarPredefinido(r.predefinido_id, true);
   agEventoDesenhar();
-  setTimeout(() => $('#ev-tit')?.focus(), 30);
+  focarAoAbrir('#ev-tit');
 }
 async function agEventoPagina(id){
   $('#main').innerHTML = estado.carregando();

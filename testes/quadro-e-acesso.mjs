@@ -90,6 +90,7 @@ ok('e a linha continua aberta para a próxima', await p.evaluate(() => document.
 await p.keyboard.type('Reunião de segunda com o fornecedor'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
 cr = (await rpc(p, 'atividade_criar')).at(-1); ok('data no meio da frase é título', cr.titulo === 'Reunião de segunda com o fornecedor' && !cr.prazo, cr);
 await p.keyboard.type('Com mais campos'); await p.click('[data-n-mais-campos]'); await p.waitForSelector('#na-tit');
+await p.waitForFunction(() => document.activeElement?.id === 'na-tit', null, { timeout:3000 });   /* a janela abre com o foco no título */
 ok('"Mais campos" leva o que já estava escrito', await p.inputValue('#na-tit') === 'Com mais campos');
 await p.fill('#na-ets-in', 'firmware'); await p.press('#na-ets-in', 'Enter'); await p.check('#na-pes input[value="17"]', { force:true }); await p.click('#na-btn'); await p.waitForTimeout(400);
 cr = (await rpc(p, 'atividade_criar')).at(-1); ok('o formulário grava pessoas e a etiqueta com a grafia do quadro', cr.pessoas?.join() === '17' && cr.etiquetas?.join() === 'Firmware', cr);

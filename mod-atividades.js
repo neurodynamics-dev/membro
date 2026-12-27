@@ -518,7 +518,7 @@ function modalNovaAtividade(status, texto, gid, padrao = {}){
     <div class="acts"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button type="button" class="btn solid" id="na-btn" onclick="salvarNovaAtividade()">Criar</button></div>`, true, true);
   naEtDesenhar();
-  setTimeout(() => $('#na-tit')?.focus(), 50);
+  focarAoAbrir('#na-tit', 50);
 }
 const naPessoasHTML = (gid, dono) => `<option value="">Sem responsável</option>${pessoasDoGrupoDe(gid, dono).map(m => `<option value="${m.registro}" ${m.registro === dono ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}`;
 const naOutrasHTML = (gid, marcadas = []) => UI.escolhas({ nome:'na-pes', varias:true, rotulo:'Outras pessoas', valor:marcadas, itens:pessoasMencionaveis(gid).map(m => [m.registro, m.nome]) });
@@ -1182,7 +1182,7 @@ async function ckNovaLista(){
     </div>
     <div class="acts"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button class="btn solid" id="ckn-btn" onclick="ckCriarLista()">Criar</button></div>`);
-  setTimeout(() => $('#ckn-tit')?.focus(), 50);
+  focarAoAbrir('#ckn-tit', 50);
   atividades.ckPara = a.id;
 }
 async function ckCriarLista(){

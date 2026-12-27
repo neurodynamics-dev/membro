@@ -365,7 +365,7 @@ function ftModalLinks(){
     <div class="form-grid">${UI.campo({ id:'ft-lk-tema', rotulo:'Tema', opcoes:ftOpcoesTema(), valor:t })}${UI.campo({ id:'ft-lk-tags', rotulo:'Tags, separadas por vírgula', exemplo:'UTI, monitor', opcional:true })}</div>
     <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button type="button" class="btn solid" onclick="NRO.ocupado(this,ftLinksOk)">Enviar para avaliação</button></div>`);
-  setTimeout(() => $('#ft-lk')?.focus(), 30);
+  focarAoAbrir('#ft-lk');
 }
 const ftLegivel = slug => { const s = String(slug || '').replace(/[-_]+/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; };
 function ftLerLinks(txt){
@@ -437,7 +437,7 @@ function ftModalBusca(){
         <button type="button" class="btn solid" id="ft-b-ok" onclick="NRO.ocupado(this,ftBuscaOk)" disabled>Enviar para avaliação</button></div>`
     : `${UI.nota('atencao', `<b>Falta a chave do Unsplash ou do Pexels.</b><p>Informe a chave nas <a href="#/studio/config/contas" onclick="fechaModal()">configurações do Studio</a>, ou use Adicionar por link.</p>`)}
       <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button></div>`}`, 'largo');
-  if (temChave){ ftBuscaSugestoes(); if (b.res.length) ftBuscaDesenha(); setTimeout(() => $('#ft-bq')?.focus(), 30); }
+  if (temChave){ ftBuscaSugestoes(); if (b.res.length) ftBuscaDesenha(); focarAoAbrir('#ft-bq'); }
 }
 function ftBuscaSugestoes(){
   const T = ftTema($('#ft-b-tema')?.value), s = $('#ft-bsug'); if (!s) return;
@@ -600,7 +600,7 @@ async function fotoEscolher(aoEscolher){
     <div class="n-barra"><div class="n-busca">${UI.ic('buscar')}<input type="search" id="ft-esc-q" aria-label="Buscar na galeria" placeholder="UTI, microscópio" oninput="fotosM.escolher.q=this.value;ftEscolherLista()"></div></div>
     <div id="ft-esc" class="ft-esc">${UI.esqueleto(3)}</div>
     <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button><a class="btn ghost" href="#/marca/fotos" onclick="fechaModal()">Abrir a galeria</a></div>`, 'largo');
-  setTimeout(() => $('#ft-esc-q')?.focus(), 30);
+  focarAoAbrir('#ft-esc-q');
   try {
     await ftTemas();
     if (!fotosM.galeria){

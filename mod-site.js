@@ -222,7 +222,7 @@ async function siteNovoProjeto(){
     <div class="n-acoes">
       <button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button type="button" class="btn solid" onclick="NRO.ocupado(this,siteCriarProjeto)">Criar projeto</button></div>`);
-  setTimeout(() => $('#snp-nome')?.focus(), 30);
+  focarAoAbrir('#snp-nome');
 }
 async function siteCriarProjeto(){
   const nome = $('#snp-nome').value.trim(); siteLimpa();

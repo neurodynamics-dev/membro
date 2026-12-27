@@ -1916,7 +1916,7 @@ function crModalLink(chave){
     <div class="fld"><label for="cr-lk-c">Crédito (se precisar)</label><input id="cr-lk-c" placeholder="Nome do fotógrafo"></div>
     <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button class="btn solid" onclick="crLinkOk('${chave}')">Usar</button></div>`);
-  setTimeout(() => $('#cr-lk')?.focus(), 30);
+  focarAoAbrir('#cr-lk');
 }
 async function crLinkOk(chave){
   let u = $('#cr-lk').value.trim(); if (!u) return;
@@ -1944,7 +1944,7 @@ function crUnsplash(chave){
       ${k ? '' : `<button class="btn ghost" onclick="crModalLink('${chave}')">${ic('link')} Colar um link</button>`}
       <button class="btn ghost" onclick="fechaModal()">Fechar</button></div>`, 'largo');
   if (k && criador.unsplash.res.length) crUnsplashDesenha();
-  setTimeout(() => $('#cr-us-q')?.focus(), 30);
+  focarAoAbrir('#cr-us-q');
 }
 async function crUnsplashBusca(pagina){
   const q = $('#cr-us-q')?.value.trim(); if (!q) return;
@@ -2051,7 +2051,7 @@ function crEquipe(chave){
     <div id="cr-eq" class="cr-eq"></div>
     <div class="acts" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="fechaModal()">Fechar</button></div>`);
   crEquipeLista();
-  setTimeout(() => $('#cr-eq-q')?.focus(), 30);
+  focarAoAbrir('#cr-eq-q');
 }
 function crEquipeLista(){
   const q = norm($('#cr-eq-q')?.value || '');
