@@ -33,6 +33,14 @@
 .if-ex-mostra{min-width:0}
 @media (max-width:860px){.if-ex{grid-template-columns:minmax(0,1fr)}.if-escala>div{grid-template-columns:minmax(0,1fr);gap:4px}}
 .if-aneis{display:flex;flex-wrap:wrap;gap:28px}
+.if-inst{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px 28px;align-items:center}
+.if-inst>.arco{width:min(100%,200px)}
+.if-inst>div:not(.n-inst){display:grid;gap:20px;min-width:0}
+.if-sin{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 44px minmax(0,1fr);padding:16px 0}
+.if-sin>div{display:grid;gap:10px;align-content:center;min-width:0}
+.if-sin section{display:grid;gap:2px;min-width:0}
+.if-sin section span{color:var(--tinta-2);font-size:var(--t-menor)}
+@media (max-width:700px){.if-sin{grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr) 20px minmax(0,1fr)}.if-sin section{padding:8px}.if-sin section b{font-size:var(--t-menor);overflow-wrap:anywhere}}
 .if-pinturas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--vao)}
 .if-pinturas figure{position:relative;display:flex;align-items:flex-end;height:132px;margin:0;padding:10px;border-radius:var(--raio-m);overflow:hidden;isolation:isolate}
 .if-pinturas figcaption{padding:3px 8px;border-radius:var(--raio-p);background:color-mix(in srgb,var(--superficie) 88%,transparent);font-size:var(--t-menor);color:var(--tinta)}

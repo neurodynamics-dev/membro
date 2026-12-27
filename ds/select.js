@@ -20,7 +20,8 @@
   const text=[...c.select.selectedOptions].map(x=>x.text).join(', ')||'Selecionar';if(c.button.textContent!==text)c.button.textContent=text;
   const disabled=c.select.matches(':disabled');if(c.button.disabled!==disabled)c.button.disabled=disabled;
   const label=c.select.getAttribute('aria-label')||[...c.select.labels||[]].map(x=>x.textContent.trim()).join(' ')||'Selecionar';
-  if(c.button.getAttribute('aria-label')!==label)c.button.setAttribute('aria-label',label);
+  /* o nome traz o que está escrito no botão: quem comanda por voz diz o que lê */
+  const nome=label===text?label:`${label}, ${text}`;if(c.button.getAttribute('aria-label')!==nome)c.button.setAttribute('aria-label',nome);
  }
  function enhance(){queued=false;
   for(const [s,c] of controls){if(!s.isConnected){if(active===c)close();controls.delete(s);}else sync(c);}

@@ -877,7 +877,7 @@ function crRodape(ctx, g, i, total){
 function crCredito(ctx, g, credito){
   const t = String(credito || '').trim(); if (!t) return;
   ctx.save();
-  ctx.font = crFonte(400, g.u * 14); ctx.fillStyle = g.sobreFoto ? 'rgba(232,237,235,.62)' : crRgba(g.fg, .5);
+  ctx.font = crFonte(500, g.u * 14); /* o crédito sempre saiu em 500: a página só carregava Archivo a partir daí */ ctx.fillStyle = g.sobreFoto ? 'rgba(232,237,235,.62)' : crRgba(g.fg, .5);
   ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   ctx.fillText(/^foto/i.test(t) ? t : 'Foto: ' + t, g.W - g.m * .5, g.H - g.m * .32);
