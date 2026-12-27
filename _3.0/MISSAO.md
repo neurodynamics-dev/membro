@@ -4,7 +4,7 @@ Este arquivo é o contrato entre todos os agentes que constroem a 3.0. Leia inte
 
 ## O que estamos fazendo
 
-O SOMA vira o centro do ecossistema da NeuroDynamics: um lugar só para pessoas, acessos, contas, senhas, pedidos, trabalho, bens e agentes. Trabalhos longos moram em plataformas próprias (Projetos, Documentos, Studio, LABBIO), com o mesmo banco, a mesma entrada (SSO), a mesma casca e os mesmos blocos de interface.
+O SOMA vira o centro do ecossistema da NeuroDynamics: um lugar só para pessoas, acessos, contas, senhas, solicitações, trabalho, bens e agentes. Trabalhos longos moram em plataformas próprias (Projetos, Documentos, Studio, LABBIO), com o mesmo banco, a mesma entrada (SSO), a mesma casca e os mesmos blocos de interface.
 
 Três pessoas guiam toda decisão:
 
@@ -17,8 +17,8 @@ O sistema move a equipe: cada tela responde "o que espera por mim?", "o que acon
 ## Princípios de produto
 
 - **Uma caixa só.** Tudo que espera uma pessoa aparece em `#/caixa`: aprovações, tarefas, revisões, obrigações, senhas a trocar. Cada item diz o verbo ("Decidir", "Revisar", "Trocar") e se resolve ali quando dá.
-- **O caminho antes do envio.** Antes de mandar um pedido, a pessoa vê as etapas, os nomes de quem decide e o prazo típico.
-- **Acesso tem dono, motivo e fim.** Todo acesso concedido guarda de onde veio (pedido, grupo, perfil, direto), quem aprovou e quando vence. O padrão é vencer.
+- **O caminho antes do envio.** Antes de enviar uma solicitação, a pessoa vê as etapas, os nomes de quem decide e o prazo típico.
+- **Acesso tem dono, motivo e fim.** Todo acesso concedido guarda de onde veio (solicitação, grupo, perfil, direto), quem aprovou e quando vence. O padrão é vencer.
 - **Menor privilégio com pouca fricção.** O que o grupo da pessoa já dá é automático; o que é de baixo risco tem uma etapa; o crítico tem duas e prazo curto.
 - **Tudo deixa registro.** Cada mudança tem autor, hora e motivo. O registro é só de acrescentar.
 - **Degradar, não sumir.** Quem não pode gerir vê menos, não uma tela vazia.
@@ -34,7 +34,7 @@ Trilho escuro à esquerda, igual em todas as plataformas. Só o espaço aberto m
 | | **Caixa** (com contador) | Para decidir, Para fazer, Avisos, Resolvidos |
 | | **Agenda** | Calendário, Configurações |
 | | **Atividades** | Minhas, os quadros da pessoa, Carga da equipe |
-| A equipe | **Pedidos** | Pedir, Meus pedidos, Atendimento (quem atende), Fluxos (admin e DP) |
+| A equipe | **Solicitações** | Nova solicitação, Minhas solicitações, Atendimento (quem atende), Fluxos (admin e DP) |
 | | **Pessoas** | Diretório, Organograma, Grupos, Presença, Treinamentos, Publicações |
 | | **Acessos** | Meus acessos, Sistemas, Cofre, Contas, Agentes, Revisões, Registro |
 | | **Recursos** | Arquivos, Patrimônio, Biblioteca, Marca |
@@ -48,10 +48,10 @@ Trilho escuro à esquerda, igual em todas as plataformas. Só o espaço aberto m
 ```
 #/                              Início
 #/caixa[/fazer|avisos|resolvidos]
-#/pedidos                       Pedir: o catálogo de serviços e sistemas
-#/pedidos/novo/<servico>[/<item>]   o pedido (ex.: #/pedidos/novo/acesso/github)
+#/pedidos                       Nova solicitação: o catálogo de serviços e sistemas
+#/pedidos/novo/<servico>[/<item>]   a solicitação (ex.: #/pedidos/novo/acesso/github)
 #/pedidos/meus
-#/pedidos/<PROTOCOLO>           um pedido, para quem pediu e para quem decide
+#/pedidos/<PROTOCOLO>           uma solicitação, para quem a abriu e para quem decide
 #/pedidos/atendimento           a fila de quem atende
 #/pedidos/fluxos[/<id>]         os fluxos de aprovação
 #/pessoas                       Diretório
@@ -82,7 +82,7 @@ Endereço antigo nunca quebra: a tabela `ALIAS` em `nucleo/rotas.js` leva ao nov
    - `--marca` (Cortex; no escuro, Cortex médio): botão principal, etapa atual, escolha marcada.
    - `--acento` (Axon; no escuro, Íon médio): link, item aberto, hoje, foco, barra de progresso.
    - `--destaque` (Synapse): o contador do que espera, o "agora", e o botão `.confirma`. Nada além disso.
-   - **As famílias dizem o assunto**, sempre no quadro do ícone (`UI.quadro(icone)` já escolhe): agenda e projetos Íon, atividades Retina, pedidos Cortex, pessoas Neuron, acessos Nexo, cofre Lúmen, treinamentos Dendrito, documentos Glia, patrimônio e LABBIO Ritmo, publicações e marca Plexo, agentes e seleção Íris. Fundo claro com o escuro da família; no tema escuro, o contrário (`.tom-<familia>`: `--tf`, `--tt`, `--tc`).
+   - **As famílias dizem o assunto**, sempre no quadro do ícone (`UI.quadro(icone)` já escolhe): agenda e projetos Íon, atividades Retina, solicitações Cortex, pessoas Neuron, acessos Nexo, cofre Lúmen, treinamentos Dendrito, documentos Glia, patrimônio e LABBIO Ritmo, publicações e marca Plexo, agentes e seleção Íris. Fundo claro com o escuro da família; no tema escuro, o contrário (`.tom-<familia>`: `--tf`, `--tt`, `--tc`).
    - Estado tem cor própria (`--ok`, `--atencao`, `--erro`, `--info`) e sempre uma palavra.
 5. **Uma área de cor por tela, no máximo**: a **luz** (`.luz`, ou `UI.widget({ luz:true })`), nos verdes da casa com meio-tom de pontos. É para a pergunta principal da tela, com número grande. Tela de lista ou de formulário não precisa dela.
    - **As pinturas** (`UI.pintura`) são a luz da casa em movimento: `veu` (enche até a meta), `horizonte` (sobe com a contagem), `fitas` (aviso ou pendência comum), `seda` (destaque, com meio-tom) e `ceu` (o céu da hora). Moram na barra de avisos e nos widgets do Início. Nas outras telas, no máximo uma, no topo, e nunca atrás de tabela, lista ou quadro. A cor é a da família do assunto.
@@ -96,7 +96,7 @@ Endereço antigo nunca quebra: a tabela `ALIAS` em `nucleo/rotas.js` leva ao nov
 12. **Movimento curto** (120 a 220 ms), só para mostrar de onde algo veio ou que algo mudou. A exceção é a luz: a pintura com `vivo:true` anda devagar enquanto está à vista (uma por aviso, e no widget principal); as outras só com o ponteiro ou o foco. Param com `prefers-reduced-motion`, com o botão de pausa dos avisos e em Conta › Aparência › Animações (`NRO.pinturas.movimento`).
 13. **Alvo de toque** de 44 px no celular, 36 px no computador. Foco sempre visível, em `--acento`, 2 px.
 
-Escrita: português do Brasil, frase normal (só a primeira maiúscula), verbo no botão, sem jargão ("Pedir acesso", não "Abrir ticket"). O mesmo nome do começo ao fim: o botão "Conceder acesso" gera o aviso "Acesso concedido". Erro diz o que houve e o que fazer.
+Escrita: português do Brasil, frase normal (só a primeira maiúscula), verbo no botão, sem jargão ("Solicitar acesso", não "Abrir ticket"). O mesmo nome do começo ao fim: o botão "Conceder acesso" gera o aviso "Acesso concedido". Erro diz o que houve e o que fazer.
 
 ## Arquitetura
 
