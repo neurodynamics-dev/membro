@@ -173,7 +173,7 @@
   const css = document.createElement('style');
   css.textContent = `
   .ensaio{position:fixed;left:16px;bottom:16px;z-index:90;width:min(300px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;
-    padding:12px 16px;border-radius:var(--raio-g);background:var(--camada);color:var(--tinta);font-size:var(--t-menor);line-height:1.45;box-shadow:inset 0 0 0 1px var(--atencao),var(--sombra)}
+    padding:12px 16px;border-radius:var(--raio-g);background:var(--camada);color:var(--tinta);font-size:var(--t-menor);line-height:1.45;box-shadow:inset 0 0 0 1px var(--atencao)}
   .ensaio.recolhido .ens-corpo{display:none}
   .ens-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .ens-cab b{font-family:var(--f-titulo);font-size:var(--t-base);font-weight:550}
