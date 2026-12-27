@@ -1,0 +1,115 @@
+# O portal a cada pull request e a cada push na main. Nada aqui toca a produção:
+# o Supabase é falso (testes/stub-*.js) e não há segredo.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conferir:
+    name: Código e marca
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # lado a lado, como na máquina de quem desenvolve: os scripts do brand procuram ../membro
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          path: membro
+          persist-credentials: false
+      # mudança que anda junto nos dois repositórios usa o branch de mesmo nome; sem ele, a main
+      - name: Qual brand
+        id: brand
+        env:
+          RAMO: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/neurodynamics-dev/brand "refs/heads/$RAMO" >/dev/null; then echo "ref=$RAMO"; else echo ref=main; fi >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: neurodynamics-dev/brand
+          ref: ${{ steps.brand.outputs.ref }}
+          path: brand
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Sintaxe
+        working-directory: membro
+        run: git ls-files -z '*.js' '*.mjs' ':!vendor' ':!supabase' | xargs -0 -n1 node --check
+      - name: Carimbo dos arquivos
+        if: ${{ !cancelled() }}
+        run: node membro/scripts/carimbar.mjs --conferir
+      - name: Nomes globais sem colisão
+        if: ${{ !cancelled() }}
+        run: node membro/testes/colisoes.mjs
+      - name: Biblioteca igual à do brand
+        if: ${{ !cancelled() }}
+        working-directory: brand
+        run: node scripts/distribuir-biblioteca.mjs ../membro --check
+      - name: Skills e agentes iguais aos do brand
+        if: ${{ !cancelled() }}
+        working-directory: brand
+        run: node scripts/levar-skills.mjs ../membro --check
+      - name: Marca, só o que é novo
+        if: ${{ !cancelled() }}
+        run: node brand/scripts/auditoria/marca.mjs --app membro --base ultima
+
+  telas:
+    name: Telas ${{ matrix.parte }} de 4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Pacotes dos testes
+        run: npm install --prefix testes --no-audit --no-fund
+      # os testes abrem o Chromium e o Playwright nos caminhos do ambiente de desenvolvimento
+      - name: Navegador
+        run: |
+          (cd testes && npx playwright install --with-deps chromium)
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          sudo mkdir -p /opt/pw-browsers /opt/node-tools
+          sudo ln -s "$(cd testes && node -p "require('playwright').chromium.executablePath()")" /opt/pw-browsers/chromium
+          sudo ln -s "$PWD/testes/node_modules" /opt/node-tools/node_modules
+      - name: Testes
+        env:
+          PARTE: ${{ matrix.parte }}
+        run: |
+          python3 -m http.server 8765 >/dev/null 2>&1 &
+          timeout 20 bash -c 'until curl -s -o /dev/null http://localhost:8765/; do sleep .2; done'
+          mkdir -p testes/.logs; falhou=0; i=0
+          cd testes
+          for t in *.mjs; do
+            # tela.mjs só tira captura; colisoes e carimbo já rodaram no outro job
+            case $t in tela.mjs|colisoes.mjs|carimbo.mjs) continue;; esac
+            i=$((i + 1)); [ $((i % 4 + 1)) -eq "$PARTE" ] || continue
+            c=0; timeout 300 node "$t" > ".logs/${t%.mjs}.log" 2>&1 || c=$?
+            printf '%-28s %s\n' "${t%.mjs}" "$([ $c -eq 0 ] && echo passou || echo "falhou ($c)")"
+            [ $c -eq 0 ] || { falhou=1; echo "::group::${t%.mjs}"; tail -40 ".logs/${t%.mjs}.log"; echo '::endgroup::'; }
+          done
+          exit $falhou
+      - name: Registros do que falhou
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: registros-${{ matrix.parte }}
+          path: testes/.logs
+          include-hidden-files: true
+          retention-days: 7
