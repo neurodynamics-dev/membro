@@ -45,22 +45,22 @@ try {
   {
     const t = await abrir('#/studio/banco'), { p } = t;
     await p.waitForSelector('.ft-cartao:not(.atras) .ft-arte');
-    confere('a tela é do Studio: o título, a seção Banco de imagens e as abas', (await p.locator('.cab h1').innerText()) === 'Banco de imagens'
-      && (await p.locator('.nav1 a.on').innerText()).startsWith('Banco de imagens') && (await p.locator('.abas').count()) === 0);
+    confere('a tela é do Studio: o título, a seção Banco de imagens e as abas', (await p.locator('.n-cab h1').innerText()) === 'Banco de imagens'
+      && (await p.locator('.n-secoes[aria-label="Studio"] [aria-current="page"]').innerText()).startsWith('Banco de imagens') && (await p.locator('#main .abas').count()) === 0);
     confere('nada de rejeitadas na tela', (await p.locator('#main').innerText()).match(/Rejeitadas/) === null && (await p.locator('a[href*="rejeitadas"]').count()) === 0);
     confere('um só botão sólido na tela: Aprovar', (await p.locator('#main .btn.solid').count()) === 1 && (await p.locator('#main .btn.solid').innerText()).includes('Aprovar'));
     confere('aprovar, rejeitar, pular e desfazer', (await p.locator('#ft-nao').innerText()).includes('Rejeitar') && (await p.locator('#ft-pular').count()) === 1
       && (await p.locator('#ft-desfazer').count()) === 1);
     confere('sem votação: nada de talvez nem de votos', (await p.locator('#main').innerText()).match(/Talvez|votos|Meus votos/) === null);
     confere('a posta por link vem primeiro', (await metaT(p)) === 'Silhueta de pessoa ao microscópio');
-    confere('com as tags e a origem', (await p.locator('#ft-meta').innerText()).includes('microscópio') && (await p.locator('#ft-meta').innerText()).includes('Posta por link'));
+    confere('com as tags e a origem', (await p.locator('#ft-meta').innerText()).includes('microscópio') && (await p.locator('#ft-meta').innerText()).includes('Adicionada por link'));
     confere('a peça começa no Feed, em Cortex', await p.evaluate(() => !!document.querySelector('.ft-cartao:not(.atras) .ft-arte.ft-feed.f-cortex')));
     const semDegrade = await p.evaluate(() => [...document.querySelectorAll('.ft-arte, .ft-arte *')].every(el =>
       !/radial-gradient/.test(getComputedStyle(el).backgroundImage) && !/blur/.test(getComputedStyle(el).filter + getComputedStyle(el).backdropFilter)));
     confere('a peça é chapada: sem brilho nem desfoque', semDegrade);
 
     await p.click('.ft-seg button:has-text("Story")'); await p.waitForTimeout(150);
-    await p.click('.ft-pal[title="Retina"]'); await p.waitForTimeout(150);
+    await p.click('.ft-pal[aria-label="Retina"]'); await p.waitForTimeout(150);
     confere('troca a peça e a paleta', await p.evaluate(() => !!document.querySelector('.ft-cartao:not(.atras) .ft-arte.ft-story.f-retina')));
     const prop = await p.evaluate(() => { const r = document.querySelector('.ft-cartao:not(.atras)').getBoundingClientRect(); return r.width / r.height; });
     confere('o cartão do Story tem 9:16', Math.abs(prop - 9 / 16) < .02, prop);
@@ -100,14 +100,14 @@ try {
     confere('pular deixa para depois, sem decidir', (await rpcs(p, 'foto_decidir')).length === n0 && (await metaT(p)) !== primeira
       && (await p.evaluate(() => fotosM.fila.at(-1).descricao)) === primeira);
 
-    await p.click('.ft-temas .chip:has-text("Ambiente hospitalar")'); await p.waitForTimeout(300);
+    await p.click('.ft-temas .n-escolha:has-text("Ambiente hospitalar")'); await p.waitForTimeout(300);
     confere('o filtro de tema', (await p.evaluate(() => fotosM.fila.length > 0 && fotosM.fila.every(f => f.tema === 'hospital'))));
-    await p.click('button:has-text("Todos os temas")'); await p.waitForTimeout(300);
+    await p.click('#ft-todos'); await p.waitForTimeout(300);
 
-    await p.click('.cab button:has-text("Pôr por link")'); await p.waitForTimeout(200);
+    await p.click('.n-cab button:has-text("Adicionar por link")'); await p.waitForTimeout(200);
     await p.fill('#ft-lk', 'https://unsplash.com/pt-br/fotografias/um-leito-de-uti-AbCdEfGhIjKhttps://www.pexels.com/pt-br/foto/medico-ao-lado-1234567/');
     await p.selectOption('#ft-lk-tema', 'hospital'); await p.fill('#ft-lk-tags', 'UTI, leito');
-    await p.click('#modal button:has-text("Pôr para avaliar")'); await p.waitForTimeout(600);
+    await p.click('#modal button:has-text("Enviar para avaliação")'); await p.waitForTimeout(600);
     const ad = (await rpcs(p, 'fotos_adicionar')).at(-1)?.p?.p_fotos || [];
     confere('pôr por link lê os dois endereços colados juntos', ad.length === 2 && ad[0].banco_id === 'AbCdEfGhIjK' && ad[0].banco === 'unsplash'
       && ad[1].banco === 'pexels' && ad[1].banco_id === '1234567', ad);
@@ -115,12 +115,12 @@ try {
     confere('as fotos novas vão para a avaliação, não direto para o banco', (await toastTxt(p)).includes('2 fotos foram para a avaliação')
       && (await stub(p, 'AbCdEfGhIjK')) === 'fila' && (await stub(p, '1234567')) === 'fila');
     confere('e vêm primeiro na avaliação', ['AbCdEfGhIjK', '1234567'].includes(await p.evaluate(() => fotosM.fila[0].banco_id)));
-    await p.click('.cab button:has-text("Buscar nos bancos")'); await p.waitForTimeout(200);
-    confere('sem chave, a busca manda para as configurações', (await p.locator('#modal .aviso-box').innerText()).includes('Configurações'));
+    await p.click('.n-cab button:has-text("Buscar nos bancos")'); await p.waitForTimeout(200);
+    confere('sem chave, a busca manda para as configurações', (await p.locator('#modal .n-nota').innerText()).includes('chave') && (await p.locator('#modal .n-nota a[href="#/studio/config/contas"]').count()) === 1);
     await p.click('#modal button:has-text("Fechar")');
 
     await ir(p, '#/studio/curadoria', 800);
-    confere('o endereço antigo da curadoria leva ao banco de imagens', /#\/studio\/banco$/.test(p.url()) && (await p.locator('.cab h1').innerText()) === 'Banco de imagens', p.url());
+    confere('o endereço antigo da curadoria leva ao banco de imagens', /#\/studio\/banco$/.test(p.url()) && (await p.locator('.n-cab h1').innerText()) === 'Banco de imagens', p.url());
     await ir(p, '#/studio/curadoria/descartadas', 800);
     confere('o das descartadas também, sem tela de rejeitadas', /#\/studio\/banco$/.test(p.url()) && (await p.locator('.ft-cartao:not(.atras) .ft-arte').count()) === 1, p.url());
     await ir(p, '#/studio/banco/rejeitadas', 800);
@@ -129,11 +129,11 @@ try {
     await ir(p, '#/studio/banco', 800);
     await p.evaluate(() => { state.perfil.papeis = ['lideranca']; state.perfil.papel = 'lideranca'; ftCurDesenha(); });
     confere('quem gere o Studio sem ser admin avalia, mas não põe fotos novas', (await p.locator('#ft-sim').count()) === 1
-      && (await p.locator('.cab button:has-text("Pôr por link"), .cab button:has-text("Buscar nos bancos")').count()) === 0);
+      && (await p.locator('.n-cab button:has-text("Adicionar por link"), .n-cab button:has-text("Buscar nos bancos")').count()) === 0);
     await p.evaluate(() => { state.perfil.papeis = ['leitura']; state.perfil.papel = 'leitura'; state.studioCfg.grupos_aprovadores = []; ftCurDesenha(); });
     confere('quem só entra no Studio vê as peças, sem aprovar nem rejeitar', (await p.locator('.ft-cartao:not(.atras) .ft-arte').count()) === 1
       && (await p.locator('#ft-sim, #ft-nao, #ft-desfazer').count()) === 0 && (await p.locator('#ft-pular').innerText()).includes('Próxima')
-      && (await p.locator('#main .aviso-box.info').innerText()).includes('Galeria de fotos'));
+      && (await p.locator('.ft-acoes a[href="#/marca/fotos"]').innerText()) === 'Galeria de fotos');
     const n1 = (await rpcs(p, 'foto_decidir')).length;
     await p.keyboard.press('ArrowRight'); await p.waitForTimeout(450);
     confere('e a seta só passa para a próxima', (await rpcs(p, 'foto_decidir')).length === n1);
@@ -155,17 +155,17 @@ try {
   {
     const t = await abrir('#/marca/fotos'), { p } = t;
     await p.waitForSelector('.ft-galeria .ft-tile');
-    confere('a galeria é da Marca, com a seção acesa', (await p.locator('.cab h1').innerText()) === 'Galeria de fotos' && (await p.locator('.nav1 a.on').innerText()) === 'Galeria de fotos');
+    confere('a galeria é da Marca, com a seção acesa', (await p.locator('.n-cab h1').innerText()) === 'Galeria de fotos' && (await p.locator('.n-secoes[aria-label="Marca"] [aria-current="page"]').innerText()) === 'Galeria de fotos');
     confere('só as aprovadas', (await p.locator('.ft-tile').count()) === 3);
     await p.fill('#ft-gq', 'uti'); await p.waitForTimeout(450);
     confere('busca por texto acha pela tag, sem acento nem maiúscula', (await p.locator('.ft-tile').count()) === 1
-      && (await p.locator('.ft-tile h3').innerText()) === 'Monitor com sinais vitais em verde');
+      && (await p.locator('.ft-tile h2').innerText()) === 'Monitor com sinais vitais em verde');
     await p.fill('#ft-gq', ''); await p.waitForTimeout(450);
-    await p.click('.ft-tags .chip[data-t="microscópio"]'); await p.waitForTimeout(200);
-    confere('a tag filtra', (await p.locator('.ft-tile').count()) === 1 && (await p.locator('.ft-tile h3').innerText()).includes('microscópio'));
+    await p.click('.ft-tags .n-escolha:has(input[value="microscópio"])'); await p.waitForTimeout(200);
+    confere('a tag filtra', (await p.locator('.ft-tile').count()) === 1 && (await p.locator('.ft-tile h2').innerText()).includes('microscópio'));
     await p.selectOption('#ft-gtema', 'equipe'); await p.waitForTimeout(200);
-    confere('tag e tema juntos: nada, e o vazio oferece limpar', (await p.locator('.ft-tile').count()) === 0 && (await p.locator('.vazio button:has-text("Limpar filtros")').count()) === 1);
-    await p.click('.vazio button:has-text("Limpar filtros")'); await p.waitForTimeout(200);
+    confere('tag e tema juntos: nada, e o vazio oferece limpar', (await p.locator('.ft-tile').count()) === 0 && (await p.locator('.n-vazio button:has-text("Limpar filtros")').count()) === 1);
+    await p.click('.n-vazio button:has-text("Limpar filtros")'); await p.waitForTimeout(200);
     confere('limpar volta às três', (await p.locator('.ft-tile').count()) === 3);
 
     await p.click('.ft-tile-foto[aria-label="Pessoas programando em monitores"]'); await p.waitForTimeout(200);
@@ -183,7 +183,7 @@ try {
     confere('a descartada não aparece', (await p.locator('.ft-tile-foto[aria-label="Corredor vazio entre paredes brancas"]').count()) === 0);
     await p.click('.ft-tile-foto[aria-label="Monitor com sinais vitais em verde"]'); await p.waitForTimeout(150);
     await p.click('#modal button:has-text("Tirar da galeria")'); await p.waitForTimeout(150);
-    await p.click('#modal button.solid:has-text("Tirar da galeria")'); await p.waitForTimeout(400);
+    await p.click('dialog.n-janela:not(#modal) button.solid:has-text("Tirar da galeria")'); await p.waitForTimeout(400);
     confere('a gestão tira da galeria', (await rpcs(p, 'foto_status_definir')).at(-1)?.p?.p_status === 'descartada' && (await p.locator('.ft-tile').count()) === 2);
     await fechar(t);
   }
@@ -227,14 +227,14 @@ try {
   console.log('Menus e o endereço antigo');
   {
     const t = await abrir('#/studio'), { p } = t;
-    const menu = await p.evaluate(() => arvoreDoMenu().map(e => ({ r:e.r, filhos:(e.filhos || []).map(f => [f.r || e.r, f.sub, f.rot]) })));
-    const filho = (r, sub, rot) => menu.some(e => e.filhos.some(([fr, fs, fl]) => fr === r && fs === sub && fl === rot));
-    confere('o Studio tem o Banco de imagens no menu', filho('studio', 'banco', 'Banco de imagens'));
-    confere('e Serviços, Marca, a Galeria de fotos', filho('marca', 'fotos', 'Galeria de fotos'));
+    const secoes = () => p.evaluate(() => [...document.querySelectorAll('#main .n-secoes a')].map(a => [a.getAttribute('href'), a.textContent.trim()]));
+    const tem = (l, href, rot) => l.some(([h, t]) => h === href && t === rot);
+    confere('o Studio tem o Banco de imagens nas seções', tem(await secoes(), '#/studio/banco', 'Banco de imagens'), await secoes());
     await ir(p, '#/marca/fotos', 900);
-    confere('na galeria, o subitem dela acende (e não o de Modelos)', await p.evaluate(() =>
-      [...document.querySelectorAll('[aria-current="page"], .on')].some(a => /Galeria de fotos/.test(a.textContent))
-      && ![...document.querySelectorAll('.menu-lat a.on, #menu a.on, nav a.on')].some(a => a.textContent.trim() === 'Modelos')));
+    confere('e a Marca, a Galeria de fotos', tem(await secoes(), '#/marca/fotos', 'Galeria de fotos'), await secoes());
+    confere('na galeria, a seção dela acende (e não a de Modelos), e o menu fica na Marca', await p.evaluate(() => {
+      const atuais = [...document.querySelectorAll('.n-secoes[aria-label="Marca"] [aria-current="page"]')].map(a => a.textContent.trim());
+      return atuais.join() === 'Galeria de fotos' && [...document.querySelectorAll('nav a[aria-current]')].some(a => a.getAttribute('href') === '#/marca'); }));
     await fechar(t);
     const ctx = await nav.newContext(); const p2 = await ctx.newPage();
     await p2.route('**/*supabase*.js', r => r.fulfill({ contentType:'application/javascript', body:STUB }));

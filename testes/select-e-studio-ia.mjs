@@ -8,8 +8,12 @@ const result=await p.evaluate(()=>{
  return {valid:valid.peca.laminas.length===1&&valid.peca.estilo.tema==='cortex',rejected,markdown:crLerIA('```json\n'+JSON.stringify(sample)+'\n```').titulo===sample.titulo};});
 assert.ok(result.valid);n++;assert.ok(result.markdown);n++;assert.deepEqual(result.rejected,[true,true,true,true,true]);n+=5;
 await p.evaluate(()=>{const fieldset=document.createElement('fieldset');fieldset.id='select-fixture';fieldset.style.cssText='position:fixed;top:160px;left:400px;width:300px;z-index:9000;background:var(--panel)';fieldset.innerHTML='<label for="s-test">Teste</label><select id="s-test"><option value="a">Alfa</option><option value="b">Beta</option><option disabled value="c">Gama</option></select>';document.body.append(fieldset);});
-const button=p.locator('#select-fixture .nro-select-button');await button.waitFor();await button.click();await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');assert.equal(await p.locator('#s-test').inputValue(),'b');n++;
-await p.selectOption('#s-test','a');assert.equal(await button.textContent(),'Alfa');n++;
-await p.evaluate(()=>document.querySelector('#select-fixture').disabled=true);await p.waitForTimeout(30);assert.ok(await button.isDisabled());n++;
-await p.evaluate(()=>document.querySelector('#select-fixture').disabled=false);await button.click();await p.keyboard.press('Escape');assert.equal(await button.getAttribute('aria-expanded'),'false');n++;
+/* 3.0: o select é o do navegador (sem a cópia em botão). O que se confere é o que a pessoa faz com ele: rótulo, teclado, opção desligada e campo travado. */
+const campo=p.getByLabel('Teste',{exact:true});await campo.waitFor();assert.equal(await p.locator('#select-fixture button').count(),0);n++;
+/* o Chromium abre a lista com a seta: escolhe com Enter, e a opção desligada fica de fora */
+await campo.focus();await p.keyboard.press('Space');await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');assert.equal(await campo.inputValue(),'b');n++;
+await p.keyboard.press('Space');await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');assert.equal(await campo.inputValue(),'b');n++;
+await p.selectOption('#s-test','a');assert.equal(await campo.evaluate(s=>s.selectedOptions[0].text),'Alfa');n++;
+await p.evaluate(()=>document.querySelector('#select-fixture').disabled=true);assert.ok(await campo.isDisabled());n++;
+await p.evaluate(()=>document.querySelector('#select-fixture').disabled=false);assert.ok(await campo.isEnabled());n++;
 console.log(n+' verificações de select e importação por IA passaram.');}finally{await browser.close();}

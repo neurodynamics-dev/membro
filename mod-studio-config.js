@@ -79,10 +79,10 @@ function stCfgContas(){
   const fora = (url, texto) => `<a href="${url}" target="_blank" rel="noopener">${texto}</a>`;
   const chave = (titulo, id, rotulo, valor, info, passos) => UI.secao({ titulo, info, corpoHtml:`${UI.campo({ id, rotulo, valor:valor || '', extra:pode ? {} : { disabled:'' } })}<details class="st-passos-txt"><summary>Obter a chave</summary><ol>${passos.map(x => `<li>${x}</li>`).join('')}</ol></details>` });
   $('#st-cfg').innerHTML = `${pode ? '' : stSoLeitura('admin e aprovadores')}
-    ${UI.secao({ titulo:'Contas da equipe', info:'O usuário entra no rodapé das artes, e o link, no rodapé dos e-mails. Sem link, o e-mail usa o endereço montado pelo usuário, exceto no LinkedIn e no Facebook.',
-      corpoHtml:`<div class="st-contas"><div aria-hidden="true"><span>Rede</span><span>Usuário</span><span>Link</span></div>
+    ${UI.secao({ titulo:'Contas da equipe', info:'O nome do perfil entra no rodapé das artes, e o link, no rodapé dos e-mails. Sem link, o e-mail usa o endereço montado pelo nome do perfil, exceto no LinkedIn e no Facebook.',
+      corpoHtml:`<div class="st-contas"><div aria-hidden="true"><span>Rede</span><span>Perfil</span><span>Link</span></div>
         ${ST_CONTAS.map(([k, l, ph]) => `<div><b>${l}</b>
-          <input id="ct-${k}" value="${esc(contas[k] || '')}" placeholder="${ph}"${dis} oninput="stCfgLinkPh('${k}')" aria-label="${l}: usuário">
+          <input id="ct-${k}" value="${esc(contas[k] || '')}" placeholder="${ph}"${dis} oninput="stCfgLinkPh('${k}')" aria-label="${l}: perfil">
           <input id="lk-${k}" type="url" value="${esc(links[k] || '')}" placeholder="${esc(linkDaConta(k, { contas }) || 'https://…')}"${dis} aria-label="${l}: link"></div>`).join('')}</div>` })}
     <div class="st-chaves">${chave('Unsplash', 'ct-us', 'Access Key', c.unsplash_chave, 'Com a chave, a busca acontece dentro do criador e o crédito do fotógrafo entra junto. Sem ela, a foto entra por link.',
       [`Entrar em ${fora('https://unsplash.com/oauth/applications', 'unsplash.com/oauth/applications')} com a conta da equipe.`, 'Em “New Application”, aceitar os termos e dar um nome.', 'Copiar a “Access Key”, e não a “Secret Key”. A chave de demonstração permite 50 buscas por hora.'])}
@@ -137,7 +137,7 @@ async function stCfgImprensa(){
 }
 function stImpItem(i, n, tot, pode){
   const nome = i.titulo || i.veiculo || 'Sem título', bt = (icone, rot, d, off) => `<button type="button" class="n-bic p so-largo" aria-label="${rot} ${esc(nome)}" data-dica="${rot}" onclick="stImpOrdem('${i.id}',${d})"${off ? ' disabled' : ''}>${UI.ic(icone)}</button>`;
-  return UI.item({ classe:'st-imp', quebra:true, titulo:nome, detalhe:[i.titulo ? i.veiculo : '', i.ano].filter(Boolean).join(', '),
+  return UI.item({ classe:'st-imp', titulo:nome, detalhe:[i.titulo ? i.veiculo : '', i.ano].filter(Boolean).join(', '),
     iconeHtml:i.tipo === 'video' && i.youtube ? `<img class="st-imp-th" src="https://img.youtube.com/vi/${esc(i.youtube)}/mqdefault.jpg" alt="" loading="lazy">` : UI.quadro(i.tipo === 'video' ? 'video' : 'documento'),
     fimHtml:`${i.publicado ? '' : UI.estado('rascunho', 'Fora do site')}${pode ? `${bt('cima', 'Subir', -1, !n)}${bt('baixo', 'Descer', 1, n === tot - 1)}<button type="button" class="n-bic p" aria-haspopup="menu" aria-label="Outras ações de ${esc(nome)}" onclick="stImpMenu(this,'${i.id}')">${UI.ic('opcoes')}</button>` : ''}` });
 }
@@ -157,6 +157,7 @@ function stImpModal(tipo, id){
     <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button type="button" class="btn solid" onclick="NRO.ocupado(this,()=>stImpSalvar('${tipo}','${id || ''}'))">Salvar</button></div>`, '', true);
   if (video) stImpPrevia();
+  $(video ? '#im-yt' : '#im-tit').focus();
 }
 function stImpPrevia(){
   const v = $('#im-yt')?.value.trim(), id = stYoutubeId(v), el = $('#im-prev'); if (!el) return;
@@ -215,7 +216,7 @@ async function stCfgRecursos(){
 function stRecItem(r){
   let host = ''; try { host = new URL(r.url).host.replace(/^www\./, ''); } catch(e){}
   const pode = r.criado_por === stEu() || stGestor();
-  return UI.item({ classe:'st-rec', quebra:true, iconeHtml:UI.quadro(ST_RECURSO_ICONE[r.tipo] || 'link'), detalhe:[r.descricao, host].filter(Boolean).join(', '),
+  return UI.item({ classe:'st-rec', iconeHtml:UI.quadro(ST_RECURSO_ICONE[r.tipo] || 'link'), detalhe:[r.descricao, host].filter(Boolean).join(', '),
     tituloHtml:`<a class="n-cobre" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.titulo)}</a>`,
     fimHtml:`${UI.ic('abrir-fora')}${pode ? `<button type="button" class="n-bic p" aria-haspopup="menu" aria-label="Ações de ${esc(r.titulo)}" onclick="stRecMenu(this,'${r.id}')">${UI.ic('opcoes')}</button>` : ''}` });
 }

@@ -18,7 +18,7 @@ const confere = (texto, cond, extra) => { if (!cond) falhas++; console.log(cond 
 async function abrir(hash, { w = 1440, h = 900, teste = {}, como } = {}){
   const ctx = await b.newContext({ viewport:{ width:w, height:h }, hasTouch:w < 700, isMobile:w < 700, reducedMotion:'reduce' }), p = await ctx.newPage(), erros = []; p.setDefaultTimeout(6000);
   p.on('pageerror', e => erros.push(e.message));
-  await p.route('**/supabase-js@2/**', r => r.fulfill({ contentType:'text/javascript', body:LIB }));
+  await p.route(/supabase-js[@-]/, r => r.fulfill({ contentType:'text/javascript', body:LIB }));
   await p.route(/^https?:\/\/(?!localhost)/, r => r.request().url().includes('supabase-js') ? r.fallback() : r.abort());
   await p.addInitScript(t => { window.__teste = t; try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} }, teste);
   await p.goto(`${PORTAL}/index.html#/ajuda`); await p.waitForFunction(() => window.__demo?.entrarComo && document.querySelector('#main h1'), null, { timeout:15000 });
@@ -174,7 +174,7 @@ async leitura(){
   console.log('\nQuem não gere, menu e endereços');
   const { p, ir, como, fecha } = await abrir('#/diretorio/grupos/ORT', { como:12 });
   confere('quem não gere lê as pessoas, sem ações', await n(p, '#gr-corpo tbody tr') >= 4 && await n(p, '#gr-corpo tbody button[data-n-acoes]') === 0 && await n(p, '#gr-por') === 0);
-  confere('sem Conexões, Configuração e Histórico', (await p.evaluate(() => [...document.querySelectorAll('#gr-detalhe .n-secoes a')].map(a => a.firstChild.textContent))).join() === 'Pessoas,Recursos');
+  confere('sem Conexões, Configuração e Histórico', (await p.evaluate(() => [...document.querySelectorAll('#gr-detalhe .n-secoes a')].map(a => a.firstChild.textContent.trim()))).join() === 'Pessoas,Recursos');
   confere('e solicita dali mesmo', await n(p, '#gr-detalhe a[href="#/diretorio/solicitar/ORT"]') === 1);
   confere('o menu tem Diretório Ativo, sem Conexões para quem não gere', (await p.evaluate(() => [...document.querySelectorAll('#lt-nav .lt-sec[data-k="diretorio"] .n-filhos a')].map(a => a.firstChild.textContent.trim()))).join() === 'Meus grupos,Grupos,Recursos', await t(p, '#lt-nav .lt-sec[data-k="diretorio"]'));
   await ir('#/diretorio/conexoes'); confere('Conexões recusa com o caminho de volta', /Acesso restrito/.test(await t(p, '#main')) && await n(p, '#main a[href="#/diretorio"]') >= 1);

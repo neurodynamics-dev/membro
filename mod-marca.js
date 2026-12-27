@@ -57,7 +57,7 @@ function marcaModelos(){
   const a=marcaArquivo(k),pode=a&&marca.pode.get(a.id);
   const sit=!a?UI.estado('aberto','Sem arquivo'):a.rev_vigente?UI.estado('aprovado','Em vigor'):UI.estado('espera','Sem versão em vigor');
   const acao=a?`<a class="btn ghost mini" href="#/arquivos/${esc(a.codigo)}">${pode?'Abrir em Arquivos':UI.ic('cadeado')+'Download restrito'}</a>`
-   :docGestor()?`<a class="btn ghost mini" href="#/marca/config">Ligar a um arquivo<span class="sr">, ${esc(n)}</span></a>`:'';
+   :docGestor()?`<a class="btn ghost mini" href="#/marca/config" aria-label="Ligar a um arquivo, ${esc(n)}">Ligar a um arquivo</a>`:'';
   return marcaLadrilho({classe:'marca-tile',img:`${MARCA_BASE}assets/manual/${img}.jpg`,icone:'documento',titulo:n,meta:(a?`<span class="n-cod">${esc(a.codigo)}</span>`:'')+sit,acoes:acao});};
  $('#main').innerHTML=marcaTopo('Modelos','',{
    guia:`${vigor} de ${MARCA_ITENS.length} com versão em vigor.`,
@@ -134,7 +134,8 @@ function marcaInterfaces(){
 }
 
 /* ---------------- a assinatura de e-mail ---------------- */
-const MARCA_CLIENTES={gmail:['Gmail','Abra Configurações, Ver todas as configurações, Geral, Assinatura. Cole a assinatura e salve.'],outlook:['Outlook','Abra Configurações, Contas, Assinaturas. Cole a assinatura e salve.'],outros:['Outro','Cole a assinatura no editor de assinaturas do programa de e-mail.']};
+const MARCA_CLIENTES={gmail:['Gmail',['Abra Configurações, Ver todas as configurações, Geral, Assinatura.','Cole a assinatura e salve.']],outlook:['Outlook',['Abra Configurações, Contas, Assinaturas.','Cole a assinatura e salve.']],outros:['Outro',['Cole a assinatura no editor de assinaturas do programa de e-mail.']]};
+const marcaPassos=()=>MARCA_CLIENTES[marca.cliente][1].map(p=>`<li>${esc(p)}</li>`).join('');
 function marcaAssinatura(){
  const m=state.membros.find(m=>m.registro===state.perfil.registro)||state.perfil;
  marca.assinatura={nome:m.nome||'',cargo:m.cargo||'',departamento:m.departamento||'',email:m.email_nro||m.email||'',telefone:m.telefone||'',pronomes:''};
@@ -143,17 +144,19 @@ function marcaAssinatura(){
   +`<div class="marca-sig"><div>
    ${UI.secao({titulo:'Dados',info:'Preenchidos com a sua ficha. O que mudar nesta tela vale só para a assinatura.',corpoHtml:`${campo('nome','Nome')}${campo('cargo','Cargo')}${campo('departamento','Departamento')}${campo('email','E-mail',{tipo:'email'})}${campo('telefone','Telefone',{tipo:'tel',opcional:true})}${campo('pronomes','Pronomes',{opcional:true,exemplo:'ela/dela'})}`})}</div>
    <div>${UI.secao({titulo:'Prévia',acaoHtml:UI.recorte([['completa','Nova mensagem'],['resposta','Resposta']],marca.tipo,'marcaTipo','Tipo de assinatura'),
-    corpoHtml:`<iframe id="marca-sig-previa" title="Prévia da assinatura" sandbox=""></iframe>
+    corpoHtml:`<iframe id="marca-sig-previa" title="Prévia da assinatura" sandbox="allow-same-origin" onload="marcaPreviaFoco(this)"></iframe>
     <div class="n-acoes"><button type="button" class="btn solid" onclick="marcaCopiarHTML(marcaSigAtual())">${UI.ic('copiar')}Copiar assinatura</button><button type="button" class="btn ghost" onclick="copiar(marcaSigAtual())">${UI.ic('codigo')}Copiar HTML</button></div>`})}
-   ${UI.secao({titulo:'Instalação',acaoHtml:`<span id="marca-sig-cliente">${marcaClienteRecorte()}</span>`,corpoHtml:`<p id="marca-sig-ajuda" role="status">${esc(MARCA_CLIENTES[marca.cliente][1])}</p>`})}</div></div>`;
+   ${UI.secao({titulo:'Instalação',acaoHtml:`<span id="marca-sig-cliente">${marcaClienteRecorte()}</span>`,corpoHtml:`<div role="status"><ol class="marca-passos" id="marca-sig-ajuda">${marcaPassos()}</ol></div>`})}</div></div>`;
  marcaSigRender();
 }
 const marcaClienteRecorte=()=>UI.recorte(Object.entries(MARCA_CLIENTES).map(([k,[n]])=>[k,n]),marca.cliente,'marcaCliente','Programa de e-mail');
 const marcaSigAtual=()=>{const p={...marca.assinatura,cargo:[marca.assinatura.cargo,marca.assinatura.departamento].filter(Boolean).join(', ')};return marca.tipo==='resposta'?sigReply(p):sigEmail(p);};
+/* sem script na prévia; a mesma origem deixa a janela dela avisar do foco, que o CSS não vê */
+function marcaPreviaFoco(f){const j=f.contentWindow;j?.addEventListener('focus',()=>f.classList.add('foco'));j?.addEventListener('blur',()=>f.classList.remove('foco'));}
 function marcaSigRender(){const f=$('#marca-sig-previa');if(f){f.srcdoc=marcaSigAtual();f.classList.toggle('resposta',marca.tipo==='resposta');}}
 function marcaTipo(k){marca.tipo=k;document.querySelectorAll('[aria-label="Tipo de assinatura"] button').forEach((b,i)=>b.setAttribute('aria-pressed',(i===1)===(k==='resposta')));marcaSigRender();}
 /* troca só a instrução: o que a pessoa já corrigiu nos campos fica */
-function marcaCliente(k){marca.cliente=k;$('#marca-sig-cliente').innerHTML=marcaClienteRecorte();$('#marca-sig-ajuda').textContent=MARCA_CLIENTES[k][1];document.querySelector('#marca-sig-cliente [aria-pressed="true"]')?.focus();}
+function marcaCliente(k){marca.cliente=k;$('#marca-sig-cliente').innerHTML=marcaClienteRecorte();$('#marca-sig-ajuda').innerHTML=marcaPassos();document.querySelector('#marca-sig-cliente [aria-pressed="true"]')?.focus();}
 async function marcaCopiarHTML(html){
  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([html.replace(/<[^>]*>/g,' ')],{type:'text/plain'})})]);toast('Assinatura copiada.');}
  catch(e){const d=document.createElement('div');d.innerHTML=html;document.body.append(d);const range=document.createRange();range.selectNodeContents(d);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);const ok=document.execCommand('copy');sel.removeAllRanges();d.remove();toast(ok?'Assinatura copiada.':'Não foi possível copiar a assinatura.',!ok);}

@@ -1615,7 +1615,7 @@ function crLCartela(ctx, g, c){
    (um item por linha), data, sel:<a|b>. fotos: [chave, rótulo, modos].
    ============================================================ */
 const CR_LAYOUTS = {
-  faixa:    { l:'Foto e faixa', d:'O principal: a foto como está e a faixa chapada da família, com a logo, o eyebrow à direita, o título e o subtítulo', desenha: crLFaixa, semMoldura:true,
+  faixa:    { l:'Foto e faixa', d:'Foto inteira e faixa da família', desenha: crLFaixa, semMoldura:true,
               campos:[['olho','Eyebrow (à direita)','texto'],['titulo','Título','area'],['sub','Subtítulo','area']],
               fotos:[['foto','Foto',['topo']]] },
   capa:     { l:'Capa com véu', d:'Secundária: título grande sobre a foto de fundo, com véu, ou a foto em faixa', desenha: crLCapa,
@@ -1900,7 +1900,7 @@ async function crEnviarFoto(chave, input){
 async function crFotoDeLink(chave, url, credito, origem, extra){
   try {
     const img = await crCarregaImg(url, true);
-    if (!crImgLimpa(img)) throw new Error('esse endereço não deixa usar a imagem aqui — baixe e envie o arquivo');
+    if (!crImgLimpa(img)) throw new Error('o endereço não permite usar a imagem: baixe e envie o arquivo');
     const ref = crNovaRef();
     criador.imgs[ref] = { img, origem: origem || 'url', url, credito: credito || '', ...(extra || {}) };
     crPoeFoto(chave, ref);
@@ -1935,7 +1935,7 @@ function crUnsplash(chave){
         value="${esc(criador.unsplash.termo)}" onkeydown="if(event.key==='Enter')crUnsplashBusca(1)">
       <button class="btn solid mini" onclick="crUnsplashBusca(1)">${ic('lupa')} Buscar</button></div>`
       : `<div class="aviso-box info">Sem chave do Unsplash, a busca abre no site: copie o endereço da imagem e cole em <b>Link</b>.
-        A chave é configurada em <a href="#/studio/config/contas" onclick="fechaModal()">Studio › Configurações</a>.</div>`}
+        A chave é configurada em <a href="#/studio/config/contas" onclick="fechaModal()">Configurações do Studio</a>.</div>`}
     <div class="cr-us-sug">${CR_UNSPLASH_BUSCAS.map(([r, q]) => k
       ? `<button class="chip-b" onclick="$('#cr-us-q').value='${q}';crUnsplashBusca(1)">${r}</button>`
       : `<a class="chip-b" target="_blank" rel="noopener" href="https://unsplash.com/s/photos/${encodeURIComponent(q)}">${r} ↗</a>`).join('')}</div>
@@ -2057,7 +2057,7 @@ function crEquipeLista(){
   const q = norm($('#cr-eq-q')?.value || '');
   const ms = (state.membros || []).filter(m => ['Ativo', 'Em pausa / avaliação'].includes(m.status) && (!q || norm(m.nome).includes(q))).slice(0, 60);
   $('#cr-eq').innerHTML = ms.map(m => `<button class="cr-eq-p" onclick="crEquipeUsa(${m.registro})">${avatarFoto(m, 34, 12)}
-      <span class="tx"><span class="nm">${esc(m.nome)}</span><span class="cg">${esc(m.cargo || '—')}</span></span></button>`).join('')
+      <span class="tx"><span class="nm">${esc(m.nome)}</span><span class="cg">${esc(m.cargo || 'Sem cargo')}</span></span></button>`).join('')
     || '<p class="muted small">Ninguém com esse nome.</p>';
 }
 async function crEquipeUsa(reg){
@@ -2074,7 +2074,7 @@ async function crEquipeUsa(reg){
         const ref = crNovaRef(); criador.imgs[ref] = { img, origem:'equipe', url:u, credito:'' };
         crPoeFoto(criador.equipeChave, ref); crPaineis(); return; } catch(e){}
     }
-    toast(`${primeiroNome(m.nome)} não tem foto na ficha que dê para usar — envie uma.`);
+    toast(`${primeiroNome(m.nome)} não tem foto na ficha: envie uma.`);
   }
   crMudou(true);
 }
@@ -2145,7 +2145,7 @@ async function crRecupera(){
   $('#cr-nome').value = criador.titulo;
   crPaineis(); crDesenhar();
   const faltam = Object.values(r.peca.fotos || {}).filter(f => f.origem === 'upload' && !f.caminho).length;
-  if (faltam) toast(`${faltam === 1 ? 'Uma foto enviada' : faltam + ' fotos enviadas'} não ficaram guardadas no rascunho — envie de novo.`);
+  if (faltam) toast(`${faltam === 1 ? 'Uma foto enviada não ficou guardada' : faltam + ' fotos enviadas não ficaram guardadas'} no rascunho: envie de novo.`);
 }
 async function crPaginaArte(pub){
   criador.pub = pub; criador.imgs = {}; criador.atual = 0; criador.sujo = false;
@@ -2163,7 +2163,7 @@ async function crMonta(){
   $('#main').innerHTML = `<div class="cr">
     <div class="cr-topo">
       <a class="btn ghost mini" href="${pub ? '#/studio/' + esc(pub.codigo) : '#/studio'}">${ic('back')} ${pub ? esc(pub.codigo) : 'Studio'}</a>
-      <input id="cr-nome" class="cr-nome" value="${esc(criador.titulo)}" placeholder="Nome da publicação — ex.: ${esc(nome)} de outubro"
+      <input id="cr-nome" class="cr-nome" value="${esc(criador.titulo)}" placeholder="${esc(nome)} de outubro"
         oninput="criador.titulo=this.value;criador.sujo=true;crGuardaRascunho()" aria-label="Nome da publicação">
       <button class="btn mini" onclick="crBaixarREADME()">README para IA</button><label class="btn mini">Importar publicação<input type="file" accept=".json,.md" hidden onchange="crImportarIA(this.files[0])"></label>
       <span class="cr-meta">${pub ? `${esc(pub.codigo)}, versão ${pub.versao || 1}, ${esc(STUDIO_STATUS.find(s => s[0] === pub.status)?.[1] || '')}` : 'Peça nova'}</span>
@@ -2330,12 +2330,10 @@ function crPainelEsq(){
       <div class="cr-add"><select id="cr-novo-lay" aria-label="Leiaute da nova lâmina">${Object.entries(CR_LAYOUTS).map(([k, x]) =>
           `<option value="${k}">${esc(x.l)}</option>`).join('')}</select>
         <button class="btn ghost mini" onclick="crAddLamina($('#cr-novo-lay').value)">${ic('plus')} Lâmina</button></div></section>
-    <section class="cr-sec"><h4>Lâmina ${String(criador.atual + 1).padStart(2, '0')}</h4>
-      <div class="fld"><label for="cr-lay">Leiaute</label><select id="cr-lay" onchange="crTrocarLayout(this.value)">${Object.entries(CR_LAYOUTS).map(([k, x]) =>
-        `<option value="${k}"${lam.layout === k ? ' selected' : ''}>${esc(x.l)}</option>`).join('')}</select>
-        <p class="mini">${esc(L.d)}</p></div>
+    <section class="cr-sec"><div class="n-tit"><h4>Lâmina ${String(criador.atual + 1).padStart(2, '0')}</h4>${UI.info('*asteriscos* destacam uma palavra. Enter quebra a linha.', 'Sobre os textos da lâmina')}</div>
+      <div class="fld"><div class="n-tit"><label for="cr-lay">Leiaute</label>${UI.info(L.d, 'Sobre o leiaute')}</div><select id="cr-lay" onchange="crTrocarLayout(this.value)">${Object.entries(CR_LAYOUTS).map(([k, x]) =>
+        `<option value="${k}"${lam.layout === k ? ' selected' : ''}>${esc(x.l)}</option>`).join('')}</select></div>
       ${L.campos.map(([k, r, t]) => crCampoHTML(k, r, t, lam.campos?.[k])).join('')}
-      <p class="mini cr-dica">Use <b>*asteriscos*</b> para destacar uma palavra; Enter quebra a linha.</p>
       ${(L.fotos || []).map(f => crFotoHTML(lam, f)).join('')}
     </section>`;
 }
@@ -2435,12 +2433,11 @@ function crPainelDir(){
   return `<section class="cr-sec"><h4>Tema</h4>
       <div class="cr-temas">${Object.entries(CR_TEMAS).map(([k, t]) => `<button class="cr-tema${e.tema === k ? ' on' : ''}" onclick="crEstilo('tema','${k}')"
         title="${esc(t.l)}" style="background:${t.fundo[0]}"><span style="color:${t.fg}">${esc(t.l)}</span></button>`).join('')}</div></section>
-    <section class="cr-sec"><h4>Acento</h4>
+    <section class="cr-sec"><div class="n-tit"><h4>Acento</h4>${UI.info('Cores da paleta auxiliar da marca. Nos temas claros, o texto de acento escurece.', 'Sobre o acento')}</div>
       <div class="cr-acentos">${Object.entries(CR_ACENTOS).map(([k, a]) => `<button class="cr-ac${!e.acentoLivre && (e.acento || CR_TEMAS[e.tema].acento) === k ? ' on' : ''}"
         onclick="crEstilo('acento','${k}')" title="${esc(a.l)}" aria-label="${esc(a.l)}" style="--c:${a.c}"></button>`).join('')}
         <label class="cr-ac livre${e.acentoLivre ? ' on' : ''}" title="Outra cor" style="--c:${e.acentoLivre || '#888'}">
-          <input type="color" value="${e.acentoLivre || cores.ac}" oninput="crEstilo('acentoLivre',this.value)" aria-label="Outra cor"></label></div>
-      <p class="mini">Os acentos saem da paleta auxiliar da marca. Nos temas claros, o texto de acento escurece para ler.</p></section>
+          <input type="color" value="${e.acentoLivre || cores.ac}" oninput="crEstilo('acentoLivre',this.value)" aria-label="Outra cor"></label></div></section>
     <section class="cr-sec"><h4>Decoração</h4>${chips('decoracao', CR_DECORACOES)}
       <label class="cr-chave"><input type="checkbox" ${e.grade ? 'checked' : ''} onchange="crEstilo('grade',this.checked)"> Grade técnica</label>
       <label class="cr-chave"><input type="checkbox" ${e.cortes ? 'checked' : ''} onchange="crEstilo('cortes',this.checked)"> Marcas de corte</label></section>
@@ -2500,7 +2497,7 @@ function crArquivo(peca, i, k){
   return new Promise((ok, erro) => {
     try { cv.toBlob(b => b ? ok({ blob:b, ext: png ? 'png' : 'jpg', tipo: png ? 'image/png' : 'image/jpeg', w: cv.width, h: cv.height })
       : erro(new Error('o navegador não gerou a imagem')), png ? 'image/png' : 'image/jpeg', .93); }
-    catch(e){ erro(e.name === 'SecurityError' ? new Error('uma das imagens veio de um endereço que não deixa exportar — envie o arquivo') : e); }
+    catch(e){ erro(e.name === 'SecurityError' ? new Error('uma das imagens veio de um endereço que não permite exportar: envie o arquivo') : e); }
   });
 }
 function crNomeBase(){
@@ -2679,7 +2676,7 @@ async function crSalvar(mandar){
     location.hash = '#/studio/' + codigo;
   } catch(e){
     prog(''); libera();
-    toast('Não foi possível salvar: ' + e.message + (/bucket|not found/i.test(e.message) ? ' — falta aplicar a migração v23?' : ''), true);
+    toast('Não foi possível salvar: ' + e.message + (/bucket|not found/i.test(e.message) ? '. Confira se a migração v23 foi aplicada.' : ''), true);
   }
 }
 
@@ -2687,16 +2684,15 @@ async function crSalvar(mandar){
    A GALERIA DOS MODELOS
    ============================================================ */
 const CR_GRUPOS_MODELOS = [
-  ['Principal', 'A foto como está e a faixa chapada da família: comece por aqui', ['publicacao']],
+  ['Principal', 'Foto inteira e faixa da família', ['publicacao']],
   ['Institucional', 'O que a equipe fez, onde apareceu, o que publicou', ['na_midia', 'conquista', 'projeto', 'artigo', 'dado', 'aviso']],
-  ['Pessoas e parceiros', 'Gente: quem chega, quem faz aniversário, quem caminha com a gente', ['aniversario', 'boas_vindas', 'parabens', 'agradecimento', 'depoimento', 'bastidores']],
+  ['Pessoas e parceiros', 'Chegadas, aniversários e parcerias', ['aniversario', 'boas_vindas', 'parabens', 'agradecimento', 'depoimento', 'bastidores']],
   ['Educar, inspirar, convidar', 'Carrosséis que ensinam, datas, frases, chamadas', ['dicas', 'vaga', 'evento', 'data', 'frase', 'enquete']],
   ['Vídeo', 'Thumbnail, capa de reels, barra de nome, cartela e a tela final', ['thumbnail', 'barra_nome', 'cartela', 'encerramento']],
   ['Em branco', 'Todos os leiautes, todos os tamanhos', ['livre']]
 ];
 async function crPaginaModelos(){
   $('#main').innerHTML = cabecalho({ espaco:'Studio', titulo:'Modelos',
-      lead:'Cada modelo é uma peça pronta para mudar: troque o texto, a foto, o tema, o acento, acrescente lâminas. Todos saem no tamanho exato da rede.',
       acoes:`<a class="btn solid" href="#/studio/criar">${ic('plus')} Peça em branco</a>` }) + `
     ${typeof stNav === 'function' ? stNav('modelos') : ''}
     <div class="cr-pilares">${Object.entries(STUDIO_PILARES).map(([k, [l, d, c]]) =>

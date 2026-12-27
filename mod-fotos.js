@@ -150,7 +150,7 @@ async function fotoBancoImagens(cab){
 const ftCurDesenha = () => ftAvDesenha();
 function ftCab(){
   const acoes = ftAdmin() ? [`<button type="button" class="btn ghost" onclick="ftModalBusca()">${UI.ic('buscar')}Buscar nos bancos</button>`,
-    `<button type="button" class="btn ghost" onclick="ftModalLinks()">${UI.ic('link')}Pôr por link</button>`] : [];
+    `<button type="button" class="btn ghost" onclick="ftModalLinks()">${UI.ic('link')}Adicionar por link</button>`] : [];
   return fotosM.cab({ acoes, info: ftGestor() ? 'No teclado: seta para a direita aprova, para a esquerda rejeita, para cima pula. Z desfaz e E troca a peça.' : '',
     guiaHtml:`<span id="ft-resto" role="status">${ftResto()}</span>` });
 }
@@ -246,7 +246,7 @@ const ftTags = l => (l || []).map(t => `<span class="n-tag">${esc(t)}</span>`).j
 function ftCurMeta(f){
   const m = $('#ft-meta'); if (!m) return;
   m.hidden = !f; if (!f) return;
-  const origem = { equipe:'Seleção da equipe', sugestao:'Sugestão', link:'Posta por link', busca:'Busca nos bancos' }[f.origem] || '';
+  const origem = { equipe:'Seleção da equipe', sugestao:'Sugestão', link:'Adicionada por link', busca:'Busca nos bancos' }[f.origem] || '';
   m.innerHTML = `<h2 class="ft-meta-t">${esc(f.descricao)}</h2>
     ${UI.pares([['Tema', esc(ftTema(f.tema).nome)], ['Tags', ftTags(f.tags)], ['Autor', esc(f.autor || '')],
       ['Banco', `<a href="${esc(ftPagina(f))}" target="_blank" rel="noopener">${esc(FT_BANCO[f.banco] || f.banco)}<span class="sr"> (abre em outra aba)</span></a>`],
@@ -435,7 +435,7 @@ function ftModalBusca(){
       <div class="form-grid ft-busca-pe">${UI.campo({ id:'ft-b-tema', rotulo:'Tema', opcoes:ftOpcoesTema(), valor:t, extra:{ onchange:'ftBuscaSugestoes()' } })}${UI.campo({ id:'ft-b-tags', rotulo:'Tags, separadas por vírgula', exemplo:'laboratório, automação', opcional:true })}</div>
       <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button>
         <button type="button" class="btn solid" id="ft-b-ok" onclick="NRO.ocupado(this,ftBuscaOk)" disabled>Enviar para avaliação</button></div>`
-    : `${UI.nota('atencao', `<b>Falta a chave do Unsplash ou do Pexels.</b><p>Informe a chave nas <a href="#/studio/config/contas" onclick="fechaModal()">configurações do Studio</a>, ou use Pôr por link.</p>`)}
+    : `${UI.nota('atencao', `<b>Falta a chave do Unsplash ou do Pexels.</b><p>Informe a chave nas <a href="#/studio/config/contas" onclick="fechaModal()">configurações do Studio</a>, ou use Adicionar por link.</p>`)}
       <div class="n-acoes"><button type="button" class="btn ghost" onclick="fechaModal()">Fechar</button></div>`}`, 'largo');
   if (temChave){ ftBuscaSugestoes(); if (b.res.length) ftBuscaDesenha(); setTimeout(() => $('#ft-bq')?.focus(), 30); }
 }

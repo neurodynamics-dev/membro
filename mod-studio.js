@@ -88,6 +88,8 @@ async function stModulo(nome, titulo){
 }
 async function pageStudio(sub, sub2){
   const h = location.hash;
+  /* o endereço antigo da curadoria, com qualquer aba (o sem aba, nucleo/rotas.js já troca) */
+  if (sub === 'curadoria') return location.replace('#/studio/banco');
   if (sub === 'criar' || sub === 'modelos'){
     $('#main').innerHTML = stTopo(sub === 'criar' ? 'Criar publicação' : 'Modelos', { acoes:[] }) + stNav(sub) + stEsqueleto(6);
     if (!await stModulo('criador', sub === 'criar' ? 'Criar publicação' : 'Modelos')) return;
@@ -319,6 +321,7 @@ function stModalData(id){
     <div class="form-grid">${UI.campo({ id:'md-d', rotulo:'Dia', tipo:'date', valor:dia, info:'O responsável recebe um lembrete por e-mail na véspera.' })}${UI.campo({ id:'md-h', rotulo:'Hora', tipo:'time', valor:hora || '18:00' })}</div>
     <div class="n-acoes">${dia ? `<button type="button" class="btn ghost" onclick="stDataOk('${id}',true)">Tirar a data</button>` : ''}
       <button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button><button type="button" class="btn solid" onclick="NRO.ocupado(this,()=>stDataOk('${id}'))">Salvar</button></div>`);
+  $('#md-d').focus();
 }
 async function stDataOk(id, tirar){
   const d = $('#md-d').value, h = $('#md-h').value || '18:00';
