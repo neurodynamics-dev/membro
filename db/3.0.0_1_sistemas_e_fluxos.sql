@@ -322,6 +322,9 @@ create unique index if not exists itens_de_acesso_chave on public.itens_de_acess
 do $$
 begin
   -- "drop + add" deixa rodar de novo com a lista nova
+  alter table public.itens_de_acesso drop constraint if exists itens_de_acesso_categoria_check;
+  alter table public.itens_de_acesso add constraint itens_de_acesso_categoria_check
+    check (categoria in ('sistema', 'local', 'documento', 'grupo'));
   alter table public.itens_de_acesso drop constraint if exists itens_de_acesso_tipo_ck;
   alter table public.itens_de_acesso add constraint itens_de_acesso_tipo_ck
     check (tipo is null or tipo in ('sistema', 'repositorio', 'pasta', 'local', 'documento', 'conta', 'grupo'));
@@ -525,7 +528,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare v_id uuid;
 begin
   if tg_op = 'DELETE' then
-    update itens_de_acesso set ativo = false, chave = left(chave, 40) || '-' || left(id::text, 8) where id = old.item_id;
+    update itens_de_acesso set ativo = false, nome = nome || ' (excluído em ' || to_char(now(), 'DD/MM/YYYY') || ', ' || left(id::text, 8) || ')', chave = left(chave, 40) || '-' || left(id::text, 8) where id = old.item_id;
     return old;
   end if;
   v_id := new.item_id;
