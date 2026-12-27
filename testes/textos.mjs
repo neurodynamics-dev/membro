@@ -103,7 +103,7 @@ fila.forEach(([quem, r], i) => (quem === 12 && lotes.length === 4 ? lotes[3] : l
 let abertas = 0;
 await Promise.all(lotes.map(async ([, l]) => {
   const p = await (await nav.newContext({ viewport:{ width:1440, height:900 }, reducedMotion:'reduce', locale:'pt-BR', timezoneId:'America/Sao_Paulo' })).newPage(); let sou = 4;
-  await p.route(/^https?:\/\/(?!localhost)/, r => r.request().url().includes('supabase-js@2') ? r.fulfill({ contentType:'text/javascript', body:stub }) : r.abort());
+  await p.route(/supabase-js[@-]|^https?:\/\/(?!localhost)/, r => /supabase-js[@-]/.test(r.request().url()) ? r.fulfill({ contentType:'text/javascript', body:stub }) : r.abort());
   await p.goto('http://localhost:8765/index.html'); await p.waitForFunction(() => typeof state !== 'undefined' && state.perfil);
   for (const [quem, rota] of l) {
     try {

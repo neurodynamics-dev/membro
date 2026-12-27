@@ -32,7 +32,9 @@ for (const [papel, [gestao, selecao, auditoria, relatorios]] of Object.entries(P
   confere('entrou com este papel', await p.evaluate(() => state.perfil.papel) === papel);
   confere('na entrada, nenhum módulo de gestão é baixado', !modulos.some(m => /^(admin|gestao|selecao|ri|studio|relatorios)$/.test(m)), modulos);
   const hrefs = await p.evaluate(() => [...document.querySelectorAll('#lt-nav a')].map(a => a.getAttribute('href')));
-  confere(`o menu ${gestao ? 'oferece' : 'não oferece'} a Administração`, hrefs.includes('#/admin') === gestao, hrefs);
+  /* 3.0.0: quem não tem o Painel entra na administração por Configurações */
+  confere(`o menu ${gestao ? 'oferece' : 'não oferece'} a Administração`, hrefs.some(h => /^#\/admin(\/config)?$/.test(h)) === gestao, hrefs);
+  confere(`${auditoria ? 'com' : 'sem'} o Painel`, hrefs.includes('#/admin') === auditoria, hrefs);
   confere(`${selecao ? 'e' : 'nem'} a Seleção`, hrefs.includes('#/selecao') === selecao, hrefs);
   confere('o quadro de pessoal antigo leva ao diretório', await ir('#/quadro') === '#/pessoas');
   confere('o organograma antigo leva ao novo, e abre', await ir('#/organizacao') === '#/pessoas/organograma' && await p.locator('.org-foco').count() > 0);
@@ -40,7 +42,7 @@ for (const [papel, [gestao, selecao, auditoria, relatorios]] of Object.entries(P
   confere('a auditoria antiga leva ao Registro', await ir('#/auditoria', 1000) === '#/acessos/registro');
   confere(`e ${auditoria ? 'oferece' : 'não oferece'} a trilha das fichas`, (await p.locator('#acs-rg button', { hasText:/^Fichas$/ }).count() === 1) === auditoria);
   await ir('#/acessos/registro?ver=fichas', 1000);
-  confere(auditoria ? 'e abre pelo endereço' : 'nem abre pelo endereço', /Cada campo mudado nas fichas/.test(await p.innerText('#main')) === auditoria);
+  confere(auditoria ? 'e abre pelo endereço' : 'nem abre pelo endereço', (await p.locator('#acs-rg button[aria-pressed="true"], #acs-rg button[aria-selected="true"], #acs-rg button[aria-current="true"]').filter({ hasText:/^Fichas$/ }).count() === 1) === auditoria);
   for (const [nome, h, pode, modulo] of [['a seleção', '#/selecao', selecao, 'selecao'], ['os relatórios', '#/admin/relatorios', relatorios, null]]){
     const antes = modulos.length, f = await ir(h, 1000), abriu = f !== '#/' && !/Início/.test(await p.evaluate(() => document.querySelector('#lt-nav [aria-current="page"] .rot')?.textContent || ''))
       && !/[Ss]em permissão|não abre/.test(await p.innerText('#main'));

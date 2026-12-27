@@ -27,7 +27,7 @@ Tudo está no branch `claude/funny-feynman-iqlw6c` dos três repositórios, em p
 ### 1. Antes de publicar a 3.0
 
 1. **Migrações**, na ordem dos números, num banco de teste do Supabase primeiro. `2.19.1_labbio_dados.sql` e as de dados têm asserções que param a transação se o banco real for diferente do esperado: leia a mensagem, não force.
-2. **Entrada única**: `SSO.md`, parte 9, passos 3 e 4 antes de publicar o portal.
+2. **Entrada única.** O portal não tem mais formulário próprio: quem não tem sessão vai a `/auth/entrar/` e volta para a mesma tela. Faça antes os passos 3 e 4 da parte 9 do `SSO.md`. A sessão compartilhada entre endereços continua desligada (`modo: 'local'`) até o passo 9: ninguém é deslogado.
 3. **`VERSAO`**, notas da versão e `node scripts/carimbar.mjs`, por último, uma vez só.
 4. **Peso do Início.** Medido no celular com 4G lento: 141 KB de estilo para um limite de 50, 81 arquivos para 45, 4,1 s até o maior elemento e pulo de 0,42. Junte as folhas de `css/` e reserve a altura dos widgets em `nucleo/inicio.js` (`.n-widgets`).
 5. **Aparelho real, Safari, Firefox e leitor de tela.** Só foi testado no Chromium, com banco falso.
@@ -59,11 +59,21 @@ Depois dele, **`ds/` sai**: `css/fotos.css:110`, `scripts/vitrine.mjs:24`, `test
 - Sem uso, a conferir e apagar: `.f-*`, `.artigo` e `.reacao` em `css/00-antigo.css`; `.site-*` em `css/admin.css`; `.marca-tile` e `.li-*` em `css/reporte.css`; `calMesHTML` e `calMesLigar` em `nucleo/agenda-comum.js`; `pontoTrainee` em `nucleo/dominio.js:48`; `secoesProjetos` em `nucleo/menu.js:167`; `ajustarAlturaQuadro` em `mod-atividades.js`; `org-*` e `.gru-*`.
 - Na biblioteca: `UI.barras` desenha um pedaço quando o valor é zero; `UI.tabela` empurra a página com a letra a 200%; `dePe` de `UI.caminho` não tem estilo; o foco vai para o (i) quando uma janela abre (`focoNaJanela`).
 
-### 5. Alvos de toque
+### 5. Entrada única, a parte que falta
+
+Detalhe na parte 8 do `SSO.md`.
+
+- Tour (`tour.html:1191`, `:1200`, `:1207`), notícia (`noticia.html:74`, `:106`), LABBIO (`labbio/labbio.js:123`, `:135`, `:150`) e quiz (`quiz/quiz.js:132` a `:199`) ainda têm formulário próprio: trocar por `sso.irParaEntrada()`. No LABBIO, `telaConvite` e `criarConta` ficam, porque o convite é outro. No quiz, `NQ_LOCAL` fica à parte.
+- `sala.html`, `quiosque.html`, `aproveitamento/index.html` e `auth/index.html` ainda carregam a supabase-js de CDN: usar `sso/supabase-js-2.120.0.js`, com **aspas simples** na etiqueta, para o carimbo não pôr `?v=`.
+- `jsqr`, `xlsx`, `jszip`, `jspdf` e os geradores de QR vêm de CDN em dez arquivos: copiar para `vendor/`, na mesma versão, antes do passo 9.
+- Com o passo 5, a senha mínima passa de 8 para 12 caracteres também em `tour.html` e `labbio/labbio.js`.
+- Provisão no Google e no GitHub (`supabase/functions/provisionar/`): o código tem testes, mas nunca rodou contra os serviços de verdade.
+
+### 6. Alvos de toque
 
 No celular, o auditor de acesso pede 44 px. Ficam entre 20 e 30: `.n-cab-meta > a`, `.btn.mini`, `.n-recorte > button`, `.n-bic.p` e `.n-voltar`. A correção é na biblioteca, com área de toque maior e o mesmo desenho, e vale para todos os sistemas.
 
-### 6. Detalhes de tela
+### 7. Detalhes de tela
 
 - `nucleo/rotas.js`: E-mails e Site têm o mesmo título de aba.
 - `nucleo/menu.js:88`: a lista de plataformas não tem o Docs.
@@ -83,6 +93,8 @@ Para a nota da versão e para quem dá suporte:
 - LABBIO abre no tema claro. O quiosque não mostra mais sensação térmica nem precipitação.
 - Versões aparecem com filtros. Reporte tem "Registrar ausência".
 - Zoom por pinça liberado em todas as telas.
+- Sair encerra só o aparelho em uso. Antes, encerrava todos e os agentes conectados.
+- "Esqueci minha senha" e "Primeiro acesso" ficam na entrada única.
 
 ## Testar
 

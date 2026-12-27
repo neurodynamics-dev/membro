@@ -1,4 +1,4 @@
-/* NRO DS 3.0.0, gerado de brand/design-system/casca.css. Não edite aqui: edite no brand e rode scripts/distribuir.mjs. */
+/* NRO DS 3.0.1, gerado de brand/design-system/casca.css. Não edite aqui: edite no brand e rode scripts/distribuir.mjs. */
 /* ============================================================
    NeuroDynamics · Casca dos sites
    Cabeçalho flutuante (SiteHeader), menu do celular
@@ -22,8 +22,10 @@
   width:min(var(--max),calc(100vw - 28px));height:60px;display:flex;align-items:center;gap:var(--s5);
   padding:0 8px 0 18px;border:1px solid var(--line);border-radius:16px;
   background:var(--glass);backdrop-filter:var(--blur-glass);-webkit-backdrop-filter:var(--blur-glass);
-  font-family:var(--f);color:var(--ink);transition:border-color var(--t),background var(--t)}
+  font-family:var(--f);color:var(--ink);transition:border-color var(--t),background var(--t),transform .38s var(--ease,cubic-bezier(.2,.7,.2,1))}
 .nd-cab.rolou{border-color:var(--line2);background:rgba(var(--fundo-rgb),.84)}
+.nd-cab.recolhido{transform:translate(-50%,calc(-100% - 20px))}
+@media (prefers-reduced-motion:reduce){.nd-cab{transition:border-color var(--t),background var(--t)}}
 .nd-cab a{color:inherit;text-decoration:none}
 .nd-cab-marca{display:flex;align-items:center;gap:12px;min-height:44px;margin-right:auto;flex:none}
 /* o arquivo branco do imagotipo; nunca o preto invertido */
@@ -37,6 +39,36 @@
 .nd-cab-nav a:hover,.nd-cab-nav a[aria-current]{color:var(--ink)}
 .nd-cab-nav a[aria-current]::after{content:'';position:absolute;left:0;right:0;bottom:6px;height:1.5px;background:var(--syn-borda)}
 .nd-cab-dir{display:flex;align-items:center;gap:10px;flex:none}
+
+/* lista suspensa de um item (ex.: Projetos): abre no hover, no foco e pela seta */
+.nd-cab-drop{position:relative;display:inline-flex;align-items:center;gap:2px}
+.nd-cab-seta{display:inline-grid;place-items:center;width:22px;height:28px;border-radius:6px;color:var(--muted);
+  transition:color var(--t-fast),transform var(--t-fast)}
+.nd-cab-seta svg{width:10px;height:10px;transition:transform var(--t-fast)}
+.nd-cab-seta:hover,.nd-cab-drop.aberto .nd-cab-seta{color:var(--ink)}
+.nd-cab-drop.aberto .nd-cab-seta svg{transform:rotate(180deg)}
+.nd-cab-painel{position:absolute;top:calc(100% + 10px);left:-18px;min-width:300px;padding:10px;border-radius:var(--r-md,14px);
+  background:color-mix(in srgb,var(--panel) 88%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
+  border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.35);
+  opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity var(--t-fast),transform var(--t-fast),visibility 0s linear .2s}
+.nd-cab-painel::before{content:'';position:absolute;left:0;right:0;top:-12px;height:12px} /* ponte do hover */
+.nd-cab-drop:hover .nd-cab-painel,.nd-cab-drop.aberto .nd-cab-painel,.nd-cab-drop:focus-within .nd-cab-painel{
+  opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.nd-cab-painel ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.nd-cab-painel li a{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:10px;color:var(--ink)}
+.nd-cab-painel li a::after{display:none}
+.nd-cab-painel li a:hover,.nd-cab-painel li a:focus-visible{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.nd-cab-painel svg{width:28px;height:28px;flex:none}
+.nd-cab-painel .t{display:grid;line-height:1.25}
+.nd-cab-painel .r{font-family:var(--fd);font-weight:600;font-size:14px}
+.nd-cab-painel .d{font-size:12px;color:var(--muted);white-space:normal}
+.nd-cab-nav .nd-cab-todos,.nd-cab-todos{display:block;margin-top:6px;padding:10px 10px 4px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);
+  font-size:12.5px;color:var(--syn-tx)}
+.nd-cab-nav .nd-cab-todos::after{display:none}
+.nd-menu-sub{list-style:none;margin:2px 0 10px 34px;padding:0;display:grid;gap:2px}
+.nd-menu-sub a{display:flex;align-items:center;gap:10px;min-height:40px;color:var(--muted);font-size:15px}
+.nd-menu-sub svg{width:22px;height:22px;flex:none}
+@media (prefers-reduced-motion:reduce){.nd-cab-painel,.nd-cab-seta svg{transition:none}}
 
 .nd-cta{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 18px;border-radius:var(--r-sm);
   background:var(--syn);color:var(--deep);font-family:var(--fd);font-weight:600;font-size:var(--fs-sm);white-space:nowrap;
@@ -91,6 +123,32 @@
 @media (min-width:961px){.nd-menu{display:none}}
 
 /* ---------- rodapé ---------------------------------------- */
+/* o rodapé enxuto dos sites (rodape()): sem grade nem blob, três blocos e a base */
+.nd-rod-leve::before,.nd-rod-leve::after{display:none}
+.nd-rod-leve .nd-rod-topo{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:28px 36px;padding:48px 0 40px}
+.nd-rod-leve .nd-rod-frase{font-size:clamp(20px,2vw,26px);color:var(--muted)}
+.nd-rod-leve .nd-rod-col a{display:inline-flex;align-items:center;gap:6px;min-height:30px;color:var(--muted);transition:color var(--t-fast)}
+.nd-rod-leve .nd-rod-col a:hover,.nd-rod-leve .nd-rod-col a[aria-current]{color:var(--ink)}
+.nd-rod-leve .nd-rod-col span{color:var(--dim)}
+.nd-rod-leve .nd-rod-base{text-transform:none;letter-spacing:0;font-family:var(--f);font-weight:400;font-size:var(--fs-xs)}
+.nd-rod-leve .nd-mail a{border:0;color:var(--muted)}
+.nd-rod-leve .nd-mail a:hover{color:var(--ink)}
+@media (max-width:720px){.nd-rod-leve .nd-rod-topo{grid-template-columns:1fr 1fr}.nd-rod-leve .nd-rod-frase{grid-column:1/-1}
+  .nd-rod-leve .nd-rod-col a{min-height:44px}}
+/* a variante simples: uma linha de links com o portal do membro à direita, e a base */
+.nd-rod-simples .nd-rod-linha{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;padding:36px 0 28px}
+.nd-rod.nd-rod-simples ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px 26px}
+.nd-rod-simples .nd-rod-linha a{display:inline-flex;align-items:center;min-height:40px;color:var(--muted);transition:color var(--t-fast)}
+.nd-rod-simples .nd-rod-linha a:hover,.nd-rod-simples .nd-rod-linha a[aria-current]{color:var(--ink)}
+/* o portal do membro é um link como os outros, só que em tinta cheia e com a seta de saída */
+.nd-rod-simples .nd-rod-linha .nd-rod-membro{gap:8px;color:var(--ink);font-weight:500}
+.nd-rod-simples .nd-rod-linha .nd-rod-membro:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.nd-rod-simples .nd-rod-eco a{color:var(--dim);transition:color var(--t-fast)}
+.nd-rod-simples .nd-rod-eco a:hover{color:var(--ink)}
+.nd-rod.nd-rod-simples .nd-rod-eco ul{gap:4px 18px}
+.nd-rod-simples a:focus-visible,.nd-rod-simples button:focus-visible{outline:2px solid var(--syn-borda,currentColor);outline-offset:3px;transition:none}
+@media (max-width:720px){.nd-rod-simples .nd-rod-linha a{min-height:44px}}
+
 .nd-rod{position:relative;isolation:isolate;overflow:hidden;margin-top:var(--sec);border-top:1px solid var(--line);
   font-family:var(--f);font-size:var(--fs-sm);line-height:1.6;color:var(--ink)}
 .nd-rod a{color:inherit;text-decoration:none}

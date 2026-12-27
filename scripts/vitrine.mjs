@@ -5,9 +5,10 @@
      node scripts/vitrine.mjs <pasta de saída>
 
    A pasta sai pronta para servir ou publicar. Nada nela fala com o banco de
-   verdade: o endereço e a chave saem de nucleo/config.js, e os nomes de
-   usuário reais que sobraram nos dados de teste são trocados. A saída não
-   entra no repositório. */
+   verdade: o endereço e a chave saem de nucleo/config.js e de sso/nro-sso.js,
+   e os nomes de usuário reais que sobraram nos dados de teste são trocados. O
+   Sair recarrega a vitrine em vez de levar à entrada única. A saída não entra
+   no repositório. */
 import { readFileSync, writeFileSync, mkdirSync, cpSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,15 +26,17 @@ for (const f of ['favicon.png', 'icone-180.png', 'deslizar.js', 'doc-nro.js', 'd
 /* sem o endereço e a chave do projeto de verdade */
 let cfg = ler('nucleo/config.js');
 cfg = cfg.replace(/SUPABASE_URL: '[^']+'/, "SUPABASE_URL: 'https://vitrine.invalid'").replace(/SUPABASE_ANON_KEY: '[^']+'/, "SUPABASE_ANON_KEY: 'vitrine'");
-if (/supabase\.co|sb_publishable|eyJ[A-Za-z0-9_-]{20}/.test(cfg)) throw new Error('A chave do banco ainda está em nucleo/config.js');
+cfg = troca(cfg, "fluxo:'implicit' })", "fluxo:'implicit', navegar:() => { location.hash = ''; location.reload(); } })", 'nucleo/config.js');
+const sso = ler('sso/nro-sso.js').replace(/url: '[^']+'/, "url: 'https://vitrine.invalid'").replace(/chave: 'sb_[^']+'/, "chave: 'vitrine'").replace(/\bsb-[a-z]{20}-auth-token/g, 'sb-vitrine-auth-token');
+for (const [f, t] of [['nucleo/config.js', cfg], ['sso/nro-sso.js', sso]]) if (/supabase\.co|sb_publishable|sb-[a-z]{20}-|eyJ[A-Za-z0-9_-]{20}/.test(t)) throw new Error(`O endereço ou a chave do banco ainda está em ${f}`);
 
-/* o banco falso dos testes: só pessoas inventadas */
-gravar('vitrine/banco.js', ['stub-supabase.js', 'stub-acessos.js', 'stub-diretorio.js'].map(f => ler(`testes/${f}`)).join('\n'));
+/* o banco falso dos testes, só com pessoas inventadas, e a sessão da equipe por cima dele: ele sempre tem alguém dentro */
+gravar('vitrine/banco.js', [...['stub-supabase.js', 'stub-acessos.js', 'stub-diretorio.js'].map(f => ler(`testes/${f}`)), sso].join('\n;\n'));
 for (const f of ['barra.js', 'barra.css']) cpSync(join(raiz, 'vitrine', f), join(saida, 'vitrine', f));
 
 let html = ler('index.html');
-html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^>]+><\/script>/, '<script src="vitrine/banco.js"></script>');
-if (/@supabase/.test(html)) throw new Error('O Supabase de verdade ainda está no index.html');
+html = html.replace(/<!-- a sessão da equipe[^>]*-->\n<script src=['"]sso\/supabase-js-[^>]+><\/script>\n<script src="sso\/nro-sso\.js[^>]*><\/script>/, '<script src="vitrine/banco.js"></script>');
+if (/supabase-js|src=['"]sso\//.test(html)) throw new Error('O Supabase de verdade ainda está no index.html');
 
 /* São mais de cem arquivos, e quem hospeda cobra por arquivo. As folhas vão numa só, na ordem do index.html; os scripts da
    casca, noutro; e os módulos num terceiro, como texto, para cada um continuar entrando só quando a tela dele abre. */

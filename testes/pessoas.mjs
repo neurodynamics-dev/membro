@@ -13,7 +13,7 @@ const LER = f => readFileSync(M + f, 'utf8'), erros = [];
 async function abrir({ largura = 1440, altura = 900, quem = 4, tema, teste } = {}){
   const ctx = await b.newContext({ viewport:{ width:largura, height:altura }, reducedMotion:'reduce', hasTouch:largura < 700, acceptDownloads:true }); p = await ctx.newPage();
   p.on('pageerror', e => erros.push(e.message));
-  await p.route('**/supabase-js@2/**', r => r.fulfill({ contentType:'text/javascript', body:LER('stub-supabase.js') + '\n' + LER('stub-acessos.js') }));
+  await p.route(/supabase-js[@-]/, r => r.fulfill({ contentType:'text/javascript', body:LER('stub-supabase.js') + '\n' + LER('stub-acessos.js') }));
   await p.route(/^https?:\/\/(?!localhost)/, r => r.request().url().includes('supabase-js') ? r.fallback() : r.abort());
   if (tema) await p.addInitScript(t => localStorage.setItem('nd.tema', t), tema);
   if (teste) await p.addInitScript(t => { window.__teste = { ...(window.__teste || {}), ...t }; }, teste);

@@ -16,7 +16,7 @@ const confere = (texto, cond, extra) => { if (!cond) falhas++; console.log(cond 
 async function abrir(hash, { w = 1440, h = 900, teste = {}, movimento = 'reduce' } = {}){
   const ctx = await b.newContext({ viewport:{ width:w, height:h }, hasTouch:w < 700, isMobile:w < 700, reducedMotion:movimento }), p = await ctx.newPage(), erros = [];
   p.on('pageerror', e => erros.push(e.message));
-  await p.route('**/supabase-js@2/**', r => r.fulfill({ contentType:'text/javascript', body:LIB }));
+  await p.route(/supabase-js[@-]/, r => r.fulfill({ contentType:'text/javascript', body:LIB }));
   await p.route(/^https?:\/\/(?!localhost)/, r => r.request().url().includes('supabase-js') ? r.fallback() : r.abort());
   await p.addInitScript(t => { window.__teste = t; }, teste);
   await p.goto(`${PORTAL}/index.html${hash}`);

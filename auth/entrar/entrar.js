@@ -20,6 +20,7 @@
     soma:{ ao:'ao SOMA', no:'no SOMA', marca:'soma' },
     projects:{ ao:'ao Projects', no:'no Projects', marca:'projects', frase:'Projetos, do escopo à entrega.' },
     docs:{ ao:'ao Docs', no:'no Docs', marca:'docs' },
+    studio:{ ao:'ao Studio', no:'no Studio', marca:'studio' },
     labbio:{ ao:'ao LABBIO', no:'no LABBIO', marca:'soma' },
     conectar:{ ao:'à solicitação de conexão', no:'na solicitação de conexão', marca:'soma' },
   };
@@ -60,7 +61,7 @@
   if (E.convite) limpo.hash = 'convite=' + E.convite;   // depois do #, o servidor não vê
   history.replaceState(null, '', limpo.href);
   const D = ONDE[E.destino.chave] || { ao:`a ${E.destino.nome}`, no:`em ${E.destino.nome}`, marca:'soma' };
-  if (D.marca !== 'soma') { $('#marca').src = `../../ui/marca/${D.marca}.svg`; $('#marca').alt = `NeuroDynamics ${E.destino.nome}`; }
+  if (D.marca !== 'soma') { $('#marca').removeAttribute('width'); $('#marca').src = `../../ui/marca/${D.marca}.svg`; $('#marca').alt = `NeuroDynamics ${E.destino.nome}`; }
   if (D.frase) $('#frase').textContent = D.frase;
 
   const anotar = () => guardar(localStorage, GUARDA, { em:Date.now(), email:E.email, voltar:E.temVolta ? E.destino.href : null, nivel:E.nivel, convite:E.convite, comum:E.comum });

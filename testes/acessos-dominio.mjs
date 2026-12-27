@@ -9,7 +9,7 @@ const b = await chromium.launch(), p = await b.newPage({ viewport:{ width:1280, 
 let feitas = 0, falhas = 0; const erros = [];
 const ok = (cond, texto, extra) => { feitas++; if (!cond){ falhas++; console.log('FALHOU', texto, extra === undefined ? '' : JSON.stringify(extra).slice(0, 400)); } };
 p.on('pageerror', e => erros.push(e.message));
-await p.route('**/supabase-js@2/**', r => r.fulfill({ contentType:'text/javascript', body:readFileSync(M + 'stub-supabase.js', 'utf8') + '\n' + readFileSync(M + 'stub-acessos.js', 'utf8') }));
+await p.route(/supabase-js[@-]/, r => r.fulfill({ contentType:'text/javascript', body:readFileSync(M + 'stub-supabase.js', 'utf8') + '\n' + readFileSync(M + 'stub-acessos.js', 'utf8') }));
 await p.route(/^https?:\/\/(?!localhost)/, r => r.request().url().includes('supabase-js') ? r.fallback() : r.abort());
 await p.goto(PORTAL + '/index.html'); await p.waitForFunction(() => window.__dominio && typeof state !== 'undefined' && state.perfil, null, { timeout:15000 });
 

@@ -697,7 +697,9 @@ footer{border-top:1px solid var(--line)}
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<!-- a sessão da equipe (_3.0/SSO.md). A supabase-js leva a versão no nome: aspas simples, para o carimbo não pôr ?v= nela -->
+<script src='sso/supabase-js-2.120.0.js'></script>
+<script src="sso/nro-sso.js?v=07dc9ae95f"></script>
 <!-- tour.html?ensaio: a jornada de quem chega, com uma pessoa simulada e sem tocar no banco (tour-ensaio.js) -->
 <script>if (/[?&]ensaio(=|&|$)/.test(location.search)) document.write('<script src="tour-ensaio.js?v=07dc9ae95f"><\/script>');</script>
 <script>
@@ -717,10 +719,6 @@ footer{border-top:1px solid var(--line)}
    cópia das da casca, que por sua vez espelham as do banco. Mudou lá,
    muda aqui.
    ============================================================ */
-const CONFIG = {
-  SUPABASE_URL: 'https://rxzmkyjttzzpwtodqkve.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_MJFR-aaQqTS1BthxYJG2kg_5XGhs9wg'
-};
 const PORTAL = './';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
 const PKM_ARTE = n => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${n}.png`;
@@ -729,21 +727,21 @@ const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
    domínio da equipe (e acompanha a troca para soma.neurodynamics.dev) */
 const ENDERECO = /(^|\.)neurodynamics\.dev$/.test(location.hostname) ? location.host : 'membro.neurodynamics.dev';
 /* o link do e-mail de confirmação volta para este tour; o de nova senha,
-   para o portal, que é quem tem a tela de criar a senha */
+   para o portal, que o repassa à entrada única, onde se cria a senha */
 const URL_VOLTA  = () => location.origin + location.pathname;
 const URL_PORTAL = () => new URL(PORTAL, location.href).href;
 
 /* ---------------- o retorno dos e-mails de conta ----------------
    O Supabase volta com #access_token=… (confirmou), #error_description=…
    (link vencido) ou type=recovery (nova senha). Lido antes de a
-   biblioteca consumir o endereço. A nova senha é do portal. */
+   biblioteca consumir o endereço. A nova senha é da entrada única. */
 const HASH0 = location.hash;
 const AUTH0 = (() => {
   if (!/access_token=|error_description=|error_code=/.test(HASH0)) return null;
   const p = new URLSearchParams(HASH0.replace(/^#/, ''));
   return { tipo: p.get('type'), erro: p.get('error_code') || p.get('error'), desc: p.get('error_description') };
 })();
-if (AUTH0?.tipo === 'recovery') location.replace(PORTAL + HASH0);
+if (AUTH0?.tipo === 'recovery') location.replace('auth/entrar/' + HASH0);
 
 /* ---------------- utilidades ---------------- */
 const $ = s => document.querySelector(s);
@@ -871,7 +869,8 @@ function avatar(m, px = 28){
 /* ============================================================
    A SESSÃO E O QUE É DA PESSOA
    ============================================================ */
-const sb = window.supabase ? supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
+/* 'implicit': o link do e-mail abre em qualquer aparelho, não só no que o pediu */
+const sb = window.supabase && window.NROSSO ? NROSSO.cliente({ fluxo:'implicit' }) : null;
 const T = { pronto:false, sessao:null, perfil:null, membros:[], grupos:[], studioCfg:null, treCfg:null, cache:{}, missao:null };
 /* um select do Supabase é "thenable": isto o torna uma promessa que nunca rejeita */
 const q = b => Promise.resolve(b).then(r => r || {}, e => ({ error:e }));
@@ -1395,7 +1394,7 @@ function ligarConta(){
     });
   }
   $('#b-sair')?.addEventListener('click', async () => {
-    try { await sb.auth.signOut(); } catch(e){}
+    try { await sb.auth.signOut({ scope:'local' }); } catch(e){}
     conta.modo = 'entrar'; await aoMudarSessao('Você saiu da conta neste navegador.');
   });
 }

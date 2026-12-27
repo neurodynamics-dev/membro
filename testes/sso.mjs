@@ -308,7 +308,7 @@ try {
   {
     novo(); const ctx = await navegador(), m = await app(ctx, M);
     const d = v => m.evaluate(x => NROSSO.destino(x), v);
-    for (const [v, nome] of [[`${P}/q/12?x=1#a`, 'Projects'], [`${M}/#/pedidos/7`, 'SOMA'], [`${M}/labbio/#/agenda`, 'LABBIO'], [`${D}/`, 'Docs'], [`${M}/oauth/consent/?authorization_id=1`, 'solicitação de conexão']]) {
+    for (const [v, nome] of [[`${P}/q/12?x=1#a`, 'Projects'], [`${M}/#/pedidos/7`, 'SOMA'], [`${M}/labbio/#/agenda`, 'LABBIO'], [`${D}/`, 'Docs'], ['https://studio.neurodynamics.dev/#/calendario', 'Studio'], [`${M}/oauth/consent/?authorization_id=1`, 'solicitação de conexão']]) {
       const r = await d(v); confere(`${nome}`, r?.nome === nome && r.href === v, r);
     }
     const maus = ['https://evil.com/', 'http://projects.neurodynamics.dev/', 'https://projects.neurodynamics.dev.evil.com/', 'https://evil.neurodynamics.dev/', 'https://membro.neurodynamics.dev@evil.com/', 'https://a:b@membro.neurodynamics.dev/',

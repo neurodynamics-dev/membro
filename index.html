@@ -73,74 +73,14 @@
 <a class="salto" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Pular para o conteúdo</a>
 
 <!-- LOGIN -->
-<div class="login-wrap noite" id="v-login" hidden>
-  <!-- o clipe do site, nítido, à esquerda; o formulário no preto, à direita. Sem o arquivo, fica o quadro parado -->
-  <div class="lg-fundo" aria-hidden="true">
-    <video id="lg-video" muted playsinline loop preload="none" disablepictureinpicture poster="marca/login-fundo.webp"></video>
-  </div>
-  <div class="lg-frase" aria-hidden="true"><p>Sistemas inteligentes<br>para a saúde humana.</p></div>
+<!-- Entrar, criar conta e trocar a senha são da entrada única (auth/entrar/). Aqui só fica o aviso de que a biblioteca não carregou -->
+<div class="login-wrap noite" id="v-falha" role="alert" hidden>
+  <div class="lg-fundo" aria-hidden="true"></div>
   <div class="login">
-    <div class="lg"><img id="logo-login" src="ui/marca/soma.svg" alt="NeuroDynamics SOMA" width="195" height="26"></div>
-
-    <!-- entrar -->
-    <div class="lg-modo" id="lg-login">
-      <h1>Entrar</h1>
-      <p class="hint">Conta da equipe, válida em todas as plataformas.</p>
-      <div class="aviso-box info" id="l-checkin" hidden>Entre para registrar o <b>check-in no LABBIO</b>.</div>
-      <div class="fld"><label for="l-email">E-mail</label>
-        <input id="l-email" type="email" autocomplete="username" placeholder="voce@neurodynamics.dev"></div>
-      <div class="fld"><label for="l-senha">Senha</label>
-        <input id="l-senha" type="password" autocomplete="current-password" ></div>
-      <button class="btn confirma grande cheio lg-go" id="l-btn" onclick="entrar()">Entrar</button>
-      <p class="err-msg lg-err" id="l-erro"></p>
-      <p class="nota">
-        <a href="#" onclick="lgModo('signup');return false">Primeiro acesso</a>
-        <a href="#" onclick="lgModo('reset');return false">Esqueci minha senha</a></p>
-    </div>
-
-    <!-- criar conta -->
-    <div class="lg-modo" id="lg-signup" hidden>
-      <h1>Criar conta</h1>
-      <p class="hint">Use o e-mail cadastrado no quadro de pessoal (NRO ou pessoal).</p>
-      <div class="fld"><label for="su-email">E-mail</label>
-        <input id="su-email" type="email" autocomplete="username"></div>
-      <div class="fld"><label for="su-senha">Senha, com pelo menos 8 caracteres</label>
-        <input id="su-senha" type="password" autocomplete="new-password"></div>
-      <div class="fld"><label for="su-senha2">Confirmar senha</label>
-        <input id="su-senha2" type="password" autocomplete="new-password"></div>
-      <button class="btn confirma grande cheio lg-go" id="su-btn" onclick="criarConta()">Criar conta</button>
-      <p class="err-msg lg-err" id="su-erro"></p>
-      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar</a></p>
-    </div>
-
-    <!-- recuperar -->
-    <div class="lg-modo" id="lg-reset" hidden>
-      <h1>Recuperar o acesso</h1>
-      <p class="hint">O link para a nova senha é enviado ao e-mail informado. Abra-o neste navegador.</p>
-      <div class="fld"><label for="rs-email">E-mail</label>
-        <input id="rs-email" type="email" autocomplete="username"></div>
-      <button class="btn confirma grande cheio lg-go" id="rs-btn" onclick="pedirReset()">Enviar link</button>
-      <p class="err-msg lg-err" id="rs-erro"></p>
-      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar</a></p>
-    </div>
-
-    <!-- nova senha (chega pelo link do e-mail) -->
-    <div class="lg-modo" id="lg-novasenha" hidden>
-      <h1>Nova senha</h1>
-      <div class="fld"><label for="ns-senha">Nova senha, com pelo menos 8 caracteres</label>
-        <input id="ns-senha" type="password" autocomplete="new-password"></div>
-      <div class="fld"><label for="ns-senha2">Confirmar senha</label>
-        <input id="ns-senha2" type="password" autocomplete="new-password"></div>
-      <button class="btn confirma grande cheio lg-go" id="ns-btn" onclick="salvarNovaSenha()">Salvar</button>
-      <p class="err-msg lg-err" id="ns-erro"></p>
-    </div>
-
-    <!-- confirmação -->
-    <div class="lg-modo" id="lg-ok" hidden>
-      <h1 id="lgok-t">Confira seu e-mail</h1>
-      <p class="hint" id="lgok-p"></p>
-      <p class="nota"><a href="#" onclick="lgModo('login');return false">Voltar</a></p>
-    </div>
+    <div class="lg"><img src="ui/marca/soma.svg" alt="NeuroDynamics SOMA" width="195" height="26"></div>
+    <h1>Portal não carregado</h1>
+    <p class="hint">Não foi possível carregar a biblioteca do Supabase. Recarregue a página.</p>
+    <button type="button" class="btn confirma grande cheio" onclick="location.reload()">Recarregar</button>
   </div>
 </div>
 
@@ -197,24 +137,9 @@
 <dialog id="modal" class="n-janela"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script>
-/* o vídeo do login só carrega e toca enquanto a tela de entrada está à mostra (e nunca com movimento reduzido) */
-(function(){
-  var w = document.getElementById('v-login'), v = document.getElementById('lg-video');
-  if (!w || !v) return;
-  var base = window.ND_HERO_MEDIA_V2 || 'https://neurodynamics.dev/media/hero/v2/';
-  var rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function vez(){
-    if (w.hidden || rm || document.hidden){ v.pause(); return; }
-    if (!v.src){ v.src = base + '05' + (v.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4'); v.preload = 'auto'; }
-    var p = v.play(); if (p && p.catch) p.catch(function(){});
-  }
-  v.addEventListener('error', function(){ v.removeAttribute('src'); }, { once: true });
-  new MutationObserver(vez).observe(w, { attributes: true, attributeFilter: ['hidden'] });
-  document.addEventListener('visibilitychange', vez); vez();
-})();
-</script>
+<!-- a sessão da equipe (_3.0/SSO.md). A supabase-js leva a versão no nome: aspas simples, para o carimbo não pôr ?v= nela -->
+<script src='sso/supabase-js-2.120.0.js'></script>
+<script src="sso/nro-sso.js?v=07dc9ae95f"></script>
 <script src="ui/nro-ui.js?v=07dc9ae95f"></script>
 <script src="nucleo/config.js?v=07dc9ae95f"></script>
 <script src="nucleo/apoio.js?v=07dc9ae95f"></script>

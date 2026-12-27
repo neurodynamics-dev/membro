@@ -222,7 +222,7 @@ await parte('antigo', async () => {
 /* ---------- celular ---------- */
 await parte('celular', async () => {
   const { ctx, p, erros } = await abrir({ vp:{ width:390, height:844 }, quem:BRUNO }), sobra = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  confere('as seções de Pedidos ficam na faixa da casca', /Meus pedidos/.test(await texto(p, '#lugar')) && await p.locator('.ped-secoes').count() === 0);
+  confere('as seções de Solicitações ficam na faixa da casca', /Minhas solicitações/.test(await texto(p, '#lugar')) && await p.locator('.ped-secoes').count() === 0);
   for (const h of ['#/pedidos', '#/pedidos/novo/acesso', '#/pedidos/novo/acesso/figma', '#/pedidos/novo/afastamento', '#/pedidos/meus', '#/pedidos/atendimento', '#/pedidos/fluxos', '#/pedidos/novo/ouvidoria']){ await ir(p, h, 900); const x = await sobra(); confere(`${h} cabe em 390`, x <= 1, x); }
   await ir(p, '#/pedidos/atendimento', 900); await p.locator('#ped-tab tbody .n-cobre').first().click(); await p.waitForTimeout(700);
   const alto = await p.locator('.dec-folha .dec-barra .btn').evaluateAll(l => Math.min(...l.map(b => b.getBoundingClientRect().height))); confere('na folha, os botões têm 44 px', alto >= 44, alto);

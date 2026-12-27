@@ -263,7 +263,7 @@ function arqLadoHTML(t){
   const r = t.r, p = t.pend, v = t.vigente, avisos = [], emi = arqEmissor(r.prefixo);
   if (v && !v.caminho) avisos.push(`${v.rev ? 'A Rev. ' + esc(v.rev) : 'Esta versão'} foi aprovada na planilha NRO-PUB-001. O original está no Drive CTA.
       ${docGestor() ? `<button type="button" class="btn ghost mini" onclick="arqModalAnexar('${v.id}')">${UI.ic('anexo')}Anexar o arquivo desta revisão</button>` : ''}`);
-  if (t.rascunho) avisos.push(`Rascunho gravado ${fmtDT(t.rascunho.atualizado_em)}${t.rascunho.atualizado_nome ? ' por ' + esc(t.rascunho.atualizado_nome) : ''}.`);
+  if (t.rascunho) avisos.push(`Rascunho salvo ${fmtDT(t.rascunho.atualizado_em)}${t.rascunho.atualizado_nome ? ' por ' + esc(t.rascunho.atualizado_nome) : ''}.`);
   if (!t.editar && r.status !== 'obsoleto' && !p) avisos.push(`Enviam versões: ${r.projeto_id ? 'a equipe do projeto, ' : ''}o grupo do emissor${emi?.grupo_id && arqGrupoNome(emi.grupo_id) ? ` (${esc(arqGrupoNome(emi.grupo_id))})` : ''} e quem o criou.`);
   const pj = arqProjeto(r.projeto_id), tplLinha = r.template_id ? arq.rol.find(x => x.id === r.template_id) : null, fraco = x => `<span class="dim">${x}</span>`;
   return `${avisos.length ? `<div class="n-superficie arq-avisos">${avisos.map(x => `<p>${x}</p>`).join('')}</div>` : ''}

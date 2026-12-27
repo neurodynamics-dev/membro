@@ -6,7 +6,7 @@ const [,, hash, out, w='1440', h='900', tema='claro', full='', js=''] = process.
 const b = await chromium.launch(); const p = await b.newPage({ viewport:{ width:+w, height:+h }, hasTouch:+w<700, reducedMotion:'reduce' });
 p.on('pageerror', e=>console.log('ERRO', e.message, (e.stack||'').split('\n').slice(1,3).join(' '))); p.on('console', m=>m.type()==='error'&&!/ERR_FAILED/.test(m.text())&&console.log('console', m.text().slice(0,220)));
 const M=new URL('.', import.meta.url).pathname; const extras=['stub-acessos.js',...(process.env.STUB||'').split(',').filter(Boolean).map(f=>f.replace(/^testes\//,''))].filter(f=>existsSync(M+f)).map(f=>readFileSync(M+f,'utf8')).join('\n');
-await p.route('**/supabase-js@2/**', r=>r.fulfill({contentType:'text/javascript', body:readFileSync(M+'stub-supabase.js','utf8')+'\n'+extras}));
+await p.route(/supabase-js[@-]/, r=>r.fulfill({contentType:'text/javascript', body:readFileSync(M+'stub-supabase.js','utf8')+'\n'+extras}));
 await p.route(/^https?:\/\/(?!localhost)/, r => { const m=r.request().url().match(/brand\.neurodynamics\.dev\/(.*)$/); if (m){ const f='/home/user/brand/'+decodeURIComponent(m[1].split('?')[0]); return existsSync(f) ? r.fulfill({ path:f }) : r.abort(); } return r.request().url().includes('supabase-js')? r.fallback() : r.abort(); });
 await p.addInitScript(t=>{ localStorage.setItem('nd.tema',t); }, tema);
 await p.goto('http://localhost:8765/index.html'+hash); await p.waitForTimeout(1800);

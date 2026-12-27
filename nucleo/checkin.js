@@ -1,8 +1,8 @@
 /* ============================================================
    CHECK-IN pelo QR da entrada
    O quiosque aponta para membro.neurodynamics.dev/?t=<token>.
-   Se ninguém estiver logado, o portal guarda o token, pede o
-   login e registra logo depois.
+   Sem sessão, a entrada única devolve a pessoa a este mesmo
+   endereço, e o check-in é registrado na volta.
    ============================================================ */
 function telaCheckin(html){
   mostrarCasca(false);

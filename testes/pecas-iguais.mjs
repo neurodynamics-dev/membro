@@ -18,7 +18,7 @@ const nav = await chromium.launch({ executablePath:'/opt/pw-browsers/chromium' }
 async function gerar(antes){
   const p = await nav.newPage({ viewport:{ width:1440, height:900 } });
   const erros = []; p.on('pageerror', e => erros.push(e.message));
-  await p.route(/^https?:\/\/(?!localhost)/, r => /supabase/.test(r.request().url())
+  await p.route(/supabase-js[@-]|^https?:\/\/(?!localhost)/, r => /supabase-js[@-]/.test(r.request().url())
     ? r.fulfill({ contentType:'application/javascript', body:stub }) : r.abort());
   if (antes) for (const m of ['criador', 'mailer', 'marca']){
     const corpo = doGit(`mod-${m}.js`);

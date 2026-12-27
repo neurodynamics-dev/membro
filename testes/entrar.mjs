@@ -56,6 +56,10 @@ const esconde = b => new URLSearchParams(b).toString();
 async function caso(nome, fn, op) { console.log(nome); const g = novo(op?.auth); const ctx = await navegador(op); try { await fn(ctx, g); } catch (e) { confere(`${nome}: ${e.message.split('\n')[0]}`, false); } finally { await ctx.close(); } }
 
 try {
+  await caso('Vindo do Studio', async ctx => {
+    const p = await abrir(ctx, `?voltar=${encodeURIComponent('https://studio.neurodynamics.dev/')}`);
+    confere('a entrada reconhece o Studio', await p.locator('.hint').innerText() === 'Para continuar no Studio.' && /ui\/marca\/studio\.svg$/.test(await p.locator('#marca').getAttribute('src')));
+  });
   await caso('Senha', async (ctx, { ana }) => {
     const p = await abrir(ctx, `?voltar=${encodeURIComponent(P + '/#/t/EQU-7')}`);
     confere('diz para onde a pessoa volta, com a assinatura de lá', await p.locator('.hint').innerText() === 'Para continuar no Projects.' && await p.locator('#marca').getAttribute('alt') === 'NeuroDynamics Projects');

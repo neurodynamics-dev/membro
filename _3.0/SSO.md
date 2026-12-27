@@ -31,8 +31,9 @@ mesma raiz: as páginas são estáticas, então algum JavaScript segura o token.
 
 ## 2. O que já é código e o que depende de configuração
 
-**Nada mudou para ninguém.** A biblioteca nasce desligada (`modo: 'local'`): cada
-endereço guarda a sua sessão como hoje. Ligar é trocar uma palavra, depois dos
+O portal já entra pela entrada única, com a biblioteca em `modo: 'local'`: cada
+endereço continua guardando a própria sessão, na chave de sempre, e ninguém é
+deslogado. Uma sessão só para todos os endereços é trocar uma palavra, depois dos
 passos da parte 9.
 
 ### Já é código (testado sem rede, contra um servidor de mentira)
@@ -40,17 +41,37 @@ passos da parte 9.
 | O quê | Onde | Teste |
 |---|---|---|
 | Biblioteca da sessão: cookie, migração, saída entre plataformas, nível, volta | `sso/nro-sso.js`, `sso/nro-sso.mjs` | `testes/sso.mjs` |
-| supabase-js com versão fixa, servida por nós | `sso/supabase-js-2.120.0.js` | os dois acima |
+| supabase-js com versão fixa, servida por nós | `sso/supabase-js-2.120.0.js` | `testes/sso.mjs`, `testes/entrada-portal.mjs` |
 | A entrada: senha, link, Google, chave de acesso, segunda etapa, convite, senha esquecida, conta sem ficha | `auth/entrar/` | `testes/entrar.mjs` |
+| O portal sem formulário próprio: abre com a sessão ou vai à entrada e volta para a mesma tela | `index.html`, `nucleo/{config,conta}.js` | `testes/entrada-portal.mjs` |
+| Tour, notícia, LABBIO e quiz com a mesma sessão, cada um com o seu formulário | `tour.html`, `noticia.html`, `labbio/`, `quiz/` | `testes/entrada-portal.mjs` e os de cada um |
 | O consentimento dos agentes, na mesma linguagem | `oauth/consent/` | `testes/oauth-consentimento.mjs` |
 | Projects pronto para a entrada única, desligado por padrão | `projects/src/lib/{supabase.ts,sessao.tsx}`, `src/sso/` | `e2e/entrada-unica.spec.ts` |
 | Provisão no Google e no GitHub | `supabase/functions/provisionar/` | `provisionar.test.ts` |
 | Convite, solicitação de vínculo, sessões, nível no banco | `db/3.0.0_6_contas.sql` | os do banco |
 
+### Ligado e desligado
+
+| O quê | Estado | Onde muda |
+|---|---|---|
+| Portal sem formulário próprio, que usa `/auth/entrar/` | Vale assim que este código for publicado | `nucleo/conta.js` |
+| Uma sessão para todos os endereços (cookie) | **Desligado**: `modo: 'local'` | `sso/nro-sso.js`, `PADRAO.modo`, no passo 9 |
+| Projects pela entrada única | **Desligado**: `VITE_ENTRADA_UNICA` vazio | `.github/workflows/publicar.yml` do Projects, no passo 9 |
+
+Antes de publicar o portal, vale fazer os passos 3 e 4 da parte 9. Sem o 3, o link do
+e-mail cai na capa, que o repassa à entrada. Sem o 4, o link pedido na entrada só abre no
+navegador que pediu.
+
 ### Falta código (parte 8)
 
-O portal, o tour, as notícias, o LABBIO e o quiz ainda criam o próprio cliente.
-Docs vive em outro repositório, que não foi lido para este desenho.
+| O quê | Repositório | Depende de |
+|---|---|---|
+| Formulário próprio do tour, da notícia, do LABBIO e do quiz | `membro` | Nada |
+| Bibliotecas de terceiros que ainda vêm de CDN | `membro` | Nada. Precisa estar pronto antes do passo 9 |
+| Sair só deste aparelho | `projects`, `studio` | Nada |
+| Tirar a senha do SOMA do controle | `broadcast-software` | Nada |
+| Studio pela entrada única | `studio` | Passo 9 |
+| Docs pela entrada única | `docs` | Passo 9 e o motor aceitar o token do SOMA |
 
 ### Depende de configuração em produção
 
@@ -58,13 +79,13 @@ Docs vive em outro repositório, que não foi lido para este desenho.
 |---|---|---|---|
 | Migração 3.0.0 no banco | Convite e solicitação de vínculo não funcionam; o resto da entrada, sim | Quem administra o Supabase | 1 |
 | `convite_base` | O link do convite abre o endereço errado | Admin do SOMA | 2 |
-| Endereços de volta | Link de e-mail e Google podem cair na capa do portal | Quem administra o Supabase | 3 |
+| Endereços de volta | Link de e-mail e Google podem cair na capa do portal, que os repassa à entrada | Quem administra o Supabase | 3 |
 | Modelos de e-mail | O link só funciona no navegador que pediu, e o código não aparece | idem | 4 |
 | Senha mínima 12 | A tela pede 12; o servidor aceita menos | idem | 5 |
 | Google | O botão não aparece | Google Cloud e Supabase | 7 |
 | Chaves de acesso | O botão não aparece | Quem administra o Supabase | 8 |
 | Gancho antes da conta | Qualquer pessoa cria conta, inclusive pelo Google | idem | 6 |
-| Travar o cofre para agentes | O token de um agente alcança as senhas que a pessoa vê | Banco (código) e quem administra o Supabase | 1 |
+| Migração `3.0.0_10_cofre` | O cofre continua com as regras da 27.0 | Banco (código) e quem administra o Supabase | 1 |
 | Ligar o cookie | Cada plataforma pede a senha | Líder (código e publicação) | 9 |
 | `exigir_aal2` | A segunda etapa é opcional nos atos críticos | Admin do SOMA | 10 |
 | Domínio próprio da API | Cookie legível por JavaScript | Dono (plano e DNS) | 12 |
@@ -101,9 +122,10 @@ foi possível confirmar se o painel hospedado deixa ligar. A tela já sabe usá-
 ## 4. Sair, e quanto dura
 
 - **Sair** encerra este navegador, em todas as plataformas. **Sair de todos os
-  aparelhos** é outra ação, em Conta e segurança. Hoje o Sair do portal e o do
-  Projects usam o alcance `global`, padrão da biblioteca [3]: derrubam todos os
-  aparelhos **e os agentes de IA conectados**. A troca da parte 8 corrige isso.
+  aparelhos** é outra ação, em Conta e segurança. O padrão da supabase-js é o alcance
+  `global` [3], que derruba todos os aparelhos **e os agentes de IA conectados**: por
+  isso o portal, o tour, a notícia, o LABBIO e o quiz pedem `local`. O Studio ainda usa
+  o padrão; o Projects, enquanto a entrada única dele estiver desligada, também.
 - Saiu numa aba, as outras plataformas saem junto: pelo aviso de mudança de cookie
   nos navegadores de 2025 em diante; nos outros, em até 4 segundos com a aba à vista.
 - O token de acesso vale 1 hora e o de renovação serve uma vez, com 10 segundos de
@@ -142,12 +164,10 @@ if (!(await sso.exigirNivel('aal2')).ok) return;   // leva à entrada, que pede 
 - O interruptor `exigir_aal2` nasce desligado. Ligue depois que todos os que
   aprovam tiverem a segunda etapa, senão ninguém aprova.
 
-**Cofre.** As funções da 27.0 são anteriores a estas regras: o token entregue a um
-agente vale na API do banco e, com ele, `cofre_revelar` e `cofre_codigo` entregam as
-senhas que a pessoa vê. A correção está pronta em `db/3.0.0_10_cofre.sql`: ver, copiar,
-gravar, trocar e excluir segredo respondem `so_no_portal` a agente e `precisa_aal2`
-quando `exigir_aal2` está ligado, e a gestão do cofre só muda pelo portal. **Enquanto a
-migração não for aplicada, o caminho continua aberto.** Teste: `db/testes/3.0.0_t9_cofre.sql`.
+**Cofre.** Com `db/3.0.0_10_cofre.sql`, ver, copiar, gravar, trocar e excluir segredo
+respondem `so_no_portal` a agente e `precisa_aal2` quando `exigir_aal2` está ligado, e a
+gestão do cofre só muda pelo portal. Aplique junto com as outras da 3.0.0, antes de
+conectar agentes. Teste: `db/testes/3.0.0_t9_cofre.sql`.
 Antes de ligar `exigir_aal2`, `mod-cofre.js` e `mod-acessos-cofre.js` precisam tratar
 `precisa_aal2` com o botão Verificar, como `mod-acessos.js` já faz.
 
@@ -163,7 +183,7 @@ Antes de ligar `exigir_aal2`, `mod-cofre.js` e `mod-acessos-cofre.js` precisam t
 | **Redirecionamento para fora** | `voltar` só aceita endereços da lista, comparados por origem exata; o resto vai para o portal | Nada conhecido. Aplicativo novo entra na lista no dia em que o endereço existir |
 | **Página dentro de outra** (isca para clique) | Entrada e consentimento não abrem em quadro | O GitHub Pages não envia o cabeçalho `frame-ancestors` |
 | **Descobrir quem tem conta** | A mesma resposta com e sem conta | O cadastro com e-mail já usado diz que há conta. Com o gancho (passo 6), só chega aí quem tem ficha ou convite |
-| **Agente com permissão demais** | Consentimento que diz o que ele lê e faz; `ato_humano()` nas funções da 3.0.0; limite de escrita por hora | O escopo do OAuth não limita tabela nem função [2]: o token alcança na API tudo o que a pessoa alcança e que não tenha `ato_humano()`. **Até a `3.0.0_10_cofre.sql`, isso inclui as senhas do cofre** (parte 5) |
+| **Agente com permissão demais** | Consentimento que diz o que ele lê e faz; `ato_humano()` nas funções da 3.0.0; limite de escrita por hora | O escopo do OAuth não limita tabela nem função [2]: o token alcança na API tudo o que a pessoa alcança e que não tenha `ato_humano()`. Função nova que mexe em dado sensível nasce com ele |
 
 A IETF recomenda, para aplicativo no navegador, que o token fique no servidor [7].
 Este desenho não chega lá na primeira etapa, e o passo 12 é a ida.
@@ -179,62 +199,128 @@ O consentimento **não tem mais login próprio**: usa a entrada única.
 
 ## 8. O que trocar no código
 
-A troca do portal foi percorrida no portal de verdade, com estes trechos aplicados
-na hora de servir, nos modos `local` e `cookie`: entrar, voltar à rota, check-in por
-`?t=`, sair, link antigo de senha e acesso encerrado. Pode ir ao ar **antes** do
-cookie: em `local`, a sessão continua onde está.
+### Portal, tour, notícia, LABBIO e quiz: feito
 
-**`index.html`**: no lugar do script do jsDelivr:
+| Arquivo | Como ficou |
+|---|---|
+| `index.html` | Carrega `sso/supabase-js-2.120.0.js` e `sso/nro-sso.js`. Sai `#v-login`; fica `#v-falha`, o aviso de que a biblioteca não chegou |
+| `nucleo/config.js` | `sso = NROSSO.iniciar({ …, lerEndereco:false, fluxo:'implicit' })` e `sb = sso.sb` |
+| `nucleo/conta.js` | `boot()` usa `sso.exigirSessao()`; `sair()`, `sso.sair()`; `acessoEncerrado()` sai e vai à entrada com `motivo=encerrado`. A volta traz `?t=` e a rota inteiros |
+| `tour.html`, `noticia.html`, `labbio/`, `quiz/` | Os mesmos dois scripts, `NROSSO.cliente({ fluxo:'implicit' })` e `signOut({ scope:'local' })`. No quiz, o banco de `NQ_LOCAL` continua à parte |
 
-```html
-<script src="sso/supabase-js-2.120.0.js"></script>
-<script src="sso/nro-sso.js"></script>
-```
+- **`fluxo:'implicit'`.** O padrão da biblioteca é PKCE, em que o link do e-mail só abre
+  no navegador que o pediu. Contas envia o link de senha para outra pessoa, e o tour e o
+  LABBIO confirmam a conta em qualquer aparelho: com PKCE esses links deixariam de
+  funcionar. A entrada continua em PKCE.
+- **Link que cai na capa do portal** (`#access_token=`, `?code=`, `error=`): `boot()` o
+  repassa inteiro à entrada. Pode acontecer até o passo 3 da parte 9 ser feito.
+- **O nome da supabase-js já traz a versão**, e por isso ela não leva `?v=`: a tag usa
+  aspas simples, que `scripts/carimbar.mjs` não altera. Os testes trocam a biblioteca
+  pelo banco falso por esse endereço; com o carimbo, deixariam de trocar.
+- **Ficam como estão**: `quiosque.js` (a conta é do aparelho), `sala.js`,
+  `aproveitamento/` e `auth/index.html` (não guardam sessão), `rsvp.html` (vale o
+  convite do endereço).
 
-**`nucleo/config.js`**: no lugar de `const sb = …createClient(…)`:
+### Falta no portal e no Projects
 
-```js
-const sso = window.supabase && window.NROSSO ? NROSSO.iniciar({ url:CONFIG.SUPABASE_URL, chave:CONFIG.SUPABASE_ANON_KEY, lerEndereco:false }) : null;
-const sb = sso && sso.sb;
-```
+Nas quatro páginas, trocar `NROSSO.cliente({ fluxo:'implicit' })` por
+`const sso = NROSSO.iniciar({ lerEndereco:false, fluxo:'implicit' }), sb = sso.sb;` e o
+formulário por `sso.irParaEntrada()`, que volta para a mesma tela, com o `#`. No portal
+já é assim: `nucleo/{config,conta}.js` são o modelo.
 
-**`nucleo/conta.js`, em `boot()`**: de `/* Link de redefinição…` até o fim da função:
+| Arquivo | Trocar | Teste |
+|---|---|---|
+| `tour.html` | Os formulários `f-criar`, `f-entrar` e `f-senha`, com `criarConta()`, `entrar()`, `pedirSenha()` e `reenviar()`, viram um botão que chama `sso.irParaEntrada()`. O tour continua aberto para quem não tem conta: não usar `exigirSessao()` | `tour.mjs`, `onboarding-ensaio.mjs` |
+| `noticia.html` | O formulário `#entrar` e `entrar()` viram o botão. A notícia continua aberta sem sessão | `noticia-reagir.mjs` |
+| `labbio/labbio.js` | Saem `telaLogin()`, `entrar()` e `esqueci()`; em `iniciar()`, sem sessão e fora do convite, `sso.irParaEntrada()`. **`telaConvite()` e `criarConta()` ficam**: o convite do LABBIO (`#/aceitar?c=`) não é o convite da entrada. O link de `esqueci()` volta hoje para `/labbio/`, que não tem tela de senha nova | `labbio-*.mjs` |
+| `quiz/quiz.js` | `telaLogin()` vira `sso.irParaEntrada()`, em `portao()`, em `sairDaConta()` e no `SIGNED_OUT`. Com `NQ_LOCAL`, continua como está | `quiz.mjs` |
+| `sala.html`, `quiosque.html`, `aproveitamento/index.html`, `auth/index.html` | A supabase-js do jsDelivr vira `sso/supabase-js-2.120.0.js`, com aspas simples. Só o endereço: a sessão delas não muda | `sala.mjs`, `quiosque.mjs`, `aproveitamento.mjs`, `validacao.mjs` |
+| `mod-acessos-cofre.js`, `mod-admin-importar.js`, `mod-arquivos.js`, `mod-criador.js`, `mod-feed.js`, `mod-relatorios.js`, `mod-studio-publicacao.js`, `mod-treinamentos-certificado.js`, `quiosque.html`, `tour.html` | `jsqr`, `xlsx`, `jszip`, `jspdf`, `jspdf-autotable` e os dois geradores de QR vêm de CDN: copiar para `vendor/`, na mesma versão, e trocar o endereço | O de cada módulo |
+| `mod-acessos-contas.js` | Em `acsCopiarComoEntrar`, "Criar conta" passa a "Primeiro acesso", o nome do caminho na entrada | `acessos.mjs` |
+| Projects, `src/lib/sessao.tsx` | `sb.auth.signOut()` passa a `signOut({ scope:'local' })`. Hoje Sair derruba todos os aparelhos e os agentes de IA | `npx vitest run`, `npx playwright test entrada-unica` |
+| Projects, `src/sso/nro-sso.d.mts` | Declarar `exigirSessao()` | `npx tsc --noEmit` |
 
-```js
-  /* link de e-mail antigo (#access_token=…): quem cuida é a entrada única */
-  if (/(^#|&)(access_token|error)=/.test(location.hash)){ location.replace('auth/entrar/' + location.hash); return; }
-  if (await sso.exigirSessao()){
-    if (checkinPendente){ await registrarCheckin(checkinPendente); checkinPendente = null; return; }
-    await abrirPortal();
-  }
-}
-```
+Para rodar um teste do portal: `python3 -m http.server 8765` na raiz e
+`node testes/<nome>.mjs`. `sso.mjs`, `entrar.mjs`, `oauth-consentimento.mjs` e
+`entrada-portal.mjs` não precisam de servidor nem de rede.
 
-A volta traz `?t=` e a rota (`#/…`) inteiros. **Em `sair()`**, depois do
-`push_cancelar`, `await sso.sair();` no lugar da última linha. **Em
-`acessoEncerrado()`**, o corpo vira:
+### Plataforma em outro endereço
 
-```js
-  await sso.sair({ ir:false });
-  sso.irParaEntrada(null, { motivo:'encerrado' });
-```
+Vale para o Studio, o Docs e as próximas. A sessão só atravessa de um endereço para
+outro com o cookie, então são dois tempos:
 
-Com isso saem `#v-login` do `index.html` (menos o aviso de falha ao carregar, que
-`boot()` ainda usa) e `lgModo`, `criarConta`, `pedirReset`, `salvarNovaSenha` e
-`entrar` de `conta.js`. Os testes do portal que preenchem `#l-email` mudam junto, e
-o cliente falso deles precisa de `auth.signOut` e `auth.onAuthStateChange`.
+1. **Antes do passo 9**: o formulário próprio continua. Trocar só o cliente e o Sair.
+   Chamar `exigirSessao()` em `modo:'local'` prende a pessoa num laço: ela entra em
+   `membro.`, volta, e a plataforma não vê a sessão.
+2. **No passo 9**: `NROSSO.iniciar({ modo:'cookie' })`, `exigirSessao()`, sai o
+   formulário. Plataforma nova entra também em `PADRAO.destinos`, de `sso/nro-sso.js`, e
+   em `ONDE`, de `auth/entrar/entrar.js` (Projects, Docs e Studio já estão). O
+   `nro-sso.mjs` só importa o `.js`.
 
-**`tour.html`, `noticia.html`, `labbio/labbio.js`, `quiz/quiz.js`**: os mesmos dois
-scripts e `const sb = NROSSO.cliente();` (no quiz, só fora do ambiente de teste
-`NQ_LOCAL`). Cada `signOut()` vira `signOut({ scope:'local' })`. O formulário de cada
-um continua até ser trocado por `sso.exigirSessao()`.
+O original da biblioteca é `sso/`, deste repositório. Cada plataforma guarda uma cópia
+**sem alterar nada**: mudou aqui, copiar de novo em todas. `testes/sso.mjs` compara a do
+Projects.
 
-**Ficam como estão**: `quiosque.js` (a conta é do aparelho), `sala.js`,
-`aproveitamento/` e `auth/index.html` (não guardam sessão), `rsvp.html` (vale o
-convite do endereço).
+O modelo pronto é o Projects: `src/lib/{supabase.ts,sessao.tsx}` e `src/sso/`.
 
-**Plataforma nova**: copiar `sso/`, chamar `NROSSO.iniciar()` e pôr o endereço em
-`PADRAO.destinos`.
+### Studio
+
+Já está em `destinos` e em `ONDE`: a entrada sabe devolver a pessoa ao Studio. **Até o
+passo 9, o Studio não pode chamar `exigirSessao()` nem `irParaEntrada()`**: a volta não
+teria sessão e a pessoa ficaria indo e vindo.
+
+| Arquivo | Antes do passo 9 | No passo 9 |
+|---|---|---|
+| `src/sso/` (novo) | Copiar `nro-sso.js` e `nro-sso.mjs` daqui e `nro-sso.d.mts` do Projects, que ainda não declara `exigirSessao()` | Copiar de novo e declarar `exigirSessao()` |
+| `package.json` | `@supabase/supabase-js` de 2.49.4 para 2.120.0, a versão daqui | |
+| `src/nucleo/estado.ts` | `sb = NROSSO.cliente({ url, chave, modo:'local', fluxo:'implicit', criarCliente:createClient })`. A chave guardada é a mesma: ninguém é deslogado | `export const sso = NROSSO.iniciar({ url, chave, modo:'cookie', lerEndereco:false, criarCliente:createClient }); export const sb = sso.sb;` |
+| `src/nucleo/casca.ts` | `sair()`: `signOut({ scope:'local' })` | `boot()`: `if (await sso.exigirSessao()) await abrirStudio();`. `sair()`: `await sso.sair();`. Saem `lgModo`, `lgErro`, `lgOk`, `entrar`, `pedirReset`, `salvarNovaSenha`, `recuperandoSenha` e o Enter do login. Em `abrirStudio()`, sem pessoa: `sso.irParaEntrada()` |
+| `index.html` | | Sai `#v-login`. Fica `#v-aviso` |
+| `src/nucleo/global.ts` | | Nada: expõe a casca inteira, e as funções que saíram deixam de existir em `window`. O legado usa `sb` do mesmo jeito |
+| `testes/stub-supabase.js`, `testes/t-01-casca.mjs` | | O primeiro caso passa a conferir a ida à entrada, no lugar do formulário |
+
+O build de teste troca `@supabase/supabase-js` pelo banco falso, e `criarCliente` recebe
+o `createClient` dele: a troca continua valendo.
+
+### Broadcast
+
+Não entra em `destinos` e não usa a biblioteca. O controle é uma página que o celular
+serve por `http://` na rede local: o cookie só vai por HTTPS e só a `neurodynamics.dev`,
+e a entrada não pode devolver ninguém a um endereço da rede. **O PIN continua sendo o
+acesso.** A conta do SOMA só dá nome a quem opera, e por isso sai do controle.
+
+| Arquivo | Trocar |
+|---|---|
+| `web/src/lib/auth.ts` | Saem `entrarSoma`, `somaToken`, `somaAuth`, `guardar`, `conta` e `sairSoma`; ao carregar, `localStorage.removeItem('nd.soma')`. Ficam o PIN, o token do PIN e o nome |
+| `web/src/shared/Entrada.tsx` | Sai `SomaForm` e o botão da conta; fica o campo Nome |
+| `web/src/controle/Ajustes.tsx` | Sai a linha Conta do SOMA; fica o nome |
+| `web/src/lib/link.ts` | `hello()` deixa de mandar `soma` |
+| `android/…/remote/RemoteServer.kt` | Em `hello`, ignorar `soma`, que um controle antigo ainda manda |
+| `android/…/soma/Soma.kt` | Logo: em `entrar()`, depois de ler o nome, `POST /auth/v1/logout?scope=local` com o token recebido, porque hoje cada entrada deixa uma sessão aberta no servidor. Depois: no lugar de e-mail e senha, o servidor OAuth do SOMA com PKCE no navegador do celular e só o escopo `openid email profile`. É a exceção à decisão 3: aplicativo nativo não lê o cookie, e o token com `client_id` não passa em `ato_humano()` |
+| `android/…/ui/Entrada.kt` | Com o OAuth, um botão no lugar dos dois campos |
+| `docs/protocolo.md` | O campo `soma` de `hello` sai |
+
+O computador (`desktop/main.cjs`) só carrega a página do celular: não muda. Com isso o
+nome no controle deixa de ser conferido. Se fizer falta, o caminho é um crachá curto,
+assinado pelo SOMA, só com nome e validade: é desenho, não há código.
+
+### Docs
+
+Não há login: `SimuladaApi` troca de pessoa por botão, e `CascadiaApi` espera a sessão do
+próprio motor. `docs` já está em `destinos`, mas o endereço ainda responde 404: conferir
+no passo 9 a quem ele aponta.
+
+| Arquivo | Trocar |
+|---|---|
+| `web/src/sso/` (novo), `web/package.json` | As cópias, como no Studio, e `@supabase/supabase-js` 2.120.0 |
+| `web/src/lib/sessao.ts` (novo) | `sso = NROSSO.iniciar({ modo:'cookie', lerEndereco:false, criarCliente:createClient })`, só com `VITE_DOCS_API=cascadia`. Na demonstração, `null` |
+| `web/src/main.tsx` | Antes de desenhar, `if (sso && !await sso.exigirSessao()) return;`, menos em `/validar`, que quem recebe uma cópia abre sem conta |
+| `web/src/api/cascadia/CascadiaApi.ts` | Em `chamar()`, `Authorization: Bearer` com o token de `sso.sessao()` no lugar de `credentials:'include'`. No 401, `sso.irParaEntrada()` no lugar da mensagem sobre a conta Google |
+| `web/src/api/DocsApi.ts`, `web/src/casca/MenuLateral.tsx` | `sair()`, no lugar de Trocar pessoa quando `podeTrocar` é falso |
+| `web/src/telas/Ordem.tsx` | Aprovar e liberar pedem `sso.exigirNivel('aal2')` antes |
+| Motor (Cascadia) | Aceitar o token do SOMA: conferir o token no servidor do SOMA (`/auth/v1/user`, ou a assinatura, se o projeto já usa chave assimétrica), achar a pessoa pelo `sub` e recusar token com `client_id`. **É a parte que falta desenhar, e as telas dependem dela** |
+
+A demonstração continua como está, sem login.
 
 ## 9. O que fazer à mão, em ordem
 
@@ -274,7 +360,9 @@ computador; ver se depois de entrar a pessoa volta para onde estava (o endereço
 
 **5. Senha.** Authentication › Sign In / Providers › Email: mínimo de **12**. Quem já
 tem senha menor continua entrando. No plano Pro, ligar também a recusa de senha
-vazada [10]. *Conferir:* criar conta com 11 caracteres é recusado.
+vazada [10]. No mesmo dia, trocar 8 por 12 em `tour.html` (`criarConta()`, a frase do erro e o
+rótulo) e em `labbio/labbio.js` (`criarConta()` e a ajuda do campo), que ainda dizem 8.
+*Conferir:* criar conta com 11 caracteres é recusado.
 
 **6. Gancho antes da conta.** Só cria conta quem tem ficha, convite aberto ou é
 gestor do LABBIO. Vale também para o Google [11]. Testado num PostgreSQL 16 local.
@@ -314,8 +402,16 @@ ligar com o identificador **`neurodynamics.dev`** e a origem
 todas as chaves.** *Conferir:* ligar a segunda etapa numa conta de teste, sair e
 entrar.
 
-**9. Ligar a sessão única.** Antes: parte 8 no ar há alguns dias; nenhum script de
-terceiro nas páginas da lista; DNS sem subdomínio abandonado. No mesmo dia:
+**9. Ligar a sessão única.** Antes:
+
+- portal no ar com a parte 8 há alguns dias;
+- DNS sem subdomínio abandonado (`docs.` responde 404);
+- nenhum script de terceiro em página de `neurodynamics.dev`, porque qualquer uma lê o
+  cookie. Faltam a supabase-js de `sala.html`, `quiosque.html`, `aproveitamento/` e
+  `auth/index.html`, o QR do tour e do quiosque, e `xlsx`, `jspdf`, `jszip` e `jsqr`, que
+  os módulos do portal baixam de CDN: copiar para `vendor/`.
+
+No mesmo dia:
 
 - portal: `modo: 'cookie'` em `sso/nro-sso.js`;
 - Projects: copiar de novo os dois arquivos de `sso/` para `src/sso/` e pôr

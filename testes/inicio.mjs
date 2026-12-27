@@ -23,6 +23,8 @@ function confere(nome, ok, detalhe){
 async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stubAdmin, busca = '', geo = null, teste = null, init = null } = {}){
   /* geo: a posição do celular (a 2.19.2 confere o local no check-in pela folha); sem ela, a permissão fica negada */
   const ctx = await nav.newContext({ viewport: vp, acceptDownloads: true, ...(geo ? { geolocation: geo, permissions: ['geolocation'] } : {}) });
+  /* sempre às 8h de hoje: o que o mosaico põe na frente depende da hora do dia */
+  const oito = new Date(); oito.setHours(8, 0, 0, 0); await ctx.clock.install({ time:oito });
   const p = await ctx.newPage();
   const erros = []; p.on('pageerror', e => erros.push(e.message));
   await p.route('**/*supabase*.js', r => r.fulfill({ status:200, contentType:'application/javascript', body:stub }));

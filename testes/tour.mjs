@@ -241,11 +241,12 @@ console.log('\nOs links do e-mail e o tema');
   const p = await ctx.newPage();
   await p.route('**/*supabase*.js', r => r.fulfill({ status:200, contentType:'application/javascript', body:stubFora }));
   await p.route('**/fonts.googleapis.com/**', r => r.abort());
+  await p.addInitScript(() => { window.__chegou = location.hash; });
   await p.goto('http://localhost:8765/tour.html#access_token=abc&type=recovery', { waitUntil:'domcontentloaded' });
   await p.waitForTimeout(800);
   const u = new URL(p.url());
-  confere('o link de nova senha vai para o portal, que tem a tela de criar a senha',
-    u.pathname === '/' && await p.locator('#lg-novasenha').isVisible(), p.url());
+  confere('o link de nova senha vai inteiro para a entrada única, onde se cria a senha',
+    u.pathname === '/auth/entrar/' && await p.evaluate(() => window.__chegou) === '#access_token=abc&type=recovery', p.url());
   await ctx.close();
 }
 {

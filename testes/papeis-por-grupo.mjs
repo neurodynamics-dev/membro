@@ -4,7 +4,7 @@
         o quadro de pessoal, a Seleção, e a ficha com dados pessoais e
         avaliações, sem ocorrências e sem editar;
      2. conta bloqueada (Desligado, Egresso, Sob demanda): o portal não
-        abre, o login diz "Acesso encerrado." e a sessão termina;
+        abre, a sessão termina e a entrada única diz "Acesso encerrado";
      3. sem a 2.18.0 no banco, vale o papel da conta, como antes;
      4. Diretório Ativo › Grupos: o papel do grupo, que só admin muda;
      5. Acessos › Contas (era Administração › Contas): o papel efetivo com a origem, e o
@@ -71,12 +71,19 @@ console.log('Liderança');
 /* ---------- 2: conta bloqueada ---------- */
 console.log('\nConta bloqueada');
 {
-  const { ctx, p, erros } = await abrir({ teste:{ bloqueada:true }, casca:false });
-  await p.waitForTimeout(800);
-  confere('o portal não abre', await p.evaluate(() => document.getElementById('hd').hidden));
-  confere('o login diz "Acesso encerrado."', await p.isVisible('#lg-ok') && (await p.textContent('#lgok-t')).trim() === 'Acesso encerrado.',
-    await p.textContent('#lgok-t'));
-  confere('e nada do portal foi pedido', (await rpcs(p, 'contas_papeis')).length === 0 && await p.evaluate(() => !state.perfil));
+  /* desde a 3.0.0 quem diz é a entrada única: o portal deixa anotado como estava ao sair da tela */
+  const comSaida = stubAdmin + `;(() => { const criar = supabase.createClient; supabase.createClient = (...a) => { const c = criar(...a), sair = c.auth.signOut;
+    c.auth.signOut = o => { window.__saiu = o?.scope || 'global'; return sair(o); }; return c; }; })();
+    addEventListener('pagehide', () => sessionStorage.setItem('__portal', JSON.stringify({ fechado:document.getElementById('app').hidden, perfil:!!state.perfil,
+      saiu:window.__saiu || null, pedidos:(window.__rpcs || []).filter(x => x.nome === 'contas_papeis').length })));`;
+  const { ctx, p, erros } = await abrir({ stub:comSaida, teste:{ bloqueada:true }, casca:false });
+  await p.waitForURL(/auth\/entrar/); await p.waitForSelector('#passo form');
+  const portal = await p.evaluate(() => JSON.parse(sessionStorage.getItem('__portal')));
+  confere('o portal não abre', portal?.fechado === true, portal);
+  confere('a sessão termina, só neste aparelho', portal?.saiu === 'local', portal);
+  confere('a entrada diz "Acesso encerrado"', /Acesso encerrado: a conta é de uma pessoa sem vínculo ativo/.test(await p.textContent('#passo')),
+    await p.textContent('#passo'));
+  confere('e nada do portal foi pedido', portal?.pedidos === 0 && !portal.perfil, portal);
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }

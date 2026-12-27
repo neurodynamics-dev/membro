@@ -9,7 +9,7 @@ const ok = (cond, texto, extra) => { feitas++; if (!cond) falhas++; console.log(
 async function abrir({ largura = 1280, altura = 900, quem = 4, tema, antes } = {}){
   const ctx = await b.newContext({ viewport:{ width:largura, height:altura }, reducedMotion:'reduce', hasTouch:largura < 700 }); p = await ctx.newPage();
   p.on('pageerror', e => erros.push(e.message));
-  await p.route('**/supabase-js@2/**', r => r.fulfill({ contentType:'text/javascript', body:LER('stub-supabase.js') + '\n' + LER('stub-acessos.js') }));
+  await p.route(/supabase-js[@-]/, r => r.fulfill({ contentType:'text/javascript', body:LER('stub-supabase.js') + '\n' + LER('stub-acessos.js') }));
   await p.route(/^https?:\/\/(?!localhost)/, r => r.request().url().includes('supabase-js') ? r.fallback() : r.abort());
   if (tema) await p.addInitScript(t => localStorage.setItem('nd.tema', t), tema); if (antes) await p.addInitScript(antes);
   await p.goto(PORTAL + '/index.html'); await p.waitForFunction(() => typeof state !== 'undefined' && state.perfil && window.__demo, null, { timeout:15000 });

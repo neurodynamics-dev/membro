@@ -112,7 +112,12 @@ const CAT_ACESSO = {documento:'Documento', sistema:'Sistema / plataforma', local
 const TEMPOS = ['1 semana','1 mês','3 meses','6 meses','Permanente'];
 
 /* ---------------- base ---------------- */
-const sb = window.supabase ? supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
+/* A sessão da equipe (sso/nro-sso.js, _3.0/SSO.md). O endereço com sessão é da
+   entrada única: aqui ele não é lido. 'implicit': o link de senha que Contas
+   envia abre no aparelho de quem recebe, não só no de quem enviou. */
+const sso = window.supabase && window.NROSSO
+  ? NROSSO.iniciar({ url:CONFIG.SUPABASE_URL, chave:CONFIG.SUPABASE_ANON_KEY, lerEndereco:false, fluxo:'implicit' }) : null;
+const sb = sso && sso.sb;
 const $ = s => document.querySelector(s);
 const esc = v => v == null ? '' : String(v).replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

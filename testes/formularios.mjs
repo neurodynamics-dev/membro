@@ -111,7 +111,7 @@ async function previa(p, ctx){
 
   await ir(p, '#/arquivos/NRO-PUB-003-2', 1300);
   confere('a tela do PN oferece continuar escrevendo', await p.locator('a:has-text("Continuar escrevendo")').count() === 1
-    && /Rascunho gravado/.test(await texto(p, '.arq-lado')));
+    && /Rascunho salvo/.test(await texto(p, '.arq-lado')));
   await p.click('a:has-text("Continuar escrevendo")'); await p.waitForTimeout(1500);
   confere('e o rascunho volta como estava', await p.inputValue('#frm-f-assunto') === 'Reunião de Gerência de setembro'
     && await p.locator('[data-campo="pauta"] .frm-item input').count() === 2);
