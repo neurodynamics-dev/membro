@@ -126,7 +126,7 @@ const pdfTexto = (arq, pg) => execFileSync('pdftotext', ['-f', String(pg), '-l',
   const { ctx, p, erros } = await abrir();
   await ir(p, '#/caixa');
   confere('a Caixa avisa o pedido de aproveitamento que espera a decisão',
-    await p.locator('#main a[href="#/servicos/aproveitamento/aprovar"]').count() >= 1 && /Um pedido de aproveitamento aguarda/.test(await texto(p, '#main')));
+    await p.locator('#main a[href="#/servicos/aproveitamento/aprovar"]').count() >= 1 && /1 aproveitamento para decidir/.test(await texto(p, '#main')));
   await ir(p, '#/pedidos');
   confere('o catálogo de Pedir leva ao aproveitamento', await p.locator('#ped-cat a[href="#/servicos/aproveitamento"]').count() === 1);
   confere('a busca conhece os pedidos', await p.evaluate(() => typeof FONTES_BUSCA !== 'undefined'));

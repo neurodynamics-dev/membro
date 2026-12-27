@@ -72,7 +72,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   const { ctx, p, erros } = await abrir();
   /* 3.0.0: o que espera a pessoa mora na Caixa, e os serviços, no catálogo de Pedir */
   await ir(p, '#/caixa');
-  confere('a Caixa avisa o evento que espera a aprovação', await p.locator('#main a[href="#/servicos/eventos/aprovar"]').count() >= 1 && /Um evento aguarda aprovação/.test(await texto(p, '#main')));
+  confere('a Caixa avisa o evento que espera a aprovação', await p.locator('#main a[href="#/servicos/eventos/aprovar"]').count() >= 1 && /1 evento para aprovar/.test(await texto(p, '#main')));
   await ir(p, '#/servicos');
   const tiles = await p.evaluate(() => [...document.querySelectorAll('#ped-cat a')].map(a => a.getAttribute('href')));
   confere('o catálogo leva à declaração, aos eventos, ao LABBIO, ao cofre e ao aproveitamento de AACC',
@@ -170,7 +170,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('a externa aparece como externa, com o e-mail (quem gere vê)', /Helena Prado.*de fora da equipe.*helena\.prado@exemplo\.org/.test(linhas[1] || ''), linhas);
   confere('o e-mail que falhou diz que falhou', /E-mail não saiu/.test(linhas[1]) && /E-mail enviado/.test(linhas[0]), linhas);
   confere('as duas aprovações, com o parecer', /Carla Mendonça/.test(await texto(p, '#evx-quem')) && /Confere com a programação/.test(await texto(p, '#evx-quem')));
-  await p.click('.evx-gente:has-text("Helena") button[aria-label^="Mandar o e-mail"]'); await p.waitForTimeout(700);
+  await p.click('.evx-gente:has-text("Helena") button[aria-label^="Reenviar o e-mail"]'); await p.waitForTimeout(700);
   confere('mandar o e-mail de novo', (await rpcs(p, 'evento_ext_reenviar')).map(x => x.p_participante).join() === 'pt2' && /entra na fila/.test(await toasts(p)));
 
   /* aprovar o que falta */

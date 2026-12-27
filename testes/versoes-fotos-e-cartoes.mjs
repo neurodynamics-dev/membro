@@ -75,7 +75,7 @@ console.log('\nA versão e as notas de versão');
   const notas = await p.evaluate(() => ({
     h1: document.querySelector('#main h1')?.textContent,
     primeira: document.querySelector('.vs-item .vs-num')?.textContent,
-    noAr: document.querySelector('.vs-item.atual .pill')?.textContent.trim(),
+    noAr: document.querySelector('.vs-item.atual .n-estado')?.textContent.trim(),
     antes: [...document.querySelectorAll('.vs-item')].find(x => x.querySelector('.vs-num')?.textContent === '2.16.0')?.querySelector('.vs-antes')?.textContent,
     /* os tipos e o Markdown, na 2.17.0, que tem de tudo */
     tipos: [...new Set([...([...document.querySelectorAll('.vs-item')].find(x => x.querySelector('.vs-num')?.textContent === '2.17.0')
@@ -83,7 +83,7 @@ console.log('\nA versão e as notas de versão');
     md: [...document.querySelectorAll('.vs-item')].find(x => x.querySelector('.vs-num')?.textContent === '2.17.0')
       ?.querySelectorAll('.md code, .md strong').length || 0,
     antigasFechadas: !document.querySelector('.vs-antigas')?.open,
-    dica: !!document.querySelector('#main .dica')
+    dica: /quando a versão corrige/.test(document.querySelector('#main .n-cab .n-info')?.dataset.dica || '')
   }));
   confere('as notas abrem pela versão no ar, marcada', notas.h1 === 'Notas de versão' && notas.primeira === NO_AR && notas.noAr === 'No ar', notas);
   confere('a 2.16.0 diz o número antigo (32.0)', notas.antes === 'antes 32.0', notas.antes);
@@ -106,34 +106,34 @@ console.log('\nBugs e sugestões');
 {
   const { ctx, p, erros } = await abrir({ hash:'#/atividades/ORT' });
   await ir(p, '#/versoes/comentarios', 1300);
-  const lista = () => p.evaluate(() => [...document.querySelectorAll('.fb-item')].map(x => ({
-    cod: x.querySelector('.fb-cod')?.textContent, votos: +x.querySelector('.fb-voto b')?.textContent, on: x.querySelector('.fb-voto').classList.contains('on') })));
+  const lista = () => p.evaluate(() => [...document.querySelectorAll('#n-tab-relatos tbody tr')].map(x => ({
+    cod: x.querySelector('.n-cod')?.textContent, votos: +x.querySelector('.vs-voto b')?.textContent, on: x.querySelector('.vs-voto').getAttribute('aria-pressed') === 'true' })));
   let l = await lista();
   confere('em aberto, os mais votados primeiro (SUG-2 antes de BUG-1)', l.map(x => x.cod).join() === 'SUG-2,BUG-1', l);
-  confere('a aba diz quantos estão em aberto', /\(2\)/.test(await texto(p, '.nav1 a[href="#/versoes/comentarios"]')), await texto(p, '.nav1'));
-  await p.selectOption('#fb-st', 'todos'); await p.waitForTimeout(200);
-  confere('"Todos" mostra o feito também', (await lista()).length === 3);
-  await p.click('#fb-seg-tipo button:nth-child(2)'); await p.waitForTimeout(200);
+  confere('a aba diz quantos estão em aberto', await texto(p, '.n-secoes a[href="#/versoes/comentarios"] .n') === '2', await texto(p, '.n-secoes'));
+  await p.selectOption('[data-n-filtro=sit]', ''); await p.waitForTimeout(200);
+  confere('"Todas" mostra o feito também', (await lista()).length === 3);
+  await p.selectOption('[data-n-filtro=tipo]', 'bug'); await p.waitForTimeout(200);
   confere('o filtro de tipo deixa só os bugs', (await lista()).every(x => x.cod.startsWith('BUG')) && (await lista()).length === 2, await lista());
-  await p.click('#fb-seg-tipo button:nth-child(1)'); await p.selectOption('#fb-st', 'abertos'); await p.waitForTimeout(200);
-  await p.click('.fb-item:has(.fb-cod:text("BUG-1")) .fb-voto'); await p.waitForTimeout(400);
+  await p.selectOption('[data-n-filtro=tipo]', ''); await p.selectOption('[data-n-filtro=sit]', 'abertos'); await p.waitForTimeout(200);
+  await p.click('#n-tab-relatos tr:has(.n-cod:text("BUG-1")) .vs-voto'); await p.waitForTimeout(400);
   l = await lista();
   confere('votar soma um e acende o botão', l.find(x => x.cod === 'BUG-1')?.votos === 3 && l.find(x => x.cod === 'BUG-1')?.on, l);
   confere('e o voto vai ao banco', JSON.stringify(await rpcs(p, 'feedback_votar')) === '[{"id":1,"voto":true}]', await rpcs(p, 'feedback_votar'));
 
-  await p.click('.fb-item a.t:text("O quadro não abre no celular")'); await p.waitForTimeout(1000);
+  await p.click('#n-tab-relatos a:text("O quadro não abre no celular")'); await p.waitForTimeout(1000);
   const det = await p.evaluate(() => ({
     hash: location.hash, h1: document.querySelector('#main h1')?.textContent,
     lista: document.querySelectorAll('#rl-corpo-card .md ol li').length, negrito: document.querySelector('#rl-corpo-card .md strong')?.textContent,
-    coms: document.querySelectorAll('.cd-coments .cm').length, tela: document.querySelector('.fb-det a[href="#/atividades/ORT"]')?.textContent,
-    andamento: !!document.getElementById('rd-st'), votantes: document.querySelectorAll('.fb-det .kb-rostos .avx').length
+    coms: document.querySelectorAll('.vs-coms .vs-com').length, tela: document.querySelector('.n-lateral a[href="#/atividades/ORT"]')?.textContent,
+    andamento: !!document.getElementById('rd-st'), votantes: document.querySelectorAll('.vs-votos .n-retrato').length
   }));
   confere('o relato abre pelo número, com o texto em Markdown', det.hash === '#/versoes/comentarios/1' && det.lista === 2 && det.negrito === 'Atividades', det);
   confere('mostra a tela de onde veio, o comentário e quem votou', det.tela === '#/atividades/ORT' && det.coms === 1 && det.votantes === 3, det);
   confere('admin vê o andamento', det.andamento);
   await p.fill('#rl-com', 'Reproduzi no **Chrome** também.'); await p.click('#rl-com-btn'); await p.waitForTimeout(700);
   confere('comentar grava e aparece', (await rpcs(p, 'feedback_comentar'))[0]?.corpo === 'Reproduzi no **Chrome** também.'
-    && await p.evaluate(() => document.querySelectorAll('.cd-coments .cm').length) === 2);
+    && await p.evaluate(() => document.querySelectorAll('.vs-coms .vs-com').length) === 2);
   confere('andamento sem mudança: botão fechado e "Sem alterações"', await p.locator('#rd-btn').isDisabled() && /Sem alterações/.test(await texto(p, '#rd-salvo')));
   await p.selectOption('#rd-st', 'feito'); await p.waitForTimeout(100);
   confere('mexeu no andamento: o botão abre e avisa "Alterações não registradas"', await p.locator('#rd-btn').isEnabled() && /Alterações não registradas/.test(await texto(p, '#rd-salvo')));
@@ -146,18 +146,18 @@ console.log('\nBugs e sugestões');
   await p.fill('#rd-resp', 'Corrigido.');
   confere('desfazer a edição fecha o botão', await p.locator('#rd-btn').isDisabled());
   confere('registrar o andamento vai ao banco com a versão no ar', dec?.status === 'feito' && dec?.versao_feito === NO_AR && dec?.resposta === 'Corrigido.', dec);
-  confere('e a página mostra a resposta', /Corrigido\./.test(await texto(p, '.fb-resposta')) && new RegExp('Feito na ' + NO_AR_RE).test(await texto(p, '.fb-resposta .quem')), await texto(p, '.fb-resposta'));
+  confere('e a página mostra a resposta', /Corrigido\./.test(await texto(p, '.vs-resposta')) && new RegExp('Feito na ' + NO_AR_RE).test(await texto(p, '.vs-resposta .quem')), await texto(p, '.vs-resposta'));
 
   /* relatar, vindo de uma tela */
   await ir(p, '#/agenda', 900);
   await ir(p, '#/versoes/comentarios/sugestao', 900);
   const form = await p.evaluate(() => ({ tela: document.getElementById('rl-tela')?.value,
-    tipo: document.querySelector('#rl-tipo button.on')?.textContent.trim(), vai: document.querySelector('#main .card .small.muted')?.textContent }));
-  confere('relatar leva a tela de onde se veio e o tipo do endereço', form.tela === '#/agenda' && form.tipo === 'Sugestão', form);
+    tipo: document.querySelector('[name=rl-tipo]:checked')?.parentElement.textContent.trim(), h1: document.querySelector('#main h1').textContent, vai: document.getElementById('rl-vai')?.textContent }));
+  confere('relatar leva a tela de onde se veio e o tipo do endereço', form.tela === '#/agenda' && form.tipo === 'Sugestão' && form.h1 === 'Sugerir melhoria', form);
   confere('e diz o que vai junto (a versão e o aparelho)', new RegExp('SOMA ' + NO_AR_RE + ', Chrome').test(form.vai), form.vai);
   await p.fill('#rl-tit', 'Filtrar o quadro de atividades pela etiqueta'); await p.waitForTimeout(200);
   confere('um título parecido mostra o relato que já existe', /SUG-2/.test(await texto(p, '#rl-parecidos') || ''), await texto(p, '#rl-parecidos'));
-  await p.click('#rl-tipo button:nth-child(1)');
+  await p.click('.n-escolha:has([value=bug])'); confere('trocar o tipo troca o título', await texto(p, '#main h1') === 'Relatar bug');
   await p.fill('#rl-tit', 'O zoom dos OKRs pula'); await p.fill('#rl-corpo', 'Com o trackpad.');
   await p.click('#rl-btn'); await p.waitForTimeout(1000);
   const novo = (await rpcs(p, 'feedback_salvar')).at(-1);
@@ -170,7 +170,7 @@ console.log('\nBugs e sugestões');
   /* quem não é admin não decide, e só edita o próprio relato aberto */
   const { ctx, p, erros } = await abrir({ stub: stubDe('leitura'), hash:'#/versoes/comentarios/2' });
   await p.waitForTimeout(600);
-  const v = await p.evaluate(() => ({ andamento: !!document.getElementById('rd-st'), editar: [...document.querySelectorAll('.acoes .btn')].map(b => b.textContent.trim()) }));
+  const v = await p.evaluate(() => ({ andamento: !!document.getElementById('rd-st'), editar: [...document.querySelectorAll('#main .n-cab-acoes .btn')].map(b => b.textContent.trim()) }));
   confere('leitura: sem o andamento e sem editar o relato dos outros', !v.andamento && !v.editar.some(t => /Editar|Excluir/.test(t)), v);
   confere('sem erro de página', !erros.length, erros);
   await ctx.close();
@@ -182,7 +182,7 @@ console.log('\nA foto enviada pelo portal');
   const { ctx, p, erros } = await abrir();
   /* 3.0.0: o aviso é um bloco do mosaico do Início, e o botão dele abre o envio em Conta */
   await p.waitForSelector('[data-id="foto"]', { timeout:12000 }).catch(() => {});
-  confere('o início avisa quem ainda não tem foto', /Você ainda não tem foto/.test(await texto(p, '[data-id="foto"]') || ''), await texto(p, '#main'));
+  confere('o início avisa quem ainda não tem foto', /Perfil sem foto/.test(await texto(p, '[data-id="foto"]') || ''), await texto(p, '#main'));
   await p.click('[data-id="foto"] .btn'); await p.waitForSelector('#modal.open');
   confere('o aviso abre o envio', await texto(p, '#modal h3') === 'Sua foto' && !(await p.isEnabled('#fto-salvar')));
   const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 640; c.height = 420;

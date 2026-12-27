@@ -30,7 +30,7 @@ function confere(nome, ok, detalhe){
 }
 const AVISO = { id:'av1', titulo:'Inscrições abertas para o Cybathlon', corpo:'Até sexta.', layout:'padrao', publicado:true, ordem:1 };
 const RESTRITA = { restrita:{ status:'Egresso', avisos:[AVISO] } };
-async function abrir({ hash = '#/', teste = RESTRITA, casca = true, largura = 1440, altura = 960, tema } = {}){
+async function abrir({ hash = '#/', teste = RESTRITA, casca = true, largura = 1440, altura = 960, tema, antes } = {}){
   const ctx = await nav.newContext({ viewport:{ width:largura, height:altura } });
   const p = await ctx.newPage();
   const erros = []; p.on('pageerror', e => erros.push(e.message));
@@ -39,6 +39,7 @@ async function abrir({ hash = '#/', teste = RESTRITA, casca = true, largura = 14
   await p.route('**/raw.githubusercontent.com/**', r => r.abort());
   await p.addInitScript(([t, tm]) => { window.__teste = t || {};
     try { localStorage.setItem('nd.menu', 'aberto'); if (tm) localStorage.setItem('nd.tema', tm); } catch(e){} }, [teste, tema]);
+  if (antes) await p.addInitScript(antes);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
   if (casca) await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1200);
@@ -63,13 +64,13 @@ console.log('O início do modo restrito');
     && await p.locator('#lt-nav .n-filhos').count() === 0, menu);
   confere('a tela diz que o modo é restrito, e a área de cor leva ao aproveitamento', await visivel(p, '#pend-restrito')
     && (await p.getAttribute('#pend-restrito', 'href')) === '#/servicos/aproveitamento'
-    && /modo restrito/.test(await p.textContent('#main .n-cab, #main .cab')) && await p.locator('#sec-pend.luz #pend-restrito').count() === 1);
+    && /modo restrito/.test(await p.getAttribute('#main .n-cab .n-info', 'data-dica')) && await p.locator('#sec-pend.luz #pend-restrito').count() === 1);
   confere('o quadro de avisos aparece', /Inscrições abertas para o Cybathlon/.test(await p.textContent('#sec-board')));
   const vidros = await p.evaluate(() => [...document.querySelectorAll('.ini-vidro')].map(c => [c.id,
     c.querySelector('header h2')?.textContent.trim(), c.querySelector('.vidro')?.textContent.trim()]));
   /* 3.0.0: "Abertos por último" saiu do início de todo mundo e mora na busca, que esta conta não tem */
   confere('o vidro está sobre o placar e as tarefas', JSON.stringify(vidros) === JSON.stringify([
-    ['card-placar', 'No LABBIO', 'Só para quem está na equipe'], ['card-tarefas', 'Suas tarefas', 'Só para quem está na equipe']]), vidros);
+    ['card-placar', 'No LABBIO', 'Exclusivo da equipe'], ['card-tarefas', 'Minhas atividades', 'Exclusivo da equipe']]), vidros);
   const vidro = await p.evaluate(() => { const v = document.querySelector('#card-placar .vidro'), r = v.getBoundingClientRect(),
     c = v.closest('.n-widget').getBoundingClientRect(), b = getComputedStyle(v);
     return { cobre: r.left <= c.left + 1 && r.right >= c.right - 1 && r.bottom >= c.bottom - 1, fosco: /blur/.test(b.backdropFilter || b.webkitBackdropFilter || ''),
@@ -186,11 +187,15 @@ console.log('\nNo celular e no tema claro');
 /* ---------- 4: Sob demanda ---------- */
 console.log('\nSob demanda');
 {
-  const { ctx, p, erros } = await abrir({ teste:{ bloqueada:true }, casca:false });
-  await p.waitForTimeout(600);
-  confere('o portal não abre', await p.evaluate(() => document.getElementById('hd').hidden));
-  confere('o login diz "Acesso encerrado."', (await p.textContent('#lgok-t')).trim() === 'Acesso encerrado.');
-  confere('depois de perguntar pelo modo restrito', (await rpcs(p, 'inicio_restrito')).length === 1);
+  /* desde a 3.0.0 quem diz é a entrada única: o portal deixa anotado como estava ao sair da tela */
+  const { ctx, p, erros } = await abrir({ teste:{ bloqueada:true }, casca:false, antes:() => addEventListener('pagehide', () => {
+    if (document.getElementById('hd')) sessionStorage.setItem('__portal', JSON.stringify({ fechado:document.getElementById('hd').hidden,
+      restrito:(window.__rpcs || []).filter(x => x.nome === 'inicio_restrito').length })); }) });
+  await p.waitForURL(/auth\/entrar/); await p.waitForSelector('#passo form');
+  const portal = await p.evaluate(() => JSON.parse(sessionStorage.getItem('__portal')));
+  confere('o portal não abre', portal?.fechado === true, portal);
+  confere('a entrada diz "Acesso encerrado"', /Acesso encerrado: a conta é de uma pessoa sem vínculo ativo/.test(await p.textContent('#passo')), await p.textContent('#passo'));
+  confere('depois de perguntar pelo modo restrito', portal?.restrito === 1, portal);
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }

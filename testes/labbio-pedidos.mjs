@@ -25,10 +25,10 @@ try{
     const t = await abrir('#/solicitacoes'), { p } = t;
     await p.waitForSelector('#sol-tabela');
     confere('abertos: um pedido, o do Bruno', await p.locator('#sol-tabela tbody tr').count() === 1 && (await p.locator('#sol-tabela').innerText()).includes('Bruno Tavares'));
-    await p.getByRole('button', { name:'Encerrados' }).click();
-    await p.waitForSelector('.vazio');
-    confere('encerrados: nenhum', (await p.locator('.vazio').innerText()).includes('Nenhum pedido'));
-    await p.getByRole('button', { name:'Abertos' }).click(); await p.waitForSelector('#sol-tabela a');
+    await p.getByRole('button', { name:'Encerradas' }).click();
+    await p.waitForSelector('#sol-lista .n-vazio');
+    confere('encerrados: nenhum', (await p.locator('#sol-lista .n-vazio').innerText()).includes('Nenhuma solicitação'));
+    await p.getByRole('button', { name:'Abertas' }).click(); await p.waitForSelector('#sol-tabela a');
     await p.click('#sol-tabela a');
     await p.waitForSelector('.lb-dado');
     const txt = await p.locator('#ped-corpo').innerText();
@@ -36,15 +36,15 @@ try{
     await p.locator('.lb-dado', { hasText:'CPF' }).getByRole('button', { name:'Copiar' }).click();
     confere('copiar põe o valor na área de transferência', await p.evaluate(() => navigator.clipboard.readText()) === '52998224725');
     await p.waitForSelector('#ped-foto img');
-    confere('a foto, com "Baixar a foto"', await p.locator('#ped-foto a[download]').count() === 1);
+    confere('a foto, com "Baixar foto"', await p.locator('#ped-foto a[download]').count() === 1);
     const bx = await p.evaluate(() => (window.__baixados || []).find(b => b.bucket === 'biometria'));
     confere('a foto vem do bucket biometria por link assinado', bx?.caminho === '11/p1/1.jpg', bx);
-    confere('a trilha: "Encaminhado ao LABBIO" em destaque', (await p.locator('.lb-trilha li.atual').innerText()).includes('Encaminhado ao LABBIO'));
+    confere('o histórico termina em "Encaminhada ao LABBIO"', (await p.locator('.lb-trilha li').last().innerText()).includes('Encaminhada ao LABBIO'));
     await p.getByRole('button', { name:'Devolver para correção' }).click();
     await p.click('#pm-ok');
-    confere('devolver sem motivo não chama o banco', (await rpcs(p, 'labbio_pedido_decidir')).length === 0 && (await p.locator('#pm-msg').innerText()).includes('motivo'));
+    confere('devolver sem motivo não chama o banco', (await rpcs(p, 'labbio_pedido_decidir')).length === 0 && (await p.locator('#pm-motivo-er').innerText()).includes('motivo'));
     await p.fill('#pm-motivo', 'A foto está escura'); await p.click('#pm-ok');
-    await p.waitForFunction(() => document.querySelector('.cab-lead')?.textContent.includes('Devolvido ao membro'));
+    await p.waitForFunction(() => document.querySelector('.n-cab-meta')?.textContent.includes('Devolvida ao membro'));
     const u = (await rpcs(p, 'labbio_pedido_decidir')).at(-1).p;
     confere('com motivo, a etapa vira devolvido', u.p_acao === 'devolver' && u.p_motivo === 'A foto está escura' && u.p_versao === 1, u);
     confere('e some a decisão', await p.locator('#ped-ok').count() === 0);
@@ -53,8 +53,8 @@ try{
   {
     const t = await abrir('#/solicitacoes/p1'), { p } = t;
     await p.waitForSelector('#ped-ok');
-    await p.click('#ped-ok'); await p.locator('#lb-modal').getByRole('button', { name:'Confirmar o cadastro' }).click();
-    await p.waitForFunction(() => document.querySelector('.cab-lead')?.textContent.includes('Acesso cadastrado'));
+    await p.click('#ped-ok'); await p.locator('dialog[open]').getByRole('button', { name:'Confirmar cadastro' }).click();
+    await p.waitForFunction(() => document.querySelector('.n-cab-meta')?.textContent.includes('Acesso cadastrado'));
     const u = (await rpcs(p, 'labbio_pedido_decidir')).at(-1).p;
     confere('confirmar o cadastro chama "implantado" e a etapa vira concedido', u.p_acao === 'implantado', u);
     await fechar(t);

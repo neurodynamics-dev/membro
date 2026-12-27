@@ -33,12 +33,12 @@ try{
     confere('os quatro números do dia (pedidos, consultas, presença, biometria)', /^\d+,2,3,7$/.test(nums), nums);
     confere('com biometria diz de quantos', (await p.locator('.lb-kpi').nth(3).innerText()).includes('de 12 membros ativos'));
     confere('consultas sem resposta pedem atenção', await p.locator('.lb-kpi').nth(1).evaluate(e => e.classList.contains('atencao')));
-    const fila = await p.locator('section:has(#lb-b-fila)').innerText();
-    confere('para responder: as consultas, com sala e dia', fila.includes('Banca de TCC') && fila.includes('Auditório, Amanhã, 14:00–16:00'), fila);
-    const dia = await p.locator('section:has(#lb-b-dia)').innerText();
+    const fila = await p.locator('#lb-b-fila').innerText();
+    confere('para responder: as consultas, com sala e dia', fila.includes('Banca de TCC') && fila.includes('Auditório, amanhã, 14:00 às 16:00'), fila);
+    const dia = await p.locator('#lb-b-dia').innerText();
     confere('hoje no LABBIO: o evento e os check-ins', dia.includes('Seminário interno') && dia.includes('Disponível') && dia.includes('Ana Figueiredo'), dia);
-    confere('a presença de 14 dias', await p.locator('.lb-serie li').count() === 14 && await p.locator('.lb-serie table tr').count() === 14);
-    confere('biometria e termo em barras', await p.locator('#lb-emp-bio .lb-emp-barra span').count() === 3 && await p.locator('#lb-emp-termo .lb-emp-barra span').count() === 4);
+    confere('a presença de 14 dias', await p.locator('#lb-b-pres .n-g-col').count() === 14 && await p.locator('#lb-b-pres table tbody tr').count() === 14);
+    confere('biometria e termo em barras', await p.locator('#lb-emp-bio .n-gf i').count() === 3 && await p.locator('#lb-emp-termo .n-gf i').count() === 4);
     const trein = await p.locator('.lb-trein').innerText();
     confere('treinamentos em aberto levam aos treinamentos', /2\s+pessoas/.test(trein) && await p.locator('.lb-trein').getAttribute('href') === '#/treinamentos', trein);
     await p.click('.lb-rev button'); await p.fill('#rvc-obs', 'Retirada na quinta'); await p.click('#rvc-ok');
@@ -132,15 +132,15 @@ try{
   {
     const t = await abrir('#/checkins'), { p } = t;
     await p.waitForSelector('#ck-tabela');
-    confere('73 itens, "Página 1 de 2"', (await p.locator('.lb-total').innerText()).includes('73') && (await p.locator('#ck-pag').innerText()) === 'Página 1 de 2');
+    confere('73 itens, "Página 1 de 2"', (await p.locator('#ck-total').innerText()).includes('73') && (await p.locator('#ck-pag').innerText()) === 'Página 1 de 2');
     const a = (await rpcs(p, 'labbio_checkins'))[0].p;
     confere('padrão: os últimos 7 dias', a.p_de === '2026-10-04' && a.p_ate === '2026-10-11', a);
-    confere('a explicação do check-in', (await p.locator('.lb-nota').innerText()).includes('Não é registro da catraca'));
+    confere('a explicação do check-in', (await p.locator('.n-cab .n-info').getAttribute('data-dica')).includes('Não é registro da catraca'));
     await p.click('#ck-prox');
     await p.waitForFunction(() => document.querySelector('#ck-pag')?.textContent === 'Página 2 de 2');
     confere('a próxima página mostra o resto', await p.locator('#ck-tabela tbody tr').count() === 23);
     await p.locator('[data-o="folha"]').click();
-    await p.waitForFunction(() => document.querySelector('.lb-total')?.textContent.includes('15'));
+    await p.waitForFunction(() => document.querySelector('#ck-total')?.textContent.includes('15'));
     confere('"Folha" reduz e volta à página 1', (await p.locator('#ck-pag').innerText()) === 'Página 1 de 1');
     await fechar(t);
   }
@@ -152,8 +152,8 @@ try{
     const bruno = p.locator('#tr-tabela tr[data-reg="11"] td').first();
     confere('Bruno em NRO-TRE-001: "Vencido", obrigatório', (await bruno.innerText()).includes('Vencido')
       && (await bruno.locator('.lb-est').getAttribute('aria-label')).includes('obrigatório'));
-    confere('a validade no detalhe da Ana', (await p.locator('#tr-tabela tr[data-reg="4"] td .lb-est').first().getAttribute('title')).includes('vale até 01/03/2027'));
-    confere('o aviso de que leitura não é certificação', (await p.locator('.lb-nota-curta').innerText()).includes('não é certificação'));
+    confere('a validade no detalhe da Ana', (await p.locator('#tr-tabela tr[data-reg="4"] td .lb-est').first().getAttribute('data-dica')).includes('vale até 01/03/2027'));
+    confere('o aviso de que leitura não é certificação', (await p.locator('.n-cab .n-info').getAttribute('data-dica')).includes('não é certificação'));
     await p.click('#tr-pend');
     confere('"Só pendências" esconde a Ana', await p.locator('#tr-tabela tr[data-reg="4"]').count() === 0 && await p.locator('#tr-tabela tr[data-reg="11"]').count() === 1);
     await fechar(t);
@@ -162,7 +162,7 @@ try{
   console.log('Celular');
   for (const h of ['#/membros', '#/membros/4', '#/checkins', '#/treinamentos']){
     const t = await abrir(h, { width:390, height:844 }), { p } = t;
-    await p.waitForSelector('#lb-m-tabela, #lb-termo-abrir, #ck-tabela, #tr-tabela');
+    await p.waitForSelector('#lb-m-tabela, #lb-termo-abrir, #ck-tabela, .lb-tre-lista');
     const w = await p.evaluate(() => document.documentElement.scrollWidth);
     confere(`390 px sem rolagem da página em ${h}`, w <= 390, w);
     await fechar(t);

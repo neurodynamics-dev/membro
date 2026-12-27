@@ -28,19 +28,15 @@ const CDN_XLSX      = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.f
 
 /* O autotable precisa do jsPDF já no ar: carrega em ordem, não em paralelo. */
 let pdfFontesDados;
+const relLib = url => carregarLib(url).catch(() => { throw new Error('o gerador do arquivo não carregou. Confira a conexão e tente de novo.'); });
 async function precisaPDF(){
-  if (!window.jspdf) await carregarLib(CDN_JSPDF);
-  if (!window.jspdf?.jsPDF?.API?.autoTable) await carregarLib(CDN_AUTOTABLE);
+  if (!window.jspdf) await relLib(CDN_JSPDF);
+  if (!window.jspdf?.jsPDF?.API?.autoTable) await relLib(CDN_AUTOTABLE);
   if (!LOGO_PDF) await carregarLogoPDF();
 }
 async function precisaXLSX(){
-  if (!window.XLSX) await carregarLib(CDN_XLSX);
+  if (!window.XLSX) await relLib(CDN_XLSX);
 }
-/* A biblioteca desce antes de desenhar; o botão fica ocupado enquanto isso. */
-const relCom = (carregar, bt, fn) => NRO.ocupado(bt, async () => {
-  try { await carregar(); } catch(e){ return falha(e, 'Não foi possível carregar o gerador do arquivo. Confira a conexão e tente de novo'); }
-  return fn();
-});
 
 /* A logo em PNG, usada no cabeçalho dos PDFs. */
 let LOGO_PDF = null;
@@ -265,7 +261,7 @@ function modalPortaria(){
     ${relGrupos('g-port')}${relSituacao('s-port', ['Ativo'])}
     ${relCampos(UI.campo({ id:'rp-data', rotulo:'Data do acesso', tipo:'date', opcional:true }) + UI.campo({ id:'rp-hora', rotulo:'Horário', opcional:true, exemplo:'8h às 12h' })
       + UI.campo({ id:'rp-nome', rotulo:'Responsável', valor:quemSouEu() }) + UI.campo({ id:'rp-tel', rotulo:'Telefone do responsável', tipo:'tel', exemplo:'(31) 90000-0000' }))}${relErro}`,
-    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="relCom(precisaPDF, this, gerarListaPortaria)">Gerar PDF</button>') });
+    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="NRO.ocupado(this, gerarListaPortaria)">Gerar PDF</button>') });
 }
 async function gerarListaPortaria(){
   const grupos = relMarcados('g-port'), sts = relMarcados('s-port'), locais = relMarcados('l-port');
@@ -277,6 +273,7 @@ async function gerarListaPortaria(){
   try{
     const lista = filtraPorSelecao(sts.length?sts:['Ativo'], grupos);
     if(!lista.length) return relDiz('Nenhuma pessoa com esses filtros.');
+    await precisaPDF();
     const mats = await buscarMatriculas(lista.map(m=>m.registro));
     const doc = pdfNovo();
     const sub = `Locais: ${locais.join(' e ')}`
@@ -324,7 +321,7 @@ function modalAssinatura(){
   relAbrir({ titulo:'Lista de assinatura em evento', persistente:true, corpoHtml:`
     ${relCampos(UI.campo({ id:'as-nome', rotulo:'Nome do evento', exemplo:'Reunião Geral de Julho' }) + UI.campo({ id:'as-data', rotulo:'Data do evento', tipo:'date', valor:hojeISO() }))}
     ${relGrupos('g-ass', 'em branco, todos os ativos')}${relErro}`,
-    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="relCom(precisaPDF, this, gerarListaAssinatura)">Gerar PDF</button>') });
+    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="NRO.ocupado(this, gerarListaAssinatura)">Gerar PDF</button>') });
 }
 async function gerarListaAssinatura(){
   const grupos = relMarcados('g-ass'), nomeEv = $('#as-nome').value.trim(), dataEv = $('#as-data').value;
@@ -333,6 +330,7 @@ async function gerarListaAssinatura(){
   try{
     const lista = filtraPorSelecao(['Ativo'], grupos);
     if(!lista.length) return relDiz('Nenhuma pessoa ativa com esses filtros.');
+    await precisaPDF();
     const mats = await buscarMatriculas(lista.map(m=>m.registro));
     const doc = pdfNovo();
     const y = pdfCabecalho(doc, 'LISTA DE PRESENÇA: '+nomeEv.toUpperCase(),
@@ -350,7 +348,7 @@ async function gerarListaAssinatura(){
 }
 /* --- 3. lista de e-mails --- */
 function modalEmails(){
-  relAbrir({ titulo:'Lista de e-mails', persistente:true, corpoHtml:`${relGrupos('g-eml')}${relSituacao('s-eml', ['Ativo'], 'em branco, todas')}<div id="eml-result" aria-live="polite"></div>`,
+  relAbrir({ titulo:'Lista de e-mails', corpoHtml:`${relGrupos('g-eml')}${relSituacao('s-eml', ['Ativo'], 'em branco, todas')}<div id="eml-result" aria-live="polite"></div>`,
     peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="gerarEmails()">Gerar lista</button>') });
 }
 /* os endereços prontos: a quantidade, o texto e por onde enviar */
@@ -400,7 +398,7 @@ async function modalEmailsCandidatos(){
     }
   }catch(e){ return falha(e,'Não foi possível carregar as edições'); }
   if(!REL_PS.edicoes.length) return relAbrir({ titulo, corpoHtml:UI.vazio({ titulo:'Nenhuma edição do processo seletivo.' }) });
-  relAbrir({ titulo, persistente:true, corpoHtml:`
+  relAbrir({ titulo, corpoHtml:`
     ${UI.campo({ id:'emlc-ed', rotulo:'Edição', opcoes:REL_PS.edicoes.map(e => [e.id, e.nome]), extra:{ onchange:'relEmlCandsLimpa()' } })}
     <div class="fld"><span class="n-rot">Situação no processo <span class="n-opcional">em branco, todas</span></span>
       <div class="n-acoes rel-atalhos" role="group" aria-label="Conjuntos prontos">${PS_CONJ_EMAIL.map(([l], i) => `<button type="button" class="btn ghost mini" onclick="relEmlCandsConj(${i})">${esc(l)}</button>`).join('')}</div>
@@ -455,10 +453,10 @@ function relEmlCandsEnviar(via){
 /* --- 4. lista de autorizados --- */
 function modalAutorizados(){
   if (!podeVerFicha()) return toast('Sem permissão para este relatório.', true);
-  relAbrir({ titulo:'Lista de autorizados', persistente:true, corpoHtml:`
+  relAbrir({ titulo:'Lista de autorizados', corpoHtml:`
     ${UI.campo({ id:'au-item', rotulo:'Sistema, local ou documento', opcoes:state.itensAcesso.map(i => [i.id, i.nome]) })}
     ${relGrupos('g-aut')}${relSituacao('s-aut', ['Ativo'], 'em branco, todas')}${relErro}`,
-    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="relCom(precisaPDF, this, gerarAutorizados)">Gerar PDF</button>') });
+    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="NRO.ocupado(this, gerarAutorizados)">Gerar PDF</button>') });
 }
 async function gerarAutorizados(){
   const itemId = $('#au-item').value, grupos = relMarcados('g-aut'), sts = relMarcados('s-aut'); relDiz('');
@@ -469,6 +467,7 @@ async function gerarAutorizados(){
     const desde = new Map((data||[]).map(a=>[a.registro, a.concedido_em]));
     const lista = filtraPorSelecao(sts, grupos).filter(m=>desde.has(m.registro));
     if(!lista.length) return relDiz('Nenhum acesso ativo com esses filtros.');
+    await precisaPDF();
     const doc = pdfNovo();
     const y = pdfCabecalho(doc, 'AUTORIZADOS: '+item.nome.toUpperCase(),
       `${CAT_LABEL[item.categoria]}, ${lista.length} pessoa(s) com acesso ativo`
@@ -487,12 +486,13 @@ async function gerarAutorizados(){
 /* --- 5. quadro completo --- */
 function modalQuadro(){
   if (!podeVerFicha()) return toast('Sem permissão para este relatório.', true);
-  relAbrir({ titulo:'Quadro completo', persistente:true, corpoHtml:`${relGrupos('g-qd')}${relSituacao('s-qd', [], 'em branco, todas')}
+  relAbrir({ titulo:'Quadro completo', corpoHtml:`${relGrupos('g-qd')}${relSituacao('s-qd', [], 'em branco, todas')}
       <p class="n-ajuda">CPF, endereço e autodeclarações não entram. ${UI.info('O Excel editado volta em Gestão, Configurações, Importar planilha.', 'Sobre a exportação')}</p>`,
-    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="relCom(precisaPDF, this, exportarPDFQuadro)">Gerar PDF</button><button type="button" class="btn ghost" onclick="relCom(precisaXLSX, this, exportarExcelQuadro)">Gerar Excel</button>') });
+    peHtml:relPe('<button type="button" class="btn solid" id="rel-gerar" onclick="NRO.ocupado(this, exportarPDFQuadro)">Gerar PDF</button><button type="button" class="btn ghost" onclick="NRO.ocupado(this, exportarExcelQuadro)">Gerar Excel</button>') });
 }
-function exportarExcelQuadro(){
+async function exportarExcelQuadro(){
   try{
+    await precisaXLSX();
     const lista = filtraPorSelecao(relMarcados('s-qd'), relMarcados('g-qd'));
     const rows = lista.map(m=>({
       'Registro':m.registro,'Status':m.status,'Nome':m.nome,'Departamento':m.departamento||'',
@@ -511,8 +511,9 @@ function exportarExcelQuadro(){
     relFechar(); toast('Excel gerado.');
   }catch(e){ falha(e,'Não foi possível exportar'); }
 }
-function exportarPDFQuadro(){
+async function exportarPDFQuadro(){
   try{
+    await precisaPDF();
     const grupos = relMarcados('g-qd'), sts = relMarcados('s-qd');
     const lista = filtraPorSelecao(sts, grupos);
     const doc = pdfNovo('landscape');

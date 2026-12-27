@@ -29,7 +29,7 @@ O quiz ao vivo da equipe, dentro do SOMA. Fica em `membro.neurodynamics.dev/quiz
 
 - **Tempo padrão:** 8 s por pergunta (pergunta nova e importada). Dá para mudar pergunta por pergunta no editor.
 - **Ordem aleatória:** cada partida nova embaralha as perguntas ativas. Desmarque "Ordem aleatória" ao criar a partida para usar a ordem do editor.
-- **Avanço sozinho:** quando todos respondem, a revelação vem na hora. Depois, a TV avança sozinha: em 5 s, da revelação para a próxima pergunta, passando pelo placar quando for a vez dele, e da última revelação para o pódio. Ao criar a partida dá para escolher 3, 5 ou 8 s, ou "Só no espaço". O **espaço** avança antes e o **P** pausa e continua.
+- **Avanço sozinho:** quando todos respondem, a revelação vem na hora. Depois, a TV avança sozinha: em 5 s, da revelação para a próxima pergunta, passando pelo placar quando for a vez dele, e da última revelação para o pódio. Ao criar a partida dá para escolher 3, 5 ou 8 s, ou "Manual". O **espaço** avança antes e o **P** pausa e continua.
 
 ## Antes do dia (uma vez)
 
@@ -41,7 +41,7 @@ O quiz ao vivo da equipe, dentro do SOMA. Fica em `membro.neurodynamics.dev/quiz
    - o que conferir (gênero, comentários entre colchetes, "Kahoot" trocado por "NeuroQuiz").
 
    Clique em **Importar**.
-4. **Corrigir no editor** o que ficou desativado ou com aviso. Use o lápis para editar e o interruptor para ativar. Para mudar a ordem, use as setas.
+4. **Corrigir no editor** o que ficou desativado ou com aviso. Use **Editar** e o interruptor de cada pergunta. A ordem muda em **Subir** e **Descer**, no menu da linha.
 5. **Ensaio** (10 min, com duas pessoas):
    - **Nova partida**, entrar com dois celulares e jogar duas perguntas;
    - recarregar um celular no meio (ele volta igual);
@@ -65,9 +65,9 @@ O quiz ao vivo da equipe, dentro do SOMA. Fica em `membro.neurodynamics.dev/quiz
 | O que aconteceu | O que fazer |
 | --- | --- |
 | Alguém não lembra a senha | "Esqueci minha senha" na própria tela. O link chega por e-mail e a senha nova se cria no portal. |
-| "Esta conta não joga" | A conta é de membro Desligado, Egresso ou Sob demanda, ou não tem perfil. Só o Depto. de Pessoal muda isso no SOMA. |
+| "Conta sem acesso" | A conta é de membro Desligado, Egresso ou Sob demanda, ou não tem perfil. Só o Depto. de Pessoal muda isso no SOMA. |
 | O celular recarregou, travou ou trocou de app | Abrir o mesmo link (ou o PIN de novo). Volta na mesma partida, com os mesmos pontos e, se já respondeu, em "Resposta enviada". |
-| A internet do celular caiu | O envio tenta de novo sozinho. Se aparecer "Não foi enviada", tocar em **Mandar de novo**. Se chegar depois do prazo, não vale (aparece o aviso). |
+| A internet do celular caiu | O envio tenta de novo sozinho. Se aparecer "Resposta não enviada", tocar em **Enviar de novo**. Se chegar depois do prazo, não vale (aparece o aviso). |
 | A TV travou, fechou ou o notebook reiniciou | Abrir de novo pelo **Editor → Partidas → Abrir na TV**, em qualquer computador com conta da gestão. Continua de onde estava. Duas TVs abertas não pulam pergunta: cada toque só avança o passo que a TV estava vendo. |
 | Sem som | Clicar na TV, apertar **M** e conferir o volume do notebook e da caixa. |
 | Uma pergunta com erro | Corrigir no editor durante o jogo. A correção vale para as perguntas que ainda não abriram. |
@@ -78,11 +78,11 @@ O quiz ao vivo da equipe, dentro do SOMA. Fica em `membro.neurodynamics.dev/quiz
 
 | Arquivo | O que faz |
 | --- | --- |
-| `index.html` | a página; carrega o supabase-js, o gerador de QR (`vendor/`) e os três scripts |
+| `index.html` | a página; carrega a sessão da equipe (`sso/`), a biblioteca (`ui/`), o gerador de QR (`vendor/`) e os três scripts |
 | `quiz.js` | a entrada, as rotas, o relógio do banco, o Realtime com o plano B, e as telas do celular, da TV e do editor |
 | `importar.js` | lê o `.docx` (com o JSZip de `vendor/`), troca os registros pelos nomes do SOMA e monta a revisão |
 | `sons.js` | as trilhas e os efeitos da TV, com a Web Audio API |
-| `quiz.css` | as telas, com os tokens de `ds/`; na TV, `--u` é 1% da altura de uma tela 16:9 |
+| `quiz.css` | as telas, sobre a biblioteca NRO UI (`ui/`); na TV, `--u` é 1% da altura de uma tela 16:9 |
 
 As alternativas usam cor, forma e letra:
 

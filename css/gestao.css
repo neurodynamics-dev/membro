@@ -25,6 +25,11 @@
 .adm-config{columns:2;column-gap:var(--vao)}
 .adm-config>*{break-inside:avoid;margin:0 0 var(--vao)}
 .rel-item .n-item-fim,.rel-item .fim{white-space:nowrap}
+.rel-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e4)}
+.rel-atalhos{margin:0 0 var(--e3)}
+.rel-saida{margin-top:var(--e4)}
+.rel-saida .n-acoes{margin-top:var(--e3)}
+@media (max-width:520px){.rel-campos{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){.adm-config{columns:1}}
 @media (max-width:640px){#adp>section{margin-top:var(--e4)}#adp .n-g-x span:nth-last-child(even){visibility:hidden}#adp .n-g-x span{overflow:visible;white-space:nowrap}}
 }

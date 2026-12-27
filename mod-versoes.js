@@ -21,11 +21,6 @@
    todo mundo lê todos (é assim que o mesmo bug não é relatado cinco
    vezes); relata, vota e comenta quem tem registro; o andamento é de
    admin, e o autor e quem votou são avisados.
-
-   Depende da casca para: sb, $, esc, norm, state, can, toast, abreModal,
-   fechaModal, confirma, fmtD, fmtDT, fmtQuando, ic, avatarFoto, md,
-   mdBarra, navNivel1, dica, motivoRPC, nomeDoAparelho, registrarBusca,
-   filtrarSimples, VERSAO.
    ============================================================ */
 
 /* A entrada mais nova fica em cima. "antes" é o número da numeração
@@ -366,25 +361,26 @@ const TIPOS_NOTA = { novo:'Novo', melhoria:'Melhoria', correcao:'Correção', av
 const VERSOES_ABERTAS = 5;   /* as mais novas, abertas; o resto fica em "versões anteriores" */
 const idVersao = v => 'vs-' + String(v).replace(/[^\w]/g, '-');
 
-/* os relatos */
+/* os relatos: a marca do estado e a palavra */
 const FB_STATUS = {
-  aberto:     ['Aberto',     'dt-info', 'p-info'],
-  em_analise: ['Em análise', 'dt-warn', 'p-warn'],
-  planejado:  ['Planejado',  'dt-info', 'p-info'],
-  feito:      ['Feito',      'dt-ok',   'p-ok'],
-  recusado:   ['Recusado',   'dt-gray', ''],
-  duplicado:  ['Duplicado',  'dt-gray', '']
+  aberto:     ['Aberto',     'aberto'],
+  em_analise: ['Em análise', 'andamento1'],
+  planejado:  ['Planejado',  'andamento2'],
+  feito:      ['Feito',      'aprovado'],
+  recusado:   ['Recusado',   'recusado'],
+  duplicado:  ['Duplicado',  'cancelado']
 };
 const FB_ABERTOS = ['aberto', 'em_analise', 'planejado'];
-const FB_MOTIVO = { fechado:'Relato já analisado: o texto não muda mais.', sem_permissao:'Só quem relatou muda o relato.' };
-const fbPill = st => { const [l, dt, c] = FB_STATUS[st] || [st, 'dt-gray', ''];
-  return `<span class="pill ${c}"><span class="dt ${dt}"></span>${esc(l)}</span>`; };
-const fbCod = f => `<span class="fb-cod ${esc(f.tipo)}">${esc(f.codigo || '')}</span>`;
+const FB_MOTIVO = { fechado:'Relato já analisado: o texto não muda mais.', sem_permissao:'Só o autor altera o relato.' };
+const fbEstado = st => { const [l, marca] = FB_STATUS[st] || [st, 'aberto']; return UI.estado(marca, l); };
+const fbCod = f => `<span class="n-cod">${esc(f.codigo || '')}</span>`;
+const fbTipo = f => f.tipo === 'bug' ? 'Bug' : 'Sugestão';
 const fbAdmin = () => state.perfil?.papel === 'admin';
+const fbPessoa = (r, nome) => state.membros.find(m => m.registro === r) || { registro:r, nome:nome || 'Registro ' + r };
+const fbQuantos = () => (versoes.relatos || []).filter(f => FB_ABERTOS.includes(f.status)).length;
 
 const versoes = {
   relatos:null, erro:null, lendo:null,
-  filtro:{ tipo:'', status:'abertos', ordem:'votos', q:'' },
   novo:{ tipo:'bug' }
 };
 
@@ -397,9 +393,8 @@ async function vsCarregar(forcar){
     .finally(() => { versoes.lendo = null; });
   return versoes.lendo;
 }
-const vsSemMigracao = () => `<div class="aviso-box err">Bugs e sugestões indisponível: falta aplicar a migração
-  <span class="mono">db/2.17.0_notas_fotos_e_cartoes.sql</span>.
-  ${versoes.erro?.message ? `<br><span class="small">Detalhe: ${esc(versoes.erro.message)}</span>` : ''}</div>`;
+const vsErro = () => UI.nota('erro', `<b>Não foi possível carregar os relatos.</b><p>${esc(versoes.erro?.message || 'Confira a conexão e tente de novo.')}</p>
+  <div class="n-acoes"><button type="button" class="btn ghost" onclick="versoes.relatos=null;pageVersoes(route().sub,route().sub2)">Tentar de novo</button></div>`);
 
 /* ============================================================
    ROTA
@@ -414,46 +409,40 @@ async function pageVersoes(sub, sub2){
 }
 
 function topoVersoes(secao){
-  const abertos = (versoes.relatos || []).filter(f => FB_ABERTOS.includes(f.status)).length;
-  return cabecalho({ espaco:'SOMA', titulo:secao === 'comentarios' ? 'Bugs e sugestões' : 'Notas de versão', meta:['Versão ' + esc(VERSAO)],
-      acoes:[`<a class="btn solid" href="#/versoes/comentarios/bug">${ic('bug')} Relatar um bug</a>`,
-        `<a class="btn ghost" href="#/versoes/comentarios/sugestao">${ic('lampada')} Sugerir melhoria</a>`] }) + `
-    ${navNivel1([['notas', 'Notas de versão', '#/versoes'],
-      ['comentarios', 'Bugs e sugestões', '#/versoes/comentarios', abertos ? ` (${abertos})` : '']], secao, 'Notas de versão')}`;
+  const notas = secao !== 'comentarios', noAr = NOTAS_VERSAO.find(n => n.v === VERSAO);
+  return UI.cab({ titulo:notas ? 'Notas de versão' : 'Bugs e sugestões',
+      info:notas ? 'O último número sobe quando a versão corrige; o do meio, quando acrescenta; o primeiro, quando algo deixa de funcionar como antes.' : '',
+      guia:notas ? `Versão ${VERSAO} no ar${noAr ? ` desde ${UI.dataCurta(noAr.data)}` : ''}.` : '',
+      acoes:[`<a class="btn solid" href="#/versoes/comentarios/bug">${UI.ic('bug')}Relatar bug</a>`,
+        `<a class="btn ghost" href="#/versoes/comentarios/sugestao">${UI.ic('ideia')}Sugerir melhoria</a>`] })
+    + UI.secoes([['notas', 'Notas de versão', '#/versoes'], ['comentarios', 'Bugs e sugestões', '#/versoes/comentarios', fbQuantos()]], secao, 'Versões');
 }
 
 /* ============================================================
    AS NOTAS
    ============================================================ */
+/* cada tipo aparece uma vez, com o que é dele embaixo, na ordem em que foi escrito */
 function notaHTML(n){
-  const atual = n.v === VERSAO;
-  return `<article class="vs-item${atual ? ' atual' : ''}" id="${idVersao(n.v)}">
-    <div class="vs-cab">
-      <a class="vs-num" href="#/versoes/${esc(n.v)}">${esc(n.v)}</a>
-      ${atual ? '<span class="pill p-ok"><span class="dt dt-ok"></span>No ar</span>' : ''}
+  const atual = n.v === VERSAO, tipos = [...new Set(n.itens.map(([t]) => t))];
+  return `<article class="n-superficie vs-item${atual ? ' atual' : ''}" id="${idVersao(n.v)}">
+    <header class="vs-cab"><a class="vs-num" href="#/versoes/${esc(n.v)}">${esc(n.v)}</a>
+      <time datetime="${esc(n.data)}">${esc(UI.dataCurta(n.data))}</time>
       ${n.antes ? `<span class="vs-antes">antes ${esc(n.antes)}</span>` : ''}
-      <span class="vs-data">${fmtD(n.data)}</span>
-    </div>
-    <h2 class="vs-tit">${esc(n.titulo)}</h2>
-    <ul class="vs-mud">${n.itens.map(([t, tx]) => `<li><span class="vs-tipo ${esc(t)}">${esc(TIPOS_NOTA[t] || t)}</span>
-      <div class="md">${md(tx)}</div></li>`).join('')}</ul>
+      ${atual ? UI.estado('aprovado', 'No ar') : ''}</header>
+    <div class="vs-corpo"><h2>${esc(n.titulo)}</h2>
+      ${tipos.map(t => `<section class="vs-grupo"><h3 class="vs-tipo ${esc(t)}">${esc(TIPOS_NOTA[t] || t)}</h3>
+        <ul>${n.itens.filter(([k]) => k === t).map(([, tx]) => `<li class="md">${md(tx)}</li>`).join('')}</ul></section>`).join('')}</div>
   </article>`;
 }
 function telaNotas(foco){
-  vsCarregar().then(() => { const n = document.querySelector('.nav1 a[href="#/versoes/comentarios"]');
-    const abertos = (versoes.relatos || []).filter(f => FB_ABERTOS.includes(f.status)).length;
-    if (n && abertos && !/\(\d+\)/.test(n.textContent)) n.textContent += ` (${abertos})`; });
+  /* a contagem dos relatos chega depois das notas, que já estão no código */
+  if (!versoes.relatos) vsCarregar().then(() => { const n = document.querySelector('#main .n-secoes a[href="#/versoes/comentarios"]');
+    if (n && fbQuantos() && !n.querySelector('.n')) n.insertAdjacentHTML('beforeend', `<span class="n">${fbQuantos()}</span>`); });
   const novas = NOTAS_VERSAO.slice(0, VERSOES_ABERTAS), antigas = NOTAS_VERSAO.slice(VERSOES_ABERTAS);
   const focoAntiga = foco && antigas.some(n => n.v === foco);
-  $('#main').innerHTML = topoVersoes('notas') + `
-    <p class="small muted" style="margin:0 0 16px">Versão no ar: <b>${esc(VERSAO)}</b>
-      ${dica('Major.minor.patch. O patch sobe quando a versão só corrige; o minor, quando acrescenta sem mudar o que já existia; o major, quando algo deixa de funcionar como antes. As versões anteriores à 2.17.0 ganharam o número pela regra N.p = 2.(N-16).p: a 32.0 é a 2.16.0.', 'Como o SOMA numera as versões')}</p>
-    <div class="vs-lista">
-      ${novas.map(notaHTML).join('')}
-      ${antigas.length ? `<details class="vs-antigas"${focoAntiga ? ' open' : ''}>
-        <summary>Versões anteriores (${antigas.length})</summary>
-        <div class="vs-lista" style="margin-top:8px">${antigas.map(notaHTML).join('')}</div></details>` : ''}
-    </div>`;
+  $('#main').innerHTML = topoVersoes('notas') + `<div class="vs-lista">${novas.map(notaHTML).join('')}</div>
+    ${antigas.length ? `<details class="vs-antigas"${focoAntiga ? ' open' : ''}><summary class="btn ghost">Versões anteriores <span class="n-n">${antigas.length}</span>${UI.ic('baixo', 'p')}</summary>
+      <div class="vs-lista">${antigas.map(notaHTML).join('')}</div></details>` : ''}`;
   const alvo = foco && document.getElementById(idVersao(foco));
   if (alvo){ alvo.classList.add('foco'); setTimeout(() => alvo.scrollIntoView({ block:'start', behavior:'smooth' }), 60); }
 }
@@ -461,121 +450,71 @@ function telaNotas(foco){
 /* ============================================================
    BUGS E SUGESTÕES
    ============================================================ */
-function relatosFiltrados(){
-  const f = versoes.filtro, q = norm(f.q);
-  const lista = (versoes.relatos || []).filter(x =>
-    (!f.tipo || x.tipo === f.tipo) &&
-    (f.status === 'todos' || (f.status === 'abertos' ? FB_ABERTOS.includes(x.status) : x.status === f.status)) &&
-    (!q || norm(x.titulo).includes(q) || norm(x.codigo).includes(q) || norm(x.corpo).includes(q)));
-  return lista.sort((a, b) => f.ordem === 'votos'
-    ? (b.votos - a.votos) || String(b.criado_em).localeCompare(String(a.criado_em))
-    : String(b.criado_em).localeCompare(String(a.criado_em)));
-}
-function relatoLinhaHTML(f){
-  const autor = state.membros.find(m => m.registro === f.autor);
-  return `<div class="fb-item">
-    <button class="fb-voto${f.votei ? ' on' : ''}" onclick="relatoVotar(${f.id}, ${!f.votei})" aria-pressed="${!!f.votei}"
-      title="${f.tipo === 'bug' ? 'Também acontece comigo' : 'Também quero'}">${ic('votar')}<b>${f.votos || 0}</b></button>
-    <div class="fb-tx">
-      <a class="t" href="#/versoes/comentarios/${f.id}">${esc(f.titulo)}</a>
-      <div class="fb-sub">${fbCod(f)}
-        <span>${esc(autor?.nome || f.autor_nome || 'Alguém')}, ${fmtQuando(f.criado_em)}</span>
-        ${f.comentarios ? `<span title="Comentários">${ic('chat')} ${f.comentarios}</span>` : ''}
-        ${f.status === 'feito' && f.versao_feito ? `<span>feito na <a href="#/versoes/${esc(f.versao_feito)}">${esc(f.versao_feito)}</a></span>` : ''}
-      </div>
-    </div>
-    ${fbPill(f.status)}
-  </div>`;
-}
+/* votar: na lista e no relato. O número é de quem também passa por isso */
+const relatoVoto = f => { const oque = f.tipo === 'bug' ? 'Também acontece comigo' : 'Também quero';
+  return `<button type="button" class="vs-voto" data-voto="${f.id}" onclick="relatoVotar(${f.id}, ${!f.votei})" aria-pressed="${!!f.votei}"
+    aria-label="${oque}, ${f.votos || 0} ${f.votos === 1 ? 'voto' : 'votos'}" data-dica="${oque}">${UI.ic('cima', 'p')}<b>${f.votos || 0}</b></button>`; };
+const relatoSub = f => `${fbCod(f)}<span>${esc(fbPessoa(f.autor, f.autor_nome || 'Alguém').nome)}, ${esc(UI.quando(f.criado_em))}</span>`
+  + (f.comentarios ? `<span class="vs-com-n">${UI.ic('conversa', 'p')}${f.comentarios}<span class="sr"> ${f.comentarios === 1 ? 'comentário' : 'comentários'}</span></span>` : '')
+  + (f.status === 'feito' && f.versao_feito ? `<span>na ${esc(f.versao_feito)}</span>` : '');
 async function telaRelatos(){
-  $('#main').innerHTML = topoVersoes('comentarios') + '<div class="carregando"><span class="spin"></span> Carregando…</div>';
+  $('#main').innerHTML = topoVersoes('comentarios') + UI.esqueleto(5);
   await vsCarregar(true);
   if (route().r !== 'versoes') return;
-  if (versoes.erro){ $('#main').innerHTML = topoVersoes('comentarios') + vsSemMigracao(); return; }
-  const f = versoes.filtro;
-  const segB = (grupo, v, rot) => `<button type="button" class="${f[grupo] === v ? 'on' : ''}"
-    onclick="versoes.filtro.${grupo}='${v}';telaRelatosLista()">${rot}</button>`;
-  $('#main').innerHTML = topoVersoes('comentarios') + `
-    <div class="filtros fb-filtros">
-      <div class="fld cresce"><label for="fb-q">Buscar</label>
-        <input id="fb-q" value="${esc(f.q)}" placeholder="Título, código ou texto" oninput="versoes.filtro.q=this.value;telaRelatosLista()"></div>
-      <div class="fld"><label>Tipo</label><span class="seg" role="group" aria-label="Tipo" id="fb-seg-tipo">
-        ${segB('tipo', '', 'Todos')}${segB('tipo', 'bug', 'Bugs')}${segB('tipo', 'sugestao', 'Sugestões')}</span></div>
-      <div class="fld"><label for="fb-st">Situação</label>
-        <select id="fb-st" onchange="versoes.filtro.status=this.value;telaRelatosLista()">
-          ${[['abertos', 'Em aberto'], ['feito', 'Feitos'], ['recusado', 'Recusados'], ['duplicado', 'Duplicados'], ['todos', 'Todos']]
-            .map(([k, l]) => `<option value="${k}"${f.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="fld"><label for="fb-ord">Ordem</label>
-        <select id="fb-ord" onchange="versoes.filtro.ordem=this.value;telaRelatosLista()">
-          <option value="votos"${f.ordem === 'votos' ? ' selected' : ''}>Mais votados</option>
-          <option value="recentes"${f.ordem === 'recentes' ? ' selected' : ''}>Mais recentes</option></select></div>
-    </div>
-    <div id="fb-lista"></div>`;
-  telaRelatosLista();
+  if (versoes.erro){ $('#main').innerHTML = topoVersoes('comentarios') + vsErro(); return; }
+  /* abre no que está em aberto; depois, a tabela lembra a busca e os filtros */
+  const primeira = !versoes.visto; versoes.visto = true;
+  $('#main').innerHTML = topoVersoes('comentarios') + UI.tabela({ id:'relatos', rotulo:'Bugs e sugestões', linhas:versoes.relatos, chave:f => f.id, conta:['relato', 'relatos'], ordem:['votos', -1],
+    href:f => '#/versoes/comentarios/' + f.id, ...(primeira ? { inicial:{ filtros:{ sit:'abertos' } } } : {}),
+    busca:{ exemplo:'Título, código ou texto', texto:f => `${f.titulo} ${f.codigo} ${f.corpo || ''}` },
+    filtros:[{ chave:'tipo', nome:'Tipo', opcoes:[['bug', 'Bugs'], ['sugestao', 'Sugestões']], valor:f => f.tipo },
+      { chave:'sit', nome:'Situação', todos:'Todas', opcoes:[['abertos', 'Em aberto'], ['feito', 'Feito'], ['recusado', 'Recusado'], ['duplicado', 'Duplicado']], passa:(f, v) => v === 'abertos' ? FB_ABERTOS.includes(f.status) : f.status === v }],
+    colunas:[
+      { chave:'titulo', nome:'Relato', valor:f => f.titulo, html:f => esc(f.titulo), cel:'nome', largura:'44%' },
+      { chave:'quem', nome:'Enviado', valor:f => f.criado_em, html:f => `<span class="vs-sub">${relatoSub(f)}</span>` },
+      { chave:'votos', nome:'Votos', valor:f => f.votos || 0, html:relatoVoto, largura:'96px' },
+      { chave:'st', nome:'Situação', valor:f => (FB_STATUS[f.status] || [f.status])[0], html:f => fbEstado(f.status), cel:'fim', largura:'140px' }],
+    vazio:{ titulo:'Nenhum relato.', acaoHtml:'<a class="btn solid" href="#/versoes/comentarios/bug">Relatar bug</a>' } });
 }
-function telaRelatosLista(){
-  const el = $('#fb-lista'); if (!el) return;
-  document.querySelectorAll('#fb-seg-tipo button').forEach(b =>
-    b.classList.toggle('on', b.getAttribute('onclick').includes(`tipo='${versoes.filtro.tipo}'`)));
-  const lista = relatosFiltrados();
-  const f = versoes.filtro, filtrando = f.q || f.tipo || f.status !== 'abertos';
-  el.innerHTML = lista.length ? `<div class="fb-lista">${lista.map(relatoLinhaHTML).join('')}</div>`
-    : (versoes.relatos || []).length && filtrando
-      ? `<div class="vazio"><h3>Nenhum relato com esse filtro.</h3>
-          <div class="acts" style="justify-content:center"><button class="btn ghost" onclick="relatosLimpar()">Limpar filtros</button></div></div>`
-      : `<div class="vazio"><div class="glyph">0</div><h3>Nenhum relato em aberto.</h3>
-          <div class="acts" style="justify-content:center"><a class="btn ghost" href="#/versoes/comentarios/bug">Relatar um bug</a></div></div>`;
-}
-function relatosLimpar(){ Object.assign(versoes.filtro, { tipo:'', status:'abertos', q:'' }); telaRelatos(); }
 
 async function relatoVotar(id, voto){
   const f = (versoes.relatos || []).find(x => x.id === id);
   const { data, error } = await sb.rpc('feedback_votar', { p:{ id, voto } });
   if (error || data?.status !== 'ok') return toast(motivoRPC(data, error, 'Não foi possível votar'), true);
   if (f){ f.votos = data.votos; f.votei = data.votei; }
-  if (/^#\/versoes\/comentarios\/\d+/.test(location.hash)) telaRelato(id, true); else telaRelatosLista();
+  if (/^#\/versoes\/comentarios\/\d+/.test(location.hash)) await telaRelato(id, true);
+  else { const t = NRO.tabela('relatos'); if (t && document.getElementById('n-tab-relatos')) t.linhas(versoes.relatos);
+    const el = document.getElementById('rl-parecidos'); if (el) relatoParecidos(); }
+  document.querySelector(`#main [data-voto="${id}"]`)?.focus({ preventScroll:true });
 }
 
 /* ---------- relatar ---------- */
+const RL_TIPOS = { bug:['Relatar bug', 'O quadro não abre no celular', 'O que aconteceu, o que era esperado e como repetir'],
+  sugestao:['Sugerir melhoria', 'Exportar o quadro para planilha', 'O que ajudaria, e em que situação'] };
 function telaNovoRelato(tipo){
   versoes.novo.tipo = tipo === 'sugestao' ? 'sugestao' : 'bug';
+  const [titulo, exTitulo, exCorpo] = RL_TIPOS[versoes.novo.tipo], cab = UI.cab({ voltar:['Bugs e sugestões', '#/versoes/comentarios'], titulo, id:'rl-h' });
   const tela = state.telaAnterior && !/^#\/versoes/.test(state.telaAnterior) ? state.telaAnterior : '';
-  if (!state.perfil?.registro){
-    $('#main').innerHTML = topoVersoes('comentarios') + `<div class="aviso-box warn">${esc(MOTIVO_RPC.sem_registro)}</div>`;
-    return;
-  }
-  $('#main').innerHTML = topoVersoes('comentarios') + `
-    <div class="card" style="max-width:760px">
-      <h3>${versoes.novo.tipo === 'bug' ? 'Relatar um bug' : 'Sugerir uma melhoria'}</h3>
-      <div class="form-grid" style="margin-top:14px">
-        <div class="fld full"><label>Tipo</label><span class="seg" role="group" aria-label="Tipo do relato" id="rl-tipo">
-          <button type="button" class="${versoes.novo.tipo === 'bug' ? 'on' : ''}" onclick="relatoTipo('bug')">${ic('bug')} Bug</button>
-          <button type="button" class="${versoes.novo.tipo === 'sugestao' ? 'on' : ''}" onclick="relatoTipo('sugestao')">${ic('lampada')} Sugestão</button></span></div>
-        <div class="fld full"><label for="rl-tit">Título</label>
-          <input id="rl-tit" maxlength="160" autocomplete="off" oninput="relatoParecidos()"
-            placeholder="${versoes.novo.tipo === 'bug' ? 'O quadro não abre no celular' : 'Exportar o quadro para planilha'}"></div>
-        <div class="fld full" id="rl-parecidos" hidden></div>
-        <div class="fld full"><label for="rl-corpo">Descrição</label>${mdBarra('rl-corpo')}
-          <textarea id="rl-corpo" rows="7" placeholder="${versoes.novo.tipo === 'bug'
-            ? 'O que aconteceu, o que era esperado e como repetir.' : 'O que ajudaria, e em que situação.'}"></textarea></div>
-        <div class="fld full"><label for="rl-tela">Tela ${dica('A tela em que você estava antes de abrir esta página. Apague se não tiver relação.')}</label>
-          <input id="rl-tela" value="${esc(tela)}" placeholder="#/atividades/ORT"></div>
-      </div>
-      <p class="small muted" style="margin-top:4px">Vai junto: SOMA ${esc(VERSAO)}, ${esc(nomeDoAparelho())}.</p>
-      <p class="err-msg" id="rl-erro"></p>
-      <div class="acts" style="justify-content:flex-end">
-        <a class="btn ghost" href="#/versoes/comentarios">Cancelar</a>
-        <button class="btn solid" id="rl-btn" onclick="relatoEnviar()">Enviar</button>
-      </div>
-    </div>`;
+  if (!state.perfil?.registro){ $('#main').innerHTML = cab + UI.nota('atencao', `<b>${esc(MOTIVO_RPC.sem_registro)}</b>`); return; }
+  $('#main').innerHTML = cab + `<form class="n-coluna vs-form" novalidate onsubmit="event.preventDefault();relatoEnviar()">
+    <div class="n-superficie">
+      <div class="fld"><span class="n-rot">Tipo</span>${UI.escolhas({ nome:'rl-tipo', rotulo:'Tipo', valor:versoes.novo.tipo, itens:[['bug', 'Bug'], ['sugestao', 'Sugestão']], aoMudar:'relatoTipo(this.value)' })}</div>
+      ${UI.campo({ id:'rl-tit', rotulo:'Título', exemplo:exTitulo, extra:{ maxlength:160, autocomplete:'off', oninput:'relatoParecidos()' } })}
+      <div class="vs-parecidos n-miolo" id="rl-parecidos" aria-live="polite" hidden></div>
+      <div class="fld"><label for="rl-corpo">Descrição</label>${mdBarra('rl-corpo')}<textarea id="rl-corpo" rows="7" placeholder="${esc(exCorpo)}"></textarea></div>
+      ${UI.campo({ id:'rl-tela', rotulo:'Tela', opcional:true, valor:tela, exemplo:'#/atividades/ORT', info:'Preenchido com a tela de antes desta. Em branco, se não tiver relação.' })}
+      <p class="n-ajuda" id="rl-vai">Enviado junto: SOMA ${esc(VERSAO)}, ${esc(nomeDoAparelho())}.</p>
+      <p class="n-erro" id="rl-erro" role="alert"></p>
+    </div>
+    <div class="n-decisao"><a class="btn dir" href="#/versoes/comentarios">Cancelar</a><button class="btn solid" id="rl-btn">Enviar</button></div>
+  </form>`;
   vsCarregar();
   setTimeout(() => $('#rl-tit')?.focus(), 50);
 }
 function relatoTipo(t){
   versoes.novo.tipo = t;
-  document.querySelectorAll('#rl-tipo button').forEach(b => b.classList.toggle('on', b.getAttribute('onclick').includes(`'${t}'`)));
-  const h = document.querySelector('#main .card h3'); if (h) h.textContent = t === 'bug' ? 'Relatar um bug' : 'Sugerir uma melhoria';
-  $('#rl-corpo').placeholder = t === 'bug' ? 'O que aconteceu, o que era esperado e como repetir.' : 'O que ajudaria, e em que situação.';
+  const [titulo, exTitulo, exCorpo] = RL_TIPOS[t];
+  $('#rl-h').textContent = titulo; $('#rl-tit').placeholder = exTitulo; $('#rl-corpo').placeholder = exCorpo;
 }
 /* os relatos parecidos, pelas palavras do título: votar no que existe é
    melhor do que abrir o mesmo de novo */
@@ -587,36 +526,31 @@ function relatoParecidos(){
     .map(f => ({ f, n: [...palavras(f.titulo)].filter(w => q.has(w)).length }))
     .filter(x => x.n >= 2).sort((a, b) => b.n - a.n || b.f.votos - a.f.votos).slice(0, 3);
   el.hidden = !achados.length;
-  el.innerHTML = achados.length ? `<label>Parecidos: vote no que já existe</label>
-    <div class="fb-lista">${achados.map(x => relatoLinhaHTML(x.f)).join('')}</div>` : '';
+  el.innerHTML = achados.length ? `<h2 class="n-rot">Relatos parecidos</h2>${UI.lista(achados.map(({ f }) => UI.item({ href:'#/versoes/comentarios/' + f.id, titulo:f.titulo, detalheHtml:`<span class="vs-sub">${fbCod(f)}<span>${esc((FB_STATUS[f.status] || [f.status])[0])}</span></span>`, fimHtml:relatoVoto(f) })))}` : '';
 }
 async function relatoEnviar(){
   const titulo = $('#rl-tit').value.trim(), erro = $('#rl-erro'), bt = $('#rl-btn');
-  if (titulo.length < 3){ erro.textContent = 'Informe o título.'; return; }
-  bt.disabled = true; bt.textContent = 'Enviando…'; erro.textContent = '';
-  try {
+  if (!UI.erroNoCampo('rl-tit', titulo.length < 3 ? 'Informe o título.' : '')) return;
+  erro.textContent = '';
+  await NRO.ocupado(bt, async () => {
     const { data, error } = await sb.rpc('feedback_salvar', { p:{ tipo:versoes.novo.tipo, titulo,
       corpo:$('#rl-corpo').value, versao:VERSAO, tela:$('#rl-tela').value.trim(), aparelho:nomeDoAparelho() } });
-    if (error && /feedback_salvar/.test(error.message || '')){ erro.textContent = 'Falta aplicar a migração db/2.17.0_notas_fotos_e_cartoes.sql.'; return; }
     if (error || data?.status !== 'ok'){ erro.textContent = motivoRPC(data, error, 'Não foi possível enviar'); return; }
     toast(`${data.codigo} enviado.`);
     await vsCarregar(true);
     location.hash = '#/versoes/comentarios/' + data.id;
-  } finally {
-    const b = $('#rl-btn'); if (b){ b.disabled = false; b.textContent = 'Enviar'; }
-  }
+  });
 }
 
 /* ---------- um relato ---------- */
 async function telaRelato(id, semCarregar){
-  if (!semCarregar) $('#main').innerHTML = '<div class="carregando"><span class="spin"></span> Carregando…</div>';
+  if (!semCarregar) $('#main').innerHTML = UI.cab({ voltar:['Bugs e sugestões', '#/versoes/comentarios'], titulo:'Relato' }) + UI.esqueleto(4);
   await vsCarregar(!semCarregar);
   if (route().r !== 'versoes') return;
-  if (versoes.erro){ $('#main').innerHTML = topoVersoes('comentarios') + vsSemMigracao(); return; }
+  if (versoes.erro){ $('#main').innerHTML = topoVersoes('comentarios') + vsErro(); return; }
   const f = (versoes.relatos || []).find(x => x.id === id);
   if (!f){
-    $('#main').innerHTML = topoVersoes('comentarios') + `<div class="vazio"><h3>Relato não encontrado.</h3>
-      <div class="acts" style="justify-content:center"><a class="btn ghost" href="#/versoes/comentarios">Voltar aos relatos</a></div></div>`;
+    $('#main').innerHTML = topoVersoes('comentarios') + `<div class="n-superficie">${UI.vazio({ titulo:'Relato não encontrado.', acaoHtml:'<a class="btn ghost" href="#/versoes/comentarios">Ver todos os relatos</a>' })}</div>`;
     return;
   }
   const [c, v] = await Promise.all([
@@ -624,72 +558,36 @@ async function telaRelato(id, semCarregar){
     sb.from('soma_feedback_votos').select('registro,criado_em').eq('feedback_id', id)
   ]);
   const coms = c.data || [], votos = v.data || [];
-  const eu = state.perfil?.registro, meu = f.autor === eu, adm = fbAdmin();
-  const autor = state.membros.find(m => m.registro === f.autor) || { registro:f.autor, nome:f.autor_nome || 'Alguém' };
-  const pessoa = r => state.membros.find(m => m.registro === r) || { registro:r, nome:'Registro ' + r };
-  const todos = [...state.membros].filter(m => m.registro !== f.autor);
-  $('#main').innerHTML = cabecalho({ espaco:'SOMA', titulo:f.titulo, codigo:f.codigo, voltar:['Bugs e sugestões', '#/versoes/comentarios'],
-      acoes:[meu && f.status === 'aberto' ? `<button class="btn ghost" onclick="relatoEditar(${f.id})">${ic('pencil')} Editar</button>` : '',
-        (meu && f.status === 'aberto') || adm ? `<button class="btn ghost" onclick="relatoExcluir(${f.id})">${ic('trash')} Excluir</button>` : ''] }) + `
-    <div class="fb-det">
-      <div>
-        <div class="card" style="margin-bottom:16px" id="rl-corpo-card">
-          <div class="fb-sub" style="margin:0 0 12px">${fbCod(f)} ${fbPill(f.status)}
-            ${avatarFoto(autor, 22, 9)}<span>${esc(autor.nome)}, ${fmtDT(f.criado_em)}</span></div>
-          ${f.corpo ? `<div class="md">${md(f.corpo)}</div>` : '<p class="small muted">Sem descrição.</p>'}
-          ${f.resposta || (f.status !== 'aberto' && f.decidido_por) ? `<div class="fb-resposta">
-            ${f.resposta ? `<div class="md">${md(f.resposta)}</div>` : ''}
-            <div class="quem">${esc(FB_STATUS[f.status]?.[0] || f.status)}${f.status === 'feito' && f.versao_feito ? ` na <a href="#/versoes/${esc(f.versao_feito)}">${esc(f.versao_feito)}</a>` : ''}${
-              f.status === 'duplicado' && f.duplicado_de ? `: <a href="#/versoes/comentarios/${f.duplicado_de}">${esc(f.duplicado_de_codigo || '')}</a>` : ''},
-              ${esc(f.decidido_por_nome || '')}${f.decidido_em ? ', ' + fmtD(f.decidido_em) : ''}</div></div>` : ''}
-        </div>
-        <div class="card">
-          <h3>Comentários ${coms.length ? `<span class="muted">(${coms.length})</span>` : ''}</h3>
-          <div class="cd-coments" style="margin-top:14px">${coms.map(k => { const q = pessoa(k.registro);
-            return `<div class="cm">${avatarFoto(q, 28, 10)}<div class="cm-cx"><div class="cm-tp"><b>${esc(q.nome)}</b>
-              <span>${fmtQuando(k.criado_em)}</span></div><div class="cm-cp md">${md(k.corpo)}</div></div></div>`; }).join('')
-            || '<div class="kb-vazio" style="text-align:left">Nenhum comentário.</div>'}</div>
-          ${eu != null ? `<div class="cd-novo">${mdBarra('rl-com')}
-            <textarea id="rl-com" rows="3" placeholder="${f.tipo === 'bug' ? 'Se acontece também com você, informe a tela e o aparelho.' : 'Um detalhe, um caso de uso.'}"></textarea>
-            <div class="acts" style="margin-top:10px"><button class="btn solid" id="rl-com-btn" onclick="relatoComentar(${f.id})">Comentar</button></div></div>` : ''}
-        </div>
-      </div>
-      <div>
-        <div class="card" style="margin-bottom:16px">
-          <h3>${f.tipo === 'bug' ? 'Também acontece' : 'Também querem'}</h3>
-          <div class="cd-linha" style="margin-top:12px">
-            <button class="fb-voto${f.votei ? ' on' : ''}" onclick="relatoVotar(${f.id}, ${!f.votei})" aria-pressed="${!!f.votei}"
-              title="${f.tipo === 'bug' ? 'Também acontece comigo' : 'Também quero'}">${ic('votar')}<b>${f.votos || 0}</b></button>
-            <span class="kb-rostos">${votos.slice(0, 8).map(x => avatarFoto(pessoa(x.registro), 26, 10)).join('')}</span>
-          </div>
-          <dl class="dl" style="margin-top:14px;grid-template-columns:1fr">
-            <div class="it"><dt>Versão</dt><dd>${f.versao ? `<a href="#/versoes/${esc(f.versao)}">${esc(f.versao)}</a>` : '—'}</dd></div>
-            <div class="it"><dt>Tela</dt><dd>${f.tela && /^#\/[\w\-/.%]*$/.test(f.tela) ? `<a href="${esc(f.tela)}">${esc(f.tela)}</a>` : esc(f.tela || '—')}</dd></div>
-            <div class="it"><dt>Aparelho</dt><dd>${esc(f.aparelho || '—')}</dd></div>
-          </dl>
-        </div>
-        ${adm ? `<div class="card" id="rd-card" oninput="relatoSujo()" onchange="relatoSujo()">
-          <h3>Andamento</h3>
-          <div class="fld" style="margin-top:12px"><label for="rd-st">Situação</label>
-            <select id="rd-st" onchange="relatoDecidirCampos()">${Object.entries(FB_STATUS).map(([k, [l]]) =>
-              `<option value="${k}"${f.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-          <div class="fld" id="rd-versao-fld"><label for="rd-versao">Feito na versão</label>
-            <input id="rd-versao" value="${esc(f.versao_feito || '')}" placeholder="${esc(VERSAO)}"></div>
-          <div class="fld" id="rd-dup-fld"><label for="rd-dup">Duplicado de</label>
-            <select id="rd-dup"><option value="">—</option>${(versoes.relatos || []).filter(x => x.id !== f.id).map(x =>
-              `<option value="${x.id}"${f.duplicado_de === x.id ? ' selected' : ''}>${esc(x.codigo)} ${esc(x.titulo)}</option>`).join('')}</select></div>
-          <div class="fld"><label for="rd-tipo">Tipo</label>
-            <select id="rd-tipo"><option value="bug"${f.tipo === 'bug' ? ' selected' : ''}>Bug</option>
-              <option value="sugestao"${f.tipo === 'sugestao' ? ' selected' : ''}>Sugestão</option></select></div>
-          <div class="fld"><label for="rd-resp">Resposta</label>
-            <textarea id="rd-resp" rows="3" placeholder="O que foi feito, ou por que não">${esc(f.resposta || '')}</textarea></div>
-          <p class="err-msg" id="rd-erro"></p>
-          <div class="acts" style="align-items:center;justify-content:space-between">
-            <span class="salvo ok" id="rd-salvo" role="status">${versoes.registrado === f.id ? 'Registrado agora' : 'Sem alterações'}</span>
-            <button class="btn solid" id="rd-btn" onclick="relatoDecidir(${f.id})" disabled>Registrar</button></div>
-        </div>` : ''}
-      </div>
-    </div>`;
+  const eu = state.perfil?.registro, meu = f.autor === eu, adm = fbAdmin(), abertoMeu = meu && f.status === 'aberto';
+  const autor = fbPessoa(f.autor, f.autor_nome || 'Alguém');
+  const liga = (h, t) => `<a class="vs-liga" href="${esc(h)}">${esc(t)}</a>`;
+  const fecho = f.resposta || (f.status !== 'aberto' && f.decidido_por) ? `<div class="n-miolo vs-resposta">
+      <p class="quem"><b>${esc(FB_STATUS[f.status]?.[0] || f.status)}${f.status === 'feito' && f.versao_feito ? ` na ${liga('#/versoes/' + f.versao_feito, f.versao_feito)}` : ''}${f.status === 'duplicado' && f.duplicado_de ? `: ${liga('#/versoes/comentarios/' + f.duplicado_de, f.duplicado_de_codigo || 'ver o outro')}` : ''}</b>${[f.decidido_por_nome, f.decidido_em && UI.dataCurta(f.decidido_em)].filter(Boolean).map(x => `, ${esc(x)}`).join('')}</p>
+      ${f.resposta ? `<div class="md">${md(f.resposta)}</div>` : ''}</div>` : '';
+  $('#main').innerHTML = UI.cab({ titulo:f.titulo, voltar:['Bugs e sugestões', '#/versoes/comentarios'], meta:[fbCod(f), fbEstado(f.status)],
+      acoes:[abertoMeu ? `<button type="button" class="btn ghost" onclick="relatoEditar(${f.id})">${UI.ic('editar')}Editar</button>` : '',
+        abertoMeu || adm ? `<button type="button" class="btn perigo" onclick="relatoExcluir(${f.id})">${UI.ic('excluir')}Excluir</button>` : ''].filter(Boolean) })
+    + `<div class="n-objeto vs-relato"><div>
+        <section class="n-superficie vs-fala" id="rl-corpo-card"><header>${UI.pessoa(autor, UI.quando(f.criado_em))}</header>
+          ${f.corpo ? `<div class="md">${md(f.corpo)}</div>` : '<p class="n-ajuda">Sem descrição.</p>'}${fecho}</section>
+        ${UI.secao({ titulo:'Comentários', acaoHtml:coms.length ? `<span class="n-n">${coms.length}</span>` : '', corpoHtml:`
+          ${coms.length ? `<ol class="vs-coms">${coms.map(k => { const q = fbPessoa(k.registro); return `<li class="vs-com">${UI.retrato(q)}<div><p><b>${esc(q.nome)}</b> <time datetime="${esc(k.criado_em)}">${esc(UI.quando(k.criado_em))}</time></p><div class="md">${md(k.corpo)}</div></div></li>`; }).join('')}</ol>` : ''}
+          ${eu != null ? `<div class="vs-novo"><label class="sr" for="rl-com">Comentário</label>${mdBarra('rl-com')}
+            <textarea id="rl-com" rows="3" placeholder="${f.tipo === 'bug' ? 'A tela e o aparelho em que também acontece' : 'Um detalhe, um caso de uso'}"></textarea>
+            <div class="n-acoes"><button type="button" class="btn ghost" id="rl-com-btn" onclick="relatoComentar(${f.id})">Comentar</button></div></div>` : coms.length ? '' : '<p class="n-ajuda">Nenhum comentário.</p>'}` })}
+      </div><aside class="n-lateral">
+        ${UI.secao({ titulo:f.tipo === 'bug' ? 'Também acontece com' : 'Também querem', corpoHtml:`<div class="vs-votos">${relatoVoto(f)}${votos.length ? UI.pessoas(votos.map(x => fbPessoa(x.registro)), 6) : ''}</div>
+          ${UI.pares([['Tipo', fbTipo(f)], ['Versão', f.versao && liga('#/versoes/' + f.versao, f.versao)], ['Tela', f.tela && (/^#\/[\w\-/.%]*$/.test(f.tela) ? liga(f.tela, f.tela) : esc(f.tela))], ['Aparelho', esc(f.aparelho || '')]])}` })}
+        ${adm ? UI.secao({ id:'rd-card', titulo:'Andamento', corpoHtml:`<div oninput="relatoSujo()" onchange="relatoSujo()">
+          ${UI.campo({ id:'rd-st', rotulo:'Situação', valor:f.status, opcoes:Object.entries(FB_STATUS).map(([k, [l]]) => [k, l]), extra:{ onchange:'relatoDecidirCampos()' } })}
+          <div id="rd-versao-fld">${UI.campo({ id:'rd-versao', rotulo:'Feito na versão', valor:f.versao_feito || '', exemplo:VERSAO })}</div>
+          <div id="rd-dup-fld">${UI.campo({ id:'rd-dup', rotulo:'Duplicado de', valor:f.duplicado_de ?? '', opcoes:[['', 'Escolher'], ...(versoes.relatos || []).filter(x => x.id !== f.id).map(x => [x.id, `${x.codigo} ${x.titulo}`])] })}</div>
+          ${UI.campo({ id:'rd-tipo', rotulo:'Tipo', valor:f.tipo, opcoes:[['bug', 'Bug'], ['sugestao', 'Sugestão']] })}
+          ${UI.campo({ id:'rd-resp', rotulo:'Resposta', linhas:3, valor:f.resposta || '', exemplo:'O que foi feito, ou por que não' })}
+          <p class="n-erro" id="rd-erro" role="alert"></p>
+          <div class="vs-registrar"><span class="n-ajuda" id="rd-salvo" role="status">${versoes.registrado === f.id ? 'Registrado agora' : 'Sem alterações'}</span>
+            <button type="button" class="btn solid" id="rd-btn" onclick="relatoDecidir(${f.id})" disabled>Registrar</button></div></div>` }) : ''}
+      </aside></div>`;
   if (adm){ relatoDecidirCampos(); versoes.rdBase = relatoForm(); }
   versoes.registrado = null;
 }
@@ -700,7 +598,7 @@ function relatoForm(){
 function relatoSujo(){
   const sujo = relatoForm() !== versoes.rdBase, bt = $('#rd-btn'), sv = $('#rd-salvo');
   if (bt) bt.disabled = !sujo;
-  if (sv){ sv.classList.toggle('ok', !sujo); sv.textContent = sujo ? 'Alterações não registradas' : 'Sem alterações'; }
+  if (sv) sv.textContent = sujo ? 'Alterações não registradas' : 'Sem alterações';
 }
 function relatoDecidirCampos(){
   const st = $('#rd-st')?.value;
@@ -717,7 +615,8 @@ async function relatoDecidir(id){
     duplicado_de: st === 'duplicado' ? $('#rd-dup').value || null : null } });
   bt.disabled = false;
   if (error || data?.status !== 'ok'){
-    erro.textContent = data?.campo === 'duplicado_de' ? 'Escolha o relato de que este é duplicado.' : motivoRPC(data, error, 'Não foi possível registrar');
+    if (data?.campo === 'duplicado_de') UI.erroNoCampo('rd-dup', 'Escolha o relato original.');
+    else erro.textContent = motivoRPC(data, error, 'Não foi possível registrar');
     return;
   }
   toast('Andamento registrado.');
@@ -725,40 +624,36 @@ async function relatoDecidir(id){
   await vsCarregar(true); telaRelato(id, true);
 }
 async function relatoComentar(id){
-  const cx = $('#rl-com'), bt = $('#rl-com-btn'), corpo = (cx?.value || '').trim();
-  if (!corpo) return;
-  bt.disabled = true; bt.textContent = 'Enviando…';
-  try {
+  const corpo = ($('#rl-com')?.value || '').trim();
+  if (!corpo) return $('#rl-com')?.focus();
+  await NRO.ocupado($('#rl-com-btn'), async () => {
     const { data, error } = await sb.rpc('feedback_comentar', { p:{ id, corpo } });
     if (error || data?.status !== 'ok') return toast(motivoRPC(data, error, 'Não foi possível comentar'), true);
     const f = (versoes.relatos || []).find(x => x.id === id); if (f) f.comentarios = (f.comentarios || 0) + 1;
-    telaRelato(id, true);
-  } finally { const b = $('#rl-com-btn'); if (b){ b.disabled = false; b.textContent = 'Comentar'; } }
+    await telaRelato(id, true);
+  });
 }
 function relatoEditar(id){
   const f = (versoes.relatos || []).find(x => x.id === id); if (!f) return;
-  abreModal(`<h3>Editar ${esc(f.codigo)}</h3>
-    <div class="form-grid" style="margin-top:12px">
-      <div class="fld full"><label for="re-tit">Título</label><input id="re-tit" maxlength="160" value="${esc(f.titulo)}"></div>
-      <div class="fld full"><label for="re-corpo">Descrição</label>${mdBarra('re-corpo')}<textarea id="re-corpo" rows="7">${esc(f.corpo || '')}</textarea></div>
-    </div>
-    <p class="err-msg" id="re-erro"></p>
-    <div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" onclick="relatoSalvarEdicao(${f.id})">Salvar</button></div>`, true, true);
+  versoes.folha = NRO.folha({ titulo:`Editar ${f.codigo}`, persistente:true,
+    corpoHtml:UI.campo({ id:'re-tit', rotulo:'Título', valor:f.titulo, extra:{ maxlength:160 } })
+      + `<div class="fld"><label for="re-corpo">Descrição</label>${mdBarra('re-corpo')}<textarea id="re-corpo" rows="9">${esc(f.corpo || '')}</textarea></div><p class="n-erro" id="re-erro" role="alert"></p>`,
+    peHtml:`<button type="button" class="btn solid" onclick="relatoSalvarEdicao(${f.id})">Salvar</button><button type="button" class="btn" data-fecha="">Cancelar</button>` });
 }
 async function relatoSalvarEdicao(id){
   const f = (versoes.relatos || []).find(x => x.id === id); if (!f) return;
   const { data, error } = await sb.rpc('feedback_salvar', { p:{ id, tipo:f.tipo, titulo:$('#re-tit').value, corpo:$('#re-corpo').value } });
   if (error || data?.status !== 'ok'){
-    $('#re-erro').textContent = data?.campo === 'titulo' ? 'Informe o título.' : FB_MOTIVO[data?.status] || motivoRPC(data, error, 'Não foi possível salvar');
+    if (data?.campo === 'titulo') UI.erroNoCampo('re-tit', 'Informe o título.');
+    else $('#re-erro').textContent = FB_MOTIVO[data?.status] || motivoRPC(data, error, 'Não foi possível salvar');
     return;
   }
-  fechaModal(); toast('Relato atualizado.');
+  versoes.folha?.close(); toast('Relato atualizado.');
   await vsCarregar(true); telaRelato(id, true);
 }
 async function relatoExcluir(id){
   const f = (versoes.relatos || []).find(x => x.id === id); if (!f) return;
-  if (!await confirma(`Excluir <b>${esc(f.codigo)} ${esc(f.titulo)}</b>? Os votos e os comentários saem junto.`, 'Excluir')) return;
+  if (!await NRO.perguntar({ titulo:`Excluir ${f.codigo}?`, texto:`${f.titulo}. Os votos e os comentários saem junto.`, botao:'Excluir', perigo:true })) return;
   const { data, error } = await sb.rpc('feedback_excluir', { p:{ id } });
   if (error || data?.status !== 'ok') return toast(FB_MOTIVO[data?.status] || motivoRPC(data, error, 'Não foi possível excluir'), true);
   toast(`${f.codigo} excluído.`);

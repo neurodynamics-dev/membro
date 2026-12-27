@@ -2,19 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#050807"> <!-- auditar: ok, theme-color exige valor literal -->
-<script>try{ if (localStorage.getItem('nd.tema') === 'claro') document.documentElement.dataset.tema = 'claro'; }catch(e){}</script>
+<meta name="theme-color" content="#E8EDEB"> <!-- auditar: ok, theme-color exige valor literal -->
+<!-- o tema escolhido no portal, antes de pintar; a biblioteca confirma depois -->
+<script>try{ var t = localStorage.getItem('nd.tema'); }catch(e){} document.documentElement.dataset.tema = t === 'escuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'escuro' : 'claro';</script>
 <title>Painel do LABBIO | NeuroDynamics</title>
 <link rel="icon" type="image/png" href="../favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../ds/tokens.css?v=07dc9ae95f">
-<link rel="stylesheet" href="../ds/neuro.css?v=07dc9ae95f">
-<link rel="stylesheet" href="labbio.css?v=07dc9ae95f">
+<link rel="stylesheet" href="../ui/nro-ui.css?v=0">
+<link rel="stylesheet" href="labbio.css?v=0">
 </head>
 <body class="labbio">
 <header class="lb-topo" id="lb-topo" hidden>
@@ -24,16 +21,17 @@
     <img class="lb-nro lb-nro-escuro" src="../studio/nro-imagotipo-branco.png" alt="NeuroDynamics">
     <img class="lb-nro lb-nro-claro" src="../studio/nro-imagotipo.png" alt="NeuroDynamics">
   </a>
-  <button class="lb-menu-bt" id="lb-menu-bt" type="button" aria-controls="lb-nav" aria-expanded="false">Menu</button>
+  <button class="btn ghost lb-menu-bt" id="lb-menu-bt" type="button" aria-controls="lb-nav" aria-expanded="false">Menu</button>
   <nav class="lb-nav" id="lb-nav" aria-label="Painel do LABBIO"></nav>
-  <div class="lb-eu"><span id="lb-eu-nome"></span><a class="btn ghost mini" id="lb-voltar" href="../" hidden>Voltar ao SOMA</a><button class="btn ghost mini" id="lb-sair-bt" type="button" onclick="labSair()">Sair</button></div>
+  <div class="lb-eu"><span id="lb-eu-nome"></span><a class="btn ghost" id="lb-voltar" href="../" hidden>Voltar ao SOMA</a><button class="btn ghost" id="lb-sair-bt" type="button" onclick="labSair()">Sair</button></div>
 </header>
-<main class="lb-main" id="lb-main" tabindex="-1"><div class="carregando"><span class="spin"></span> Carregando…</div></main>
-<div id="lb-veu" class="lb-veu" hidden></div>
-<div id="lb-modal" class="lb-modal" role="dialog" aria-modal="true" hidden></div>
+<main class="lb-main" id="lb-main" tabindex="-1" aria-busy="true"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="labbio.js?v=07dc9ae95f"></script>
+<!-- a sessão da equipe (_3.0/SSO.md). A supabase-js leva a versão no nome: aspas simples, para o carimbo não pôr ?v= nela -->
+<script src='../sso/supabase-js-2.120.0.js'></script>
+<script src="../sso/nro-sso.js?v=0"></script>
+<script src="../ui/nro-ui.js?v=0"></script>
+<script src="labbio.js?v=0"></script>
 </body>
 </html>

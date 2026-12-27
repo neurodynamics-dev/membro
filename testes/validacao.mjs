@@ -69,7 +69,7 @@ async function consultar(p, c, k = ''){
     && f['Titular'] === 'ANA FIGUEIREDO' && f['Emitente'] === 'NeuroDynamics PD&I, Diretoria', f);
   confere('o CPF mascarado', f['CPF'] === '***.000.000-**', f['CPF']);
   confere('a data da emissão no horário de Brasília', /^\d{2}\/\d{2}\/\d{4}, às \d{2}h\d{2} \(horário de Brasília\)$/.test(f['Emitido em']), f['Emitido em']);
-  confere('o controle diz que confere', /^4F1A9C2E\s*✓ confere/.test(f['Código de controle']), f['Código de controle']);
+  confere('o controle diz que confere', /^4F1A9C2E\s*Confere com o informado/.test(f['Código de controle']), f['Código de controle']);
   await p.waitForTimeout(500);
   confere('a frase declarada, do mesmo modelo do portal, com o CPF mascarado',
     /Declaramos, para os devidos fins, que ANA FIGUEIREDO, CPF nº \*\*\*\.000\.000-\*\*, atua como GERENTE DE PROJETO da NeuroDynamics PD&I desde março de 2024\./
@@ -80,14 +80,14 @@ async function consultar(p, c, k = ''){
   confere('a consulta foi ao banco com o código normalizado', (await rpcs(p, 'doc_validar')).map(x => x.p_codigo).join() === 'Q8RT-5WZN-2KDH');
 
   await consultar(p, 'Q8RT-5WZN-2KDH', '00000000');
-  confere('controle que não confere acusa alteração', /não confere/.test(await texto(p, '.selo.bad')) && /× não confere com o informado/.test((await ficha(p))['Código de controle']));
+  confere('controle que não confere acusa alteração', /não confere/.test(await texto(p, '.selo.erro')) && /Não confere com o informado/.test((await ficha(p))['Código de controle']));
 
   await consultar(p, 'M4TX-7RPD-9KCE');
-  confere('revogado, com a data e o motivo', /Documento revogado/i.test(await texto(p, '.selo.bad')) && /Emitida antes de a ficha ser atualizada/.test(await texto(p, '.selo'))
+  confere('revogado, com a data e o motivo', /Documento revogado/i.test(await texto(p, '.selo.erro')) && /Emitida antes de a ficha ser atualizada/.test(await texto(p, '.selo'))
     && /Revogado/.test((await ficha(p))['Situação']));
 
   await consultar(p, 'ZZZZ-ZZZZ-ZZZZ');
-  confere('código que não existe', /Nenhum documento com este código/i.test(await texto(p, '.selo.bad')) && await p.locator('.ficha').count() === 0);
+  confere('código que não existe', /Nenhum documento com este código/i.test(await texto(p, '.selo.erro')) && await p.locator('.ficha').count() === 0);
 
   confere('O se lê 0, e I e L se leem 1, como no banco', await p.evaluate(() => normaliza('oOiL-abcd-efgh')) === '0011-ABCD-EFGH'
     && await p.evaluate(() => normaliza('UUUU-UUUU-UUUU')) === null);

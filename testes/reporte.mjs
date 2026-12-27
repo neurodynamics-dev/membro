@@ -33,10 +33,11 @@ try{
  await p.goto('http://localhost:8765/#/servicos/reporte');
  /* R2 (2.19.1): o reporte saiu de Equipe e entrou em Serviços, sem as abas de Equipe. */
  await p.getByRole('heading',{name:'Reporte semanal'}).waitFor();
- assert.equal(await p.locator('#main .cab .eyebrow').textContent(),'Serviços');checks++;
- assert.equal(await p.locator('#main .nav1').count(),0);checks++;
+ /* 3.0: o cabeçalho traz só o nome da tela e a semana; quem diz o lugar é o menu. */
+ assert.match(await p.locator('#main .n-cab .n-guia').textContent(),/^Semana de 5 out/);checks++;
+ assert.equal(await p.locator('#main .nav1, #main .n-secoes').count(),0);checks++;
  assert.deepEqual(await p.evaluate(()=>acoesDaCasca().find(a=>a.titulo==='Reporte semanal')),
-  {titulo:'Reporte semanal',sub:'Seu reporte da semana',href:'#/servicos/reporte'});checks++;
+  {titulo:'Reporte semanal',sub:'Reporte da liderança na semana',href:'#/servicos/reporte'});checks++;
  /* Os favoritos antigos mantêm os sufixos e chegam à tela nova. */
  for(const [antiga,nova,titulo] of [
   ['#/equipe/reporte','#/servicos/reporte','Reporte semanal'],
@@ -46,19 +47,21 @@ try{
  ]){
   await p.goto('http://localhost:8765/'+antiga);
   await p.waitForFunction(hash=>location.hash===hash,nova);
-  await p.locator('#main .cab h1').filter({hasText:titulo}).waitFor();
+  await p.locator('#main .n-cab h1').filter({hasText:titulo}).waitFor();
   assert.equal(await p.evaluate(()=>location.hash),nova);checks++;
-  assert.equal(await p.locator('#main .cab .eyebrow').textContent(),'Serviços');checks++;
+  assert.equal(await p.locator('#main h1').count(),1);checks++;
  }
  await p.goto('http://localhost:8765/#/servicos/reporte');
- await p.getByRole('link',{name:'Preencher',exact:true}).waitFor();
- await p.getByRole('link',{name:'Preencher',exact:true}).click();
- /* F: tem endereço, etapas (não SectionNav) e o voltar */
+ /* a linha inteira abre a frente, e diz que falta */
+ const linhaFrente=p.locator('#n-tab-rep-frentes tbody tr');await linhaFrente.waitFor();
+ assert.match(await linhaFrente.innerText(),/Pendente/);checks++;
+ await p.getByRole('link',{name:'Órtese',exact:true}).click();
+ /* tem endereço, etapas e o voltar */
  await p.getByRole('heading',{name:'Órtese'}).waitFor();
  assert.match(await p.evaluate(()=>location.hash),/#\/servicos\/reporte\/frente\/f1\/1$/);checks++;
- assert.equal(await p.locator('#main .etapas li').count(),4);checks++;
- assert.equal(await p.locator('#main .nav1').count(),0);checks++;
- assert.ok(await p.locator('#main .cab-voltar').count());checks++;
+ assert.equal(await p.locator('#main .n-passos li').count(),4);checks++;
+ assert.equal(await p.locator('#main .n-passos [aria-current=step]').innerText(),'Apontamentos');checks++;
+ assert.ok(await p.locator('#main .n-voltar').count());checks++;
  await p.locator('#rep-0-entregas-i').click();
  assert.ok(await p.locator('#rep-just-0').isVisible());checks++;
  await p.getByRole('link',{name:'Continuar'}).click();
@@ -79,23 +82,22 @@ try{
  await p.getByRole('link',{name:'Continuar'}).click();
  /* só a Revisão tem o Enviar, e ele é o único sólido */
  assert.equal(await p.locator('#main .btn.solid').count(),1);checks++;
- await p.evaluate(()=>window.failSave=true);await p.getByRole('button',{name:'Enviar reporte',exact:true}).click();await p.locator('#modal button.solid').click();
+ await p.evaluate(()=>window.failSave=true);await p.getByRole('button',{name:'Enviar reporte',exact:true}).click();await p.locator('dialog[open]').getByRole('button',{name:'Enviar reporte'}).click();
  await p.getByRole('button',{name:'Recarregar o reporte'}).waitFor();assert.equal(await p.evaluate(()=>window.sent||0),0);checks++;
  await p.evaluate(()=>window.failSave=false);await p.getByRole('button',{name:'Recarregar o reporte'}).click();
  await p.getByRole('heading',{name:'Órtese'}).waitFor();
  await p.getByRole('button',{name:'Enviar reporte',exact:true}).waitFor();
- await p.getByRole('button',{name:'Enviar reporte',exact:true}).click();await p.locator('#modal button.solid').click();
+ await p.getByRole('button',{name:'Enviar reporte',exact:true}).click();await p.locator('dialog[open]').getByRole('button',{name:'Enviar reporte'}).click();
  await p.waitForFunction(()=>window.sent===1);checks++;
  /* F: o feed mora em Serviços desde a 2.19.2; #/feed é só o endereço antigo */
  await p.evaluate(()=>location.hash='#/feed');await p.getByRole('heading',{name:'Ensaio concluído'}).waitFor();assert.equal(await p.locator('#feed-lista strong').innerText(),'validado');checks++;
- assert.equal(await p.locator('#main .cab h1').innerText(),'Feed da equipe');checks++;
- assert.equal(await p.locator('#main .cab .eyebrow').textContent(),'Serviços');checks++;
+ assert.equal(await p.locator('#main .n-cab h1').innerText(),'Publicações');checks++;
  assert.equal(await p.locator('#main .nav1 a[href="#/equipe/reporte"]').count(),0);checks++;
  await p.evaluate(()=>location.hash='#/equipe/newsletter');
  await p.getByRole('heading',{name:'Newsletters',exact:true}).waitFor();
  /* o endereço antigo redireciona para Serviços */
  assert.equal(await p.evaluate(()=>location.hash),'#/servicos/newsletter');checks++;
- assert.equal(await p.locator('#main .cab .eyebrow').textContent(),'Serviços');checks++;
+ assert.equal(await p.locator('#main .n-cab h1').count(),1);checks++;
  /* Leitura não ganha acesso pela rota direta nem pelo endereço antigo. */
  const leitura=await nav.newPage();const errosLeitura=[];leitura.on('pageerror',e=>errosLeitura.push(e.message));
  await leitura.route('**/*supabase*.js',r=>r.fulfill({contentType:'application/javascript',

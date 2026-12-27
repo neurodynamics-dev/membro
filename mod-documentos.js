@@ -43,13 +43,13 @@ const EVX_PAPEIS = ['Participante', 'Palestrante', 'Apresentador(a) de trabalho'
   'Mediação', 'Ouvinte', 'Apoio', 'Coautor(a)'];
 const DOC_FALTA = {
   cpf:   'A ficha não tem CPF: a declaração sai sem ele.',
-  cargo: 'A ficha não tem cargo: a declaração diz só que integra a equipe.',
+  cargo: 'A ficha não tem cargo: a declaração diz apenas que integra a equipe.',
   desde: 'A ficha não tem a data de ingresso: a declaração sai sem o “desde quando”.'
 };
 const MOTIVO_DOC = {
   sem_serie: 'A série da declaração não está configurada. Avise o administrador: falta uma atualização do banco (v25).',
-  futuro: 'O evento ainda não aconteceu. Salve o rascunho agora e mande para aprovação depois dele.',
-  propria: 'Quem mandou para aprovação não aprova o próprio registro.',
+  futuro: 'O evento ainda não aconteceu. Salve o rascunho e envie para aprovação depois dele.',
+  propria: 'Quem enviou para aprovação não aprova o próprio registro.',
   ja_aprovou: 'Você já aprovou esta versão.',
   fora_de_aprovacao: 'O evento não está mais em aprovação.',
   fechado: 'Este registro já está fechado.',
@@ -66,12 +66,12 @@ const docVezes = (n, um, muitos) => `${n} ${Number(n) === 1 ? um : muitos}`;
 function docSemLeitura(erro, titulo, voltar){
   const falta = /PGRST20[25]|42883|42P01/.test(erro?.code || '') || /could not find|does not exist/i.test(erro?.message || '');
   $('#main').innerHTML = UI.cab({ voltar, titulo }) + UI.nota('erro', falta
-    ? '<b>Esta parte espera uma atualização do banco.</b> Avise o administrador: falta aplicar db/v25_documentos_eventos.sql.'
-    : `<b>Não consegui ler agora.</b> ${esc(erro?.message || '')} Confira a conexão e tente de novo.<div class="n-acoes"><button type="button" class="btn ghost" onclick="location.reload()">Tentar de novo</button></div>`);
+    ? '<b>Falta uma atualização do banco.</b> Avise o administrador: db/v25_documentos_eventos.sql.'
+    : `<b>Não foi possível carregar.</b> ${esc(erro?.message || '')} Confira a conexão e tente de novo.<div class="n-acoes"><button type="button" class="btn ghost" onclick="location.reload()">Tentar de novo</button></div>`);
 }
 const docEspera = (titulo, voltar) => { $('#main').innerHTML = UI.cab({ voltar, titulo }) + UI.esqueleto(4); };
 const docHost = url => String(url || 'https://auth.neurodynamics.dev').replace(/^https?:\/\//, '').replace(/\/+$/, '');
-const DOC_VOLTAR = ['Pedidos', '#/pedidos'], EVX_VOLTAR = ['Eventos e participações', '#/servicos/eventos'];
+const DOC_VOLTAR = ['Solicitações', '#/pedidos'], EVX_VOLTAR = ['Eventos e participações', '#/servicos/eventos'];
 
 /* O PDF de uma emissão, desenhado de novo a partir do que foi
    impresso — a primeira via e a segunda saem daqui, iguais. */
@@ -99,8 +99,7 @@ async function pageDeclaracao(sub2){
   const reg = podeGerir() && /^\d+$/.test(String(sub2 || '')) ? Number(sub2) : state.perfil?.registro, aqui = location.hash;
   docs.alvo = reg;
   if (!reg){
-    $('#main').innerHTML = UI.cab({ voltar:DOC_VOLTAR, titulo:'Declaração de vínculo' }) + UI.vazio({ titulo:'A sua conta não está ligada a uma ficha',
-      texto:'A declaração sai dos dados da ficha. Peça ao Depto. de Pessoal para ligar a sua conta, em Gestão, Painel, Contas.' });
+    $('#main').innerHTML = UI.cab({ voltar:DOC_VOLTAR, titulo:'Declaração de vínculo' }) + UI.nota('atencao', '<b>Conta sem ficha.</b> O Depto. de Pessoal liga a conta à ficha em Gestão, Painel, Contas.');
     return;
   }
   docEspera('Declaração de vínculo', DOC_VOLTAR);
@@ -127,7 +126,7 @@ function dclDesenhar(){
   const vias = docs.emitidas.filter(x => x.tipo === 'vinculo'), part = docs.emitidas.filter(x => x.tipo === 'participacao');
   const quem = podeGerir() ? UI.campo({ id:'dcl-quem', rotulo:'Emitir para', valor:docs.alvo, extra:{ onchange:"location.hash = '#/servicos/declaracao/' + this.value" },
     opcoes:[...state.membros].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR')).map(m => [m.registro, m.nome + (m.status && m.status !== 'Ativo' ? `, ${m.status}` : '')]) }) : '';
-  $('#main').innerHTML = `${UI.cab({ voltar:DOC_VOLTAR, titulo:'Declaração de vínculo', guia:'Sai na hora, em PDF, com um código para conferir. Dispensa assinatura.' })}
+  $('#main').innerHTML = `${UI.cab({ voltar:DOC_VOLTAR, titulo:'Declaração de vínculo', info:`PDF com código e QR Code no rodapé, conferidos em ${docHost(p.url_validacao)}. Dispensa assinatura.` })}
     <div class="n-objeto"><div class="dec-col">
       <section class="n-superficie dcl-previa">${quem}
         <div class="n-miolo dcl-mesa" aria-hidden="true"><div class="dcl-folha">
@@ -137,22 +136,18 @@ function dclDesenhar(){
             ${d.vigente === false ? 'atuou' : 'atua'} ${d.cargo ? 'como ' + esc(String(d.cargo).toUpperCase()) : 'na equipe'} da NeuroDynamics PD&amp;I ${esc(vinc)}.</p>
           <div class="dcl-folha-pe">${UI.ic('codigo', 'p')} código verificador, QR Code, ${esc(docHost(p.url_validacao))}</div>
         </div></div>
-        ${faltam.length ? UI.nota('atencao', `${faltam.map(f => esc(DOC_FALTA[f] || f)).join('<br>')}<br>Quem atualiza a ficha é o Depto. de Pessoal.${podeVerFicha() ? ` <a class="ir" href="#/pessoas/${docs.alvo}">Abrir a ficha</a>` : ''}`) : ''}
-        <div class="n-acoes"><button type="button" class="btn solid grande" id="dcl-btn" onclick="dclEmitir()">Emitir a declaração</button></div>
+        ${faltam.length ? UI.nota('atencao', `${faltam.map(f => esc(DOC_FALTA[f] || f)).join('<br>')}${podeVerFicha() ? '' : '<br>O Depto. de Pessoal atualiza a ficha.'}${podeVerFicha() ? ` <a class="ir" href="#/pessoas/${docs.alvo}">Abrir a ficha</a>` : ''}`) : ''}
+        <div class="n-acoes"><button type="button" class="btn solid grande" id="dcl-btn" onclick="dclEmitir()">Emitir declaração</button></div>
       </section>
-      ${UI.secao({ titulo:'Declarações emitidas', id:'dcl-vias', corpoHtml:vias.length ? UI.lista(vias.map(dclVia)) : '<p class="n-ajuda">Nenhuma ainda. A que você emitir fica aqui, para baixar de novo.</p>' })}
+      ${UI.secao({ titulo:'Declarações emitidas', id:'dcl-vias', corpoHtml:vias.length ? UI.lista(vias.map(dclVia)) : '<p class="n-ajuda">Nenhuma declaração emitida.</p>' })}
       ${part.length ? UI.secao({ titulo:'Declarações de participação', id:'dcl-part', corpoHtml:UI.lista(part.map(dclVia)) }) : ''}
     </div>
     <aside class="n-lateral">
-      ${UI.secao({ titulo:'O que vai escrito', id:'dcl-dados', corpoHtml:UI.pares([
+      ${UI.secao({ titulo:'Dados da declaração', id:'dcl-dados', corpoHtml:UI.pares([
         ['Documento', `<span class="n-cod">${esc(p.documento || 'sem código')}${p.revisao ? ' Rev. ' + esc(p.revisao) : ''}</span>`], ['Nome', esc(d.nome || '')],
         ['CPF', d.cpf ? `<span class="n-cod">${esc(dclCpfTela(d.cpf))}</span>` : 'Não consta na ficha'], ['Cargo', esc(d.cargo || '')],
         ['Vínculo', esc(vinc.charAt(0).toUpperCase() + vinc.slice(1))],
         ['Segunda folha', `${docVezes(nT, 'treinamento', 'treinamentos')}, ${docVezes(nE, 'evento', 'eventos')}`]]) })}
-      ${UI.secao({ titulo:'Como se confere', corpoHtml:`<ul class="dec-fatos">
-        <li>${UI.ic('qr', 'p')}<span>O código e o QR Code vão no rodapé de cada folha.</span></li>
-        <li>${UI.ic('escudo', 'p')}<span>Quem recebe confere em <b>${esc(docHost(p.url_validacao))}</b>, que mostra o CPF pela metade.</span></li>
-        <li>${UI.ic('repetir', 'p')}<span>A segunda via mantém o código. A que foi revogada aparece como revogada.</span></li></ul>` })}
     </aside></div>`;
 }
 /* o CPF na tela: só os seis do meio, como a validação pública mostra */
@@ -165,7 +160,7 @@ const DocNRO_mesAno = iso => { const [a, m] = String(iso || '').split('-').map(N
 const dclVia = x => UI.item({ quebra:true, classe:'dcl-via', dados:{ codigo:x.codigo }, iconeHtml:UI.quadro('certificado'),
   tituloHtml:`<span class="n-cod">${esc(x.codigo)}</span>`,
   detalheHtml:`${esc(x.documento)}${x.revisao ? ' Rev. ' + esc(x.revisao) : ''}${x.evento_codigo ? `, <a href="#/servicos/eventos/${esc(x.evento_codigo)}">${esc(x.evento_codigo)}</a>` : ''}<br>Emitida ${esc(UI.quando(x.emitido_em))}${x.emitido_nome ? ' por ' + esc(x.emitido_nome) : ''}. ${
-    x.consultas ? `Conferida ${docVezes(x.consultas, 'vez', 'vezes')}, a última ${esc(UI.quando(x.consultado_em))}.` : 'Ninguém conferiu ainda.'}${x.revogado_em && x.revogado_motivo ? `<br>Motivo: ${esc(x.revogado_motivo)}` : ''}`,
+    x.consultas ? `Conferida ${docVezes(x.consultas, 'vez', 'vezes')}, a última ${esc(UI.quando(x.consultado_em))}.` : 'Ainda não conferida.'}${x.revogado_em && x.revogado_motivo ? `<br>Motivo: ${esc(x.revogado_motivo)}` : ''}`,
   fimHtml:`${x.revogado_em ? UI.estado('recusado', 'Revogada') : UI.estado('aprovado', 'Válida')}
     <button type="button" class="btn ghost mini" onclick="docSegundaVia('${esc(x.codigo)}')">Baixar</button>
     ${!x.revogado_em && x.tipo === 'vinculo' ? `<button type="button" class="btn mini" onclick="dclRevogar('${esc(x.codigo)}')">Revogar</button>` : ''}` });
@@ -182,7 +177,7 @@ function dclEmitir(){
   });
 }
 async function dclRevogar(codigo){
-  const r = await NRO.perguntar({ titulo:`Revogar a declaração ${codigo}?`, texto:'Quem conferir o código passa a ver que ela foi revogada, e por quê. Não dá para desfazer.',
+  const r = await NRO.perguntar({ titulo:`Revogar a declaração ${codigo}?`, texto:'Quem conferir o código vê a revogação e o motivo. Não pode ser desfeito.',
     botao:'Revogar', perigo:true, campoTexto:'Motivo', obrigatorio:true });
   if (!r) return;
   const { data, error } = await sb.rpc('doc_emitido_revogar', { p_codigo: codigo, p_motivo: r.texto });
@@ -226,14 +221,14 @@ async function evxLista(filtro){
     : filtro === 'todos' ? l.filter(e => e.status === 'aprovado')
     : l.filter(e => e.eu_participo || e.criado_por === eu);
   const grupos = (cfg?.grupos_aprovadores || []).map(id => grupoPorId(id)?.nome).filter(Boolean);
-  const registrar = '<a class="btn solid" href="#/servicos/eventos/novo">Registrar um evento</a>';
+  const registrar = '<a class="btn solid" href="#/servicos/eventos/novo">Registrar evento</a>';
   $('#main').innerHTML = `${UI.cab({ voltar:DOC_VOLTAR, titulo:'Eventos e participações', acoes:[registrar],
-      guia:`${n === 1 ? 'Uma pessoa' : `${n} pessoas`} ${grupos.length ? 'de ' + grupos.join(' ou de ') : 'da administração'} ${n === 1 ? 'aprova' : 'aprovam'} cada registro. Aprovado, cada participante recebe a declaração por e-mail.` })}
+      info:`${n === 1 ? 'Uma pessoa' : `${n} pessoas`} ${grupos.length ? 'de ' + grupos.join(' ou de ') : 'da administração'} ${n === 1 ? 'aprova' : 'aprovam'} cada registro. Aprovado, cada participante recebe a declaração por e-mail.` })}
     ${evxSecoes(filtro)}
     ${lista.length ? `<section class="n-superficie evx-lista">${UI.lista(lista.map(evxLinha))}</section>`
-      : UI.vazio(filtro === 'aprovar' ? { titulo:'Nada para aprovar', texto:'Quando um registro precisar de você, ele aparece aqui e na sua Caixa.' }
-        : filtro === 'todos' ? { titulo:'Nenhum evento aprovado', texto:'Os registros da equipe aparecem aqui depois de aprovados.' }
-        : { titulo:'Nenhum evento seu', texto:'Foi a um congresso, feira ou curso pela equipe? Registre para receber a declaração de participação.', acaoHtml:'<a class="btn ghost" href="#/servicos/eventos/novo">Registrar um evento</a>' })}`;
+      : UI.vazio(filtro === 'aprovar' ? { titulo:'Nenhum evento para aprovar.' }
+        : filtro === 'todos' ? { titulo:'Nenhum evento aprovado.' }
+        : { titulo:'Nenhum evento registrado por você.' })}`;
 }
 /* o dia em que foi, no lugar do ícone */
 const evxDia = v => { const d = UI.data(v); return `<span class="evx-data" aria-hidden="true"><b>${d ? d.getDate() : '?'}</b>${d ? esc(d.toLocaleDateString('pt-BR', { month:'short' }).replace('.', '')) : ''}</span>`; };
@@ -255,8 +250,8 @@ async function evxPagina(codigo){
   docs.evAtual = data;
   evxDesenharPagina();
 }
-const EVX_ACAO = { criou:'registrou', editou:'editou', enviou:'mandou para aprovação', aprovou:'aprovou', devolveu:'devolveu',
-  emitiu:'emitiu as declarações', reabriu:'reabriu para correção', cancelou:'cancelou', reenviou:'mandou o e-mail de novo' };
+const EVX_ACAO = { criou:'registrou', editou:'editou', enviou:'enviou para aprovação', aprovou:'aprovou', devolveu:'devolveu',
+  emitiu:'emitiu as declarações', reabriu:'reabriu para correção', cancelou:'cancelou', reenviou:'reenviou o e-mail' };
 /* o detalhe vem "Versão 1 · 2 de 2 — parecer": o começo segue a frase, o
    parecer é a fala da pessoa */
 const evxHistoria = h => { const [curto, ...fala] = String(h.detalhe || '').split(/\s+—\s+/), c = curto.replace(/\s*·\s*/g, ', ');
@@ -268,8 +263,8 @@ function evxCaminho(d){
   return UI.caminho([
     { nome:'Registro', situacao:st === 'rascunho' ? 'agora' : 'feito', pessoa:evxPessoa(e.criado_nome, e.criado_por), texto:UI.quando(e.criado_em) },
     { nome:'Aprovação', situacao:parou ? 'parou' : st === 'aprovado' ? 'feito' : st === 'aprovacao' ? 'agora' : 'falta',
-      texto:parou ? 'Cancelado' : st === 'aprovado' ? UI.quando(e.aprovado_em) : st === 'aprovacao' ? `${d.aprovacoes_validas} de ${docVezes(d.aprovacoes_minimas, 'aprovação', 'aprovações')}` : `Precisa de ${d.aprovacoes_minimas}` },
-    { nome:'Declarações', situacao:st === 'aprovado' ? 'feito' : 'falta', texto:st === 'aprovado' ? 'Enviadas por e-mail' : parou ? 'Não chegou aqui' : 'Uma para cada participante' }
+      texto:parou ? 'Cancelado' : st === 'aprovado' ? UI.quando(e.aprovado_em) : st === 'aprovacao' ? `${d.aprovacoes_validas} de ${docVezes(d.aprovacoes_minimas, 'aprovação', 'aprovações')}` : docVezes(d.aprovacoes_minimas, 'aprovação', 'aprovações') },
+    { nome:'Declarações', situacao:st === 'aprovado' ? 'feito' : 'falta', texto:st === 'aprovado' ? 'Emitidas' : parou ? 'Não emitidas' : docVezes((d.participantes || []).length, 'declaração', 'declarações') }
   ], 'Etapas do registro');
 }
 function evxDesenharPagina(){
@@ -277,30 +272,30 @@ function evxDesenharPagina(){
   const meu = gente.find(p => p.registro === state.perfil?.registro), minha = e.status === 'aprovado' && meu?.declaracao;
   const volta = e.status === 'rascunho' && e.motivo ? (d.historico || []).filter(h => ['devolveu','reabriu'].includes(h.acao)).slice(-1)[0] : null;
   const aprov = (d.aprovacoes || []).filter(a => a.versao === e.versao && a.decisao === 'aprovada'), falta = d.aprovacoes_minimas - d.aprovacoes_validas;
-  const [titulo, texto] = minha ? ['A sua declaração de participação', `Código <span class="n-cod">${esc(meu.declaracao)}</span>, ${evxHoras(meu.horas || e.horas)}. Também foi para o seu e-mail.`]
-    : pode.aprovar ? ['Espera a sua decisão', falta <= 1 ? 'A sua é a aprovação que falta.' : `Faltam ${falta} aprovações.`]
-    : { rascunho:['Rascunho', pode.enviar ? 'Falta mandar para aprovação.' : 'Ainda não foi para aprovação.'], aprovacao:['Em aprovação', falta === 1 ? 'Falta uma aprovação.' : `Faltam ${falta} aprovações.`],
-        aprovado:['Aprovado', `Cada participante recebeu a declaração por e-mail.`], cancelado:['Cancelado', esc(e.motivo || '')] }[e.status] || [e.status, ''];
+  const [titulo, texto] = minha ? ['Declaração de participação', `Código <span class="n-cod">${esc(meu.declaracao)}</span>, ${evxHoras(meu.horas || e.horas)}.`]
+    : pode.aprovar ? ['Aguarda a sua decisão', falta <= 1 ? 'Falta uma aprovação.' : `Faltam ${falta} aprovações.`]
+    : { rascunho:['Rascunho', 'Ainda não enviado para aprovação.'], aprovacao:['Em aprovação', falta === 1 ? 'Falta uma aprovação.' : `Faltam ${falta} aprovações.`],
+        aprovado:['Aprovado', `${docVezes(gente.length, 'declaração emitida', 'declarações emitidas')}.`], cancelado:['Cancelado', esc(e.motivo || '')] }[e.status] || [e.status, ''];
   const gente1 = p => UI.item({ quebra:true, classe:'evx-gente', iconeHtml:UI.retrato(evxPessoa(p.nome, p.registro)), titulo:p.nome,
     detalheHtml:`${esc(p.papel || 'Participante')}, ${evxHoras(p.horas || e.horas)}${p.registro == null ? ', de fora da equipe' : ''}${pode.emails && p.email ? `<br>${esc(p.email)}` : ''}`,
     fimHtml:e.status === 'aprovado' && pode.declaracoes && p.declaracao ? `<span class="n-cod">${esc(p.declaracao)}</span>
       ${p.envio_erro ? `<span title="${esc(p.envio_erro)}">${UI.estado('recusado', 'E-mail não saiu')}</span>` : p.enviado_em ? '<span>E-mail enviado</span>' : '<span>E-mail na fila</span>'}
       <span class="evx-bts"><button type="button" class="n-bic" data-dica="Baixar" aria-label="Baixar a declaração de ${esc(p.nome)}" onclick="docSegundaVia('${esc(p.declaracao)}')">${UI.ic('baixar')}</button>
-      <button type="button" class="n-bic" data-dica="Mandar o e-mail de novo" aria-label="Mandar o e-mail de ${esc(p.nome)} de novo" onclick="evxReenviar('${esc(p.id)}')">${UI.ic('email')}</button></span>` : '' });
+      <button type="button" class="n-bic" data-dica="Reenviar o e-mail" aria-label="Reenviar o e-mail de ${esc(p.nome)}" onclick="evxReenviar('${esc(p.id)}')">${UI.ic('email')}</button></span>` : '' });
   $('#main').innerHTML = `${UI.cab({ voltar:EVX_VOLTAR, titulo:e.nome, meta:['Evento registrado', `<span class="n-cod">${esc(e.codigo)}</span>`, e.versao > 1 ? `versão ${e.versao}` : ''].filter(Boolean),
       acoes:[pode.editar ? `<a class="btn ghost" href="#/servicos/eventos/${esc(e.codigo)}/editar">Editar</a>` : '', pode.enviar ? '<button type="button" class="btn solid" id="evx-envia" onclick="evxEnviar()">Enviar para aprovação</button>' : ''].filter(Boolean) })}
     <div class="n-objeto"><div class="dec-col">
       <section class="n-superficie dec-agora evx-agora ${e.status === 'cancelado' ? '' : 'luz'}"><div class="dec-agora-tx"><div><h2>${esc(titulo)}</h2>${texto ? `<p>${texto}</p>` : ''}</div>
         ${minha ? `<div class="n-acoes"><button type="button" class="btn solid" onclick="docSegundaVia('${esc(meu.declaracao)}')">Baixar</button></div>` : ''}</div>${evxCaminho(d)}</section>
       ${volta ? UI.nota('atencao', `<b>${volta.acao === 'reabriu' ? 'Reaberto' : 'Devolvido'} por ${esc(volta.nome || 'quem aprova')}</b><br>${esc(e.motivo)}${volta.acao === 'reabriu' ? '<br>As declarações anteriores foram revogadas.' : ''}`) : ''}
-      ${UI.secao({ titulo:'O evento', id:'evx-dados', corpoHtml:UI.pares([['Quando', esc(evxPeriodo(e)) + (e.hora_inicio ? `, ${esc(e.hora_inicio)}${e.hora_fim ? ' às ' + esc(e.hora_fim) : ''}` : '')],
-        ['Onde', esc(evxOnde(e))], ['Horas dedicadas', `${evxHoras(e.horas)} por participante`], ['Modalidade', esc(EVX_MODALIDADE[e.modalidade] || e.modalidade)], ['Como participamos', esc(e.descricao || '')]]) })}
+      ${UI.secao({ titulo:'Evento', id:'evx-dados', corpoHtml:UI.pares([['Quando', esc(evxPeriodo(e)) + (e.hora_inicio ? `, ${esc(e.hora_inicio)}${e.hora_fim ? ' às ' + esc(e.hora_fim) : ''}` : '')],
+        ['Onde', esc(evxOnde(e))], ['Horas dedicadas', `${evxHoras(e.horas)} por participante`], ['Modalidade', esc(EVX_MODALIDADE[e.modalidade] || e.modalidade)], ['Participação da equipe', esc(e.descricao || '')]]) })}
       ${UI.secao({ titulo:`${docVezes(gente.length, 'participante', 'participantes')}`, id:'evx-gente', corpoHtml:UI.lista(gente.map(gente1)) })}
-      ${pode.aprovar ? `<div class="n-decisao" id="evx-decidir"><p>${falta <= 1 ? 'Com a sua, o registro fecha e as declarações saem.' : 'A sua conta como uma delas.'}</p><div class="n-acoes dir"><button type="button" class="btn ghost" onclick="evxDecidir('devolver')">Devolver</button><button type="button" class="btn confirma" onclick="evxDecidir('aprovar')">Aprovar</button></div></div>` : ''}
+      ${pode.aprovar ? `<div class="n-decisao" id="evx-decidir"><p>${falta <= 1 ? 'A última aprovação emite as declarações.' : `Faltam ${falta} aprovações.`}</p><div class="n-acoes dir"><button type="button" class="btn ghost" onclick="evxDecidir('devolver')">Devolver</button><button type="button" class="btn confirma" onclick="evxDecidir('aprovar')">Aprovar</button></div></div>` : ''}
     </div>
     <aside class="n-lateral">
-      ${aprov.length ? UI.secao({ titulo:'Quem aprovou', id:'evx-quem', corpoHtml:UI.lista(aprov.map(a => UI.item({ iconeHtml:UI.retrato(evxPessoa(a.nome, a.registro)), titulo:a.nome || 'Alguém da equipe', detalheHtml:`${esc(UI.quando(a.criado_em))}${a.parecer ? `<br>${esc(a.parecer)}` : ''}`, quebra:true }))) }) : ''}
-      ${UI.secao({ titulo:'O que aconteceu', id:'evx-hist', corpoHtml:UI.tempo((d.historico || []).map(evxHistoria)) })}
+      ${aprov.length ? UI.secao({ titulo:'Aprovações', id:'evx-quem', corpoHtml:UI.lista(aprov.map(a => UI.item({ iconeHtml:UI.retrato(evxPessoa(a.nome, a.registro)), titulo:a.nome || 'Alguém da equipe', detalheHtml:`${esc(UI.quando(a.criado_em))}${a.parecer ? `<br>${esc(a.parecer)}` : ''}`, quebra:true }))) }) : ''}
+      ${UI.secao({ titulo:'Histórico', id:'evx-hist', corpoHtml:UI.tempo((d.historico || []).map(evxHistoria)) })}
       ${pode.reabrir || pode.cancelar ? `<div class="n-acoes">${pode.reabrir ? '<button type="button" class="btn ghost" onclick="evxMotivo(\'reabrir\')">Reabrir para correção</button>' : ''}${pode.cancelar ? '<button type="button" class="btn perigo" onclick="evxMotivo(\'cancelar\')">Cancelar o registro</button>' : ''}</div>` : ''}
     </aside></div>`;
 }
@@ -321,18 +316,18 @@ async function evxDecidir(dec){
   const r = await NRO.perguntar(dec === 'aprovar'
     ? { titulo:`Aprovar ${e.codigo}?`, texto:faltam <= 1 ? `A sua é a última aprovação que falta: o registro fecha e ${n === 1 ? 'o participante recebe a declaração' : `os ${n} participantes recebem a declaração`} por e-mail.`
         : `Faltam ${faltam} aprovações; a sua conta como uma delas.`, botao:'Aprovar', confirma:true, campoTexto:'Parecer' }
-    : { titulo:`Devolver ${e.codigo}?`, texto:'O registro volta para quem mandou, com o seu parecer.', botao:'Devolver', campoTexto:'O que precisa mudar', obrigatorio:true });
+    : { titulo:`Devolver ${e.codigo}?`, texto:'O registro volta para quem enviou, com o seu parecer.', botao:'Devolver', campoTexto:'O que precisa mudar', obrigatorio:true });
   if (!r) return;
   const { data, error } = await sb.rpc('evento_ext_decidir', { p: { id: e.id, decisao: dec, parecer: r.texto || '' } });
   if (error || data?.status !== 'ok') return toast(docMotivo(data, error, 'Não foi possível registrar a decisão'), true);
   toast(data.situacao === 'aprovado' ? `Aprovado. ${data.declaracoes === 1 ? 'Saiu uma declaração' : `Saíram ${data.declaracoes} declarações`} de participação.`
     : data.situacao === 'aprovacao' ? `Aprovação registrada. ${data.faltam === 1 ? 'Falta uma.' : `Faltam ${data.faltam}.`}`
-    : 'Devolvido para quem mandou.');
+    : 'Devolvido para quem enviou.');
   evxPagina(e.codigo);
 }
 async function evxMotivo(acao){
   const e = docs.evAtual.evento, reabrir = acao === 'reabrir';
-  const r = await NRO.perguntar({ titulo:`${reabrir ? 'Reabrir' : 'Cancelar'} ${e.codigo}?`, texto:reabrir ? 'As declarações emitidas são revogadas e o registro volta a rascunho. Uma nova aprovação emite declarações novas.' : 'O registro é encerrado. Não dá para desfazer.',
+  const r = await NRO.perguntar({ titulo:`${reabrir ? 'Reabrir' : 'Cancelar'} ${e.codigo}?`, texto:reabrir ? 'As declarações emitidas são revogadas e o registro volta a rascunho. Uma nova aprovação emite declarações novas.' : 'O registro é encerrado. Não pode ser desfeito.',
     botao:reabrir ? 'Reabrir e revogar' : 'Cancelar o registro', cancelar:'Voltar', perigo:true, campoTexto:'Motivo', obrigatorio:true });
   if (!r) return;
   const { data, error } = await sb.rpc(reabrir ? 'evento_ext_reabrir' : 'evento_ext_cancelar', { p_id: e.id, p_motivo: r.texto });
@@ -342,7 +337,7 @@ async function evxMotivo(acao){
 }
 async function evxReenviar(id){
   const { data, error } = await sb.rpc('evento_ext_reenviar', { p_participante: id });
-  if (error || data?.status !== 'ok') return toast(docMotivo(data, error, 'Não foi possível mandar de novo'), !!error || data?.status !== 'na_fila');
+  if (error || data?.status !== 'ok') return toast(docMotivo(data, error, 'Não foi possível reenviar'), !!error || data?.status !== 'na_fila');
   toast('O e-mail entra na fila de novo e sai em poucos minutos.');
 }
 
@@ -366,30 +361,29 @@ async function evxFormulario(codigo){
         papel:p.papel || '', horas: p.horas != null ? String(Number(p.horas)) : '' })) };
   }
   const f = docs.evForm = base, volta = '#/servicos/eventos' + (f.codigo ? '/' + f.codigo : ''), emAp = f.status === 'aprovacao';
-  $('#main').innerHTML = `${UI.cab({ voltar:f.codigo ? [f.codigo, volta] : EVX_VOLTAR, titulo:f.codigo ? `Editar ${f.codigo}` : 'Registrar um evento',
-      guia:emAp ? `Está em aprovação. Salvar cria a versão ${f.versao + 1}, e as aprovações recomeçam.` : 'O que foi, onde, quando, quantas horas e quem foi.' })}
-    <div class="n-objeto"><div class="dec-col">
-      ${UI.secao({ titulo:'O evento', corpoHtml:`
+  $('#main').innerHTML = `${UI.cab({ voltar:f.codigo ? [f.codigo, volta] : EVX_VOLTAR, titulo:f.codigo ? `Editar ${f.codigo}` : 'Registrar evento',
+      info:'Aprovado, o registro fecha e cada participante recebe a declaração por e-mail.',
+      guia:emAp ? `Em aprovação. Salvar cria a versão ${f.versao + 1}, e as aprovações recomeçam.` : '' })}
+    <div class="n-coluna dec-col">
+      ${UI.secao({ titulo:'Evento', corpoHtml:`
         ${UI.campo({ id:'ef-nome', rotulo:'Nome do evento', valor:f.nome, exemplo:'CBEB 2026, Congresso Brasileiro de Engenharia Biomédica', extra:{ maxlength:200 } })}
-        ${UI.campo({ id:'ef-desc', rotulo:'Como a equipe participou', opcional:true, valor:f.descricao, linhas:3, ajuda:'Sai escrito na declaração.', exemplo:'Apresentação do pôster do projeto Nebula no estande da UFMG.', extra:{ maxlength:2000 } })}
+        ${UI.campo({ id:'ef-desc', rotulo:'Participação da equipe', opcional:true, valor:f.descricao, linhas:3, info:'O texto sai na declaração.', exemplo:'Apresentação do pôster do projeto Nebula no estande da UFMG.', extra:{ maxlength:2000 } })}
         <fieldset class="fld evx-mod" id="ef-mod"><legend class="n-rot">Modalidade</legend>${UI.escolhas({ nome:'ef-mod', valor:f.modalidade, itens:Object.entries(EVX_MODALIDADE), aoMudar:'evxModalidade(this.value)' })}</fieldset>
         <div id="ef-local-w"${f.modalidade === 'online' ? ' hidden' : ''}>${UI.campo({ id:'ef-local', rotulo:'Local', valor:f.local, exemplo:'Centro de Convenções de Vitória (ES)', extra:{ maxlength:200 } })}</div>
-        <div class="dupla">${UI.campo({ id:'ef-ini', rotulo:'Data', tipo:'date', valor:f.data_inicio })}${UI.campo({ id:'ef-fim', rotulo:'Último dia', opcional:true, tipo:'date', valor:f.data_fim, ajuda:'Se durou mais de um dia.' })}
+        <div class="dupla">${UI.campo({ id:'ef-ini', rotulo:'Data', tipo:'date', valor:f.data_inicio })}${UI.campo({ id:'ef-fim', rotulo:'Último dia', opcional:true, tipo:'date', valor:f.data_fim })}
           ${UI.campo({ id:'ef-hi', rotulo:'Começo', opcional:true, tipo:'time', valor:f.hora_inicio })}${UI.campo({ id:'ef-hf', rotulo:'Fim', opcional:true, tipo:'time', valor:f.hora_fim })}
-          ${UI.campo({ id:'ef-horas', rotulo:'Horas dedicadas', tipo:'number', valor:f.horas, exemplo:'8', ajuda:'Por participante. Quem ficou mais ou menos tem as suas, na lista.', extra:{ min:0.5, max:9999, step:0.5 } })}</div>` })}
-      ${UI.secao({ titulo:'Quem participou', corpoHtml:`<div id="ef-parts"></div>
-        <div class="evx-add">${UI.campo({ id:'ef-membro', rotulo:'Acrescentar alguém da equipe', exemplo:'Comece a digitar o nome', extra:{ list:'ef-membros', onkeydown:"if(event.key==='Enter'){event.preventDefault();evxAddMembro()}" } })}
+          ${UI.campo({ id:'ef-horas', rotulo:'Horas por participante', tipo:'number', valor:f.horas, exemplo:'8', info:'As horas de quem ficou mais ou menos tempo vão na lista de participantes.', extra:{ min:0.5, max:9999, step:0.5 } })}</div>` })}
+      ${UI.secao({ titulo:'Participantes', corpoHtml:`<div id="ef-parts"></div>
+        <div class="evx-add">${UI.campo({ id:'ef-membro', rotulo:'Pessoa da equipe', exemplo:'Nome', extra:{ list:'ef-membros', onkeydown:"if(event.key==='Enter'){event.preventDefault();evxAddMembro()}" } })}
           <button type="button" class="btn ghost" id="ef-add" onclick="evxAddMembro()">Acrescentar</button></div>
-        <button type="button" class="btn ghost" id="ef-ext" onclick="evxAddExterno()">${UI.ic('mais', 'p')}Alguém de fora da equipe</button>
+        <button type="button" class="btn ghost" id="ef-ext" onclick="evxAddExterno()">${UI.ic('mais', 'p')}Pessoa de fora da equipe</button>
         <datalist id="ef-membros">${state.membros.filter(m => m.status !== 'Desligado' && m.status !== 'Egresso').map(m => `<option value="${esc(m.nome)}">`).join('')}</datalist>
         <datalist id="ef-papeis">${EVX_PAPEIS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` })}
       <div class="n-superficie evx-fim"><p class="n-erro" id="ef-erro" role="alert"></p><div class="n-acoes">
         ${emAp ? `<button type="button" class="btn solid" id="ef-enviar" onclick="evxSalvar(false)">Salvar a versão ${f.versao + 1}</button>`
           : '<button type="button" class="btn solid" id="ef-enviar" onclick="evxSalvar(true)">Salvar e enviar para aprovação</button><button type="button" class="btn ghost" id="ef-salvar" onclick="evxSalvar(false)">Salvar rascunho</button>'}
         <a class="btn" href="${esc(volta)}">Cancelar</a></div></div>
-    </div>
-    <aside class="n-lateral">${UI.secao({ titulo:'Depois de enviar', corpoHtml:UI.caminho([{ nome:'Registro', situacao:'agora', texto:'O que você escreve agora' }, { nome:'Aprovação', situacao:'falta', texto:'Quem aprova confere com a programação' },
-      { nome:'Declarações', situacao:'falta', texto:'Cada participante recebe a sua por e-mail' }], 'O que acontece depois', { dePe:true }) })}</aside></div>`;
+    </div>`;
   evxDesenharParticipantes();
 }
 function evxModalidade(k){
@@ -416,9 +410,9 @@ function evxDesenharParticipantes(){
           <input class="ep-email" type="email" aria-label="E-mail de quem é de fora da equipe" placeholder="E-mail" value="${esc(p.email || '')}"></span>`}
       <input class="ep-papel" list="ef-papeis" aria-label="Função de ${q}" placeholder="Participante" value="${esc(p.papel || '')}">
       <input class="ep-horas" type="number" min="0.5" step="0.5" aria-label="Horas de ${q}" placeholder="Horas" value="${esc(p.horas || '')}">
-      <button type="button" class="n-bic" aria-label="Tirar ${q} da lista" onclick="evxTirar(${i})">${UI.ic('fechar')}</button>
+      <button type="button" class="n-bic" aria-label="Remover ${q} da lista" onclick="evxTirar(${i})">${UI.ic('fechar')}</button>
     </div>`; }).join('')
-    : '<p class="n-ajuda">Ninguém na lista. Quem é de fora da equipe precisa de nome e e-mail.</p>';
+    : '<p class="n-ajuda">Nenhum participante.</p>';
 }
 function evxAddMembro(){
   evxLerCampos();
@@ -440,8 +434,8 @@ function evxTirar(i){ evxLerCampos(); docs.evForm.participantes.splice(i, 1); ev
 
 /* o que o banco devolve em "campo": onde está na tela e o que dizer */
 const EVX_CAMPO = {
-  nome:['ef-nome', 'Escreva o nome do evento, com ao menos três letras.'], data_inicio:['ef-ini', 'Escolha a data do evento.'], data_fim:['ef-fim', 'O fim não pode vir antes do começo.'],
-  hora_fim:['ef-hf', 'O fim precisa ser depois do começo.'], horas:['ef-horas', 'Escreva as horas dedicadas.'], local:['ef-local', 'Escreva o local, ou marque online.'],
+  nome:['ef-nome', 'Informe o nome do evento, com ao menos três letras.'], data_inicio:['ef-ini', 'Informe a data do evento.'], data_fim:['ef-fim', 'O fim não pode vir antes do começo.'],
+  hora_fim:['ef-hf', 'O fim precisa ser depois do começo.'], horas:['ef-horas', 'Informe as horas por participante.'], local:['ef-local', 'Informe o local, ou escolha Online.'],
   modalidade:['ef-erro', 'Escolha a modalidade.'], participantes:['ef-erro', 'Acrescente ao menos um participante.'], descricao:['ef-desc', 'O texto passou de 2.000 caracteres.']
 };
 const EVX_PART = { nome:'falta o nome', email:'o e-mail não parece um e-mail', repetido:'aparece duas vezes', horas:'as horas não valem',
@@ -488,24 +482,23 @@ async function evxConfig(){
   await evxCarregar();
   const c = await evxCfgCarregar(); if (location.hash !== aqui) return;
   const gs = (state.grupos || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), d = c.doc || {};
-  $('#main').innerHTML = `${UI.cab({ voltar:DOC_VOLTAR, titulo:'Eventos e participações', guia:'Quem aprova os registros e o que toda declaração repete.' })}
+  $('#main').innerHTML = `${UI.cab({ voltar:DOC_VOLTAR, titulo:'Eventos e participações' })}
     ${evxSecoes('config')}
     <div class="dec-col evx-cfg">
-      ${UI.secao({ titulo:'Quem aprova os eventos', id:'evx-cfg-quem', corpoHtml:`<div class="fld"><p class="n-rot">Grupos</p>${UI.escolhas({ nome:'evc-g', varias:true, rotulo:'Grupos que aprovam', valor:c.grupos_aprovadores || [], itens:gs.map(g => [g.id, g.nome]) })}
-          <p class="n-ajuda">Vale para quem está no grupo e nos grupos abaixo dele, menos quem mandou o registro. Sem grupo, aprova o administrador.</p></div>
+      ${UI.secao({ titulo:'Aprovadores', id:'evx-cfg-quem', info:'Aprovam as pessoas do grupo e dos grupos abaixo dele, menos quem enviou o registro. Sem grupo, aprova o administrador.', corpoHtml:`<div class="fld"><p class="n-rot">Grupos</p>${UI.escolhas({ nome:'evc-g', varias:true, rotulo:'Grupos que aprovam', valor:c.grupos_aprovadores || [], itens:gs.map(g => [g.id, g.nome]) })}</div>
         ${UI.campo({ id:'evc-min', rotulo:'Aprovações necessárias', valor:c.aprovacoes_minimas || 2, opcoes:[1, 2, 3] })}
-        <div class="n-acoes"><button type="button" class="btn solid" onclick="evxCfgSalvar(this)">Salvar</button></div>` })}
-      ${UI.secao({ titulo:'O que as declarações repetem', id:'evx-cfg-doc', corpoHtml:d.id ? `${UI.campo({ id:'dcc-cidade', rotulo:'Cidade da data', valor:d.cidade })}
-        ${UI.campo({ id:'dcc-inst', rotulo:'O parágrafo que apresenta a NeuroDynamics', linhas:5, valor:d.texto_instituicao, ajuda:'Vale para as próximas emissões. As que já saíram guardam o texto da época.' })}
-        ${UI.campo({ id:'dcc-url', rotulo:'Onde se confere a autenticidade', valor:d.url_validacao })}
-        <div class="n-acoes"><button type="button" class="btn solid" onclick="dccSalvar(this)">Salvar</button></div>` : UI.nota('atencao', 'Esta parte espera uma atualização do banco. Avise o administrador.') })}
+        <div class="n-acoes"><button type="button" class="btn ghost" onclick="evxCfgSalvar(this)">Salvar</button></div>` })}
+      ${UI.secao({ titulo:'Texto das declarações', id:'evx-cfg-doc', info:'Vale para as próximas emissões. As já emitidas guardam o texto da época.', corpoHtml:d.id ? `${UI.campo({ id:'dcc-cidade', rotulo:'Cidade da data', valor:d.cidade })}
+        ${UI.campo({ id:'dcc-inst', rotulo:'Apresentação da NeuroDynamics', linhas:5, valor:d.texto_instituicao })}
+        ${UI.campo({ id:'dcc-url', rotulo:'Endereço de validação', valor:d.url_validacao })}
+        <div class="n-acoes"><button type="button" class="btn ghost" onclick="dccSalvar(this)">Salvar</button></div>` : UI.nota('atencao', 'Falta uma atualização do banco. Avise o administrador.') })}
     </div>`;
 }
 const evxCfgSalvar = bt => NRO.ocupado(bt, async () => {
   const grupos = [...document.querySelectorAll('input[name="evc-g"]:checked')].map(x => Number(x.value));
   const { error } = await sb.from('eventos_ext_config').update({ grupos_aprovadores: grupos, aprovacoes_minimas: Number($('#evc-min').value) }).eq('id', true);
   if (error) return falha(error, 'Não foi possível salvar');
-  toast('Quem aprova os eventos foi atualizado.');
+  toast('Aprovadores atualizados.');
 });
 const dccSalvar = bt => NRO.ocupado(bt, async () => {
   const url = $('#dcc-url').value.trim();
@@ -513,7 +506,7 @@ const dccSalvar = bt => NRO.ocupado(bt, async () => {
   const { error } = await sb.from('doc_emissao_config').update({ cidade: $('#dcc-cidade').value.trim() || 'Belo Horizonte',
     texto_instituicao: $('#dcc-inst').value.trim(), url_validacao: url }).eq('id', true);
   if (error) return falha(error, 'Não foi possível salvar');
-  toast('Salvo. As próximas declarações saem assim.');
+  toast('Texto das declarações atualizado.');
 });
 
 /* ---------------- a busca ---------------- */

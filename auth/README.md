@@ -7,19 +7,23 @@ que abre a página com o código preenchido — e vê, do nosso lado, o que foi
 impresso: o documento, o titular (com o CPF mascarado), a data da emissão, o
 código de controle e se o documento continua válido ou foi revogado.
 
-É de propósito mais sóbria que as outras páginas da equipe: fundo branco,
-tabela com borda, texto de repartição. Quem abre é de fora — uma empresa, uma
-universidade, um órgão público — e o que precisa é de certeza, não de marca.
+Usa a biblioteca NRO UI, sempre no tema claro, com uma superfície para o
+código e outra para o resultado. Quem abre é de fora (uma empresa, uma
+universidade, um órgão público), e muitas vezes imprime o comprovante.
 
 ## O que tem aqui
 
 ```
 auth/
-├── index.html    a página inteira (HTML, CSS e JS num arquivo só)
+├── index.html    a página, com o CSS e o JS que são só dela
 ├── CNAME         auth.neurodynamics.dev
 ├── favicon.png
 └── README.md     este arquivo
 ```
+
+O desenho vem de `../ui/nro-ui.css`, a biblioteca do portal, com as fontes e
+a assinatura (`ui/fontes/` e `ui/marca/auth.svg`). Na raiz do domínio, esse
+endereço é `/ui/`.
 
 - **O banco:** a página chama só `doc_validar(código)`, a única função da
   migração 25.0 aberta à chave anônima. Ela devolve o que foi impresso e
@@ -39,7 +43,8 @@ O GitHub Pages serve um domínio por repositório, e o `membro` já serve
 `membro.neurodynamics.dev`. O `auth` precisa do seu:
 
 1. Crie o repositório público `neurodynamics-dev/auth` e ponha nele, na
-   raiz, o conteúdo desta pasta (`index.html`, `CNAME`, `favicon.png`).
+   raiz, o conteúdo desta pasta (`index.html`, `CNAME`, `favicon.png`) e a
+   pasta `ui/` do portal, ao lado do `index.html`.
 2. Em **Settings › Pages**: *Deploy from a branch*, branch `main`, pasta
    `/ (root)`. O domínio `auth.neurodynamics.dev` já vem do `CNAME`;
    marque **Enforce HTTPS** quando o certificado sair.
@@ -56,7 +61,7 @@ Configurações, se um dia o endereço mudar.
 
 ## Atualizar
 
-Esta pasta é a fonte. Mudou aqui, copie de novo para o repositório `auth`
-(é um arquivo só). O teste `testes/validacao.mjs` abre a página com o
+Esta pasta é a fonte. Mudou aqui, copie de novo o `index.html` para o
+repositório `auth`; mudou a biblioteca, copie de novo a pasta `ui/`. O teste `testes/validacao.mjs` abre a página com o
 Supabase falso e confere cada resultado — autêntico, revogado, código de
 controle que não confere, código que não existe — e a segunda via.

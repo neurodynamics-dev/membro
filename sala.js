@@ -1,5 +1,5 @@
 /* O tablet na porta da sala (2.19.2). O relógio é local; disponibilidade, limites e ocupação vêm do servidor.
-   A tela inteira ganha a cor da situação (livre, em uso, ocupada), com a barra de luz embaixo.
+   A tela inteira ganha a cor da situação (livre, em uso, ocupada), com a faixa clara no pé.
    Toque duas vezes em qualquer lugar vazio para entrar e sair da tela inteira.
    As ações de exceção (ocupar por 30 min, 1 h ou o resto do dia, o QR do celular) ficam no botão do canto;
    liberar a sala ocupada é arrastar até o fim. */
@@ -42,7 +42,7 @@
 
   // até quando: sempre com o dia, quando não é hoje
   let ate = '';
-  if (st.invalido) ate = 'Este tablet não está cadastrado ou foi revogado. Peça um endereço novo ao LABBIO.';
+  if (st.invalido) ate = 'O endereço deste tablet não existe ou foi revogado. Solicite um novo ao LABBIO.';
   else if (on && d.estado === 'livre') ate = d.proximo ? 'até ' + quando(d.proximo.inicio) : 'Sem reservas nos próximos 7 dias';
   else if (on && d.estado === 'evento') ate = 'até ' + quando(d.evento.fim);
   else if (on && d.estado === 'ocupada') ate = 'até ' + quando(d.ocupada_ate);
@@ -58,7 +58,7 @@
    $('sala-andamento').setAttribute('aria-valuenow', String(pct)); $('sala-andamento').firstElementChild.style.width = pct + '%';
   }
   texto('sala-ocupada-quem', on && d.estado === 'ocupada' ? (d.ocupada_por ? `Ocupada por ${d.ocupada_por}, pelo celular` : 'Ocupada aqui na porta, sem reserva') : '');
-  texto('sala-offline', !st.online && d && !st.invalido ? 'Sem atualização desde ' + hora(st.ultima || st.inicio) + '. Tentando de novo.' : '');
+  texto('sala-offline', !st.online && d && !st.invalido ? 'Sem atualização desde ' + hora(st.ultima || st.inicio) + '. Confira o Wi-Fi do tablet.' : '');
   texto('sala-mensagem', mensagem);
 
   // liberar: só a ocupação avulsa (a reserva da agenda se muda na agenda)
@@ -72,7 +72,7 @@
    texto('sala-rotulo', d.rotulo && d.rotulo !== d.sala ? d.rotulo : '');
    const hoje = (d.hoje || []).filter(e => !d.evento || e.id !== d.evento.id);
    $('sala-hoje').hidden = false;
-   $('sala-hoje-lista').innerHTML = hoje.length ? hoje.map(e => `<li><span class="sala-h-hora">${esc(e.hora_inicio || 'Dia todo')}${e.hora_fim ? '–' + esc(e.hora_fim) : ''}</span>
+   $('sala-hoje-lista').innerHTML = hoje.length ? hoje.map(e => `<li><span class="sala-h-hora">${esc(e.hora_inicio || 'Dia todo')}${e.hora_fim ? ' às ' + esc(e.hora_fim) : ''}</span>
      <span class="sala-h-tx"><b>${esc(e.titulo)}</b>${e.organizador || e.origem === 'labbio' ? `<small>${esc([e.origem === 'labbio' ? 'Reserva do LABBIO' : '', e.organizador].filter(Boolean).join(', '))}</small>` : ''}</span></li>`).join('')
      : `<li class="sala-h-vazio">${d.evento ? 'Nenhuma outra reserva hoje.' : 'Nenhuma reserva hoje.'}</li>`;
   } else { $('sala-hoje').hidden = true; }
@@ -136,7 +136,7 @@
    ouvir(data.espaco_id); agendarVirada();
    if (nome !== 'sala_estado' && data.status === 'ok') avisar();   // o celular e o painel abertos nesta sala atualizam na hora
    if (data.estado !== 'ocupada'){ barra = null; $('sala-deslizar').replaceChildren(); }
-   desenhar(({ em_evento:'A sala já está em uso por uma reserva.', sem_tempo:'A próxima reserva está prestes a começar.', invalido:'Não foi possível ocupar por esse período.' })[data.status]
+   desenhar(({ em_evento:'A sala já está em uso por uma reserva.', sem_tempo:'A próxima reserva começa em instantes.', invalido:'A sala não pode ser ocupada por esse período. Escolha outro.' })[data.status]
      || (nome === 'sala_liberar' ? 'Sala liberada.' : ''));
   } catch(_){ st.online = false; desenhar(); }
   finally { clearTimeout(timer); st.ocupado = false; opcoes(); if (st.denovo){ st.denovo = false; consultar(); } }

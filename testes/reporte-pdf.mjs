@@ -24,13 +24,14 @@ async function fechar({ ctx, erros }){ confere('sem erro de página', erros.leng
 try{
   {
     const t = await abrir({ consolidado:true }, '#/servicos/reporte/painel'), { p } = t;
-    await p.waitForSelector('#rep-painel-tabela');
-    const m = await p.locator('.metricas .metrica').allInnerTexts();
-    confere('as métricas: lideranças, enviados, atrasados, ausentes, pendentes', m.length === 5 && m[0].includes('2') && /Pendentes\s*1/i.test(m[4].replace(/\n/g, ' ')), m);
-    confere('duas lideranças, com a situação', await p.locator('#rep-painel-tabela tbody tr').count() === 2
-      && /ausente/i.test(await p.locator('#rep-painel-tabela').innerText()));
+    await p.waitForSelector('#n-tab-rep-painel');
+    const m = await p.locator('.n-metricas .n-metrica').allInnerTexts();
+    confere('os números: enviados de quantas lideranças, pendentes e ausentes', m.length === 3 && /^0 de 2\s+Enviados/.test(m[0]) && /^1\s+Pendentes/.test(m[1]) && /^1\s+Ausentes ou em férias/.test(m[2]), m);
+    confere('a barra diz cada parte para o leitor de tela', await p.locator('.n-metrica .n-partes').getAttribute('aria-label') === '1 ausentes ou em férias, 1 pendentes', await p.locator('.n-metrica .n-partes').getAttribute('aria-label'));
+    confere('duas lideranças, com a situação', await p.locator('#n-tab-rep-painel tbody tr').count() === 2
+      && /ausente/i.test(await p.locator('#n-tab-rep-painel').innerText()));
 
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout:20000 }), p.getByRole('button', { name:'Baixar o reporte unificado' }).click()]);
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout:20000 }), p.getByRole('button', { name:'Baixar reporte unificado' }).click()]);
     confere('o PDF é gerado com o nome da semana', dl.suggestedFilename().startsWith('Reporte semanal'), dl.suggestedFilename());
     const txt = await p.evaluate(() => window.__docnro && window.__docnro.textos.join(' ').replace(/\s+/g, ' '));
     confere('o PDF traz Bruno, Carla, o escalonamento e o card atrasado', !!txt && ['Bruno Tavares', 'Carla Mendonça', 'Falta verba para a bancada', 'ORT-2'].every(x => txt.includes(x)), txt?.slice(0, 200));
