@@ -27,6 +27,7 @@ for (const f of ['favicon.png', 'icone-180.png', 'deslizar.js', 'doc-nro.js', 'd
 let cfg = ler('nucleo/config.js');
 cfg = cfg.replace(/SUPABASE_URL: '[^']+'/, "SUPABASE_URL: 'https://vitrine.invalid'").replace(/SUPABASE_ANON_KEY: '[^']+'/, "SUPABASE_ANON_KEY: 'vitrine'");
 cfg = troca(cfg, "fluxo:'implicit' })", "fluxo:'implicit', navegar:() => { location.hash = ''; location.reload(); } })", 'nucleo/config.js');
+cfg = troca(cfg, cfg.match(/const FOTOS_BASE = '[^']+'/)?.[0] || 'const FOTOS_BASE', "const FOTOS_BASE = 'https://vitrine.invalid/fotos/'", 'nucleo/config.js');   /* pessoa inventada não leva foto de pessoa real */
 const sso = ler('sso/nro-sso.js').replace(/url: '[^']+'/, "url: 'https://vitrine.invalid'").replace(/chave: 'sb_[^']+'/, "chave: 'vitrine'").replace(/\bsb-[a-z]{20}-auth-token/g, 'sb-vitrine-auth-token');
 for (const [f, t] of [['nucleo/config.js', cfg], ['sso/nro-sso.js', sso]]) if (/supabase\.co|sb_publishable|sb-[a-z]{20}-|eyJ[A-Za-z0-9_-]{20}/.test(t)) throw new Error(`O endereço ou a chave do banco ainda está em ${f}`);
 
