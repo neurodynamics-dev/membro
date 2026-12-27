@@ -25,7 +25,7 @@
   const barra = document.createElement('div'); barra.className = 'vt'; barra.setAttribute('role', 'region'); barra.setAttribute('aria-label', 'Vitrine');
   barra.innerHTML = '<span class="vt-frase">Vitrine com pessoas e dados inventados</span><button type="button" class="btn ghost mini" id="vt-quem" aria-haspopup="menu"></button><button type="button" class="btn ghost mini" id="vt-ir" aria-haspopup="menu"></button>';
   const curto = r => (PESSOAS.find(p => p[0] === r)?.[1] || '').split(' ')[0];
-  const nomes = () => { barra.querySelector('#vt-quem').innerHTML = `${UI.ic('pessoa')}<span>Como ${UI.esc(curto(quem))}</span>`; barra.querySelector('#vt-ir').innerHTML = `${UI.ic('rota')}<span>Percorrer</span>`; };
+  const nomes = () => { barra.querySelector('#vt-quem').innerHTML = `${UI.ic('pessoa')}<span>Como ${UI.esc(curto(quem))}</span>`; barra.querySelector('#vt-ir').innerHTML = `${UI.ic('fluxo')}<span>Percorrer</span>`; };
   const como = async r => { if (r === quem) return; quem = r; nomes(); await window.__demo.entrarComo(r); };
   const ir = async (r, h) => { await como(r); if (location.hash === h) render(route()); else location.hash = h; };
   barra.querySelector('#vt-quem').onclick = e => NRO.menu(e.currentTarget, PESSOAS.map(([r, nome, papel, icone]) => ({ texto:nome, detalhe:papel, icone, marcado:r === quem, fazer:() => como(r).then(() => { location.hash = '#/'; }) })), { rotulo:'Ver o portal como' });
