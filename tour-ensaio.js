@@ -1,5 +1,5 @@
 /* ============================================================
-   ENSAIO DO ONBOARDING (2.19.2): tour.html?ensaio
+   ENSAIO DA ENTRADA (2.19.2): tour.html?ensaio
    A jornada de quem chega, sem conta de verdade e sem tocar no banco.
    Este arquivo troca o cliente do Supabase por um de mentira antes de o
    tour começar: a sessão, o perfil, a trilha (onboarding_meu e
@@ -34,8 +34,8 @@
     meio:        { rot:'No meio do caminho', sessao:true, vinculo:true, fatos:{ dados:true, checkin:true }, lidas:['contexto', 'organizacao'] },
     concluido:   { rot:'Tudo feito', sessao:true, vinculo:true, fatos:{ dados:true, termo:true, treinamentos:true, checkin:true, avisos:true }, lidas:LEITURAS }
   };
-  const FATOS = [['dados', 'Dados conferidos'], ['termo', 'Termo de sigilo enviado'], ['treinamentos', 'Treinamentos obrigatórios em dia'],
-                 ['checkin', 'Já fez check-in'], ['avisos', 'Escolheu como receber os avisos']];
+  const FATOS = [['dados', 'Dados conferidos'], ['termo', 'Termo de sigilo assinado'], ['treinamentos', 'Treinamentos obrigatórios em dia'],
+                 ['checkin', 'Primeiro check-in'], ['avisos', 'Avisos escolhidos']];
   const novoEstado = p => { const b = PESSOAS[p] || PESSOAS.novo; return { pessoa:PESSOAS[p] ? p : 'novo', sessao:b.sessao, vinculo:b.vinculo,
     fatos:{ ...b.fatos }, lidas:[...b.lidas] }; };
   const ler = () => { try { return JSON.parse(sessionStorage.getItem(CHAVE)) || null; } catch(e){ return null; } };
@@ -68,12 +68,15 @@
     atividades: () => [{ id:'a1', codigo:'SIN-21', titulo:'Ler o guia de boas-vindas do grupo', prazo:dia(3), status:'a_fazer', prioridade:'media' },
                        { id:'a2', codigo:'SIN-22', titulo:'Acompanhar a reunião de sexta', prazo:dia(5), status:'a_fazer', prioridade:'baixa' }],
     presencas: () => st.fatos.checkin ? [{ registro:REG, registrado_em:new Date(Date.now() - 864e5).toISOString() }] : [],
-    notificacao_preferencias: () => st.fatos.avisos ? { email_modo:'resumo' } : null,
     portal_agendas: () => null,
     projetos: () => [{ id:1, codigo:'SIN-P1', nome:'Plataforma de sinais (exemplo)', grupo_id:2, supervisor:'Liderança de Sinais (exemplo)', status:'ativo', logo_semente:1 }],
     studio_publicacoes: () => []
   };
   const funcoes = {
+    /* o padrão de cada assunto é aparelho ligado e resumo semanal; quem escolheu tem algum fora dele */
+    notificacao_canais_meus: () => st.sessao && st.vinculo ? { status:'ok', categorias:[['atividades', 'Atividades'], ['agenda', 'Agenda'], ['documentos', 'Documentos'],
+      ['pessoal', 'Pessoal'], ['treinamentos', 'Treinamentos'], ['sistema', 'Sistema']].map(([chave, nome], i) =>
+      ({ chave, nome, push:true, email: st.fatos.avisos && i < 2 ? 'diario' : 'semanal' })) } : { status:'sem_registro' },
     onboarding_meu: () => st.sessao && st.vinculo ? trilha() : { status:'sem_registro' },
     onboarding_marcar: a => {
       if (!LEITURAS.includes(a.p_etapa)) return { status:'invalido' };
@@ -132,7 +135,7 @@
     let p = document.getElementById('ensaio');
     if (!p){
       if (!document.body) return;
-      p = document.createElement('aside'); p.id = 'ensaio'; p.setAttribute('aria-label', 'Ensaio do onboarding');
+      p = document.createElement('aside'); p.id = 'ensaio'; p.setAttribute('aria-label', 'Ensaio da entrada');
       // no celular o painel cobre o tour: começa recolhido, e a escolha fica nesta aba
       if (st.recolhido ?? matchMedia('(max-width: 700px)').matches) p.className = 'ensaio recolhido'; else p.className = 'ensaio';
       document.body.appendChild(p);
@@ -152,40 +155,36 @@
       });
     }
     const t = trilha();
-    p.innerHTML = `<div class="ens-cab"><b>Ensaio do onboarding</b>
-        <button type="button" class="ens-rec" data-acao="recolher" aria-expanded="${!p.classList.contains('recolhido')}" aria-label="Mostrar ou recolher o painel do ensaio">${p.classList.contains('recolhido') ? '+' : '–'}</button></div>
+    p.innerHTML = `<div class="ens-cab"><b>Ensaio da entrada</b>
+        <button type="button" class="btn mini" data-acao="recolher" aria-expanded="${!p.classList.contains('recolhido')}">${p.classList.contains('recolhido') ? 'Abrir' : 'Recolher'}</button></div>
       <div class="ens-corpo">
-      <p class="ens-nota">Nada é lido nem gravado no SOMA. Os botões que levam ao SOMA abrem o SOMA de verdade, com a sua conta.</p>
-      <label class="ens-l" for="ens-pessoa">Quem está chegando</label>
+      <p class="ens-nota">Nada é lido nem gravado no SOMA. Os botões que abrem o SOMA usam a sua conta.</p>
+      <label class="ens-l" for="ens-pessoa">Pessoa</label>
       <select id="ens-pessoa">${Object.entries(PESSOAS).map(([k, v]) => `<option value="${k}"${k === st.pessoa ? ' selected' : ''}>${v.rot}</option>`).join('')}</select>
       <p class="ens-sit">${!st.sessao ? (st.criada ? 'Conta criada, falta confirmar o e-mail.' : 'Sem conta.') : !st.vinculo ? 'Conta aberta, sem vínculo com o quadro.'
         : `Trilha: ${t.feitas} de ${t.total} etapas.`}</p>
-      ${!st.sessao && st.criada ? '<button type="button" class="ens-bt" data-acao="confirmar">Simular: confirmar o e-mail</button>' : ''}
-      ${st.sessao && !st.vinculo ? '<button type="button" class="ens-bt" data-acao="vincular">Simular: o Pessoal liga a conta ao quadro</button>' : ''}
-      ${st.sessao && st.vinculo ? `<fieldset class="ens-fatos"><legend>O que o SOMA confere sozinho</legend>${FATOS.map(([k, r]) =>
+      ${!st.sessao && st.criada ? '<button type="button" class="btn ghost mini" data-acao="confirmar">Simular a confirmação do e-mail</button>' : ''}
+      ${st.sessao && !st.vinculo ? '<button type="button" class="btn ghost mini" data-acao="vincular">Simular o vínculo com o quadro</button>' : ''}
+      ${st.sessao && st.vinculo ? `<fieldset class="ens-fatos"><legend>Conferido pelo SOMA</legend>${FATOS.map(([k, r]) =>
         `<label><input type="checkbox" data-fato="${k}"${st.fatos[k] ? ' checked' : ''}> ${r}</label>`).join('')}</fieldset>` : ''}
-      <div class="ens-pe"><button type="button" class="ens-bt" data-acao="recomecar">Recomeçar</button><a class="ens-bt" href="tour.html">Sair do ensaio</a></div>
+      <div class="ens-pe"><button type="button" class="btn ghost mini" data-acao="recomecar">Recomeçar</button><a class="btn ghost mini" href="tour.html">Sair do ensaio</a></div>
       </div>`;
   }
   const css = document.createElement('style');
   css.textContent = `
   .ensaio{position:fixed;left:16px;bottom:16px;z-index:90;width:min(300px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;
-    padding:14px 16px;border-radius:var(--r);border:1px solid var(--warn);background:var(--panel);color:var(--ink);
-    font:14px/1.45 var(--f)}
+    padding:12px 16px;border-radius:var(--raio-g);background:var(--camada);color:var(--tinta);font-size:var(--t-menor);line-height:1.45;box-shadow:inset 0 0 0 1px var(--atencao),var(--sombra)}
   .ensaio.recolhido .ens-corpo{display:none}
   .ens-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .ens-cab b{font-family:var(--fd);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn-tx)}
-  .ens-rec{width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--line2);background:transparent;color:inherit;cursor:pointer}
-  .ens-nota{margin:10px 0;font-size:12.5px;color:var(--muted)}
-  .ens-l{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
-  .ensaio select{width:100%;min-height:40px;border-radius:var(--r-sm);border:1px solid var(--line2);background:var(--campo);color:inherit;padding:0 10px;font:inherit}
-  .ens-sit{margin:10px 0 6px;font-size:13px}
+  .ens-cab b{font-family:var(--f-titulo);font-size:var(--t-base);font-weight:550}
+  .ens-nota{margin:8px 0;color:var(--tinta-2)}
+  .ens-l,.ens-fatos legend{display:block;margin-bottom:4px;padding:0;color:var(--tinta-3)}
+  .ensaio select{width:100%}
+  .ens-sit{margin:10px 0 8px;font-weight:550}
   .ens-fatos{border:0;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
-  .ens-fatos legend{font-size:12px;color:var(--muted);margin-bottom:6px;padding:0}
-  .ens-fatos label{display:flex;gap:8px;align-items:center;font-size:13px}
-  .ens-bt{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 12px;margin-top:8px;border-radius:var(--r-sm);
-    border:1px solid var(--line2);background:transparent;color:inherit;font:500 13px var(--f);cursor:pointer;text-decoration:none}
-  .ens-pe{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+  .ens-fatos label{display:flex;gap:8px;align-items:center;min-height:24px}
+  .ens-pe{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;border-top:1px solid var(--linha);padding-top:12px}
+  @media (max-width:900px){.ensaio{bottom:calc(84px + env(safe-area-inset-bottom));max-height:calc(100dvh - 160px)}}
   @media print{.ensaio{display:none}}`;
   document.head.appendChild(css);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', desenharPainel); else desenharPainel();
