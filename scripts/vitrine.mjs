@@ -50,7 +50,9 @@ const carregarModulo = async nome => {
   const s = document.createElement('script'); s.textContent = window.__modulos[nome]; document.head.appendChild(s);
 };`, 'nucleo/modulos.js');
 }
-gravar('modulos.js', 'window.__modulos = {\n' + readdirSync(raiz).filter(f => /^mod-.*\.js$/.test(f)).sort().map(f => `${JSON.stringify(f.slice(4, -3))}: ${JSON.stringify(ler(f))}`).join(',\n') + '\n};\n');
+/* os endereços de e-mail de verdade que o portal usa não saem na vitrine */
+const semEndereco = t => t.replaceAll('marcondes@neurodynamics.dev', 'gestao@exemplo.org').replaceAll('slog@eng.ufmg.br', 'portaria@exemplo.org');
+gravar('modulos.js', 'window.__modulos = {\n' + readdirSync(raiz).filter(f => /^mod-.*\.js$/.test(f)).sort().map(f => `${JSON.stringify(f.slice(4, -3))}: ${JSON.stringify(semEndereco(ler(f)))}`).join(',\n') + '\n};\n');
 const primeiro = (l, novo) => l.forEach((m, i) => { html = html.replace(m[0], i ? '' : novo + '\n'); });
 primeiro(folhas, '<link rel="stylesheet" href="soma.css">'); primeiro(scripts, '<script src="soma.js"></script>');
 html = html.replace(/(ui\/nro-ui\.(?:css|js))\?v=\w+/g, '$1');
