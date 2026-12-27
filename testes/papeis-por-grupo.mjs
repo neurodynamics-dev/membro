@@ -6,7 +6,7 @@
      2. conta bloqueada (Desligado, Egresso, Sob demanda): o portal não
         abre, o login diz "Acesso encerrado." e a sessão termina;
      3. sem a 2.18.0 no banco, vale o papel da conta, como antes;
-     4. Pessoas › Grupos: o papel do grupo, que só admin muda;
+     4. Diretório Ativo › Grupos: o papel do grupo, que só admin muda;
      5. Acessos › Contas (era Administração › Contas): o papel efetivo com a origem, e o
         papel na conta só admin ou consulta.
    Rode com o portal servido da raiz: python3 -m http.server 8765 */
@@ -90,23 +90,23 @@ console.log('\nSem a 2.18.0');
   confere('e as Configurações são as de sempre, com Contas, Ouvidoria e Importar', ((l) => ['Contas', 'Ouvidoria', 'Importar planilha'].every(x => l.includes(x)))(await paineis(p)), await paineis(p));
   /* sem a 2.18.0 a tabela grupo_papeis também não existe; o stub só apagava as funções */
   await p.evaluate(() => { const de = sb.from.bind(sb); sb.from = t => t === 'grupo_papeis' ? { select:async () => ({ data:null, error:{ message:'relation "public.grupo_papeis" does not exist' } }) } : de(t); });
-  await ir(p, '#/pessoas/grupos', 1500);
+  await ir(p, '#/diretorio/grupos/DEP/config', 1500);
   confere('Grupos sem a seção do papel', await p.locator('#gr-papel').count() === 0 && !/Papel no portal/.test(await p.textContent('#gr-detalhe')));
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }
 
-/* ---------- 4: Pessoas › Grupos (era Administração › Grupos) ---------- */
+/* ---------- 4: Diretório Ativo › Grupos (era Administração › Grupos) ---------- */
 console.log('\nGrupos');
 {
-  const { ctx, p, erros } = await abrir({ hash:'#/pessoas/grupos/DEP' });
+  const { ctx, p, erros } = await abrir({ hash:'#/diretorio/grupos/DEP/config' });
   await p.waitForSelector('#gr-papel', { timeout:9000 }).catch(() => {});
   confere('o grupo mostra o papel (Depto de Pessoal: pessoal)', await p.inputValue('#gr-papel').catch(() => null) === 'pessoal'
     && /Depto\. de Pessoal/.test(await p.textContent('#gr-detalhe')));
-  await ir(p, '#/pessoas/grupos/ORT', 1200);
+  await ir(p, '#/diretorio/grupos/ORT/config', 1200);
   await p.selectOption('#gr-papel', 'lideranca'); await p.waitForTimeout(400);
-  confere('dar papel a um grupo com gente pede confirmação', await p.locator('dialog[open]:has-text("Dar o papel")').count() === 1);
-  await p.click('dialog[open] button:has-text("Dar o papel")'); await p.waitForTimeout(800);
+  confere('atribuir papel a um grupo com gente pede confirmação', await p.locator('dialog[open]:has-text("Atribuir o papel")').count() === 1);
+  await p.click('dialog[open] button:has-text("Atribuir papel")'); await p.waitForTimeout(800);
   const def = (await rpcs(p, 'grupo_papel_definir')).at(-1);
   confere('admin define o papel', def?.grupo_id === 1 && def?.papel === 'lideranca', def);
   confere('e a tela mostra', await p.inputValue('#gr-papel') === 'lideranca');
@@ -116,7 +116,7 @@ console.log('\nGrupos');
   await ctx.close();
 }
 {
-  const { ctx, p } = await abrir({ hash:'#/pessoas/grupos/DEP', stub: stubDe('pessoal') });
+  const { ctx, p } = await abrir({ hash:'#/diretorio/grupos/DEP/config', stub: stubDe('pessoal') });
   confere('pessoal vê o papel, sem mudar', await p.locator('#gr-papel').count() === 0
     && /Depto\. de Pessoal/.test(await p.textContent('#gr-detalhe')));
   await ctx.close();

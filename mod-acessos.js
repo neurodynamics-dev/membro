@@ -90,7 +90,7 @@ const ACS_TIPO = { sistema:['Sistema', 'Sistemas', 'sistema', 'nexo'], repositor
   local:['Lugar', 'Lugares', 'local', 'ritmo'], documento:['Documento', 'Documentos', 'documento', 'glia'], conta:['Conta', 'Contas', 'conta', 'nexo'] };
 const ACS_SENS = { aberto:[1, 'Aberto', 'Liberação automática para a equipe.'], interno:[2, 'Interno', 'Aprovação do gestor.'],
   restrito:[3, 'Restrito', 'Aprovação do gestor e do responsável, que define o nível.'], critico:[4, 'Crítico', 'Aprovação de duas pessoas diferentes, com prazo curto.'] };
-const ACS_PROVISAO = { manual:['Manual', 'O responsável libera e revoga, seguindo os passos.'], grupo:['Pelo grupo', 'Entrada e saída do grupo liberam e revogam.'], google:['Google', 'Liberação e revogação na conta do Google.'],
+const ACS_PROVISAO = { manual:['Manual', 'O responsável libera e revoga, seguindo os passos.'], grupo:['Pelo grupo', 'A entrada no grupo libera o acesso, e a saída revoga.'], google:['Google', 'Liberação e revogação na conta do Google.'],
   github:['GitHub', 'Convite e revogação na conta do GitHub.'], link:['Por link', 'Endereço enviado após a aprovação.'] };
 const acsTipo = i => ACS_TIPO[i?.tipo] || ACS_TIPO.sistema;
 const acsQuadro = (i, classe) => UI.quadro(window.NRO_ICONES?.[i?.icone] ? i.icone : acsTipo(i)[2], { tom:acsTipo(i)[3], classe });
@@ -163,7 +163,7 @@ function acsMeusTabela(){
     acoes:a => [
       a.url && linkSeguro(a.url) && { texto:'Abrir', icone:'abrir-fora', href:a.url, fora:!/^#/.test(a.url) }, { texto:'Ver a ficha', icone:'sistema', href:acsHref(a.item) },
       a.posso?.renovar && { texto:'Renovar', icone:'atualizar', fazer:() => acsRenovar(a.id) }, a.item.niveis?.length > 1 && { texto:'Solicitar outro nível', icone:'editar', href:acsPedir(a.item) },
-      a.situacao === 'grupo' && a.grupo?.id && { texto:'Ver o grupo', icone:'grupo', href:'#/pessoas/grupos/' + a.grupo.id },
+      a.situacao === 'grupo' && a.grupo?.id && { texto:'Ver o grupo', icone:'grupo', href:'#/diretorio/grupos/' + a.grupo.id },
       a.posso?.revogar && '-', a.posso?.revogar && { texto:'Devolver', icone:'sair', fazer:() => acsDevolver(a.id) }],
     vazio:{ titulo:'Nenhum acesso.', acaoHtml:`<a class="btn ghost" href="${acsPedir()}">Solicitar acesso</a><a class="btn" href="#/acessos/sistemas">Ver sistemas</a>` } });
 }

@@ -35,7 +35,7 @@ window.addEventListener('hashchange', bioParar);
 
 async function pageBiometria(sub2){
   bioParar();
-  const topo = UI.cab({ titulo:'Acesso biométrico ao LABBIO', voltar:['Pedidos', '#/pedidos'] });
+  const topo = UI.cab({ titulo:'Acesso biométrico ao LABBIO', voltar:['Solicitações', '#/pedidos'] });
   $('#main').innerHTML = topo + UI.esqueleto(4);
   try{
     const { data, error } = await sb.rpc('labbio_pedido_meu');

@@ -64,8 +64,8 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
     Object.assign(Espiao, J); Espiao.API = J.API; window.jspdf.jsPDF = Espiao; });
   confere('a folha ativa não tem botão de baixar o PDF de novo', await p.locator('#pres-folhas button:has-text("PDF")').count() === 0);
   await p.click('button:has-text("Gerar nova folha")'); await p.waitForTimeout(300);
-  confere('antes de gerar, avisa que a folha anterior deixa de valer', /CHK-001 deixa de valer/.test(await texto(p, 'dialog[open]')));
-  await p.click('dialog[open] button:has-text("Gerar nova")'); await p.waitForTimeout(300);
+  confere('antes de gerar, avisa que a folha anterior é revogada', /CHK-001 será revogada/.test(await texto(p, 'dialog[open]')));
+  await p.click('dialog[open] button:has-text("Gerar nova folha")'); await p.waitForTimeout(300);
   await p.fill('#fl-rot', 'Recepção');
   const [d] = await Promise.all([p.waitForEvent('download', { timeout:15000 }), p.click('#fl-ok')]);
   confere('gerar a folha grava quem e onde', JSON.stringify((await rpcs(p, 'checkin_folha_criar')).pop()) === '{"p_rotulo":"Recepção"}');
@@ -121,17 +121,17 @@ const FOLHA = '?t=F-7b1f3c1e-2a4d-4c55-9d7e-0a1b2c3d4e5f';
   const { ctx, p } = await abrir({ busca:FOLHA, hash:'', geo:{ latitude:-19.8796, longitude:-43.9617, accuracy:15 } });  // uns 1 km ao sul
   await p.waitForTimeout(800);
   const t = await texto(p, '#v-checkin');
-  confere('longe do LABBIO: recusa, com a distância e o raio', /Você não está no LABBIO/.test(t) && /\b1,0 km|\b9\d\d m/.test(t) && /150 m/.test(t), t);
-  confere('e não registra a presença', !/Bem-vindo/.test(t) && await p.locator('#v-checkin button:has-text("Tentar de novo")').count() === 1);
+  confere('longe do LABBIO: recusa, com a distância e o raio', /Fora do LABBIO/.test(t) && /\b1,0 km|\b9\d\d m/.test(t) && /150 m/.test(t), t);
+  confere('e não registra a presença', !/Boas-vindas|registrado/.test(t) && await p.locator('#v-checkin button:has-text("Tentar de novo")').count() === 1);
   await p.context().setGeolocation({ latitude:-19.870585, longitude:-43.961699, accuracy:20 });
   await p.click('#v-checkin button:has-text("Tentar de novo")'); await p.waitForTimeout(800);
-  confere('chegando ao LABBIO, "Tentar de novo" registra', /Bem-vindo/.test(await texto(p, '#v-checkin')), await texto(p, '#v-checkin'));
+  confere('chegando ao LABBIO, "Tentar de novo" registra', /Boas-vindas, Ana.*Check-in registrado/.test(await texto(p, '#v-checkin')), await texto(p, '#v-checkin'));
   await ctx.close();
 }
 {
   const { ctx, p } = await abrir({ busca:FOLHA, hash:'', geo:{ latitude:-19.870585, longitude:-43.961699, accuracy:500 } });
   await p.waitForTimeout(800);
-  confere('GPS com erro de 500 m: pede um sinal melhor', /O sinal está fraco/.test(await texto(p, '#v-checkin')) && /200 m/.test(await texto(p, '#v-checkin')), await texto(p, '#v-checkin'));
+  confere('GPS com erro de 500 m: pede um sinal melhor', /Sinal de localização fraco/.test(await texto(p, '#v-checkin')) && /200 m/.test(await texto(p, '#v-checkin')), await texto(p, '#v-checkin'));
   await ctx.close();
 }
 {
@@ -155,7 +155,7 @@ const FOLHA = '?t=F-7b1f3c1e-2a4d-4c55-9d7e-0a1b2c3d4e5f';
 {
   const { ctx, p } = await abrir({ busca:FOLHA, hash:'', geo:{ latitude:-19.8796, longitude:-43.9617, accuracy:15 }, teste:{ checkinLocal:{ ativo:false } } });
   await p.waitForTimeout(800);
-  confere('conferência desligada pelo admin: a folha vale de qualquer lugar', /Bem-vindo/.test(await texto(p, '#v-checkin')), await texto(p, '#v-checkin'));
+  confere('conferência desligada pelo admin: a folha vale em qualquer lugar', /Boas-vindas, Ana.*Check-in registrado/.test(await texto(p, '#v-checkin')), await texto(p, '#v-checkin'));
   await ctx.close();
 }
 {
@@ -163,7 +163,7 @@ const FOLHA = '?t=F-7b1f3c1e-2a4d-4c55-9d7e-0a1b2c3d4e5f';
   await p.waitForSelector('#pres-local-corpo .pres-local');
   confere('o admin vê o local: ligado, 150 m e as coordenadas do LABBIO', /Conferência ligada/.test(await texto(p, '#pres-local-corpo'))
     && /150 m/.test(await texto(p, '#pres-local-corpo')) && /-19,87059|-19\.87059/.test(await texto(p, '#pres-local-corpo')), await texto(p, '#pres-local-corpo'));
-  await p.click('#pres-local-corpo button:has-text("Ajustar")'); await p.waitForTimeout(300);
+  await p.click('#pres-local-corpo button:has-text("Editar local")'); await p.waitForTimeout(300);
   await p.fill('#lc-raio', '10'); await p.click('#lc-ok');
   confere('raio fora do limite: o formulário recusa', /20 a 5000/.test(await texto(p, '#lc-erro')) && (await rpcs(p, 'checkin_local_salvar')).length === 0);
   await p.fill('#lc-lat', '-19,8706'); await p.fill('#lc-raio', '200'); await p.click('#lc-ok'); await p.waitForTimeout(500);

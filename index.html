@@ -84,8 +84,8 @@
 
     <!-- entrar -->
     <div class="lg-modo" id="lg-login">
-      <h1>Entre com a sua conta da equipe</h1>
-      <p class="hint">A mesma conta abre todas as plataformas da NeuroDynamics.</p>
+      <h1>Entrar</h1>
+      <p class="hint">Conta da equipe, válida em todas as plataformas.</p>
       <div class="aviso-box info" id="l-checkin" hidden>Entre para registrar o <b>check-in no LABBIO</b>.</div>
       <div class="fld"><label for="l-email">E-mail</label>
         <input id="l-email" type="email" autocomplete="username" placeholder="voce@neurodynamics.dev"></div>
@@ -154,8 +154,8 @@
   <button type="button" class="n-bic" id="lt-recolher" onclick="alternarLateral()" aria-controls="hd" aria-expanded="true" aria-label="Recolher o menu" data-dica="Recolher o menu"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14"/></svg></button>
   <button type="button" class="n-marca" id="lt-marca" onclick="abrirPlataformas(this)" aria-haspopup="menu" aria-expanded="false" aria-label="NeuroDynamics SOMA: trocar de plataforma">
     <img src="ui/marca/soma.svg" alt="" width="165" height="22"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button>
-  <button type="button" class="n-pedir" id="busca-abre" onclick="abrirPaleta()" aria-label="Buscar ou pedir">
-    <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><span>Buscar ou pedir</span><kbd>/</kbd></button>
+  <button type="button" class="n-pedir" id="busca-abre" onclick="abrirPaleta()" aria-label="Buscar ou solicitar">
+    <svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><span>Buscar ou solicitar</span><kbd>/</kbd></button>
   <a class="n-bic so-equipe so-largo" id="topo-avisos" href="#/caixa/avisos" aria-label="Avisos" data-dica="Avisos"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg><span class="n-n" data-n-avisos hidden></span></a>
   <button type="button" class="n-bic so-largo" id="topo-tema" onclick="alternarTema()" aria-label="Mudar para o tema escuro" data-dica="Mudar para o tema escuro"></button>
   <button type="button" class="n-conta" id="lt-conta" onclick="abrirConta(this)" aria-haspopup="menu" aria-expanded="false">
@@ -179,16 +179,16 @@
 <nav class="n-pe-m so-equipe" id="pe-m" aria-label="Atalhos" hidden>
   <a href="#/" data-casa="^$"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/></svg>Início</a>
   <a href="#/caixa" data-casa="^caixa"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5h5l1.5 2.5h3l1.5-2.5h5M6.5 5h11L20 13.5V19H4v-5.5z"/></svg>Caixa<span class="n-n" data-n-caixa hidden></span></a>
-  <a href="#/pedidos" data-casa="^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pedir</a>
+  <a href="#/pedidos" data-casa="^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Solicitar</a>
   <a href="#/agenda" data-casa="^agenda"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8"/></svg>Agenda</a>
   <a href="#/pessoas" data-casa="^(pessoas|equipe)"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M3 19.5c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2M16 5.4a3.3 3.3 0 0 1 0 6.3M17.4 14.6c2 .6 3.2 2.2 3.6 4.9"/></svg>Pessoas</a>
 </nav>
 </div>
 
 <!-- A busca que também pede: atalho "/" ou Ctrl/Cmd K -->
-<dialog id="paleta" class="n-paleta" aria-label="Buscar ou pedir">
+<dialog id="paleta" class="n-paleta" aria-label="Buscar ou solicitar">
   <div class="n-paleta-topo"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
-    <input id="pl-q" role="combobox" aria-expanded="true" aria-controls="pl-res" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="O que você precisa?" aria-label="Buscar ou pedir" oninput="buscarNaPaleta()" onkeydown="teclaPaleta(event)">
+    <input id="pl-q" role="combobox" aria-expanded="true" aria-controls="pl-res" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="O que você precisa?" aria-label="Buscar ou solicitar" oninput="buscarNaPaleta()" onkeydown="teclaPaleta(event)">
     <button type="button" class="n-bic" onclick="fecharPaleta()" aria-label="Fechar a busca"><svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="pl-res" class="n-paleta-res" role="listbox" aria-label="Resultados"></div>
   <div class="n-paleta-pe" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> escolher</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> fechar</span></div>

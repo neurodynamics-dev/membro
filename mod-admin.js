@@ -40,7 +40,7 @@ const ADM_TEXTO = {
 const ADM_GRUPOS = [['No Início', ['avisos', 'links']], ['Mensagens e site', ['emails', 'ouvidoria', 'site']], ['Dados da equipe', ['recadastro', 'termo', 'agendas', 'importar', 'labbio']]];
 /* o que se ajusta em outro espaço: o nome antigo continua achando o lugar novo */
 const ADM_FORA = [['Contas', 'Papéis e vínculo com a ficha', '#/acessos/contas', 'conta'], ['Sistemas', 'Catálogo de acessos', '#/acessos/sistemas', 'sistema'],
-  ['Grupos', 'Árvore da equipe e acessos', '#/pessoas/grupos', 'grupo'], ['Trilha de início', 'Passos dos primeiros dias', '#/pessoas/entrada/trilha', 'bandeira'],
+  ['Grupos', 'Árvore da equipe e acessos', '#/diretorio/grupos', 'grupo'], ['Trilha de início', 'Passos dos primeiros dias', '#/pessoas/entrada/trilha', 'bandeira'],
   ['Fluxos de aprovação', 'Etapas, responsáveis e prazos', '#/pedidos/fluxos', 'fluxo'], ['Registro', 'Histórico de alterações', '#/acessos/registro', 'historico']];
 
 const admPainel = k => PAINEIS.find(p => p[0] === k), admAbre = k => !!admPainel(k) && painelPermitido(admPainel(k));

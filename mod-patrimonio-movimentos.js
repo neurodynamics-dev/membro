@@ -100,7 +100,7 @@ async function patCampanhas(){
   catch (e){ if (patAqui(vez)) $('#main').innerHTML = topo() + UI.nota('erro', `<p>${esc(e.message)}. Recarregue a página para tentar de novo.</p>`); return; }
   if (!patAqui(vez)) return;
   const linha = (c, aberta) => i => { const conferido = i.situacao ? [PAT_CONSERVACAO[i.conservacao], i.situacao === 'outro_local' ? `encontrado em ${i.local_conferido}` : '', i.comentario].filter(Boolean).join('. ') : '';
-    return `<div class="n-item pat-linha${i.situacao ? '' : ' pendente'}">${UI.quadro('patrimonio')}<span class="n-item-tx"><b><a href="#/patrimonio/${esc(i.registro || i.id)}">${esc(i.descricao)}</a></b>
+    return `<div class="n-item quebra pat-linha${i.situacao ? '' : ' pendente'}">${UI.quadro('patrimonio')}<span class="n-item-tx"><b><a href="#/patrimonio/${esc(i.registro || i.id)}">${esc(i.descricao)}</a></b>
         <small>${esc([i.registro, i.codigo ? `ID ${i.codigo}` : 'sem ID', `local informado: ${i.local || 'nenhum'}`, pat.gestor && i.designado_nome ? `confere: ${i.designado_nome}` : ''].filter(Boolean).join(', '))}</small>
         ${i.situacao ? `<small>${esc(`${i.quem || 'Alguém da equipe'}, ${fmtDT(i.conferido_em)}${conferido ? `. ${conferido}` : ''}`)}</small>` : ''}</span>
       <span class="n-item-fim">${i.situacao ? patEstadoHtml(PAT_SITUACAO, i.situacao) : UI.estado('aberto', 'A conferir')}

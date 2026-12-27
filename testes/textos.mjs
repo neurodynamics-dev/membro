@@ -18,7 +18,7 @@ const pedidas = process.argv.slice(2).filter(a => a.startsWith('/')), todos = pr
 const VOCABULARIO = [
   [String.raw`\btickets?\b|\bchamados?\b(?! de| por| pelo| pela)`, 'solicitação'],
   [String.raw`\bpedid[oa]s?\b|\bpedir(?:am|em|ia|emos)?\b|\bpediu\b|\bpedindo\b|\bpe(?:de|dem|ço)\b(?! (?:atenção|cuidado|decisão|que|para|a (?:segunda|atual|quem)|o código|senha))|\bpeça(?:m)?(?= (?:acesso|o acesso|ao |à |para |permissão|autorização|de novo|outr[oa] ))`, 'solicitar, solicitação (ou exigir, se não é uma pessoa)'],
-  [String.raw`\bdon[oa]s? d[oae]s?\b|\bsem don[oa]\b|\b(?:o|um|os) donos?\b`, 'responsável'],
+  [String.raw`\bdon[oa]s? d[oae]s?\b(?! repositório)|\bsem don[oa]\b|\b(?:o|um|os) donos?\b`, 'responsável'],
   [String.raw`\b(?:dar|dá|deu|dado|dando) (?:o |um |esse )?acessos?\b`, 'conceder, liberar'],
   [String.raw`\b(?:tir|remov|retir)(?:ar|er|a|e|ou|eu|ado|ido|ando|endo) (?:o |os |um |esse |este |seu |dele )?acessos?\b`, 'revogar (quem administra), devolver (quem tem)'],
   [String.raw`\bkanban\b|\bcards?\b`, 'atividade, quadro de atividades'],
@@ -28,12 +28,12 @@ const VOCABULARIO = [
   [String.raw`\b(?:on|off)boarding\b`, 'entrada, saída'],
   [String.raw`\bdá para\b|\bé só\b|\bpor enquanto\b|\ba gente\b|\baqui você\b|\bbom saber\b`, 'o fato, sem conversa'],
 ];
-/* no cofre e na conta do GitHub, "Usuário" é o nome de entrar, não a pessoa */
-const NOME_DE_ENTRAR = /cofre|mod-conta/;
+/* no cofre, na conta do GitHub e nas redes do Studio, "Usuário" é o nome de entrar, não a pessoa; no Studio, cartão é o do site */
+const POUPADO = (palavra, onde) => /^usuári/i.test(palavra) && /cofre|mod-conta|studio/.test(onde) || /^cart/i.test(palavra) && /studio/.test(onde);
 
 const ROTAS = ['/', '/caixa', '/caixa/fazer', '/caixa/avisos', '/agenda', '/agenda/config', '/atividades', '/atividades/ORT', '/atividades/ORT/config', '/atividades/carga', '/pedidos', '/pedidos/novo', '/pedidos/novo/acesso',
   '/pedidos/novo/acesso/github', '/pedidos/novo/afastamento', '/pedidos/novo/ouvidoria', '/pedidos/meus', '/pedidos/atendimento', '/pedidos/fluxos', '/pessoas', '/pessoas/11', '/pessoas/organograma', '/pessoas/presenca',
-  '/pessoas/entrada', '/pessoas/saida', '/pessoas/grupos', '/pessoas/publicacoes', '/acessos', '/acessos/contas', '/acessos/sistemas', '/acessos/pessoas', '/acessos/registro', '/acessos/revisoes', '/acessos/regras', '/acessos/agentes',
+  '/pessoas/entrada', '/pessoas/saida', '/diretorio', '/diretorio/solicitar', '/diretorio/solicitar/SIN', '/diretorio/grupos', '/diretorio/grupos/ORT/recursos', '/diretorio/grupos/ORT/config', '/diretorio/recursos', '/diretorio/conexoes', '/pessoas/publicacoes', '/acessos', '/acessos/contas', '/acessos/sistemas', '/acessos/pessoas', '/acessos/registro', '/acessos/revisoes', '/acessos/regras', '/acessos/agentes',
   '/acessos/cofre', '/recursos', '/arquivos', '/arquivos/config', '/patrimonio', '/biblioteca', '/marca', '/projetos', '/projetos/trabalhos', '/projetos/objetivos', '/treinamentos', '/treinamentos/config', '/servicos/feed', '/servicos/newsletter',
   '/servicos/reporte', '/servicos/documentos', '/servicos/declaracao', '/servicos/eventos', '/servicos/formularios', '/servicos/biometria', '/conta', '/conta/seguranca', '/conta/aparencia', '/conta/notificacoes', '/admin', '/admin/config',
   '/admin/relatorios', '/admin/avisos', '/admin/importar', '/selecao', '/selecao/config', '/ri', '/versoes'];
@@ -41,9 +41,10 @@ const DE_MEMBRO = ['/', '/caixa', '/atividades', '/pedidos', '/pedidos/novo', '/
 
 /* ---------------- o código: o que é nosso, e onde está ---------------- */
 const semTags = s => s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\\(['"`])/g, '$1').replace(/\s+/g, ' ');
-const arquivos = [...readdirSync(new URL('nucleo/', RAIZ)).filter(n => n.endsWith('.js')).map(n => `nucleo/${n}`), ...readdirSync(RAIZ).filter(n => /^mod-.*\.js$/.test(n)), 'index.html'];
+const arquivos = [...readdirSync(new URL('nucleo/', RAIZ)).filter(n => n.endsWith('.js')).map(n => `nucleo/${n}`), ...readdirSync(RAIZ).filter(n => /^mod-(?!interface).*\.js$/.test(n)), 'index.html'];
 const semComentario = s => s.replace(/(^|[\s;{}(),])\/\*[\s\S]*?\*\//g, (m, a) => a + m.slice(a.length).replace(/[^\n]/g, ' ')).replace(/^\s*\/\/.*$/gm, '');
-const linhas = arquivos.flatMap(f => semComentario(ler(f)).split('\n').map((l, i) => ({ onde: `${f}:${i + 1}`, cru: l, texto: semTags(l).toLowerCase() })).filter(l => l.texto.trim()));
+/* a página da biblioteca (mod-interface) mostra exemplos; e a linha com `auditar: ok, motivo` fica de fora, como nos auditores */
+const linhas = arquivos.flatMap(f => { const cru = ler(f).split('\n'); return semComentario(ler(f)).split('\n').map((l, i) => /auditar: ok, \S/.test(cru[i]) ? '' : l).map((l, i) => ({ onde: `${f}:${i + 1}`, cru: l, texto: semTags(l).toLowerCase() })).filter(l => l.texto.trim()); });
 const escapar = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* texto curto só vale inteiro, entre aspas ou tags: "Pedido" solto aparece em todo lugar */
 const achar = t => { const k = t.toLowerCase().replace(/\s+/g, ' ').trim(); if (!k) return; const r = new RegExp(`['"\`>}]\\s*${escapar(k)}\\s*['"\`<$:]`); return (linhas.find(l => r.test(l.cru.toLowerCase())) || (palavras(k) > 2 ? linhas.find(l => l.texto.includes(k)) : null))?.onde; };
@@ -53,7 +54,9 @@ const acharFrase = t => { const k = t.toLowerCase().replace(/\s+/g, ' ').trim(),
 const comeco = t => { const k = t.split(/\s+/).slice(0, 3).join(' ').toLowerCase(), r = new RegExp(`(?:['"\`>]|^)\\s*${escapar(k)}`); return linhas.find(l => r.test(l.cru.toLowerCase()))?.onde; };
 
 const ARTIGO = /^(?:os?|as?|uma?|uns|umas)\s+(?!partir\b|\p{L}+(?:ar|er|ir)\b)/iu, FRASE = /^(?:quem|como|quando|quantos?|quantas?|onde|qual|quais|que|por que)\b/iu;
-const defeitoDoTitulo = (t, confirma) => ARTIGO.test(t) ? 'começa com artigo' : /\?$/.test(t) && !confirma ? 'é uma pergunta' : FRASE.test(t) && !confirma ? 'é uma frase, não o nome da coisa' : null;
+/* erro conta o que houve, numa frase, e pode dizer o que fazer */
+const ERRO = /\bnão (?:abriu|carregou|chegou|respondeu|existe|foi|pôde|deu)(?=[\s.,]|$)|^(?:erro|falha|sem permissão)(?=[\s.,]|$)/iu;
+const defeitoDoTitulo = (t, confirma) => ERRO.test(t) ? null : ARTIGO.test(t) ? 'começa com artigo' : /\?$/.test(t) && !confirma ? 'é uma pergunta' : FRASE.test(t) && !confirma ? 'é uma frase, não o nome da coisa' : null;
 const frases = t => t.split(/(?<=[.!?])\s+(?=\p{Lu}|\d)/u).map(x => x.trim()).filter(Boolean);
 const palavras = t => t.split(/\s+/).filter(x => /\p{L}/u.test(x)).length;
 
@@ -62,7 +65,7 @@ const acusar = (tipo, rota, texto, onde, porque) => { const k = `${tipo}|${texto
 
 function julgar({ rota, titulos, vazios, paragrafos, textos }) {
   for (const { t, confirma } of titulos) { const d = defeitoDoTitulo(t, confirma), onde = d && (achar(t) || comeco(t)); if (onde) acusar('titulo', rota, t, onde, d); }
-  for (const t of vazios) { const n = frases(t).length; if (n > 1) acusar('vazio', rota, t, achar(frases(t)[0]) || comeco(t) || 'texto do banco', `${n} frases`); }
+  for (const t of vazios) { const n = frases(t).length; if (n > 1 && !ERRO.test(frases(t)[0])) acusar('vazio', rota, t, achar(frases(t)[0]) || comeco(t) || 'texto do banco', `${n} frases`); }
   for (const t of paragrafos) for (const f of frases(t)) {
     /* ficam à vista o formato que o campo aceita e o estado ("Nada vence…"); o resto, se é igual todo dia, descreve a tela */
     if (palavras(f) < 5 || /^(?:nenhum|nada|ninguém|tudo|sem)\p{L}*\b/iu.test(f) || /\b(?:PDF|JPG|PNG|CSV|XLSX?|MB|KB)\b/.test(f)) continue;
@@ -72,7 +75,7 @@ function julgar({ rota, titulos, vazios, paragrafos, textos }) {
     /* é do portal se a palavra, com as vizinhas, está no código */
     const antes = t.slice(0, m.index).split(/\s+/).filter(Boolean).slice(-2), depois = t.slice(m.index + m[0].length).split(/\s+/).filter(Boolean).slice(0, 2);
     const onde = achar(t) || achar([...antes, m[0], ...depois].join(' ')) ;
-    if (onde && !(/^usuári/i.test(m[0]) && NOME_DE_ENTRAR.test(onde))) acusar('vocabulario', rota, t.length > 90 ? `…${t.slice(Math.max(0, m.index - 30), m.index + 50)}…` : t, onde, `"${m[0]}": ${use}`);
+    if (onde && !POUPADO(m[0], onde)) acusar('vocabulario', rota, t.length > 90 ? `…${t.slice(Math.max(0, m.index - 30), m.index + 50)}…` : t, onde, `"${m[0]}": ${use}`);
   }
 }
 

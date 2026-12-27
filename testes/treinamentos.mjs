@@ -106,7 +106,7 @@ const DO_AGENTE = '```markdown\n# Apresentação do Studio\n\n## Módulo 1: O qu
 
   await ir(p, '#/treinamentos/NRO-TRE-001', 1300);
   confere('o programa com os três módulos', await p.evaluate(() => document.querySelectorAll('#tre-programa .tre-mods li').length) === 3);
-  confere('as marcas do módulo: vídeo e verificação', /vídeo/.test(await texto(p, '.tre-mods li:nth-child(1)')) && /verificação: 3/.test(await texto(p, '.tre-mods li:nth-child(2)')));
+  confere('as marcas do módulo: vídeo e verificação', /vídeo/.test(await texto(p, '.tre-mods li:nth-child(1)')) && /Verificação com 3 questões/.test(await texto(p, '.tre-mods li:nth-child(2)')));
   confere('quem gere vê Editar e Acompanhamento', await p.evaluate(() => !!document.querySelector('.n-cab a[href$="/NRO-TRE-001/editar"]') && !!document.querySelector('.n-cab a[href$="/NRO-TRE-001/acompanhamento"]')));
   confere('o gabarito não desce: nada de "correta" nem de explicação no que a tela tem', await p.evaluate(() =>
     !/"correta"|"explicacao"/.test(JSON.stringify(treino.atual))));

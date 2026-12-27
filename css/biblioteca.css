@@ -7,6 +7,8 @@
 /* ---------- a galeria ---------- */
 .rcs-barra .n-busca{flex:1 1 260px;max-width:420px}
 .rcs-barra .n-busca input{width:100%}
+/* a ordem sempre tem um valor: não se marca como filtro em uso */
+.rcs-barra .n-filtro.on:not(:hover,:focus-within){border-color:var(--linha-2)}
 .rcs-total{margin-left:auto;font-size:var(--t-menor);color:var(--tinta-3)}
 .rcs-total b{color:var(--tinta);font-weight:600}
 .rcs-abre{display:none}

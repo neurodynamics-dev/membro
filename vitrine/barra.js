@@ -6,18 +6,21 @@
   'use strict';
   const PESSOAS = [
     [4, 'Ana Figueiredo', 'Administra o portal', 'escudo'],
-    [21, 'Gabi Rocha', 'Depto. de Pessoal: concede e retira acessos', 'atendimento'],
-    [11, 'Bruno Tavares', 'Gestor e dono do GitHub: decide pedidos', 'carimbo'],
-    [12, 'Fábio Lins', 'Membro da equipe: pede e acompanha', 'pessoa'],
-    [31, 'Elisa Nogueira', 'Entrou há vinte dias: jornada de entrada', 'entrada']];
+    [21, 'Gabi Rocha', 'Depto. de Pessoal: concede e revoga acessos', 'atendimento'],
+    [11, 'Bruno Tavares', 'Gestor e responsável pelo GitHub: aprova', 'carimbo'],
+    [12, 'Fábio Lins', 'Membro da equipe: solicita e acompanha', 'pessoa'],
+    [31, 'Elisa Nogueira', 'Há vinte dias na equipe: entrada em andamento', 'entrada']];
   const CAMINHOS = [
-    ['Pedir um acesso', 'Fábio procura o sistema, escolhe o nível e envia', 12, '#/pedidos/novo'],
-    ['Decidir um pedido', 'Bruno abre a Caixa e aprova ou recusa', 11, '#/caixa'],
-    ['Conceder o acesso', 'Gabi libera o que foi aprovado e confirma', 21, '#/caixa/fazer'],
-    ['Registrar uma conta', 'Ana convida e liga a conta à ficha', 4, '#/acessos/contas'],
-    ['Quem tem acesso a quê', 'A matriz de pessoas e sistemas', 4, '#/acessos/matriz'],
-    ['O quadro de atividades', 'Arrastar, filtrar e abrir um cartão', 4, '#/atividades/ORT'],
-    ['O painel da gestão', 'O que está parado, com quem e em quanto tempo', 4, '#/admin']];
+    ['Solicitar acesso', 'Fábio escolhe o sistema e o nível', 12, '#/pedidos/novo'],
+    ['Decidir solicitação', 'Bruno aprova ou recusa na Caixa', 11, '#/caixa'],
+    ['Conceder acesso', 'Gabi libera o que foi aprovado', 21, '#/caixa/fazer'],
+    ['Solicitar inclusão em grupo', 'Fábio solicita, o gestor e o responsável aprovam', 12, '#/diretorio/solicitar'],
+    ['Grupo e recursos', 'Pessoas, prazos e o que o grupo concede', 4, '#/diretorio/grupos/ORT'],
+    ['Conexões com o Drive e o GitHub', 'Diferenças entre o grupo e a pasta ou o time', 4, '#/diretorio/conexoes'],
+    ['Registrar conta', 'Ana convida e vincula a conta à ficha', 4, '#/acessos/contas'],
+    ['Matriz de acessos', 'Pessoas e sistemas', 4, '#/acessos/matriz'],
+    ['Quadro de atividades', 'Etapas, filtros e detalhe', 4, '#/atividades/ORT'],
+    ['Painel da gestão', 'Pendências, responsáveis e tempo de resposta', 4, '#/admin']];
   let quem = 4;
   const barra = document.createElement('div'); barra.className = 'vt'; barra.setAttribute('role', 'region'); barra.setAttribute('aria-label', 'Vitrine');
   barra.innerHTML = '<span class="vt-frase">Vitrine com pessoas e dados inventados</span><button type="button" class="btn ghost mini" id="vt-quem" aria-haspopup="menu"></button><button type="button" class="btn ghost mini" id="vt-ir" aria-haspopup="menu"></button>';

@@ -35,7 +35,7 @@
 .arqv .dobra{fill:var(--fam-m);stroke:var(--fam-p);stroke-width:1.2}
 .arqv .glifo{stroke:var(--fam-d)}
 .arqv .ext{position:absolute;left:4%;bottom:12%;padding:2px 4px;border-radius:3px;font-family:var(--fm);font-size:max(7px,calc(var(--h) * .13));
-  font-weight:500;line-height:1.15;background:var(--fam-p);color:var(--fam-on)}
+  font-weight:500;line-height:1.15;background:var(--fam-d);color:var(--fam-l)}
 .arqv.vidro .folha{fill:var(--miolo);stroke:var(--tinta-3);stroke-dasharray:3 2.4}
 .arqv.vidro .dobra{fill:var(--folha);stroke:var(--tinta-3)}
 .arqv.vidro .glifo{stroke:var(--tinta-3)}

@@ -279,7 +279,7 @@ begin
   return j;
 end $$;
 create or replace function public.jornada_nome(p_tipo text)
-returns text language sql immutable as $$ select case p_tipo when 'entrada' then 'Chegada' when 'mudanca' then 'Mudança' else 'Saída' end $$;
+returns text language sql immutable as $$ select case p_tipo when 'entrada' then 'Entrada' when 'mudanca' then 'Mudança' else 'Saída' end $$;
 
 create or replace function public.jornada_montar(j public.jornadas)
 returns void language plpgsql volatile security definer set search_path = public as $$
@@ -296,10 +296,10 @@ begin
     ('mudanca', 1, 'Grupo', 'grupo', 'Mudar de grupo', 'pessoal', false, null, 48),
     ('mudanca', 2, 'Acessos', 'revisao', 'Conferir os acessos do grupo antigo', 'pessoal', false, '#/acessos/revisoes', 168),
     ('mudanca', 3, 'Equipe', 'conversa', 'Conversa com o gestor novo', 'gestor', false, null, 120),
-    ('saida', 1, 'Passar adiante', 'sistemas', 'Dizer quem cuida dos sistemas', 'pessoal', false, '#/acessos/sistemas', 24),
-    ('saida', 2, 'Passar adiante', 'agentes', 'Dizer quem responde pelos agentes', 'pessoal', false, '#/acessos/agentes', 24),
-    ('saida', 3, 'Passar adiante', 'liderados', 'Dizer quem lidera a equipe', 'pessoal', false, '#/pessoas', 24),
-    ('saida', 4, 'Passar adiante', 'atividades', 'Passar as atividades abertas', 'gestor', false, '#/atividades', 48),
+    ('saida', 1, 'Transferência', 'sistemas', 'Definir responsável pelos sistemas', 'pessoal', false, '#/acessos/sistemas', 24),
+    ('saida', 2, 'Transferência', 'agentes', 'Definir responsável pelos agentes', 'pessoal', false, '#/acessos/agentes', 24),
+    ('saida', 3, 'Transferência', 'liderados', 'Definir gestor da equipe', 'pessoal', false, '#/pessoas', 24),
+    ('saida', 4, 'Transferência', 'atividades', 'Transferir atividades abertas', 'gestor', false, '#/atividades', 48),
     ('saida', 5, 'Acessos', 'revogar', 'Retirar todos os acessos', 'pessoal', true, null, 24),
     ('saida', 6, 'Acessos', 'cofre', 'Trocar as senhas conhecidas', 'pessoal', false, '#/acessos/cofre', 24),
     ('saida', 7, 'Bens', 'patrimonio', 'Receber os bens', 'pessoal', false, '#/patrimonio', 72),
@@ -310,7 +310,7 @@ end $$;
 create or replace function public.jornada_avisar(j public.jornadas)
 returns void language sql volatile security definer set search_path = public as $$
   select public.notificar((select array_agg(distinct q) from jornada_passos x, unnest(public.jornada_quem(j.registro, x.quem)) q where x.jornada_id = j.id and x.feito_em is null and (j.tipo <> 'saida' or q <> j.registro)),
-    'pessoal_acesso', case j.tipo when 'entrada' then 'Chegada de ' when 'mudanca' then 'Mudança de ' else 'Transição de ' end || public.membro_nome(j.registro), 'Há passos com você.', '#/pessoas/entrada/' || j.id)
+    'pessoal_acesso', case j.tipo when 'entrada' then 'Entrada de ' when 'mudanca' then 'Mudança de ' else 'Transição de ' end || public.membro_nome(j.registro), 'Há passos com você.', '#/pessoas/entrada/' || j.id)
    where j.estado in ('aberta', 'marcada')
 $$;
 

@@ -84,7 +84,7 @@ function patItem(i){
     [i.tipo === 'pessoal' ? 'Proprietário' : 'Responsável', esc(patResp(i) || 'Sem responsável definido')],
     ['Especialista (SME)', esc(i.sme_nome || i.sme_externo || '')],
     i.tipo === 'equipe' ? ['Origem do recurso', esc(i.origem || '')] : null,
-    ['Danos', i.danos ? esc(i.danos_descricao || 'Sim') : 'Não'],
+    ['Danos', i.danos ? esc(i.danos_descricao || 'Com danos') : 'Sem danos'],
     i.calibracao_validade ? ['Calibração', `válida até ${patData(i.calibracao_validade)}${vencida ? ' ' + UI.estado('vencido', 'Vencida') : ''}`] : null,
     i.tipo === 'comodato' ? ['Organização proprietária', esc(i.organizacao_proprietaria || '')] : null,
     i.tipo === 'comodato' ? ['Número patrimonial', esc(i.numero_patrimonio || '')] : null,

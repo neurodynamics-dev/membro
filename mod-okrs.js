@@ -165,7 +165,7 @@ function okrLista(){
     abrir:o => modalOKRDetalhe(o.id), atual:o => o.id === OKR.foco, apagada:o => o.status === 'Cancelado', csv:'objetivos.csv',
     acoes:o => podeGerir() ? [{ texto:'Desdobrar', icone:'mais', fazer:() => modalOKREditar(null, o.id) }] : [],
     busca:{ exemplo:'Código, título ou pessoa', texto:o => `${o.codigo} ${o.titulo} ${o.eixo || ''} ${resp(o)}` },
-    filtros:[{ chave:'status', nome:'Situação', opcoes:Object.keys(OKR_STATUS), valor:o => o.status },
+    filtros:[{ chave:'status', nome:'Situação', todos:'Todas', opcoes:Object.keys(OKR_STATUS), valor:o => o.status },
       { chave:'prazo', nome:'Prazo', opcoes:[['vencido', 'Vencido'], ['dia', 'Em dia'], ['sem', 'Sem prazo']], valor:prazo }],
     colunas:[
       { chave:'titulo', nome:'Objetivo', cel:'nome', ordena:false, valor:o => `${o.codigo} ${o.titulo}`, html:o => `<span class="okr-linha"><b>${esc(o.titulo)}</b><small><span class="okr-cod">${esc(o.codigo)}</span>${okrEixo(o.eixo)}</small></span>` },
@@ -173,7 +173,7 @@ function okrLista(){
       { chave:'prazo', nome:'Prazo', ordena:false, valor:o => o.prazo || '', html:o => { const z = okrPrazoInfo(o); return `<span class="okr-prazo ${z.cls}">${esc(z.txt)}</span>`; } },
       { chave:'resp', nome:'Responsáveis', ordena:false, valor:resp, html:okrRespAvatares },
       { chave:'feito', nome:'Desdobramentos concluídos', ordena:false, cel:'rot', valor:o => { const p = okrProgresso(o); return p ? `${p.done} de ${p.total}` : ''; },
-        html:o => { const p = okrProgresso(o); return p ? okrBarra(p, `${p.done} de ${p.total}`) : '<span class="pj-nada">Sem desdobramento</span>'; } }],
+        html:o => { const p = okrProgresso(o); return p ? okrBarra(p, `${p.done} de ${p.total}`) : ''; } }],
     vazio:{ titulo:'Nenhum objetivo.' } });
 }
 /* Focar é navegar: o objetivo ganha endereço e o voltar do navegador volta. */

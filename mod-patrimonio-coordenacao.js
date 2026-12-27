@@ -12,7 +12,7 @@ function patAprovacoes(){
       <div class="pat-aprov-tx"><h2><a href="${patHref(i)}">${esc(i.descricao)}</a></h2>
       ${UI.pessoa(patPessoa(i.criado_por, i.criado_por_nome || patNome(i.criado_por) || 'Membro'), `Enviou em ${patData(i.criado_em)}`, 'p')}
       ${UI.pares([['Onde fica', esc(i.local || 'Sem local')], i.origem ? ['Origem', esc(i.origem)] : null, ['Responsável', esc(patResp(i) || 'Sem responsável')], i.principal ? ['Acompanha', esc(i.principal.descricao)] : null,
-        ['Danos', esc(i.danos ? i.danos_descricao || 'Sim' : 'Sem danos')], ['ID', i.codigo ? `<span class="pat-codigo">${esc(i.codigo)}</span>` : 'Sem ID']])}
+        ['Danos', esc(i.danos ? i.danos_descricao || 'Com danos' : 'Sem danos')], ['ID', i.codigo ? `<span class="pat-codigo">${esc(i.codigo)}</span>` : 'Sem ID']])}
       <div class="n-acoes">${i.criado_por === pat.eu ? '<p class="n-ajuda">Cadastro seu: outra pessoa da coordenação decide.</p>'
         : `<button type="button" class="btn confirma" onclick="patModalDecidir('${i.id}',true)">Aprovar</button><button type="button" class="btn ghost" onclick="patModalDecidir('${i.id}',false)">Recusar</button>`}</div></div>
     </article>`).join('')}</div>` : UI.vazio({ titulo:'Nenhum cadastro aguarda aprovação.', acaoHtml:'<a class="btn ghost" href="#/patrimonio">Ver o inventário</a>' }));

@@ -160,10 +160,10 @@
 .ped-fluxos h3{font-size:var(--t-guia);font-weight:550;letter-spacing:-.015em}
 .ped-fluxos>li>div>p{grid-column:1/-1;color:var(--tinta-2);line-height:1.45}
 /* a etapa tem a mesma largura em todos: um caminho mais longo parece mais longo */
-.ped-fluxos .n-caminho{margin:0;grid-auto-columns:minmax(0,290px);justify-content:start}
+.ped-fluxos .n-caminho{margin:0;grid-template-columns:repeat(auto-fit,minmax(136px,290px));justify-content:start}
 .ped-desligado{color:var(--tinta-3)}.ped-desligado .n-caminho{opacity:.55}
 @media (max-width:900px){.ped-fluxos>li{grid-template-columns:minmax(0,1fr);gap:var(--e3)}.ped-fluxos>li>div{grid-row:auto}}
-@media (max-width:760px){.ped-fluxos .n-caminho{grid-auto-columns:auto;justify-content:stretch}}
+@media (max-width:760px){.ped-fluxos .n-caminho{grid-template-columns:minmax(0,1fr);justify-content:stretch}}
 .ped-aj{grid-template-columns:minmax(0,1fr) auto!important;gap:var(--e4);padding:var(--e3) 0;border:0}
 .ped-aj:first-child{padding-top:0}.ped-aj:last-child{padding-bottom:0}
 .ped-aj+.ped-aj{border-top:1px solid var(--linha)}

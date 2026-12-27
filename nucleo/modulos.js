@@ -51,63 +51,66 @@ function registrarBusca(f){
    "ORT-14" só depois de Atividades. É o preço de não consultar o banco. */
 function acoesDaCasca(){
   const a = [
-    ['Início', 'Avisos, semana e pendências', '#/'],
+    ['Início', 'Pendências, semana e publicações', '#/'],
     ['Assinatura de e-mail','Marca','#/marca/assinatura'],['Modelos de documentos e peças','Marca','#/marca'],
-    ['Agenda', 'A semana', '#/agenda'],
-    ['Novo evento', 'Criar um evento na agenda', '#/agenda/novo'],
-    ['Agenda do mês', 'O mês inteiro', '#/agenda/mes'],
+    ['Agenda', 'Semana', '#/agenda'],
+    ['Novo evento', 'Evento na agenda da equipe', '#/agenda/novo'],
+    ['Agenda do mês', 'Compromissos do mês', '#/agenda/mes'],
     ['Configurações da agenda', 'E-mails, lembretes, eventos predefinidos e o Google Agenda', '#/agenda/config'],
-    ['Google Agenda', 'Assinar a agenda da equipe e mostrar a sua ocupação', '#/agenda/config/google'],
-    ['Presença e check-in', 'Quem está no LABBIO, ranking e sequência', '#/pessoas/presenca'],
-    ['Atividades', 'O quadro do seu grupo', '#/atividades'],
+    ['Google Agenda', 'Assinatura da agenda da equipe e ocupação', '#/agenda/config/google'],
+    ['Presença e check-in', 'Pessoas no LABBIO, ranking e sequência', '#/pessoas/presenca'],
+    ['Atividades', 'Quadro de atividades do grupo', '#/atividades'],
     ['Equipe', 'Organograma e fichas', '#/pessoas/organograma'],
-    ...(tenhoPapel('lideranca') ? [['Reporte semanal', 'Seu reporte da semana', '#/servicos/reporte']] : []),
+    ...(tenhoPapel('lideranca') ? [['Reporte semanal', 'Reporte da liderança na semana', '#/servicos/reporte']] : []),
     ['Feed da equipe', 'Publicações da equipe', '#/servicos/feed'],
-    ['Serviços', 'Pedidos ao Depto. de Pessoal', '#/servicos'],
-    ['Solicitar acesso', 'Documento, sistema ou local', '#/servicos/acesso'],
-    ['Pedir afastamento', 'Afastamento temporário', '#/servicos/afastamento'],
+    ['Serviços', 'Solicitações ao Depto. de Pessoal', '#/servicos'],
+    ['Solicitar acesso', 'Sistema, documento ou local', '#/pedidos/novo/acesso'],
+    ['Solicitar afastamento', 'Afastamento temporário', '#/servicos/afastamento'],
     ['Ouvidoria anônima', 'Mensagem sem vínculo com a sua conta', '#/servicos/ouvidoria'],
-    ['Meus pedidos', 'Acompanhar as suas solicitações', '#/servicos/pedidos'],
-    ['Declaração de vínculo', 'Emitir agora, em PDF, autenticável em auth.neurodynamics.dev', '#/servicos/declaracao'],
-    ['Registrar evento', 'A participação da equipe num evento, com a declaração de cada um', '#/servicos/eventos/novo'],
-    ['Eventos e participações', 'Os eventos registrados, as aprovações e as declarações', '#/servicos/eventos'],
-    ['Cofre de senhas', 'As contas da equipe: usuário, senha e o código de duas etapas', '#/servicos/cofre'],
-    ['Aproveitamento de AACC', 'A participação na equipe como atividade complementar do curso (Resolução 02/2019)', '#/servicos/aproveitamento'],
-    ['Treinamentos', 'O que os seus grupos pedem, e o que você já concluiu', '#/treinamentos'],
-    ['Todos os treinamentos', 'O catálogo de formação da equipe', '#/treinamentos/todos'],
-    ['Meus certificados', 'Os treinamentos concluídos, com o certificado em PDF', '#/treinamentos/certificados'],
-    ['OKRs', 'Os objetivos da equipe e o desdobramento de cada um', '#/okrs'],
-    ['Projetos', 'As equipes e o rol de arquivos de cada projeto', '#/projetos'],
-    ['Patrimônio', 'Bens da equipe, bens pessoais e itens em comodato', '#/patrimonio'],
-    ['Adicionar item ao patrimônio', 'Registrar um bem e identificar o responsável', '#/patrimonio/novo'],
-    ['Etiquetas do patrimônio', 'Gerar lotes e imprimir na Zebra', '#/patrimonio/etiquetas'],
-    ['Movimentações do patrimônio', 'Pedidos, aprovações, retornos e prorrogações', '#/patrimonio/movimentacoes'],
-    ['Arquivos', 'Todos os arquivos: o rol de documentos e registros (NRO-PUB-001)', '#/arquivos'],
-    ['Visão geral dos arquivos', 'O que aguarda você, os mexidos por último e os emissores', '#/arquivos/visao'],
-    ['Para revisar', 'As versões de arquivo que aguardam revisão', '#/arquivos/revisoes'],
-    ['Templates', 'Os modelos de documento e de registro, e onde cada um é usado', '#/arquivos/templates'],
-    ['Notas de versão', 'O que mudou em cada versão do SOMA', '#/versoes'],
-    ['Bugs e sugestões', 'Os relatos da equipe sobre o SOMA, com o andamento de cada um', '#/versoes/comentarios'],
-    ['Relatar um bug', 'Algo no SOMA não funciona como deveria', '#/versoes/comentarios/bug'],
-    ['Sugerir uma melhoria', 'Uma ideia para o SOMA', '#/versoes/comentarios/sugestao']
+    ['Minhas solicitações', 'Situação e etapas de cada uma', '#/pedidos/meus'],
+    ['Diretório Ativo', 'Grupos de que você participa', '#/diretorio'],
+    ['Solicitar inclusão em grupo', 'Aprovação do gestor e do responsável pelo grupo', '#/diretorio/solicitar'],
+    ['Grupos', 'Pessoas, recursos e responsáveis de cada grupo', '#/diretorio/grupos'],
+    ['Declaração de vínculo', 'PDF autenticável em auth.neurodynamics.dev', '#/servicos/declaracao'],
+    ['Registrar evento', 'Participação da equipe e declarações', '#/servicos/eventos/novo'],
+    ['Eventos e participações', 'Eventos registrados, aprovações e declarações', '#/servicos/eventos'],
+    ['Cofre de senhas', 'Contas da equipe: usuário, senha e código de duas etapas', '#/servicos/cofre'],
+    ['Aproveitamento de AACC', 'Atividade complementar do curso (Resolução 02/2019)', '#/servicos/aproveitamento'],
+    ['Treinamentos', 'Obrigatórios, opcionais e concluídos', '#/treinamentos'],
+    ['Todos os treinamentos', 'Catálogo de formação da equipe', '#/treinamentos/todos'],
+    ['Meus certificados', 'Treinamentos concluídos, em PDF', '#/treinamentos/certificados'],
+    ['Objetivos', 'OKRs da equipe e desdobramentos', '#/okrs'],
+    ['Projetos', 'Equipe e arquivos de cada projeto', '#/projetos'],
+    ['Patrimônio', 'Bens da equipe, pessoais e em comodato', '#/patrimonio'],
+    ['Novo bem no patrimônio', 'Cadastro com responsável e etiqueta', '#/patrimonio/novo'],
+    ['Etiquetas do patrimônio', 'Lotes e impressão na Zebra', '#/patrimonio/etiquetas'],
+    ['Movimentações do patrimônio', 'Solicitações, aprovações, devoluções e prorrogações', '#/patrimonio/movimentacoes'],
+    ['Arquivos', 'Documentos e registros da equipe (NRO-PUB-001)', '#/arquivos'],
+    ['Visão geral dos arquivos', 'Revisões pendentes, últimas alterações e emissores', '#/arquivos/visao'],
+    ['Para revisar', 'Versões que aguardam revisão', '#/arquivos/revisoes'],
+    ['Templates', 'Modelos de documento e de registro', '#/arquivos/templates'],
+    ['Notas de versão', 'Mudanças de cada versão do SOMA', '#/versoes'],
+    ['Bugs e sugestões', 'Relatos da equipe e andamento', '#/versoes/comentarios'],
+    ['Relatar um bug', 'Defeito no SOMA', '#/versoes/comentarios/bug'],
+    ['Sugerir uma melhoria', 'Ideia para o SOMA', '#/versoes/comentarios/sugestao']
   ];
   /* a ficha é da gestão; para os outros, o organograma abre no próprio cartão */
   if (state.perfil?.registro != null)
-    a.push(['Foto de perfil', 'Enviar ou trocar a sua foto', podeQuadro() ? '#/pessoas/' + state.perfil.registro : '#/pessoas']);
+    a.push(['Foto de perfil', 'Envio e troca', podeQuadro() ? '#/pessoas/' + state.perfil.registro : '#/pessoas']);
   if (docGestor()) a.push(
-    ['Novo projeto', 'Criar um projeto e a equipe dele', '#/projetos/novo'],
+    ['Novo projeto', 'Projeto e equipe', '#/projetos/novo'],
     ['Configurações de arquivos', 'Grupo revisor de cada série, emissores, padrão de projeto', '#/arquivos/config']);
   if (gereTreinamentos()) a.push(
-    ['Novo treinamento', 'Do zero, ou a partir do texto de um agente de IA', '#/treinamentos/novo'],
+    ['Novo treinamento', 'Do zero ou de um texto', '#/treinamentos/novo'],
     ['Configurações dos treinamentos', 'Rascunhos, publicados, atribuição e acompanhamento', '#/treinamentos/config'],
-    ['README dos treinamentos', 'O guia de conteúdo que vai junto do pedido aos agentes de IA', '#/treinamentos/config/readme']);
+    ['README dos treinamentos', 'Guia de conteúdo para agentes de IA', '#/treinamentos/config/readme']);
   if (podeStudio()) a.push(
-    ['Studio', 'O quadro das publicações: ideias, produção, aprovação', '#/studio'],
-    ['Criar publicação', 'Post, carrossel, stories, thumbnail, barra de nome…', '#/studio/criar'],
-    ['Calendário de publicações', 'O que sai em cada dia, em cada rede', '#/studio/calendario'],
-    ['Nova ideia de publicação', 'Guardar uma ideia, nem que seja uma frase', '#/studio/ideias'],
-    ['Modelos de publicação', 'Na mídia, aniversário, projeto, parabéns, encerramento de vídeo…', '#/studio/modelos'],
-    ['Imprensa do site', 'Os vídeos e as matérias da seção Quem somos', '#/studio/config/imprensa'],
+    ['Studio', 'Quadro de publicações: ideias, produção e aprovação', '#/studio'],
+    ['Criar publicação', 'Post, carrossel, stories, thumbnail e barra de nome', '#/studio/criar'],
+    ['Calendário de publicações', 'Publicações por dia e por rede', '#/studio/calendario'],
+    ['Nova ideia de publicação', 'Ideia para o quadro de publicações', '#/studio/ideias'],
+    ['Modelos de publicação', 'Na mídia, aniversário, projeto, parabéns e encerramento de vídeo', '#/studio/modelos'],
+    ['Imprensa do site', 'Vídeos e matérias da seção Quem somos', '#/studio/config/imprensa'],
     ['Recursos de imagem', 'Pastas, álbuns e repositórios com fotos da equipe', '#/studio/config/recursos']);
   if (podeSelecao()) a.push(
     ['Processo seletivo', 'Funil, pendências e próximos horários', '#/selecao'],
@@ -115,16 +118,16 @@ function acoesDaCasca(){
     ['Avaliação de candidatos', 'Notas por critério e o consolidado da fase', '#/selecao/avaliacao'],
     ['Dinâmica em grupo', 'Painel, roteiro, desafio, critérios e janelas', '#/selecao/dinamica'],
     ['Publicações do processo seletivo', 'Edital, avisos e resultados no site', '#/selecao/publicacoes']);
-  if (can()) a.push(['Painel da gestão', 'O que está parado, com quem e em quanto tempo se resolve', '#/admin']);
+  if (can()) a.push(['Painel da gestão', 'Pendências, responsáveis e tempo de resposta', '#/admin']);
   if (can() || podeSelecao()) a.push(['Configurações do portal', 'Avisos, links, e-mails, recadastro e agendas', '#/admin/config']);
   if (podeQuadro()) a.push(
-    ['Quadro de pessoal', 'A lista inteira, com filtros', '#/pessoas'],
+    ['Pessoas', 'Diretório da equipe, com filtros', '#/pessoas'],
     ['Relatórios', 'Portaria, e-mails, autorizados, quadro completo', '#/admin/relatorios']);
   if (can()) a.push(
-    ['Importar planilha', 'Atualizar o quadro em massa', '#/admin/importar'],
-    ['Contas', 'Quem entra no portal, com que papel e em que ficha', '#/acessos/contas'],
-    ['Sistemas', 'O catálogo: o que se pede, quem cuida e quem decide', '#/acessos/sistemas'],
-    ['Registro', 'Quem fez o quê, e quando', '#/acessos/registro']);
+    ['Importar planilha', 'Atualização das fichas em lote', '#/admin/importar'],
+    ['Contas', 'Contas do portal, papel e ficha', '#/acessos/contas'],
+    ['Sistemas', 'Catálogo, responsáveis e aprovadores', '#/acessos/sistemas'],
+    ['Registro', 'Histórico de atos, com autor e data', '#/acessos/registro']);
   return a.map(([titulo, sub, href]) => ({ titulo, sub, href }));
 }
 

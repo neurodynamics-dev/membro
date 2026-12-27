@@ -126,7 +126,7 @@ function pjLista(){
       acoes:docGestor() ? [`<button type="button" class="btn solid" onclick="pjModalNovo()">${UI.ic('mais')}Novo projeto</button>`] : [] })
     + `<section class="n-superficie pj-carteira" aria-label="Projetos">
       ${f.lista.length ? `<div class="pj-barra">${UI.recorte([['meus', `Meus, ${meus.length}`], ['todos', `Todos, ${f.lista.length}`]], f.ver, 'pjVer', 'Quais projetos')}
-        ${UI.recorte([['ativo', 'Ativos'], ['pausado', 'Pausados'], ['encerrado', 'Encerrados'], ['', 'Todas as situações']], f.status, 'pjSituacao', 'Situação')}</div>` : ''}
+        ${UI.recorte([['ativo', 'Ativos'], ['pausado', 'Pausados'], ['encerrado', 'Encerrados'], ['', 'Todas']], f.status, 'pjSituacao', 'Situação')}</div>` : ''}
       ${mostra.length ? `<div class="pj-grade">${mostra.map(pjCartao).join('')}</div>` : pjVazia(meus)}</section>`;
 }
 function pjVer(v){ projetosM.ver = v; pjLista(); $(`.pj-barra [aria-pressed="true"]`)?.focus(); }
@@ -197,7 +197,7 @@ function pjTrabalhosHTML(p){
   const ts = pjTrabalhos(p), gente = t => { const g = grupoPorId(t.grupo_id); return g ? (state.membros || []).filter(m => ATIVOS_PJ.includes(m.status) && gruposEfetivos(m).has(g.nome)) : []; };
   return UI.secao({ titulo:'Trabalhos', id:'pj-trabalhos', info:'A ligação com o projeto é feita na ficha do trabalho.', acaoHtml:trabalhoGestor() ? '<a href="#/projetos/trabalhos/novo">Novo trabalho</a>' : '',
     corpoHtml:UI.lista(ts.map(t => { const ps = gente(t), resp = (t.responsaveis || []).map(r => primeiroNome(nomeDe(r)));
-      return UI.item({ href:'#/projetos/' + t.codigo, classe:'pj-trb' + (TRB_ABERTO(t) ? '' : ' fora'), iconeHtml:`<span class="trb-num mini" aria-hidden="true">${t.numero}</span>`, titulo:t.referencia,
+      return UI.item({ href:'#/projetos/' + t.codigo, classe:'pj-trb' + (TRB_ABERTO(t) ? '' : ' fora'), quebra:true, iconeHtml:`<span class="trb-num mini" aria-hidden="true">${t.numero}</span>`, titulo:t.referencia,
         detalhe:`${t.codigo}, ${resp.length ? `${resp.join(' e ')} ${resp.length > 1 ? 'respondem' : 'responde'}` : 'sem responsável'}`,
         fimHtml:`${ps.length ? pjRostos(ps, 4) : ''}${UI.estado(...(PJ_TRABALHO[t.status] || PJ_TRABALHO.a_iniciar))}` }); }),
       UI.vazio({ titulo:'Nenhum trabalho neste projeto.', acaoHtml:'<a class="btn ghost" href="#/projetos/trabalhos">Ver os trabalhos</a>' })) });

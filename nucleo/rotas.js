@@ -15,6 +15,7 @@ const ROTAS = {
   pedidos:     { desenha:'pagePedidos', modulo:'pedidos' },
   pessoas:     { desenha:'pagePessoas', modulo:'pessoas' },
   acessos:     { desenha:'pageAcessos', modulo:'acessos' },
+  diretorio:   { desenha:'pageDiretorio', modulo:'diretorio' },
   conta:       { desenha:'pageConta', modulo:'conta' },
   agenda:      { desenha:'pageAgenda', modulo:'agenda' },
   /* Biblioteca (2.19.2): o catálogo colaborativo de ferramentas da equipe (o módulo e o banco se chamam recursos) */
@@ -74,7 +75,7 @@ const LEVA = [
   [/^servicos\/(acesso|afastamento|reuniao_1_1|desligamento|outro|ouvidoria)(\/|$)/, 'pedidos/novo/$1$2'],
   [/^servicos\/(dados|recadastro|termo)(\/|$)/, 'conta/$1$2'], [/^conta\/aparelhos$/, 'conta/seguranca'],
   [/^equipe\/quadro$/, 'pessoas'], [/^equipe\/(\d+)$/, 'pessoas/$1'],
-  [/^admin\/grupos(\/|$)/, 'pessoas/grupos$1'], [/^admin\/onboarding$/, 'pessoas/entrada/trilha'],
+  [/^(admin|pessoas)\/grupos(\/|$)/, 'diretorio/grupos$2'], [/^pedidos\/novo\/grupo(\/|$)/, 'diretorio/solicitar$1'], [/^admin\/onboarding$/, 'pessoas/entrada/trilha'],
   [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1'], [/^admin\/acessos(\/|$)/, 'acessos/sistemas$1'], [/^admin\/contas$/, 'acessos/contas'],
   [/^(admin\/)?auditoria$/, 'acessos/registro']
 ];
@@ -137,13 +138,13 @@ async function render(rt){
     $('#main').innerHTML = `<div class="carregando"><span class="spin"></span> Carregando…</div>`;
     try { await carregarModulo(def.modulo); }
     catch(e){
-      $('#main').innerHTML = cabecalho({ titulo:'Não carregou', lead:`Esta parte do portal não pôde ser carregada (${esc(e.message)}). Verifique a conexão e recarregue a página.` });
+      $('#main').innerHTML = UI.vazio({ titulo:'Tela não carregada', texto:'Verifique a conexão e recarregue a página.', acaoHtml:'<button type="button" class="btn solid" onclick="location.reload()">Recarregar</button>' });
       return;
     }
   }
   const desenhar = window[def.desenha];
   if (typeof desenhar !== 'function'){
-    $('#main').innerHTML = cabecalho({ titulo:'Tela indisponível', lead:`Erro do portal: a rota não tem tela. Informe o Depto. de Pessoal.` });
+    $('#main').innerHTML = UI.vazio({ titulo:'Tela indisponível', texto:'O endereço existe, mas a tela não respondeu.', acaoHtml:'<a class="btn solid" href="#/versoes/comentarios/bug">Relatar o problema</a>' });
     return;
   }
   await desenhar(rt.sub, rt.sub2, ...(rt.mais || []));

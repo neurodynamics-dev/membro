@@ -53,7 +53,7 @@ begin
       select s, e from solicitacao_etapas e join portal_solicitacoes s on s.id = e.solicitacao_id and s.status in ('aberta', 'em_analise')
        where e.estado = 'aberta' and e.aprovadores @> array[p_reg] and not e.decididos @> array[p_reg]),
     linhas as (
-      select public.caixa_item('ped-' || (s).id, 'pedido', 'Decidir', 80, (s).titulo, coalesce(public.membro_nome(coalesce((s).para_registro, (s).registro)) || ' solicita o nível ' || public.nivel_nome(i.niveis, (s).nivel), 'Solicitação de ' || public.membro_nome(coalesce((s).para_registro, (s).registro))),
+      select public.caixa_item('ped-' || (s).id, 'pedido', 'Decidir', 80, (s).titulo, coalesce(public.membro_nome(coalesce((s).para_registro, (s).registro)) || case when i.tipo = 'grupo' then ' solicita inclusão no grupo' else ' solicita o nível ' || public.nivel_nome(i.niveis, (s).nivel) end, 'Solicitação de ' || public.membro_nome(coalesce((s).para_registro, (s).registro))),
                '#/pedidos/' || (s).protocolo, coalesce((s).para_registro, (s).registro), (s).criado_em, (e).vence_em,
                jsonb_build_object('tipo', 'decidir', 'solicitacao_id', (s).id, 'protocolo', (s).protocolo, 'etapa', (e).chave,
                  'lote', v_hum and coalesce(i.sensibilidade in ('aberto', 'interno'), false) and coalesce(p_reg <> (s).registro and p_reg <> (s).para_registro, true) and public.pedido_alertas(s, i) = '{}'), public.servico_breve(c)) as j
@@ -92,7 +92,7 @@ begin
                where ri.revisao_id = v.id and ri.decisao is null and p_reg = any(case when a.registro = any(q.l) then public.sistema_liberam(a.item_id, a.registro) else q.l end)) x on x.n > 0
        where v.estado = 'aberta'
       union all
-      select public.caixa_item('jor-' || j.id || '-' || x.chave, 'jornada', 'Fazer', 58, x.nome, case when j.registro = p_reg then 'A sua chegada' else case j.tipo when 'entrada' then 'Chegada' when 'saida' then 'Transição' else 'Mudança' end || ' de ' || public.membro_nome(j.registro) end,
+      select public.caixa_item('jor-' || j.id || '-' || x.chave, 'jornada', 'Fazer', 58, x.nome, case when j.registro = p_reg then 'Sua entrada' else case j.tipo when 'entrada' then 'Entrada' when 'saida' then 'Transição' else 'Mudança' end || ' de ' || public.membro_nome(j.registro) end,
                case when x.quem = 'pessoa' or j.registro = p_reg then coalesce(x.href, '#/pessoas/entrada/' || j.id) else '#/pessoas/entrada/' || j.id end, j.registro, j.criado_em, x.vence_em)
         from jornadas j join jornada_passos x on x.jornada_id = j.id where j.estado in ('aberta', 'marcada') and x.feito_em is null and not x.automatico and p_reg = any(public.jornada_quem(j.registro, x.quem)) and (j.tipo <> 'saida' or j.registro <> p_reg)
       union all
@@ -227,7 +227,7 @@ begin
     if not v_ensaio then
       update acessos_concedidos set prov = (prov - 'proxima_em') || jsonb_build_object('chave', v_ch, 'tentativa', v_tent, 'reservada_ate', now() + interval '5 minutes') where id = a.id; end if;
     r := r || jsonb_build_object('acesso_id', a.id, 'operacao', public.provisao_operacao(a), 'chave', v_ch, 'tentativa', v_tent, 'provisao', i.provisao, 'cfg', i.provisao_cfg, 'nivel', coalesce(a.mudanca ->> 'nivel', a.nivel),
-      'vence_em', coalesce((a.mudanca ->> 'vence_em')::timestamptz, a.vence_em), 'referencia', a.prov -> 'referencia', 'pessoa', jsonb_build_object('registro', a.registro, 'nome', public.membro_nome(a.registro)),
+      'vence_em', coalesce((a.mudanca ->> 'vence_em')::timestamptz, a.vence_em), 'referencia', a.prov -> 'referencia', 'pelo_grupo', a.situacao = 'retirando' and a.motivo_fim is not distinct from 'Passou a vir pelo grupo', 'pessoa', jsonb_build_object('registro', a.registro, 'nome', public.membro_nome(a.registro)),
       'contas', jsonb_build_object('google', (select identificador from contas_externas where registro = a.registro and provedor = 'google'), 'github', (select identificador from contas_externas where registro = a.registro and provedor = 'github')),
       'item', jsonb_build_object('id', i.id, 'nome', i.nome, 'url', i.url));
   end loop;

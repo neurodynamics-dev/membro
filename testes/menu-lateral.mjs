@@ -1,5 +1,5 @@
 /* A casca (3.0.0): a barra do alto, o menu, a gaveta e o tema.
-   Reescrito para a navegação em nove lugares e três blocos. O que o teste
+   Reescrito para a navegação em dez lugares e três blocos. O que o teste
    da 2.x conferia continua conferido, menos o que deixou de existir de
    propósito: as setas de abrir seção, o voo do trilho e o sino em painel.
    Confere, com asserção (sai com código 1 se algo falhar):
@@ -93,7 +93,7 @@ console.log('\nAberto (admin, 1440 px)');
   confere('cada botão da barra tem nome', await p.evaluate(() => [...document.querySelectorAll('#topo button, #topo a')].every(b => (b.getAttribute('aria-label') || b.textContent).trim().length > 2)));
   const arv = await arvore(p);
   confere('três blocos, com os lugares na ordem', JSON.stringify(arv.map(b => [b.nome, b.itens.map(i => i.rot).join('|')])) === JSON.stringify([
-    ['Meu dia', 'Início|Caixa|Agenda|Atividades'], ['A equipe', 'Pedidos|Pessoas|Acessos|Recursos|Projetos'], ['Gestão', 'Gestão']]), arv);
+    ['Meu dia', 'Início|Caixa|Agenda|Atividades'], ['Equipe', 'Solicitações|Pessoas|Acessos|Diretório Ativo|Recursos|Projetos'], ['Gestão', 'Gestão']]), arv);
   confere('todo lugar tem ícone', arv.flatMap(b => b.itens).every(i => i.icone > 20), arv);
   confere('Atividades lista as da pessoa, os quadros dos grupos dela e a carga', filhosDe(arv, 'Atividades').join('|') === 'Minhas|Órtese|Carga da equipe', filhosDe(arv, 'Atividades'));
   confere('no Início, nenhum lugar aberto', (await abertos(p)).length === 0, await abertos(p));
@@ -114,7 +114,7 @@ console.log('\nAberto (admin, 1440 px)');
   for (const [h, firma, item] of [
     ['', '#/', 'Início'], ['caixa', '#/caixa', 'Para decidir'], ['caixa/avisos', '#/caixa/avisos', 'Avisos'],
     ['agenda/mes', '#/agenda/mes', 'Calendário'], ['calendario', '#/agenda', 'Calendário'], ['atividades/ORT', '#/atividades/ORT', 'Órtese'], ['atividades/carga', '#/atividades/carga', 'Carga da equipe'],
-    ['pedidos', '#/pedidos', 'Pedir'], ['servicos', '#/pedidos', 'Pedir'], ['servicos/declaracao', '#/servicos/declaracao', 'Pedir'], ['servicos/ouvidoria', '#/pedidos/novo/ouvidoria', 'Pedir'], ['servicos/solicitacoes', '#/pedidos/meus', 'Meus pedidos'],
+    ['pedidos', '#/pedidos', 'Nova solicitação'], ['servicos', '#/pedidos', 'Nova solicitação'], ['servicos/declaracao', '#/servicos/declaracao', 'Nova solicitação'], ['servicos/ouvidoria', '#/pedidos/novo/ouvidoria', 'Nova solicitação'], ['servicos/solicitacoes', '#/pedidos/meus', 'Minhas solicitações'],
     ['pessoas', '#/pessoas', 'Diretório'], ['equipe/4', '#/pessoas/4', 'Diretório'], ['quadro', '#/pessoas', 'Diretório'], ['equipe', '#/pessoas/organograma', 'Organograma'], ['organizacao', '#/pessoas/organograma', 'Organograma'],
     ['equipe/presenca', '#/pessoas/presenca', 'Presença'], ['agenda/presenca', '#/pessoas/presenca', 'Presença'], ['treinamentos', '#/treinamentos', 'Treinamentos'], ['feed', '#/pessoas/publicacoes', 'Publicações'],
     ['acessos', '#/acessos', 'Meus acessos'], ['servicos/cofre', '#/acessos/cofre', 'Cofre de senhas'],
@@ -211,7 +211,7 @@ console.log('\nCelular (390 px)');
   confere('sem rolagem horizontal', await semRolagemLateral(p));
   confere('na barra: o menu, a marca, a busca e a conta', (await Promise.all(['#burger', '#lt-marca', '#busca-abre', '#lt-conta'].map(s => caixa(p, s)))).every(Boolean) && !(await caixa(p, '#lt-recolher')));
   const pe = await p.evaluate(() => [...document.querySelectorAll('#pe-m a')].map(a => a.firstChild.nextSibling.textContent.trim()));
-  confere('no pé, os cinco atalhos, com a Agenda acesa', pe.join('|') === 'Início|Caixa|Pedir|Agenda|Pessoas'
+  confere('no pé, os cinco atalhos, com a Agenda acesa', pe.join('|') === 'Início|Caixa|Solicitar|Agenda|Pessoas'
     && await p.evaluate(() => document.querySelector('#pe-m [aria-current="page"]')?.getAttribute('href')) === '#/agenda', pe);
   confere('o último conteúdo não fica embaixo do pé', await p.evaluate(() => { window.scrollTo(0, 1e6); const f = document.getElementById('ft').getBoundingClientRect(), b = document.getElementById('pe-m').getBoundingClientRect(); window.scrollTo(0, 0); return f.bottom <= b.top + 1; }));
   const baixos = () => p.evaluate(() => [...document.querySelectorAll('#topo button, #topo a, #pe-m a, #lt-nav a, .n-menu [role^="menuitem"]')].filter(a => a.getClientRects().length && getComputedStyle(a).visibility === 'visible')
@@ -266,7 +266,7 @@ console.log('\nTema');
 
 /* ---------- 6: por papel ---------- */
 console.log('\nPor papel');
-const DE_GESTOR = { Pedidos:['Atendimento', 'Fluxos'], Pessoas:['Entradas e saídas'], Acessos:['Contas', 'Agentes', 'Revisões', 'Registro'] };
+const DE_GESTOR = { 'Solicitações':['Atendimento', 'Fluxos de aprovação'], Pessoas:['Entradas e saídas'], Acessos:['Contas', 'Agentes', 'Revisões', 'Registro'] };
 for (const [papel, gestao, gere] of [['leitura', null, false], /* 3.0.0: o Painel com os números é de quem administra; os ajustes viraram Configurações */ ['selecao', 'Seleção|Configurações', false], ['pessoal', 'Painel|Seleção|Relatórios|Configurações', true], ['lideranca', 'Seleção|Comunicação|Reporte semanal|Relatórios|Configurações', true]]){
   const { ctx, p } = await abrir({ stub:stubDe(papel) });
   const arv = await arvore(p), g = filhosDe(arv, 'Gestão');
@@ -274,7 +274,7 @@ for (const [papel, gestao, gere] of [['leitura', null, false], /* 3.0.0: o Paine
   const vistos = Object.entries(DE_GESTOR).flatMap(([l, fs]) => fs.filter(f => filhosDe(arv, l).includes(f)));
   /* contas_lista() só responde a admin e Depto. de Pessoal: a liderança não vê a porta que o banco fecha */
   const espera = Object.values(DE_GESTOR).flat().filter(f => gere && (f !== 'Contas' || papel === 'pessoal'));
-  confere(`${papel}: o que é de quem gere ${gere ? 'aparece' : 'não aparece'} em Pedidos, Pessoas e Acessos`, vistos.join('|') === espera.join('|'), vistos);
+  confere(`${papel}: o que é de quem gere ${gere ? 'aparece' : 'não aparece'} em Solicitações, Pessoas e Acessos`, vistos.join('|') === espera.join('|'), vistos);
   await ctx.close();
 }
 

@@ -27,8 +27,8 @@ let cfg = ler('nucleo/config.js');
 cfg = cfg.replace(/SUPABASE_URL: '[^']+'/, "SUPABASE_URL: 'https://vitrine.invalid'").replace(/SUPABASE_ANON_KEY: '[^']+'/, "SUPABASE_ANON_KEY: 'vitrine'");
 if (/supabase\.co|sb_publishable|eyJ[A-Za-z0-9_-]{20}/.test(cfg)) throw new Error('A chave do banco ainda está em nucleo/config.js');
 
-/* o banco falso, com os nomes de usuário reais trocados */
-gravar('vitrine/banco.js', (ler('testes/stub-supabase.js') + '\n' + ler('testes/stub-acessos.js')).replaceAll('MMARCONDES', 'BRUNO.TAVARES').replaceAll('ANA ALICE GOMES', 'CARLA MENDONÇA'));
+/* o banco falso dos testes: só pessoas inventadas */
+gravar('vitrine/banco.js', ['stub-supabase.js', 'stub-acessos.js', 'stub-diretorio.js'].map(f => ler(`testes/${f}`)).join('\n'));
 for (const f of ['barra.js', 'barra.css']) cpSync(join(raiz, 'vitrine', f), join(saida, 'vitrine', f));
 
 let html = ler('index.html');

@@ -64,7 +64,7 @@ function treGestaoDesenhar(){
           return `${UI.estado(k, n)}${rasc(t) && t.revisao_atual ? ' <span class="n-tag">Rascunho aberto</span>' : ''}`; } },
         { chave:'grupos', nome:'Atribuído a', valor:t => grupos(t).map(g => g[0]).join(', '), html:t => { const g = grupos(t);
           return g.length ? `<span class="tre-grupos">${g.map(([n, o]) => `<span class="n-tag${o ? ' tre-obr' : ''}" title="${o ? 'Obrigatório' : 'Opcional'}">${esc(n)}</span>`).join('')}</span>` : treNada('Ninguém'); } },
-        { chave:'fez', nome:'Concluíram', cel:'num', valor:fez, html:t => t.revisao_atual ? `<a class="n-link" href="#/treinamentos/${esc(t.codigo)}/acompanhamento" aria-label="Acompanhamento de ${esc(t.titulo)}">${fez(t)}</a>` : '0' },
+        { chave:'fez', nome:'Concluíram', cel:'num', valor:fez, html:t => t.revisao_atual ? `<a class="tre-a tre-conta-a" href="#/treinamentos/${esc(t.codigo)}/acompanhamento" aria-label="${fez(t)} em ${esc(t.titulo)}, ver o acompanhamento">${fez(t)}</a>` : '0' },
         { chave:'mudou', nome:'Atualizado', cel:'fim', valor:t => t.atualizado_em || '', html:t => esc(UI.dataCurta(t.atualizado_em)) }],
       acoes:t => [{ texto:'Editar', icone:'editar', href:`#/treinamentos/${t.codigo}/editar` }, t.revisao_atual && { texto:'Acompanhamento', icone:'pessoas', href:`#/treinamentos/${t.codigo}/acompanhamento` },
         t.revisao_atual && { texto:'Abrir o treinamento', icone:'ver', href:`#/treinamentos/${t.codigo}` }],
@@ -212,7 +212,7 @@ function treAcompDesenhar(){
         { chave:'feitos', nome:'Módulos', cel:'num', valor:l => l.total ? treAcompFeitos(l) / l.total : 0, html:l => `${treAcompFeitos(l)} de ${l.total}` },
         { chave:'quando', nome:'Concluído em', valor:l => l.concluido_em || '', html:l => l.concluido_em ? esc(UI.dataCurta(l.concluido_em) + (l.revisao ? `, Rev. ${l.revisao}` : '')) : '' },
         { chave:'nota', nome:'Nota', cel:'num', valor:l => l.nota ?? '', html:l => l.nota != null ? l.nota + '%' : '' },
-        { chave:'cert', nome:'Certificado', cel:'fim', ordena:false, valor:l => l.certificado || '', html:l => l.certificado ? `<button type="button" class="btn ghost mini" aria-label="Baixar o certificado de ${esc(l.nome)}" onclick="treBaixarCertificado('${esc(l.certificado)}', this)">${UI.ic('baixar')}PDF</button>` : '' }],
+        { chave:'cert', nome:'Certificado', cel:'fim', ordena:false, valor:l => l.certificado || '', html:l => l.certificado ? `<button type="button" class="btn ghost mini" aria-label="PDF do certificado de ${esc(l.nome)}" onclick="treBaixarCertificado('${esc(l.certificado)}', this)">${UI.ic('baixar')}PDF</button>` : '' }],
       vazio:{ titulo:'Ninguém com este treinamento.', acaoHtml:`<a class="btn ghost" href="#/treinamentos/${esc(t.codigo)}/editar">Atribuir a um grupo</a>` } });
 }
 function treAcompCSV(){

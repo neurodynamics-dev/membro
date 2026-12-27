@@ -169,7 +169,7 @@ console.log('\nA tela de um arquivo');
   confere('o registro de alterações começa na criação e termina no que está pendente',
     log[0] === 'NRO-PES-007 criado por Ana Figueiredo' && log.at(-1) === 'Rev. C aguarda a revisão de PMO', log);
   confere('e traz o template usado, quem enviou e quem aprovou cada revisão',
-    log.includes('Template NRO-PUB-002 Rev. A, redigido por MMARCONDES') && log.includes('Rev. C enviada por Bruno Tavares')
+    log.includes('Template NRO-PUB-002 Rev. A, redigido por BRUNO.TAVARES') && log.includes('Rev. C enviada por Bruno Tavares')
     && log.includes('Rev. B aprovada por Carla Mendonça'), log);
   confere('a conferência de cada envio fica à vista', (await p.textContent('.arq-log')).includes('NRO-PES-014, sem mudança'));
   confere('o menu acende Arquivos na tela de um arquivo', JSON.stringify(await atual(p)) === '["Arquivos"]', await atual(p));
@@ -258,7 +258,7 @@ console.log('\nTemplate, registro, fila e templates');
   confere('registro aprovado não oferece revisão', await p.locator('button:has-text("Submeter nova revisão")').count() === 0
     && /Registro aprovado não se altera/.test(await p.textContent('.arq-oque')));
   confere('e avisa que o template mudou — sem pedir revisão do registro',
-    /Template em vigor: Rev\. B/.test(await p.textContent('.arq-nasce')));
+    /, Rev\. A/.test(await p.textContent('.arq-nasce')) && /Template em vigor: Rev\. B/.test(await p.textContent('.arq-nasce')));
   confere('o registro de alterações concorda no masculino', (await p.textContent('.arq-log')).includes('Registro enviado por Bruno Tavares'));
 
   await ir(p, '#/arquivos/revisoes');
@@ -459,7 +459,8 @@ console.log('\nQuem entra em cada pasta');
   await p.evaluate(() => window.__demo.entrarComo(12)); await p.waitForTimeout(1200);
   await ir(p, '#/arquivos/pasta/drive-pessoal', 1200);
   confere('na de outra pessoa: sem a lista de gente, com quem cuida e o caminho para pedir', await p.locator('#n-tab-arq-gente-drive').count() === 0
-    && /Responsável pela pasta/.test(await p.textContent('#main')) && await p.getAttribute('.n-cab a:has-text("Solicitar acesso")', 'href') === '#/pedidos/novo/acesso/drive-pessoal');
+    && /Responsável pela pasta/.test(await p.textContent('#main')) && await p.locator('.n-info[data-dica="A lista de pessoas aparece só para o responsável pela pasta."]').count() === 1
+    && await p.getAttribute('.n-cab a:has-text("Solicitar acesso")', 'href') === '#/pedidos/novo/acesso/drive-pessoal');
   await p.click('.n-cab a:has-text("Solicitar acesso")'); await p.waitForTimeout(1200);
   confere('e o pedido abre no item certo', /Drive do Depto\. de Pessoal/.test(await p.textContent('#main')));
   confere('nenhum erro de página', erros.length === 0, erros);

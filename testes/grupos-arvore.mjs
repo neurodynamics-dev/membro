@@ -1,18 +1,20 @@
 /* Grupos dentro de grupos (v19), na tela e no resto do portal.
    Confere, com asserção (sai com código 1 se algo falhar):
-     - Pessoas › Grupos (era Administração › Grupos; o endereço antigo leva
-       ao novo) mostra a árvore: raízes na ordem configurada,
+     - Diretório Ativo › Grupos (era Administração › Grupos e Pessoas › Grupos;
+       os endereços antigos levam ao novo) mostra a árvore: raízes na ordem configurada,
        filhos debaixo do pai, grupo sem quadro e quadro fechado marcados;
-     - cada grupo tem endereço (#/pessoas/grupos/<prefixo>), com o caminho
-       até a raiz, e separa quem está pela ficha de quem veio de baixo;
-     - pôr várias pessoas de uma vez manda uma chamada só, e a pessoa
+     - cada grupo tem endereço (#/diretorio/grupos/<prefixo>), com o caminho
+       até a raiz, e separa quem foi incluído direto de quem veio de baixo;
+     - incluir várias pessoas de uma vez manda uma chamada só, e a pessoa
        passa a contar no grupo de cima; "marcar todos de um grupo" marca;
-     - tirar pede confirmação e tira também do grupo de cima;
+     - retirar pede confirmação e retira também do grupo de cima;
      - o pai oferecido ao editar nunca fecha um círculo; o subgrupo novo
        nasce com o pai escolhido e o prefixo sugerido do fim do nome;
      - o resto do portal herda: menu de Atividades (grupo sem quadro não
        entra), filtro do quadro de pessoal, convite de grupo da Agenda;
      - celular sem rolagem horizontal; nenhum erro de página.
+   O stub aqui é o banco sem a 3.0.0: prova também que a tela funciona antes
+   da parte 9. Com ela, o teste é testes/diretorio.mjs.
    Rode com o portal servido da raiz: python3 -m http.server 8765 */
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
@@ -47,18 +49,17 @@ const linhaDe = (p, nome) => p.evaluate(n => {
   const a = [...document.querySelectorAll('#gr-arvore .org-p')].find(x => x.querySelector('b').firstChild.textContent.trim() === n);
   return a ? { n: a.querySelector('.n').textContent.trim(), fechado: /quadro fechado/.test(a.textContent), on: a.getAttribute('aria-current') === 'page' } : null;
 }, nome);
-const pessoas = p => p.evaluate(() => [...document.querySelectorAll('#gr-pessoas .gru-gente li')].map(r => ({
-  nome: r.querySelector('.pes-liga b').textContent.trim(), via: r.querySelector('.herdado')?.textContent.trim() || 'pela ficha',
-  tirar: !!r.querySelector('button[aria-label^="Tirar"]') })));
-/* as contas do grupo: o total na cabeça de Pessoas, e o recorte quando há gente de subgrupo */
-const contas = p => p.evaluate(() => { const n = r => Number((r || '').match(/\d+/)?.[0] || 0), rec = [...document.querySelectorAll('#gr-pessoas .n-recorte button')].map(b => b.textContent);
-  return { pessoas: n(document.querySelector('#gr-pessoas h3').textContent), ficha: n(rec.find(x => /Pela ficha/.test(x))), sub: n(rec.find(x => /Por subgrupo/.test(x))) }; });
-const semQuadro = async p => /Sem quadro em Atividades/.test(await p.textContent('.gru-marcas'));
+const pessoas = p => p.evaluate(() => [...document.querySelectorAll('#gr-corpo tbody tr')].map(r => ({
+  nome: r.querySelector('b').textContent.trim(), via: r.cells[1].textContent.trim(),
+  tirar: !!r.querySelector('button[data-n-acoes]') })));
+/* as contas do grupo: o total na aba Pessoas, e a origem linha a linha */
+const contas = async p => { const l = await pessoas(p); return { pessoas:Number(await p.textContent('#gr-detalhe .n-secoes a[aria-current] :is(b,i,span,small)')), ficha:l.filter(x => x.via === 'Inclusão direta').length, sub:l.filter(x => /^Pelo subgrupo/.test(x.via)).length }; };
+const fato = (p, nome) => p.evaluate(n => [...document.querySelectorAll('#gr-detalhe .n-pares dt')].find(d => d.textContent.trim() === n)?.nextElementSibling?.textContent.trim() || null, nome);
 
 console.log('\nA árvore');
 const { ctx, p, erros } = await abrir({ hash:'#/admin/grupos' });
 await p.waitForSelector('#gr-arvore .org-p');
-confere('o endereço antigo leva ao novo', (await p.evaluate(() => location.hash)) === '#/pessoas/grupos');
+confere('o endereço antigo leva ao novo', (await p.evaluate(() => location.hash)) === '#/diretorio/grupos');
 const arv = await arvore(p);
 confere('as raízes vêm na ordem configurada, não na alfabética',
   arv.map(x => x.nome).join('|') === 'Depto de Pessoal|Sinais|Órtese|NRO_LEADERSHIP|NRO_PROJECTS', arv.map(x => x.nome));
@@ -79,32 +80,34 @@ await p.fill('#gr-filtro', ''); await p.waitForTimeout(150);
 
 console.log('\nUm grupo');
 await ir(p, '#/pessoas/grupos/PRJ');
-confere('#/pessoas/grupos/PRJ abre NRO_PROJECTS', (await p.textContent('#gr-detalhe h2')).trim() === 'NRO_PROJECTS');
+confere('o endereço antigo de um grupo leva ao novo', await p.evaluate(() => location.hash) === '#/diretorio/grupos/PRJ');
+confere('e abre NRO_PROJECTS', (await p.textContent('#gr-detalhe h2')).trim() === 'NRO_PROJECTS');
 confere('e acende o grupo na árvore', (await linhaDe(p, 'NRO_PROJECTS'))?.on);
 confere('o grupo com a chave de projetos se apresenta como tal',
-  await p.locator('.gru-marcas .n-tag:has-text("Pai dos projetos")').count() === 1);
-confere('e diz que não tem quadro', await semQuadro(p));
+  await fato(p, 'Função') === 'Pai dos projetos', await fato(p, 'Função'));
+confere('e diz que não tem quadro', await fato(p, 'Quadro de atividades') === 'Sem quadro', await fato(p, 'Quadro de atividades'));
 let m = await contas(p);
-confere('1 pessoa, 0 pela ficha, 1 por subgrupo, 1 subgrupo', m.pessoas === 1 && m.ficha === 0 && m.sub === 1
-  && (await p.locator('#gr-detalhe a.pes-g:has-text("NRO_PROJECT_NEBULA, 1")').count()) === 1, m);
+confere('1 pessoa, 0 com inclusão direta, 1 por subgrupo', m.pessoas === 1 && m.ficha === 0 && m.sub === 1, m);
 let ps = await pessoas(p);
-confere('o Bruno aparece "por NRO_PROJECT_NEBULA", sem botão de tirar',
-  ps.length === 1 && ps[0].nome === 'Bruno Tavares' && ps[0].via === 'por NRO_PROJECT_NEBULA' && !ps[0].tirar, ps);
+confere('o Bruno aparece "Pelo subgrupo NRO_PROJECT_NEBULA", sem ação de retirar',
+  ps.length === 1 && ps[0].nome === 'Bruno Tavares' && ps[0].via === 'Pelo subgrupo NRO_PROJECT_NEBULA' && !ps[0].tirar, ps);
 await p.click('#gr-detalhe button[aria-label^="Ações do grupo"]'); await p.waitForTimeout(150);
-confere('sem quadro, o menu não oferece "Quem enxerga o quadro"', await p.locator('[role=menuitem]:has-text("Editar")').count() === 1
-  && await p.locator('[role=menuitem]:has-text("Quem enxerga")').count() === 0);
+confere('sem quadro, o menu não oferece "Acesso ao quadro"', await p.locator('[role=menuitem]:has-text("Editar")').count() === 1
+  && await p.locator('[role=menuitem]:has-text("Acesso ao quadro")').count() === 0);
 await p.keyboard.press('Escape');
+await ir(p, '#/diretorio/grupos/PRJ/config');
+confere('a Configuração lista o subgrupo, com quantas pessoas', /NRO_PROJECT_NEBULA\s*1 pessoa/.test(await p.textContent('#gr-corpo')), await p.textContent('#gr-corpo'));
 
-await ir(p, '#/pessoas/grupos/NEB');
+await ir(p, '#/diretorio/grupos/NEB');
 const caminho = await p.evaluate(() => [...document.querySelectorAll('#gr-detalhe .org-cadeia li')].map(x => x.textContent.trim()));
 confere('o caminho mostra de onde o grupo vem', caminho.join(' › ') === 'NRO_PROJECTS › NRO_PROJECT_NEBULA', caminho);
 ps = await pessoas(p);
-confere('em NEBULA o Bruno está "pela ficha", e pode ser tirado',
-  ps.length === 1 && ps[0].via === 'pela ficha' && ps[0].tirar, ps);
+confere('em NEBULA o Bruno tem inclusão direta, e pode ser retirado',
+  ps.length === 1 && ps[0].via === 'Inclusão direta' && ps[0].tirar, ps);
 confere('o responsável do grupo aparece',
-  (await p.locator('#gr-detalhe .gru-parte:has-text("Quem responde pelo grupo") .pes-liga:has-text("Bruno Tavares")').count()) === 1);
+  await fato(p, 'Responsáveis') === 'Bruno Tavares', await fato(p, 'Responsáveis'));
 
-console.log('\nPôr várias pessoas');
+console.log('\nIncluir várias pessoas');
 await p.click('#gr-por'); await p.waitForSelector('#gr-cands');
 const cands = await p.evaluate(() => [...document.querySelectorAll('#gr-cands b')].map(x => x.textContent.trim()));
 confere('a lista oferece quem está ativo ou em pausa e ainda não está no grupo (sem o desligado)',
@@ -118,7 +121,7 @@ confere('a busca filtra sem perder o foco', await p.evaluate(() => document.acti
 await p.check('#gr-cands li:has-text("Ana Figueiredo") input');
 await p.waitForTimeout(100);
 confere('o botão conta as marcadas, inclusive as que a busca escondeu',
-  (await p.textContent('dialog[open] .n-acoes .btn:last-child')).includes('Pôr 2 pessoas'), await p.textContent('dialog[open] .n-acoes .btn:last-child'));
+  (await p.textContent('dialog[open] .n-acoes .btn:last-child')).includes('Incluir 2 pessoas'), await p.textContent('dialog[open] .n-acoes .btn:last-child'));
 await p.evaluate(() => { window.__membrosSalvos = []; });
 confere('antes de confirmar, a janela diz o que as pessoas ganham', /NRO_PROJECTS|NRO_PROJECT_NEBULA|quadro/i.test(await p.textContent('#gr-ganha')), await p.textContent('#gr-ganha'));
 await p.click('dialog[open] .n-acoes .btn:last-child'); await p.waitForTimeout(700);
@@ -126,42 +129,42 @@ const chamadas = await p.evaluate(() => window.__membrosSalvos);
 confere('uma chamada só, com as duas pessoas',
   chamadas.length === 1 && chamadas[0].grupo_id === 8 && [...chamadas[0].adicionar].sort((a, b) => a - b).join() === '4,17', chamadas);
 const toastTxt = await p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '));
-confere('o aviso diz que entraram também no grupo de cima', /e por ele em NRO_PROJECTS/.test(toastTxt), toastTxt);
+confere('o aviso diz quantas entraram, e onde', /2 pessoas incluídas em NRO_PROJECT_NEBULA/.test(toastTxt), toastTxt);
 ps = await pessoas(p);
-confere('as duas aparecem pela ficha', ps.filter(x => x.via === 'pela ficha' && x.tirar).length === 3, ps);
+confere('as duas aparecem com inclusão direta', ps.filter(x => x.via === 'Inclusão direta' && x.tirar).length === 3, ps);
 const menuAtv = await p.evaluate(() => [...document.querySelectorAll('#lt-nav .lt-sec[data-k="atividades"] .n-filhos a')]
   .map(a => a.textContent.trim()));
 confere('a Ana, agora em NEBULA, ganha o quadro dele no menu — e não o de PROJECTS, que não tem quadro',
   menuAtv.some(t => t.includes('NRO_PROJECT_NEBULA')) && !menuAtv.some(t => t.includes('NRO_PROJECTS')), menuAtv);
 
-await ir(p, '#/pessoas/grupos/PRJ');
+await ir(p, '#/diretorio/grupos/PRJ');
 m = await contas(p);
 confere('e NRO_PROJECTS passa a contar 3 pessoas, todas por NEBULA', m.pessoas === 3 && m.sub === 3, m);
 
-console.log('\nTirar');
-await ir(p, '#/pessoas/grupos/NEB');
+console.log('\nRetirar');
+await ir(p, '#/diretorio/grupos/NEB');
 await p.evaluate(() => { window.__membrosSalvos = []; });
-await p.click('#gr-pessoas button[aria-label^="Tirar Bruno Tavares"]');
+await p.locator('#gr-corpo tbody tr', { hasText:'Bruno Tavares' }).locator('button[data-n-acoes]').click(); await p.click('[role=menuitem]:has-text("Retirar do grupo")');
 await p.waitForSelector('dialog[open]');
 const aviso = await p.textContent('dialog[open]');
-confere('tirar pede confirmação e avisa que sai também de cima', /Sai também de NRO_PROJECTS/.test(aviso), aviso);
-await p.click('dialog[open] button:has-text("Tirar do grupo")'); await p.waitForTimeout(600);
+confere('retirar pede confirmação e avisa que sai também de cima', /Sai também de NRO_PROJECTS/.test(aviso), aviso);
+await p.click('dialog[open] button:has-text("Retirar do grupo")'); await p.waitForTimeout(600);
 const tirada = await p.evaluate(() => window.__membrosSalvos);
-confere('tira pelo registro', tirada.length === 1 && tirada[0].remover?.[0] === 11, tirada);
+confere('retira pelo registro', tirada.length === 1 && tirada[0].remover?.[0] === 11, tirada);
 ps = await pessoas(p);
 confere('o Bruno some de NEBULA', !ps.some(x => x.nome === 'Bruno Tavares'), ps);
-await ir(p, '#/pessoas/grupos/PRJ');
+await ir(p, '#/diretorio/grupos/PRJ');
 confere('e de NRO_PROJECTS', !(await pessoas(p)).some(x => x.nome === 'Bruno Tavares'));
 
 console.log('\nEditar e criar');
-await ir(p, '#/pessoas/grupos/LEA');
+await ir(p, '#/diretorio/grupos/LEA');
 await p.click('#gr-detalhe button[aria-label^="Ações do grupo"]'); await p.click('[role=menuitem]:has-text("Editar")'); await p.waitForSelector('#gr-pai');
 const opcoesPai = await p.evaluate(() => [...document.querySelectorAll('#gr-pai option')].map(o => o.textContent.trim()));
 confere('o pai oferecido para LEADERSHIP não inclui ele mesmo nem o que está abaixo dele',
   !opcoesPai.some(t => /NRO_LEADERSHIP|Gerência|NRO_MANAGERS/.test(t)) && opcoesPai.includes('NRO_PROJECTS'), opcoesPai);
 await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 
-await ir(p, '#/pessoas/grupos/PRJ');
+await ir(p, '#/diretorio/grupos/PRJ/config');
 await p.click('#gr-detalhe button:has-text("Novo subgrupo")'); await p.waitForSelector('#gr-nome');
 confere('o subgrupo novo já vem com o pai escolhido', await p.inputValue('#gr-pai') === '7');
 await p.fill('#gr-nome', 'NRO_PROJECT_ORION');
@@ -170,7 +173,7 @@ await p.evaluate(() => { window.__estruturas = []; });
 await p.click('dialog[open] .n-acoes .btn:last-child'); await p.waitForTimeout(900);
 const est = await p.evaluate(() => window.__estruturas);
 confere('salvar grava o pai e o quadro na mesma ida', est.length === 1 && est[0].pai_id === 7 && est[0].quadro === true, est);
-confere('e o endereço vai para o grupo novo', await p.evaluate(() => location.hash) === '#/pessoas/grupos/ORI');
+confere('e o endereço vai para o grupo novo', await p.evaluate(() => location.hash) === '#/diretorio/grupos/ORI');
 const arv2 = await arvore(p);
 confere('ORION aparece debaixo de NRO_PROJECTS',
   arv2.find(x => x.nome === 'NRO_PROJECTS')?.filhos.map(x => x.nome).includes('NRO_PROJECT_ORION'), arv2);
@@ -200,10 +203,10 @@ await ctx.close();
 
 console.log('\nCelular');
 {
-  const { ctx, p, erros } = await abrir({ vp:{ width:390, height:844 }, hash:'#/pessoas/grupos/NEB' });
+  const { ctx, p, erros } = await abrir({ vp:{ width:390, height:844 }, hash:'#/diretorio/grupos/NEB' });
   await p.waitForSelector('#gr-detalhe h2');
   confere('sem rolagem horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  confere('com o endereço do grupo, abre o grupo, e "Ver os grupos" volta à árvore', await p.isVisible('#gr-detalhe h2') && !await p.isVisible('#gr-arvore')
+  confere('com o endereço do grupo, abre o grupo, e "Grupos" volta à árvore', await p.isVisible('#gr-detalhe h2') && !await p.isVisible('#gr-arvore')
     && await p.click('.org-volta').then(() => p.isVisible('#gr-arvore')));
   confere('nenhum erro de página', erros.length === 0, erros);
   await ctx.close();

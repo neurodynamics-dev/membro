@@ -30,7 +30,7 @@ async function criarConta(){
   $('#su-btn').disabled = true; lgErro('su-erro','');
   const { data, error } = await sb.auth.signUp({ email, password:p1, options:{ emailRedirectTo:URL_APP() } });
   $('#su-btn').disabled = false;
-  const jaTem = 'Este e-mail já tem conta. Volte ao login ou use "Esqueci minha senha".';
+  const jaTem = 'E-mail já cadastrado. Entre ou use "Esqueci minha senha".';
   if (error) return lgErro('su-erro', /already|registered/i.test(error.message||'')
     ? jaTem : 'Não foi possível criar a conta: ' + (error.message || 'tente novamente.'));
   /* Com confirmação de e-mail ligada, o Supabase devolve um user sem
@@ -62,7 +62,7 @@ async function salvarNovaSenha(){
   const { error } = await sb.auth.updateUser({ password:p1 });
   $('#ns-btn').disabled = false;
   if (error) return lgErro('ns-erro','Não foi possível salvar: '
-    + (error.message || 'peça um novo link em "Esqueci minha senha".'));
+    + (error.message || 'solicite outro link em "Esqueci minha senha".'));
   recuperandoSenha = false;
   history.replaceState(null, '', location.pathname + location.search);
   toast('Senha atualizada.');
@@ -119,8 +119,8 @@ async function entrar(){
   const { error } = await sb.auth.signInWithPassword({
     email: $('#l-email').value.trim(), password: $('#l-senha').value });
   $('#l-btn').disabled = false;
-  if (error){ $('#l-erro').textContent = 'E-mail ou senha incorretos. Se esqueceu a senha, use '
-    + '"Esqueci minha senha" abaixo; se ainda não tem conta, crie a sua.'; return; }
+  if (error){ $('#l-erro').textContent = 'E-mail ou senha incorretos. Para redefinir a senha, use '
+    + '"Esqueci minha senha".'; return; }
   $('#v-login').hidden = true;
   if (checkinPendente){
     await abrirPortal();
@@ -283,7 +283,7 @@ function reporteAvisarEntrada(){
   const r = state.obrigacao?.reporte;
   if (r?.status !== 'aviso' || document.querySelector('.rec-painel, #modal.open')) return;
   try { if (sessionStorage.getItem('nd.reporte.aviso.' + r.ciclo_id)) return; } catch (e){}
-  abreModal(`<h3>Reporte semanal</h3><p>Hoje às 16h é a reunião da gerência. Seu reporte desta semana ainda não foi enviado.</p>
+  abreModal(`<h3>Reporte semanal</h3><p>Reporte desta semana não enviado. A reunião da gerência é hoje, às 16h.</p>
     <div class="acts"><button class="btn ghost" onclick="reporteAdiarAviso()">Agora não</button><button class="btn solid" onclick="fechaModal(); location.hash='#/servicos/reporte'">Abrir o reporte</button></div>`);
 }
 function reporteAdiarAviso(){

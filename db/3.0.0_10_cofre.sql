@@ -7,7 +7,9 @@
 --   . Com seguranca_config.exigir_aal2 ligado, os cinco atos pedem a
 --     segunda etapa recente (precisa_aal2). Desligado, nada muda para
 --     quem usa o portal.
---   . Mudar quem gere o cofre (cofre_config) também só pelo portal.
+--   . Mudar quem gere o cofre (cofre_config) também só pelo portal. E as
+--     configurações voltam a salvar: a 27.0 deixou o gatilho sem poder
+--     chamar a função que carimba o nome.
 --
 -- As cinco funções são as da 27.0, letra por letra, com a pergunta
 -- acesso_barrado(true, true) antes de tudo. A lista, as pendências e o
@@ -309,6 +311,28 @@ drop policy if exists cofre_cfg_update on public.cofre_config;
 create policy cofre_cfg_update on public.cofre_config for update to authenticated
   using (public.cofre_gestor()) with check (public.cofre_gestor() and public.ato_humano());
 
+-- O gatilho da 27.0 chama cofre_meu_nome(), que a própria 27.0 fechou para
+-- authenticated: salvar as configurações do cofre falhava para todos, com
+-- "permission denied for function cofre_meu_nome". O gatilho passa a rodar
+-- com o poder de quem o criou, e a função continua fechada. Corpo igual.
+create or replace function public.cofre_config_carimbo()
+returns trigger language plpgsql security definer
+set search_path = public as $$
+begin
+  if new.grupos_gestores is distinct from old.grupos_gestores
+     and coalesce(public.papel_atual(), '') <> 'admin' then
+    raise exception using errcode = 'P0001', message = 'cofre_so_admin',
+      detail = 'Só admin escolhe os grupos que gerem o cofre.';
+  end if;
+  new.id := true;
+  new.atualizado_em := now();
+  new.atualizado_por := public.cofre_meu_nome();
+  select coalesce(array_agg(distinct g order by g), '{}') into new.grupos_gestores
+    from unnest(new.grupos_gestores) g where exists (select 1 from grupos where id = g);
+  return new;
+end $$;
+revoke execute on function public.cofre_config_carimbo() from public, anon, authenticated;
+
 -- ============================================================
 -- 4. PERMISSÕES E REGISTRO
 -- ============================================================
@@ -336,5 +360,6 @@ select p.proname as funcao,
  order by 1;
 
 -- PARA VOLTAR: rode de novo os trechos 7 e 8 da db/v27_cofre.sql (as cinco
--- funções) e a política cofre_cfg_update do mesmo arquivo, e depois:
+-- funções), a política cofre_cfg_update e a função cofre_config_carimbo do
+-- mesmo arquivo, e depois:
 --   delete from public.migracoes where id = '3.0.0_10_cofre';

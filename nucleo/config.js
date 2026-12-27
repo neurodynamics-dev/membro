@@ -79,10 +79,10 @@ const marcados = (cls)=> [...document.querySelectorAll('input.'+cls+':checked')]
    poderia resolver sozinha — e a mais comum delas, conta sem vínculo com
    o quadro, não tem como ser adivinhada olhando a tela. */
 const MOTIVO_RPC = {
-  sem_registro:   'Conta sem vínculo com um registro de membro. O vínculo é feito em Administração › Contas.',
+  sem_registro:   'Conta sem vínculo com uma ficha. O Depto. de Pessoal faz o vínculo em Acessos, Contas.',
   sem_permissao:  'Sem permissão para esta ação.',
-  proprio_pedido: 'Este pedido é seu: outra pessoa do Depto. de Pessoal decide (só o admin decide o próprio).',
-  biometria_pelo_labbio: 'O acesso biométrico ao LABBIO não é concedido aqui: ele tem pedido próprio, com foto, e quem cadastra é o LABBIO.',
+  proprio_pedido: 'A própria solicitação é decidida por outra pessoa do Depto. de Pessoal.',
+  biometria_pelo_labbio: 'O acesso biométrico tem solicitação própria, com foto, e o cadastro é do LABBIO.',
   nao_encontrado: 'Item não encontrado.',
   nao_encontrada: 'Item não encontrado.',
   invalido:       'Verifique os campos.',
@@ -124,10 +124,9 @@ function mostrarAvisoSemVinculo(){
   const d = document.createElement('div');
   d.id = 'av-vinculo';
   d.className = 'av-slot';
-  d.innerHTML = `<div class="aviso-vinculo"><b>A sua conta ainda não está ligada a um registro do quadro.</b>
-    Você consegue navegar, mas não comentar, abrir solicitação nem receber
-    atividade. Peça ao Depto. de Pessoal para fazer o vínculo em
-    <b>Administração › Contas</b>.
+  d.innerHTML = `<div class="aviso-vinculo"><b>Conta sem vínculo com uma ficha.</b>
+    Comentários, solicitações e atividades ficam indisponíveis até o Depto. de Pessoal
+    fazer o vínculo.
     <button onclick="this.closest('.av-slot').remove()" aria-label="Dispensar">×</button></div>`;
   document.getElementById('main')?.insertAdjacentElement('beforebegin', d);
 }

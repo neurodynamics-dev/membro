@@ -5,7 +5,6 @@
      #/pessoas                        o diretório                      aqui
      #/pessoas/<registro>[/<parte>]   a ficha                          mod-gestao.js
      #/pessoas/organograma            quem responde a quem             mod-pessoas-organograma.js
-     #/pessoas/grupos[/<prefixo>]     a árvore e o que cada grupo dá   mod-pessoas-grupos.js
      #/pessoas/presenca               quem está no LABBIO              mod-presenca.js
      #/pessoas/entrada[/<id>]         entrada, mudança e saída         mod-pessoas-entrada.js
      #/pessoas/publicacoes            ainda na tela de antes (nucleo/rotas.js)
@@ -16,7 +15,7 @@
    ============================================================ */
 const pes = { vez:0, agora:null, agoraEm:0, folha:null, rola:0, deFicha:false,
   modo:(() => { try { return localStorage.getItem('pes.modo') || 'lista'; } catch(_){ return 'lista'; } })(), quem:'equipe' };
-const PES_PARTES = { organograma:['pessoas-organograma', 'pagePesOrganograma', 'Organograma'], grupos:['pessoas-grupos', 'pagePesGrupos', 'Grupos'],
+const PES_PARTES = { organograma:['pessoas-organograma', 'pagePesOrganograma', 'Organograma'],
   presenca:['presenca', 'pagePresenca', 'Presença'], entrada:['pessoas-entrada', 'pagePesEntrada', 'Entradas e saídas'] };
 
 async function pagePessoas(sub, sub2, ...mais){
@@ -361,5 +360,5 @@ async function pesNova(bt){
 }
 
 registrarBusca({ fonte:'pessoas-telas', rotulo:'Pessoas', buscar:t => filtrarSimples([
-  ['Diretório', 'Equipe, busca e filtros', '#/pessoas'], ['Organograma', 'Gestores e equipes', '#/pessoas/organograma'], ['Grupos', 'Pessoas e acessos por grupo', '#/pessoas/grupos'],
+  ['Diretório', 'Equipe, busca e filtros', '#/pessoas'], ['Organograma', 'Gestores e equipes', '#/pessoas/organograma'], ['Grupos', 'Pessoas e recursos por grupo', '#/diretorio/grupos'],
   ['Presença', 'Check-in, status do dia e intervalos', '#/pessoas/presenca']].map(([titulo, sub, href]) => ({ titulo, sub, href })), t, 4) });

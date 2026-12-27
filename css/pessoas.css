@@ -175,10 +175,24 @@ span.org-abre{pointer-events:none}
 .gru-no .org-p.off{opacity:.55}
 .gru-no .org-p b{display:flex;align-items:center;gap:6px}
 .gru-no .org-p b svg{flex:none;width:14px;height:14px;color:var(--tinta-3)}
-.gru-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--e4)}
+.gru-topo{display:flex;align-items:flex-start;gap:var(--e3);margin-bottom:var(--e4)}
+.gru-topo .dir-marca{margin-top:2px}
+.gru-nome{flex:1;min-width:0}
+.gru-atos{display:flex;flex:none;align-items:center;gap:6px}
+.gru-topo+.n-pares{margin-bottom:var(--e5)}
+.gru-corpo{margin-top:var(--e4)}
+.gru-corpo>.gru-parte:first-child{margin-top:0;padding-top:0;border-top:0}
+#gr-abertas{margin-bottom:var(--e5)}
+.gru-politica .pes-campos{margin-top:var(--e5)}
+.gru-politica .n-acoes{margin-top:var(--e4)}
+/* a marca do grupo: o prefixo, com a cor dele na base. A cor é da pessoa que
+   criou o grupo, por isso nunca fica atrás da letra */
+.dir-marca{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:36px;border-radius:var(--raio);background:var(--miolo);box-shadow:inset 0 -3px 0 var(--cor,var(--acento));font-size:12px;font-weight:600;letter-spacing:.01em;color:var(--tinta-2);overflow:hidden}
+.dir-logo{color:var(--atencao);font-weight:500}
+#dir-l{margin-top:var(--e3)}
 .gru-topo h2{font-family:var(--f-titulo);font-size:var(--t-2);font-weight:400;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere}
 .gru-marcas{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px}
-.gru-desc{max-width:68ch;margin-top:12px;color:var(--tinta-2)}
+.gru-desc{max-width:68ch;margin-top:4px;color:var(--tinta-2)}
 .gru-parte{margin-top:var(--e5);padding-top:var(--e4);border-top:1px solid var(--linha)}
 .gru-parte .pes-da{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 20px}
 .gru-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:2px 16px;margin:10px 0 0;padding:0;list-style:none}
@@ -220,6 +234,9 @@ button.jor-marca:hover{box-shadow:inset 0 0 0 2px var(--acento);color:var(--acen
 .jor-prox{display:inline-flex;flex-direction:column;line-height:1.35}
 
 @media (max-width:760px){
+  .gru-topo{flex-wrap:wrap}
+  .gru-atos{width:100%}
+  .gru-atos>.btn{flex:1}
   .pes-campos,.fic-blocos,.fic-pess{grid-template-columns:minmax(0,1fr)}
   .fic-capa{grid-template-columns:auto minmax(0,1fr);gap:var(--e4);min-height:0}
   .fic-capa .n-retrato.gg{--tam:84px}

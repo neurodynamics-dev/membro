@@ -22,7 +22,7 @@ function quadrosDoMenu(){
 
 /* ============================================================
    OS ESPAÇOS
-   Nove lugares, em três blocos. O endereço diz onde a pessoa está: cada
+   Dez lugares, em três blocos. O endereço diz onde a pessoa está: cada
    filho acende no próprio href e nos endereços que casam com "tambem"
    (expressão sobre o caminho sem o "#/"). Só o espaço aberto mostra os
    filhos. Quem não pode gerir um espaço não vê a porta dele.
@@ -63,7 +63,7 @@ function espacosDoMenu(){
         ...(gere || adm ? [f('Fluxos de aprovação', '#/pedidos/fluxos', '^pedidos/fluxos')] : [])] },
       { k:'pessoas', rot:'Pessoas', ic:'pessoas', href:'#/pessoas', casa:'^(pessoas|equipe|treinamentos|servicos/feed)', filhos:[
         f('Diretório', '#/pessoas', '^(pessoas/\\d+|equipe/(quadro|\\d+))'), f('Organograma', '#/pessoas/organograma', '^equipe$'),
-        f('Grupos', '#/pessoas/grupos', '^pessoas/grupos'), f('Presença', '#/pessoas/presenca', '^equipe/presenca'),
+        f('Presença', '#/pessoas/presenca', '^equipe/presenca'),
         f('Treinamentos', '#/treinamentos', '^treinamentos'), f('Publicações', '#/pessoas/publicacoes', '^servicos/feed'),
         ...(gere || adm ? [f('Entradas e saídas', '#/pessoas/entrada', '^pessoas/entrada')] : [])] },
       { k:'acessos', rot:'Acessos', ic:'acessos', href:'#/acessos', casa:'^(acessos|servicos/cofre)', filhos:[
@@ -72,6 +72,9 @@ function espacosDoMenu(){
         ...(adm ? [f('Contas', '#/acessos/contas', '^acessos/contas')] : []),   /* convidar e bloquear conta é de quem administra: o banco nega aos demais */
         ...(gere || adm ? [f('Agentes', '#/acessos/agentes', '^acessos/agentes'),
           f('Revisões', '#/acessos/revisoes', '^acessos/revisoes'), f('Registro', '#/acessos/registro')] : [])] },
+      { k:'diretorio', rot:'Diretório Ativo', ic:'grupo', href:'#/diretorio', casa:'^diretorio', filhos:[
+        f('Meus grupos', '#/diretorio', '^diretorio/solicitar'), f('Grupos', '#/diretorio/grupos', '^diretorio/grupos'), f('Recursos', '#/diretorio/recursos'),
+        ...(gere || adm ? [f('Conexões', '#/diretorio/conexoes', '^diretorio/conexoes')] : [])] },
       { k:'recursos', rot:'Recursos', ic:'recursos', href:'#/arquivos', casa:'^(arquivos|patrimonio|biblioteca|marca|interface)', filhos:[
         f('Arquivos', '#/arquivos', '^arquivos'), f('Patrimônio', '#/patrimonio', '^patrimonio'),
         f('Biblioteca', '#/biblioteca', '^biblioteca'), f('Marca', '#/marca', '^marca'), f('Interface', '#/interface', '^interface')] },

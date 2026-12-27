@@ -109,11 +109,11 @@ async function pedBuscar(){
 /* ---------- novo pedido ---------- */
 async function pedNovo(chave, itemChave){
   if (chave === 'ouvidoria') return pedOuvidoria();
-  $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:'Nova solicitação' }) + UI.esqueleto(4);
+  $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:'Nova solicitação' }) + UI.esqueleto(4);
   const sv = await pedServicos(), s = sv.find(x => x.chave === chave) || PED_RESERVA.find(x => x.chave === chave);
   if (!s) return pedNoLugar('#/pedidos');
   if (s.rota) return pedNoLugar(s.rota);
-  if (!state.perfil.registro){ $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:s.nome }) + UI.nota('atencao', 'Conta sem vínculo com uma ficha. Fale com o Depto. de Pessoal.'); return; }
+  if (!state.perfil.registro){ $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:s.nome }) + UI.nota('atencao', 'Conta sem vínculo com uma ficha. Fale com o Depto. de Pessoal.'); return; }
   const refaz = pedParam('refaz'), antes = refaz ? await PEDIDO.chamar('pedido_ver', { p_protocolo:refaz }) : null, de = antes?.ok ? antes.data.pedido : null;
   ped.novo = { s, refaz:de ? refaz : null, de, dados:{ ...(de?.dados || {}) }, motivo:de?.motivo || '', nivel:de?.nivel || null, dias:de?.dias || null, passo:null, para:null, previa:null };
   if (s.chave === 'outro' && pedParam('texto')) Object.assign(ped.novo.dados, { titulo:pedParam('texto').slice(0, 120) }, pedParam('descricao') && { descricao:pedParam('descricao').slice(0, 2000) });
@@ -123,7 +123,7 @@ async function pedNovo(chave, itemChave){
 /* 1. qual acesso: a lista inteira, com busca */
 async function pedEscolher(){
   const itens = await pedItens({});
-  $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:'Solicitar acesso' }) + (itens ? UI.tabela({ id:'ped-itens', rotulo:'Sistemas e lugares', linhas:itens, chave:i => String(i.id), lembrar:false, conta:['sistema', 'sistemas'],
+  $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:'Solicitar acesso' }) + (itens ? UI.tabela({ id:'ped-itens', rotulo:'Sistemas e lugares', linhas:itens, chave:i => String(i.id), lembrar:false, conta:['sistema', 'sistemas'],
     busca:{ exemplo:'Nome ou finalidade', texto:i => [i.nome, i.descricao, ...(i.apelidos || [])].join(' ') },
     href:i => i.pedido_aberto ? '#/pedidos/' + i.pedido_aberto : i.rota || `#/pedidos/novo/acesso/${encodeURIComponent(i.chave || i.id)}`,
     colunas:[{ chave:'nome', nome:'Nome', cel:'nome', valor:i => i.nome, html:i => `<span class="n-pessoa">${PEDIDO.icone({ ...i, niveis:i.niveis || [] })}<span><b>${esc(i.nome)}</b><small>${esc(i.descricao || '')}</small></span></span>` },
@@ -137,14 +137,14 @@ async function pedAcesso(chave){
   if (ped.semNovo) return pedAcessoAntigo(chave);
   const N = ped.novo, r = await PEDIDO.chamar('sistema_ver', { p_chave:chave });
   if (r.falta){ ped.semNovo = true; return pedAcessoAntigo(chave); }
-  if (!r.ok){ $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:'Solicitar acesso' }) + UI.vazio({ titulo:'Sistema não encontrado.', texto:PEDIDO.motivo(r.data, r.error), acaoHtml:'<a class="btn ghost" href="#/pedidos/novo/acesso">Ver todos os sistemas</a>' }); return; }
+  if (!r.ok){ $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:'Solicitar acesso' }) + UI.vazio({ titulo:'Sistema não encontrado.', texto:PEDIDO.motivo(r.data, r.error), acaoHtml:'<a class="btn ghost" href="#/pedidos/novo/acesso">Ver todos os sistemas</a>' }); return; }
   const i = r.data.item; if (i.rota) return pedNoLugar(i.rota);
   if (N.item?.id !== i.id && N.de?.item?.id !== i.id){ N.nivel = null; N.dias = null; }
   Object.assign(N, { raiz:i, filhos:(r.data.filhos || []).filter(f => f.ativo !== false), item:i, tenho:r.data.tenho, aberto:r.data.pedido_aberto, naoSei:!!N.dados.nao_sei, descricao:N.dados.nao_sei ? N.dados.descricao || '' : '' });
   /* sistema com partes: a primeira pergunta é qual delas */
   N.passos = [N.filhos.length ? 'qual' : null, 'como', 'porque'].filter(Boolean); N.passo = N.passos[0];
   if (N.naoSei) N.passo = 'como';
-  $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:`Solicitar acesso: ${i.pai ? `${i.pai.nome}, ` : ''}${i.nome}`, guia:i.descricao || '' })
+  $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:`Solicitar acesso: ${i.pai ? `${i.pai.nome}, ` : ''}${i.nome}`, guia:i.descricao || '' })
     + pedRefeito(N) + `<div class="n-objeto"><div class="dec-col" id="ped-passos"></div><aside class="n-lateral" id="ped-lado" aria-label="Etapas da solicitação"></aside></div>`;
   pedNivelPadrao(); pedPassos(); pedPrevia();
 }
@@ -172,7 +172,7 @@ function pedPergunta(k){
   if (k === 'como'){ const t = i.id === N.raiz.id ? N.tenho : null, niveis = i.niveis || [];
     return `${t ? UI.nota('', `Acesso atual: ${esc(t.nivel_nome || t.nivel)}${t.vence_em ? `, até ${esc(PEDIDO.ate(t.vence_em, true))}` : ''}.`) : ''}
       ${niveis.length > 1 ? UI.opcoes({ nome:'ped-nivel', rotulo:'Nível', valor:N.nivel, aoMudar:'pedMuda()', itens:niveis.map((n, x) => ({ valor:n.chave, nome:n.nome, detalhe:n.descricao || '', fim:x === 0 ? 'Recomendado' : '' })) }) : ''}
-      <fieldset class="fld ped-prazo"><legend class="n-rot">Prazo${UI.info('O portal avisa uma semana antes do fim, e o acesso pode ser renovado.', 'Sobre o prazo')}</legend>${UI.escolhas({ nome:'ped-dias', itens:pedPrazos(i).map(n => [n, PEDIDO.dias(n)]), valor:N.dias, aoMudar:'pedMuda()' })}<p class="n-ajuda" id="ped-ate" aria-live="polite">${pedAte()}</p></fieldset>
+      <fieldset class="fld ped-prazo"><legend class="${niveis.length > 1 ? 'n-rot' : 'sr'}">Prazo</legend>${UI.escolhas({ nome:'ped-dias', itens:pedPrazos(i).map(n => [n, PEDIDO.dias(n)]), valor:N.dias, aoMudar:'pedMuda()' })}<p class="n-ajuda"><span id="ped-ate" aria-live="polite">${pedAte()}</span>${UI.info('O portal avisa uma semana antes do fim. A renovação é por solicitação.', 'Sobre o prazo')}</p></fieldset>
       <div class="n-acoes"><button type="button" class="btn solid" onclick="pedContinuar()">Continuar</button></div>`; }
   const gente = pedPodePorOutro();
   return `${UI.campo({ id:'ped-motivo', rotulo:'Finalidade', linhas:3, valor:N.motivo, exemplo:'Projeto ou atividade em que será usado' }).replace('<textarea', '<textarea oninput="ped.novo.motivo=this.value"')}
@@ -227,7 +227,7 @@ function pedLado(N, r){
 
 async function pedEnviar(){
   const N = ped.novo, bt = $('#ped-envia'); let dados = {}, motivo = null;
-  if (N.s.chave === 'acesso'){ motivo = $('#ped-motivo').value.trim();
+  if (['acesso', 'grupo'].includes(N.s.chave)){ motivo = $('#ped-motivo').value.trim();
     if (motivo.length < 10) return UI.erroNoCampo('ped-motivo', 'Informe o projeto ou a atividade, com ao menos 10 letras.'); UI.erroNoCampo('ped-motivo', '');
     if ($('#ped-gh') && !N.semGh){ const g = $('#ped-gh').value.trim().replace(/^@|^https?:\/\/github\.com\//, ''); if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(g)) return UI.erroNoCampo('ped-gh', g ? 'Use só letras, números e hífen.' : 'Informe o usuário ou marque "Ainda não tenho conta".'); N.gh = g; }
     if (N.naoSei) dados = { nao_sei:true, descricao:N.descricao }; }
@@ -250,7 +250,7 @@ function pedServico(){
   const N = ped.novo, s = N.s, eu = state.membros.find(m => m.registro === state.perfil.registro), gestor = eu?.gestor_registro && state.membros.find(m => m.registro === eu.gestor_registro);
   const antes = { reuniao_1_1:gestor ? `<div class="n-miolo ped-com">${UI.pessoa(gestor, 'Gestor')}</div>` : UI.nota('atencao', 'Ficha sem gestor. O Depto. de Pessoal indica alguém.'), desligamento:'', afastamento:'' }[s.chave] || '';
   const datas = (s.campos || []).filter(c => c.tipo === 'data'), par = datas.length === 2;
-  $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:s.nome, info:{ desligamento:'O Depto. de Pessoal conduz a transição, a devolução dos acessos e o certificado.', afastamento:'Os acessos são mantidos durante o afastamento.' }[s.chave] }) + pedRefeito(N) + `<div class="n-objeto"><section class="n-superficie">${antes}
+  $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:s.nome, info:{ desligamento:'O Depto. de Pessoal conduz a transição, a devolução dos acessos e o certificado.', afastamento:'Os acessos são mantidos durante o afastamento.' }[s.chave] }) + pedRefeito(N) + `<div class="n-objeto"><section class="n-superficie">${antes}
       ${par ? `<div class="dupla">${datas.map(pedCampoHtml).join('')}</div>` : ''}${(s.campos || []).filter(c => !par || c.tipo !== 'data').map(pedCampoHtml).join('')}
       <div class="ped-envio"><button type="button" class="btn solid grande" id="ped-envia" onclick="pedEnviar()">Enviar solicitação</button><p id="ped-quem"></p></div></section>
     <aside class="n-lateral" id="ped-lado" aria-label="Etapas da solicitação"></aside></div>`;
@@ -291,7 +291,7 @@ async function pedAcessoAntigo(chave){
 
 /* a ouvidoria: sem nome, sem protocolo */
 function pedOuvidoria(){
-  $('#main').innerHTML = UI.cab({ voltar:['Pedidos', '#/pedidos'], titulo:'Ouvidoria anônima', info:'Só a mensagem e a data ficam registradas, e a Gestão de Pessoas lê. Não há resposta: para ter retorno, use Outra solicitação.' }) + `<section class="n-superficie n-coluna">
+  $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:'Ouvidoria anônima', info:'Só a mensagem e a data ficam registradas, e a Gestão de Pessoas lê. Não há resposta: para ter retorno, use Outra solicitação.' }) + `<section class="n-superficie n-coluna">
       <fieldset class="fld ped-prazo"><legend class="n-rot">Assunto</legend>${UI.escolhas({ nome:'ped-ouv', valor:'gestao_pessoas', itens:[['gestao_pessoas', 'Gestão de pessoas'], ['conduta', 'Conduta'], ['sugestao', 'Sugestão'], ['outro', 'Outro']] })}</fieldset>
       ${UI.campo({ id:'ped-ouv-msg', rotulo:'Mensagem', linhas:7, ajuda:'Não inclua dados que identifiquem você.' })}
       <div class="ped-envio"><button type="button" class="btn solid grande" id="ped-ouv-bt">Enviar anonimamente</button></div></section>`;

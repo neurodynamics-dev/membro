@@ -482,10 +482,10 @@ function treTodosDesenhar(){
   $('#main').innerHTML = treTopo('Todos os treinamentos', '', [treBotaoNovo()].filter(Boolean), 'todos', 'Todos podem fazer qualquer treinamento, atribuído ou não.')
     + UI.tabela({ id:'tre-todos', rotulo:'Treinamentos publicados', linhas:treino.lista, chave:t => t.codigo, conta:['treinamento', 'treinamentos'], ordem:['titulo', 1], href:t => '#/treinamentos/' + t.codigo,
       busca:{ exemplo:'Código, título ou categoria', texto:t => [t.codigo, t.titulo, t.resumo, t.categoria].filter(Boolean).join(' ') },
-      filtros:[cats.length > 1 && { chave:'cat', nome:'Categoria', opcoes:cats, valor:t => t.categoria },
-        { chave:'sit', nome:'Situação', opcoes:Object.entries(TRE_SITUACAO).map(([k, v]) => [k, v[0]]), valor:t => t.situacao }].filter(Boolean),
+      filtros:[cats.length > 1 && { chave:'cat', nome:'Categoria', todos:'Todas', opcoes:cats, valor:t => t.categoria },
+        { chave:'sit', nome:'Situação', todos:'Todas', opcoes:Object.entries(TRE_SITUACAO).map(([k, v]) => [k, v[0]]), valor:t => t.situacao }].filter(Boolean),
       colunas:[
-        { chave:'titulo', nome:'Treinamento', cel:'nome', valor:t => t.titulo, html:t => `<span class="tre-linha">${UI.quadro('treinamento')}<span><b>${esc(t.titulo)}</b><small>${treCod(t.codigo)}${t.resumo ? ` ${esc(t.resumo)}` : ''}</small></span></span>` },
+        { chave:'titulo', nome:'Treinamento', cel:'nome', valor:t => t.titulo, html:t => `<span class="tre-linha">${UI.quadro('treinamento')}<span><b>${esc(t.titulo)}</b><small>${treCod(t.codigo)}${t.resumo ? `<span class="tre-linha-r"> ${esc(t.resumo)}</span>` : ''}</small></span></span>` },
         { chave:'cat', nome:'Categoria', valor:t => t.categoria || '', html:t => t.categoria ? esc(t.categoria) : nada('Sem categoria') },
         { chave:'min', nome:'Carga horária', valor:t => t.carga_horaria_min || 0, html:t => esc([treDuracao(t.carga_horaria_min), treConta(t.n_modulos || 0, 'módulo', 'módulos')].filter(Boolean).join(', ')) },
         { chave:'obr', nome:'Para você', valor:t => t.obrigatorio === true ? 'Obrigatório' : t.obrigatorio === false ? 'Opcional' : '', html:t => treObrig(t.obrigatorio) || nada('Livre') },
@@ -515,7 +515,7 @@ async function treCertificados(){
     <div class="n-objeto"><div>${UI.secao({ titulo:'Certificados', corpoHtml:UI.lista(lista.map(x => UI.item({ classe:'tre-cert-tile', quebra:true, iconeHtml:UI.quadro('certificado'), titulo:x.titulo,
         detalheHtml:`<span class="tre-item-m">${esc([`${x.codigo} Rev. ${x.revisao}`, `concluído em ${treDataLonga(x.concluido_em)}`, x.nota != null ? `nota ${x.nota}%` : '', treDuracao(x.carga_horaria_min)].filter(Boolean).join(', '))}</span><span class="tre-item-m">Código ${treCod(x.certificado)}</span>`,
         fimHtml:`${estado(x)}<button type="button" class="n-bic" aria-label="Copiar o código ${esc(x.certificado)}" data-dica="Copiar o código" onclick="copiar('${esc(x.certificado)}')">${UI.ic('copiar')}</button>
-          <button type="button" class="btn ghost mini" aria-label="Baixar o certificado de ${esc(x.titulo)}" onclick="treBaixarCertificado('${esc(x.certificado)}', this)">${UI.ic('baixar')}Baixar PDF</button>` })),
+          <button type="button" class="btn ghost mini" aria-label="Baixar PDF do certificado de ${esc(x.titulo)}" onclick="treBaixarCertificado('${esc(x.certificado)}', this)">${UI.ic('baixar')}Baixar PDF</button>` })),
         UI.vazio({ titulo:'Nenhum certificado.', acaoHtml:'<a class="btn ghost" href="#/treinamentos">Ver treinamentos</a>' })) })}</div>
       <aside class="n-lateral">${treConferirHTML()}</aside></div>`;
 }
@@ -564,7 +564,7 @@ function treModInfo(m){
   return { v, q };
 }
 /* o que há no módulo além do texto */
-const treModTags = m => { const x = treModInfo(m); return [x.v && treConta(x.v, 'vídeo', 'vídeos'), x.q && `verificação: ${treConta(x.q, 'questão', 'questões')}`].filter(Boolean).join(', '); };
+const treModTags = m => { const x = treModInfo(m); return [x.v && treConta(x.v, 'vídeo', 'vídeos'), x.q && `${x.v ? 'v' : 'V'}erificação com ${treConta(x.q, 'questão', 'questões')}`].filter(Boolean).join(', '); };
 const treAndou = (feitos, de) => `<div class="tre-prog">${UI.partes([[feitos, 'ok', feitos === 1 ? 'módulo feito' : 'módulos feitos'], [de - feitos, 'falta', 'pendentes']])}<span>${feitos} de ${treConta(de, 'módulo', 'módulos')}</span></div>`;
 const treP2 = n => String(n).padStart(2, '0');
 async function treTreinamento(cod){

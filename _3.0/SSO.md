@@ -142,20 +142,14 @@ if (!(await sso.exigirNivel('aal2')).ok) return;   // leva à entrada, que pede 
 - O interruptor `exigir_aal2` nasce desligado. Ligue depois que todos os que
   aprovam tiverem a segunda etapa, senão ninguém aprova.
 
-**Falta no cofre.** `cofre_revelar` e `cofre_codigo` (`db/v27_cofre.sql`) são
-anteriores a estas regras e a 3.0.0 não as trocou. O conector não oferece ferramenta
-de cofre, mas o token entregue a um agente vale na API do banco: com ele, quem opera
-o agente pode chamar essas funções e receber as senhas que a pessoa vê. Isto foi lido
-no código, não experimentado. A correção é do banco, logo depois do `begin` das duas:
-
-```sql
-  if not public.ato_humano() then return jsonb_build_object('status', 'so_no_portal'); end if;
-  if not public.sessao_nivel_ok((select aal2_minutos from public.seguranca_config)) then
-    return jsonb_build_object('status', 'precisa_aal2'); end if;
-```
-
-A primeira linha não depende de `exigir_aal2` e fecha o caminho dos agentes na hora.
-`mod-cofre.js` precisa tratar `precisa_aal2` com `sso.exigirNivel('aal2')`.
+**Cofre.** As funções da 27.0 são anteriores a estas regras: o token entregue a um
+agente vale na API do banco e, com ele, `cofre_revelar` e `cofre_codigo` entregam as
+senhas que a pessoa vê. A correção está pronta em `db/3.0.0_10_cofre.sql`: ver, copiar,
+gravar, trocar e excluir segredo respondem `so_no_portal` a agente e `precisa_aal2`
+quando `exigir_aal2` está ligado, e a gestão do cofre só muda pelo portal. **Enquanto a
+migração não for aplicada, o caminho continua aberto.** Teste: `db/testes/3.0.0_t9_cofre.sql`.
+Antes de ligar `exigir_aal2`, `mod-cofre.js` e `mod-acessos-cofre.js` precisam tratar
+`precisa_aal2` com o botão Verificar, como `mod-acessos.js` já faz.
 
 ## 6. Ameaças
 
@@ -169,7 +163,7 @@ A primeira linha não depende de `exigir_aal2` e fecha o caminho dos agentes na 
 | **Redirecionamento para fora** | `voltar` só aceita endereços da lista, comparados por origem exata; o resto vai para o portal | Nada conhecido. Aplicativo novo entra na lista no dia em que o endereço existir |
 | **Página dentro de outra** (isca para clique) | Entrada e consentimento não abrem em quadro | O GitHub Pages não envia o cabeçalho `frame-ancestors` |
 | **Descobrir quem tem conta** | A mesma resposta com e sem conta | O cadastro com e-mail já usado diz que há conta. Com o gancho (passo 6), só chega aí quem tem ficha ou convite |
-| **Agente com permissão demais** | Consentimento que diz o que ele lê e faz; `ato_humano()` nas funções da 3.0.0; limite de escrita por hora | O escopo do OAuth não limita tabela nem função [2]: o token alcança na API tudo o que a pessoa alcança e que não tenha `ato_humano()`. **Hoje isso inclui as senhas do cofre** (parte 5) |
+| **Agente com permissão demais** | Consentimento que diz o que ele lê e faz; `ato_humano()` nas funções da 3.0.0; limite de escrita por hora | O escopo do OAuth não limita tabela nem função [2]: o token alcança na API tudo o que a pessoa alcança e que não tenha `ato_humano()`. **Até a `3.0.0_10_cofre.sql`, isso inclui as senhas do cofre** (parte 5) |
 
 A IETF recomenda, para aplicativo no navegador, que o token fique no servidor [7].
 Este desenho não chega lá na primeira etapa, e o passo 12 é a ida.
@@ -246,9 +240,10 @@ convite do endereço).
 
 Cada passo tem volta e pode esperar o próximo. Nenhum foi feito.
 
-**1. Banco.** Aplicar `db/3.0.0_1` a `_8` como está em `DOMINIO.md`, com a trava do
-cofre da parte 5. Até ela existir, não conecte agente novo e, em Authentication ›
-OAuth Apps, revogue os que ninguém usa.
+**1. Banco.** Aplicar `db/3.0.0_1` a `_8` como está em `DOMINIO.md` e a
+`db/3.0.0_10_cofre.sql`, que só depende da 27.0 e da `_1`: pode entrar logo depois
+dela. Até lá, não conecte agente novo e, em Authentication › OAuth Apps, revogue os
+que ninguém usa.
 *Conferir:* `select public.conta_situacao();` responde, e **Confirm email** está
 ligado em Authentication › Sign In / Providers › Email. Com ele desligado, quem se
 cadastra com o e-mail de outra pessoa entra como ela.
@@ -339,8 +334,9 @@ chama `seguranca_salvar({"exigir_aal2": true})`, com a segunda etapa feita na ho
 *Conferir:* aprovar uma solicitação só com a senha leva à entrada. *A volta:* o mesmo com
 `false`, ou SQL se ninguém conseguir entrar.
 
-**11. Provisão.** O GitHub App, a conta de serviço do Google, os segredos, o ensaio
-e o agendamento estão em `supabase/functions/provisionar/LEIAME.md`.
+**11. Provisão e grupos.** O GitHub App, a conta de serviço do Google, os segredos, o
+ensaio, o agendamento e a conexão de grupos (que começa em **Conferir**) estão em
+`supabase/functions/provisionar/LEIAME.md`.
 
 **12. Tirar o token do alcance do JavaScript.** Domínio próprio do Supabase
 (`api.neurodynamics.dev`, plano pago e adicional [15]) e uma função que guarda o
@@ -377,3 +373,6 @@ plataformas não mudam. É desenho: não há código desta etapa.
 15. Domínio próprio: https://supabase.com/docs/guides/platform/custom-domains
 16. GitHub, times e colaboradores: https://docs.github.com/en/rest/teams/members, https://docs.github.com/en/rest/collaborators/collaborators e https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps
 17. Cloud Identity com conta de serviço: https://docs.cloud.google.com/identity/docs/how-to/setup
+18. GitHub, repositórios de um time: https://docs.github.com/en/rest/teams/teams. A permissão que cada chamada exige: https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps
+19. Grupo do Google, ler, incluir e retirar: https://docs.cloud.google.com/identity/docs/reference/rest/v1/groups.memberships
+20. Permissões do Drive: https://developers.google.com/workspace/drive/api/reference/rest/v3/permissions

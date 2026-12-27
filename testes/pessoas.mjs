@@ -48,9 +48,9 @@ await parte('Diretório', { quem:4 }, async () => {
   const com = await n(L); ok(com === await p.evaluate(() => pesEquipe().filter(m => m.departamento === 'Comunicação').length), 'o filtro de departamento', com);
   await p.selectOption('#n-tab-pessoas [data-n-filtro="grupo"]', 'NRO_TRAINEE'); await p.waitForTimeout(200); ok(await n(L) === 1 && /Teresa/.test(await t(L)), 'com o de grupo, os dois valem juntos', await t('#n-tab-pessoas tbody'));
   await p.selectOption('#n-tab-pessoas [data-n-filtro="departamento"]', ''); await p.selectOption('#n-tab-pessoas [data-n-filtro="grupo"]', ''); await p.waitForTimeout(200);
-  await clica('.n-recorte[aria-label="Como mostrar"] button', 'Cartões'); await p.waitForTimeout(250);
-  ok(await n('#n-tab-pessoas .pes-cartoes > *, .pes-cartao') === eq, 'em cartões, a mesma gente', await n('.pes-cartao'));
-  await clica('.n-recorte[aria-label="Como mostrar"] button', 'Lista'); await p.waitForTimeout(200);
+  await clica('.n-recorte[aria-label="Exibição"] button', 'Grade'); await p.waitForTimeout(250);
+  ok(await n('#n-tab-pessoas .pes-cartoes > *, .pes-cartao') === eq, 'em grade, a mesma gente', await n('.pes-cartao'));
+  await clica('.n-recorte[aria-label="Exibição"] button', 'Lista'); await p.waitForTimeout(200);
   /* espiar sem perder a lista */
   await p.evaluate(() => window.scrollTo({ top:500, behavior:'instant' })); const y = await p.evaluate(() => scrollY);
   await linha('pessoas', 'Fábio Lins').locator('.n-cobre').click(); await p.waitForTimeout(500);
@@ -88,9 +88,9 @@ await parte('Acessos na ficha', { quem:4 }, async () => {
   await p.fill('#fic-mot', 'Vai cuidar da coleta de janeiro.'); await clica(ENVIA); await fim();
   const u = (await ultima('acesso_conceder')); ok(u?.registro === 12 && u?.item_id === livre.id && /janeiro/.test(u?.motivo), 'concede pela função do domínio, com o motivo', u);
   ok(await linha('fic-acessos', livre.nome).count() === 1 && await n('#n-tab-fic-acessos tbody tr') === antes + 1, 'e o acesso aparece na ficha', livre.nome);
-  await linha('fic-acessos', livre.nome).locator('[data-n-acoes]').click(); await p.waitForTimeout(150); await clica('.n-menu [role^=menuitem]', 'Retirar'); await p.waitForTimeout(250);
-  await clica(ENVIA); ok(await p.locator('#fic-mot').getAttribute('aria-invalid') === 'true', 'retirar também pede o motivo');
-  await p.fill('#fic-mot', 'A coleta terminou.'); await clica(ENVIA); await fim(); ok(/coleta terminou/.test((await ultima('acesso_revogar'))?.motivo || ''), 'e retira pela função do domínio');
+  await linha('fic-acessos', livre.nome).locator('[data-n-acoes]').click(); await p.waitForTimeout(150); await clica('.n-menu [role^=menuitem]', 'Revogar'); await p.waitForTimeout(250);
+  await clica(ENVIA); ok(await p.locator('#fic-mot').getAttribute('aria-invalid') === 'true', 'revogar também pede o motivo');
+  await p.fill('#fic-mot', 'A coleta terminou.'); await clica(ENVIA); await fim(); ok(/coleta terminou/.test((await ultima('acesso_revogar'))?.motivo || ''), 'e revoga pela função do domínio');
   ok(!(await escritas('acessos_concedidos')).length, 'nada é escrito direto na tabela de acessos');
   await ir('#/pessoas/34/acessos'); ok(!await n('#main button:has-text("Conceder acesso")'), 'a quem saiu não se concede acesso');
 });
@@ -120,9 +120,9 @@ await parte('Organograma', { quem:12 }, async () => {
 await parte('Entradas e saídas', { quem:4 }, async () => {
   await ir('#/pessoas/entrada'); const L = '#n-tab-jornadas tbody tr';
   ok(await n(L) === 3 && /Rafael Moura/.test(await t('#n-tab-jornadas')) && /Nina Fontes/.test(await t('#n-tab-jornadas')) && /Tomás Arantes/.test(await t('#n-tab-jornadas')), 'as três que estão andando', await t('#n-tab-jornadas'));
-  ok((await p.locator(L).allTextContents()).every(x => /vence|venceu|hoje|amanhã|sem dono/i.test(x)), 'cada uma diz o passo de agora, com quem está e o prazo');
+  ok((await p.locator(L).allTextContents()).every(x => /vence|venceu|hoje|amanhã|sem responsável/i.test(x)), 'cada uma diz o passo de agora, com quem está e o prazo');
   await linha('jornadas', 'Rafael').locator('.n-cobre').click(); await fim();
-  ok(await h() === '#/pessoas/entrada/jo-1' && /Chegada de Rafael Moura/.test(await t('#main h1')), 'a jornada abre pelo endereço');
+  ok(await h() === '#/pessoas/entrada/jo-1' && /^Entrada de Rafael Moura$/.test(await t('#main h1')), 'a jornada abre pelo endereço');
   const j = (await rpc('jornada_ver', { p_id:'jo-1' })).jornada; ok(await n('.jor-passo') === j.passos.length && await n('.jor-passo.feito') === j.passos.filter(x => x.feito).length, 'todos os passos, com os feitos marcados');
   ok(await n('.jor-passo[aria-current="step"]') === 1 && await n('n-pintura') <= 1, 'um passo é o de agora, e a tela tem uma pintura só');
   const falta = j.passos.find(x => !x.feito && x.posso && x.chave !== 'conta'); await p.locator('.jor-passo', { hasText:falta.nome }).locator('button', { hasText:'Concluir' }).first().click(); await fim();
@@ -131,32 +131,33 @@ await parte('Entradas e saídas', { quem:4 }, async () => {
   await p.locator('.jor-passo', { hasText:falta.nome }).locator('button[aria-label*="observação"]').click(); await p.waitForTimeout(200); await p.fill(`${J} #n-perg`, 'Conversa feita na bancada 2.'); await clica(`${J} .btn`, 'Concluir'); await fim();
   ok((await ultima('jornada_passo'))?.nota === 'Conversa feita na bancada 2.' && /bancada 2/.test(await t('.jor-fases')), 'concluir com observação guarda o que foi dito');
   /* a saída não termina com algo no nome da pessoa */
-  await ir('#/pessoas/entrada/jo-2'); ok(/Marcada para/.test(await t('.jor-topo')) && /continuam valendo/.test(await t('.jor-topo')), 'a saída marcada diz até quando os acessos valem', await t('.jor-topo'));
-  ok((await p.locator('.jor-fases h2').allTextContents()).map(x => x.trim()).join() === 'Passar adiante,Acessos,Bens,Fechar',  'com as fases: passar adiante, acessos, bens e fechar');
+  await ir('#/pessoas/entrada/jo-2'); ok(/Marcada para/.test(await t('.jor-topo')) && /Acessos válidos até lá/.test(await t('.jor-topo')), 'a saída marcada diz até quando os acessos valem', await t('.jor-topo'));
+  ok((await p.locator('.jor-fases h2').allTextContents()).map(x => x.trim()).join() === 'Transferência,Acessos,Bens,Fechar',  'com as fases: transferência, acessos, bens e fechar');
   /* abrir uma saída */
   await ir('#/pessoas/entrada/nova?tipo=saida&para=11'); await p.waitForTimeout(500);
   ok(await h() === '#/pessoas/entrada' && await p.inputValue('#jo-p') === '11', 'o link da ficha abre o formulário preenchido');
-  ok(/lidera/.test(await t('#jo-antes')) && /outro dono/.test(await t('#jo-antes')), 'antes de confirmar, diz o que está no nome da pessoa', await t('#jo-antes'));
+  ok(/lidera/.test(await t('#jo-antes')) && /A saída só termina com tudo transferido/.test(await t('#jo-antes')), 'antes de confirmar, diz o que está no nome da pessoa', await t('#jo-antes'));
   await p.selectOption('#jo-p', '33'); await p.selectOption('#jo-f', 'Egresso'); await clica(ENVIA); await fim();
   u = (await ultima('jornada_abrir')); ok(u?.tipo === 'saida' && u?.registro === 33 && u?.quando === 'fim_do_dia' && u?.status_final === 'Egresso', 'a saída abre para o fim do dia, com a situação final', u);
   ok(/^#\/pessoas\/entrada\/jo-/.test(await h()) && /Saída de Renata Prates/.test(await t('#main h1')), 'e leva à lista de passos', await h());
-  await menu('#main button[aria-label="Mais ações"]', 'Cancelar a saída'); ok(/continua na equipe/.test(await t(J)), 'cancelar explica o que fica'); await clica(`${J} .btn`, 'Cancelar a saída'); await fim(); ok(/Cancelada/.test(await t('.jor-topo')) && !await n('.jor-passo button'), 'e a jornada para', await t('.jor-topo'));
+  await menu('#main button[aria-label="Mais ações"]', 'Cancelar saída'); ok(/continua na equipe/.test(await t(J)), 'cancelar explica o que fica'); await clica(`${J} .btn`, 'Cancelar saída'); await fim(); ok(/Cancelada/.test(await t('.jor-topo')) && !await n('.jor-passo button'), 'e a jornada para', await t('.jor-topo'));
   await ir('#/pessoas/entrada/nova?tipo=entrada&para=32'); await p.waitForTimeout(400); await clica(ENVIA); await fim(); ok(await h() === '#/pessoas/entrada/jo-1' && /Já existe/.test(await aviso()), 'abrir de novo a mesma chegada leva à que existe', await h());
-  await ir('#/pessoas/entrada/jo-999'); ok(/não está com você/.test(await t()) && await n('#main .n-vazio a') === 1, 'um endereço que não existe diz para onde ir');
+  await ir('#/pessoas/entrada/jo-999'); ok(/Jornada não encontrada/.test(await t()) && await n('#main .n-vazio a') === 1, 'um endereço que não existe diz para onde ir');
 });
 
 await parte('Jornada para quem não cuida', { quem:32 }, async () => {
-  await ir('#/pessoas/entrada'); ok(await n('#n-tab-jornadas tbody tr') === 1 && !await n('#main .n-cab button:has-text("Abrir")'), 'quem chega vê só a própria chegada, sem abrir outras', await t('#n-tab-jornadas'));
-  await ir('#/pessoas/entrada/jo-1'); ok(/Chegada de Rafael/.test(await t('#main h1')) && !await n('button[aria-label="Mais ações"]'), 'e acompanha os passos, sem cancelar');
-  await como(27); await ir('#/pessoas/entrada/jo-2'); ok(/não está com você/.test(await t()), 'a própria saída não aparece para quem sai');
+  await ir('#/pessoas/entrada'); ok(await n('#n-tab-jornadas tbody tr') === 1 && !await n('#main .n-cab button'), 'quem entra vê só a própria entrada, sem registrar outras', await t('#n-tab-jornadas'));
+  await ir('#/pessoas/entrada/jo-1'); ok(/^Entrada de Rafael/.test(await t('#main h1')) && !await n('button[aria-label="Mais ações"]'), 'e acompanha os passos, sem cancelar');
+  await como(27); await ir('#/pessoas/entrada/jo-2'); ok(/Jornada não encontrada/.test(await t()) && !await n('#main .jor-passo') && !/Nina/.test(await t('#main .n-cab')), 'a própria saída não aparece para quem sai');
 });
 
 await parte('Grupos', { quem:21 }, async () => {
-  await ir('#/pessoas/grupos/DEP'); ok(/Depto/.test(await t('#gr-detalhe h2')) && await n('#gr-da li') >= 1 && await n('#gr-pessoas .gru-gente li') >= 2, 'o grupo mostra o que dá e quem está', await t('#gr-detalhe'));
+  await ir('#/diretorio/grupos/DEP/recursos'); ok(/Depto/.test(await t('#gr-detalhe h2')) && await n('#gr-da li') >= 1, 'o grupo mostra o que concede', await t('#gr-detalhe'));
+  await ir('#/diretorio/grupos/DEP'); ok(await n('#gr-corpo tbody tr') >= 2, 'e quem está', await t('#gr-detalhe'));
   await clica('#gr-por'); await p.waitForTimeout(250); await p.locator('#gr-cands li', { hasText:'Vitor Nunes' }).locator('input').check(); await p.waitForTimeout(150);
-  ok(/Passa a ter/.test(await t('#gr-ganha')), 'antes de pôr, diz o que a pessoa ganha', await t('#gr-ganha')); ok(!(await ultima('grupo_membros_salvar')), 'e nada foi gravado ainda');
+  ok(/Passa a ter/.test(await t('#gr-ganha')), 'antes de incluir, diz o que a pessoa ganha', await t('#gr-ganha')); ok(!(await ultima('grupo_membros_salvar')), 'e nada foi gravado ainda');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  await como(12); await ir('#/pessoas/grupos/SIN'); ok(await n('#gr-pessoas .gru-gente li') >= 1 && !await n('#gr-por') && !await n('#gr-detalhe button[aria-label^="Ações do grupo"]') && !await n('#gr-pessoas button[aria-label^="Tirar"]'), 'quem só está no grupo olha, sem mexer');
+  await como(12); await ir('#/diretorio/grupos/SIN'); ok(await n('#gr-corpo tbody tr') >= 1 && !await n('#gr-por') && !await n('#gr-detalhe button[aria-label^="Ações do grupo"]') && !await n('#gr-corpo button[data-n-acoes]'), 'quem só está no grupo olha, sem mexer');
 });
 
 await parte('Presença', { quem:12 }, async () => {
@@ -167,7 +168,7 @@ await parte('Presença', { quem:12 }, async () => {
 });
 
 await parte('Sem a 3.0.0 no banco', { quem:4, teste:{ sem3:true } }, async () => {
-  for (const [r, x] of [['', /pessoas na equipe/], ['/12', /Fábio Lins/], ['/12/acessos', /versão 3\.0|ainda não/i], ['/grupos', /Grupos/], ['/organograma', /Organograma/], ['/entrada', /versão|banco|chega/i], ['/presenca', /Presença/]]){ await ir('#/pessoas' + r); ok(x.test(await t()), `#/pessoas${r} abre, e diz o que falta`, (await t()).slice(0, 200)); }
+  for (const [r, x] of [['', /\d+ pessoas na equipe/], ['/12', /Fábio Lins/], ['/12/acessos', /Concessão e revogação indisponíveis até a atualização do banco/], ['/grupos', /Grupos/], ['/organograma', /Organograma/], ['/entrada', /Indisponível até a atualização do banco/], ['/presenca', /Presença/]]){ await ir('#/pessoas' + r); ok(x.test(await t()), `#/pessoas${r} abre, e diz o que falta`, (await t()).slice(0, 200)); }
 });
 
 const ROTAS = ['', '/12', '/12/dados', '/12/pessoais', '/12/acessos', '/12/trabalho', '/12/treinamentos', '/12/avaliacoes', '/12/ocorrencias', '/12/historico', '/organograma', '/organograma/11', '/grupos', '/grupos/DEP', '/presenca', '/entrada', '/entrada/jo-1', '/entrada/jo-2', '/entrada/trilha'];

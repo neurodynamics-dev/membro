@@ -154,12 +154,12 @@ await c.locator(`${cartao('ORT-16')} .n-cobre`).tap(); await c.waitForSelector('
 ok('o cartão ocupa a tela e não rola de lado', f[0] === 390 && f[1] === 844 && f[2] <= 0, f);
 
 /* ---------- 12. o painel de grupos: quem enxerga o quadro ---------- */
-/* fica por último: é tela de Pessoas, e uma quebra lá não pode esconder as conferências do quadro.
-   Na 3.0 a árvore é a de Pessoas, o código do grupo está na ficha dele e "Quem enxerga o quadro" entrou no menu. */
+/* fica por último: é tela do Diretório, e uma quebra lá não pode esconder as conferências do quadro.
+   Na 3.0 a árvore é a do Diretório Ativo, o código do grupo está no endereço dele e "Acesso ao quadro" entrou no menu. */
 await ir(p, '#/admin/grupos/ORT', '#gr-arvore .org-p');
-ok('a árvore de grupos abre no escolhido', await p.locator('#gr-arvore .org-p').count() > 3 && await p.locator('#gr-arvore .org-p[aria-current="page"]').count() === 1 && (await p.locator('.gru-marcas .n-cod').textContent()).trim() === 'ORT');
+ok('a árvore de grupos abre no escolhido', await p.locator('#gr-arvore .org-p').count() > 3 && await p.locator('#gr-arvore .org-p[aria-current="page"]').count() === 1 && await p.evaluate(() => location.hash) === '#/diretorio/grupos/ORT');
 ok('e marca os quadros fechados', await p.locator('#gr-arvore .org-p .sr', { hasText:'quadro fechado' }).count() > 0);
-await p.click('.gru-topo [aria-haspopup="menu"]'); await p.click('#n-menu-aberto button:has-text("Quem enxerga o quadro")'); await p.waitForSelector('#ac-quem', { timeout:5000 });
+await p.click('.gru-topo [aria-haspopup="menu"]'); await p.click('#n-menu-aberto button:has-text("Acesso ao quadro")'); await p.waitForSelector('#ac-quem', { timeout:5000 });
 ok('há pessoas para dar acesso', await p.locator('#ac-quem option').count() > 1);
 await p.selectOption('#ac-quem', { index:1 }); await p.selectOption('#ac-nivel', 'leitura'); await p.click('#ac-btn'); await p.waitForTimeout(500);
 const ac = await p.evaluate(() => window.__acessoSalvo ?? null); ok('o acesso vai com pessoa e nível', !!ac && /leitura/.test(JSON.stringify(ac)), ac);

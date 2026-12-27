@@ -143,7 +143,7 @@ function trbLista(){
     + UI.tabela({ id:'trabalhos', rotulo:'Trabalhos', linhas:trab.lista, chave:t => t.id, conta:['trabalho', 'trabalhos'], href:trbHref, csv:'trabalhos.csv', ordem:['numero', 1],
       inicial:{ filtros:{ situacao:'abertos' } }, apagada:t => !TRB_ABERTO(t),
       busca:{ exemplo:'Número, referência ou pessoa', texto:t => [t.codigo, 'trabalho ' + t.numero, t.referencia, t.alocacao, TRB_TIPOS[t.tipo], t.ciclo, trbProjeto(t)?.nome, ...trbEquipe(t).map(m => m.nome)].filter(Boolean).join(' ') },
-      filtros:[{ chave:'situacao', nome:'Situação', opcoes:[['abertos', 'Abertos'], ['fechados', 'Concluídos e cancelados']], valor:t => TRB_ABERTO(t) ? 'abertos' : 'fechados' },
+      filtros:[{ chave:'situacao', nome:'Situação', todos:'Todas', opcoes:[['abertos', 'Abertos'], ['fechados', 'Concluídos e cancelados']], valor:t => TRB_ABERTO(t) ? 'abertos' : 'fechados' },
         ...(meus.size ? [{ chave:'quem', nome:'Equipe', opcoes:[['eu', 'Com você']], valor:t => meus.has(t.id) ? 'eu' : '' }] : []),
         { chave:'tipo', nome:'Tipo', opcoes:Object.entries(TRB_TIPOS).filter(([k]) => trab.lista.some(t => t.tipo === k)), valor:t => t.tipo }],
       colunas:[
@@ -164,7 +164,7 @@ function trbRostos(t, max){
   const eq = trbEquipe(t), cv = trbConvidados(t), nomes = [...eq.map(m => m.nome), ...cv.map(c => c.nome + ', de fora')].join(', ');
   const ps = [...eq.map(m => avatarFoto(m, 26, 9)), ...cv.map(c => `<span class="conv-anel">${convAvatar(c, 26, 9)}</span>`)];
   return ps.length ? `<span class="pj-rostos" role="img" aria-label="${esc(nomes)}" title="${esc(nomes)}">${ps.slice(0, max).join('')}${ps.length > max ? `<span class="mais">e mais ${ps.length - max}</span>` : ''}</span>`
-    : '<span class="trb-falta">Ninguém ainda</span>';
+    : '<span class="trb-falta">Ninguém</span>';
 }
 
 /* ============================================================

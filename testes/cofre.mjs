@@ -81,7 +81,7 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   console.log('\nAs suas contas');
   const { ctx, p, erros } = await abrir();
   confere('o início avisa a senha que eu mantenho e está vencendo',
-    /Uma senha do cofre para trocar/.test(await texto(p, '#sec-pend')));
+    /1 senha do cofre para trocar/.test(await texto(p, '#sec-pend')));
   await ir(p, '#/caixa/fazer', 1200);
   confere('e a Caixa leva até ela', await p.locator('#main a[href="#/acessos/cofre"]').count() >= 1);
   await ir(p, '#/servicos/cofre', 1300);
@@ -89,8 +89,8 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   const secs = await p.evaluate(() => [...document.querySelectorAll('.cof-sec h2')].map(h => h.textContent));
   confere('as contas por categoria do catálogo, sistemas primeiro', secs.join('|') === 'Sistema / plataforma|Local', secs);
   confere('as três contas', await p.locator('.cof-card').count() === 3);
-  confere('o aviso das que eu mantenho e pedem troca', /Duas senhas que você mantém precisam ser trocadas/.test(await texto(p, '#cof-pede')) && await p.locator('#cof-pede button').count() === 2);
-  confere('a situação de cada uma', /Troca vence logo/.test(await texto(p, `#cof-${C1} .n-estado`)) && /Troca vencida/.test(await texto(p, `#cof-${C2} .n-estado`))
+  confere('o aviso das que eu mantenho e pedem troca', /^2 senhas para trocar/.test(await texto(p, '#cof-pede')) && await p.locator('#cof-pede button').count() === 2);
+  confere('a situação de cada uma', /Troca vence em breve/.test(await texto(p, `#cof-${C1} .n-estado`)) && /Troca vencida/.test(await texto(p, `#cof-${C2} .n-estado`))
     && /Em dia/.test(await texto(p, `#cof-${C3} .n-estado`)));
   confere('a lista não traz segredo nenhum', !/Gw!8vQ|Adm#5tR9|Fx4\$pL8|GEZDGNBV/.test(await p.content()));
   await p.fill('#cof-busca', 'fechadura'); await p.waitForTimeout(150);
@@ -132,27 +132,27 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 
   /* trocar a senha, com o gerador */
-  await p.click(`#cof-${C1} button:has-text("Trocar a senha")`); await p.waitForTimeout(300);
+  await p.click(`#cof-${C1} button:has-text("Trocar senha")`); await p.waitForTimeout(300);
   confere('a troca explica os três passos', await p.locator('dialog[open] .cof-passos li').count() === 3);
   const s1 = await p.inputValue('#cof-nova');
   confere('o gerador abre com 20 caracteres, dos quatro conjuntos', s1.length === 20 && /[A-Z]/.test(s1) && /[a-z]/.test(s1) && /\d/.test(s1) && /[^A-Za-z\d]/.test(s1), s1);
   confere('sem caracteres que se confundem', !/[0O1lI]/.test(s1), s1);
   confere('e diz a força', /Muito forte, \d+ bits, 20 caracteres/.test(await texto(p, '#cof-nova-forca')));
-  await p.uncheck('dialog[open] .cof-ger-op label:has-text("!@#") input'); await p.waitForTimeout(100);
+  await p.uncheck('dialog[open] .cof-ger-op label:has-text("Símbolos") input'); await p.waitForTimeout(100);
   confere('sem símbolos, a nova vem sem símbolos', /^[A-Za-z0-9]{20}$/.test(await p.inputValue('#cof-nova')));
   await p.locator('dialog[open] .cof-tam input').fill('32'); await p.waitForTimeout(100);
   const s2 = await p.inputValue('#cof-nova');
   confere('o tamanho muda na hora', s2.length === 32, s2);
-  await p.check('dialog[open] .cof-ger-op label:has-text("!@#") input');
+  await p.check('dialog[open] .cof-ger-op label:has-text("Símbolos") input');
   const s3 = await p.inputValue('#cof-nova');
   await p.click('#cof-t-btn'); await p.waitForTimeout(1300);
   const tr = await rpcs(p, 'cofre_trocar_senha');
   confere('registrar manda a senha nova', tr.length === 1 && tr[0].p_id === C1 && tr[0].p_nova === s3, tr);
   confere('e a conta fica em dia, com a anterior guardada', /Senha registrada/.test(await toasts(p)) && /Em dia/.test(await texto(p, `#cof-${C1} .n-estado`)));
-  confere('sobra só a outra para trocar', /^Uma senha que você mantém precisa ser trocada/.test(await texto(p, '#cof-pede')));
+  confere('sobra só a outra para trocar', /^1 senha para trocar/.test(await texto(p, '#cof-pede')));
   await menu(p, C1, null); confere('a anterior ficou guardada, no menu da conta', (await p.locator(MENU).allTextContents()).some(t => /Senha anterior/.test(t))); await p.keyboard.press('Escape');
-  await menu(p, C1, 'Quem usou'); await p.waitForTimeout(400);
-  confere('quem usou conta a troca e a cópia', /trocou a senha/.test(await texto(p, 'dialog[open] .n-tempo')) && /copiou a senha/.test(await texto(p, 'dialog[open] .n-tempo'))); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await menu(p, C1, 'Ver uso'); await p.waitForTimeout(400);
+  confere('o uso da conta traz a troca e a cópia', /trocou a senha/.test(await texto(p, 'dialog[open] .n-tempo')) && /copiou a senha/.test(await texto(p, 'dialog[open] .n-tempo'))); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 
   /* a busca acha a conta */
   await p.keyboard.press('/'); await p.waitForTimeout(200);
@@ -171,7 +171,7 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   await p.waitForTimeout(500);
   confere('a gestão lista todas', await p.locator(TODAS).count() === 3);
   confere('e o acesso do catálogo ainda sem conta', /Termo de confidencialidade/.test(await texto(p, '.cof-sem')));
-  await p.click('button:has-text("Exportar o registro")');
+  await p.click('button:has-text("Exportar registro")');
   await p.waitForFunction(() => window.__docnro, null, { timeout:15000 });
   const reg = await p.evaluate(() => window.__docnro.textos.join(' ').replace(/\s+/g, ' '));
   confere('o registro de contas sai no modelo da NRO, com as contas', /Registro de contas digitais/.test(reg) && /Painel da fechadura/.test(reg)
@@ -185,7 +185,7 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   confere('a senha já vem gerada', sen.length === 20);
   await p.fill('#cf-rot', 'Portal de assinaturas'); await p.fill('#cf-url', 'assina.exemplo.org/login'); await p.fill('#cf-usu', 'nro-termos');
   await p.fill('#cf-totp', 'jbsw y3dp'); await p.waitForTimeout(300);
-  confere('chave curta demais é recusada na hora', /não parece válida/.test(await texto(p, '#cf-totp-ok')));
+  confere('chave curta demais é recusada na hora', /Chave inválida/.test(await texto(p, '#cf-totp-ok')));
   /* o QR Code de uma imagem: o print da tela do serviço */
   const qrcode = require('qrcode-generator');
   const q = qrcode(0, 'M'); q.addData(OTP); q.make();
@@ -218,7 +218,7 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   confere('desativar vai junto', ed?.id === C3 && ed.ativo === false && !('senha' in ed), ed);
   confere('a desativada fica marcada para quem mantém', await p.locator(`#cof-${C3}.off`).count() === 1);
   await ir(p, `#/acessos/cofre/editar/${C1}`, 1200);
-  await p.click('#cf-2fa button:has-text("Desligar")'); await p.waitForTimeout(150);
+  await p.click('#cf-2fa button:has-text("Desativar")'); await p.waitForTimeout(150);
   await p.click('#cf-salvar'); await p.waitForTimeout(1200);
   confere('desligar o 2FA manda nulo', (await rpcs(p, 'cofre_salvar')).pop()?.totp === null);
 
@@ -227,11 +227,11 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   confere('o registro de uso traz quem copiou', /Bruno Tavares.*Copiou a senha/.test(await texto(p, USO.replace(' tr', ''))));
   await p.locator('#n-tab-cof-uso select[data-n-filtro=acao]').selectOption('gestao'); await p.waitForTimeout(150);
   const vis = await p.locator(USO + ' td:nth-child(2)').allTextContents();
-  confere('filtrar deixa só o que foi mudado na conta', vis.length > 0 && vis.every(t => /^(Cadastrou|Mudou|Trocou|Excluiu)/.test(t.trim())), vis);
+  confere('filtrar deixa só o que foi mudado na conta', vis.length > 0 && vis.every(t => /^(Cadastrou|Alterou|Trocou|Excluiu)/.test(t.trim())), vis);
 
   /* excluir */
   await ir(p, `#/acessos/cofre/editar/${C3}`, 1200);
-  await p.click('button:has-text("Excluir a conta")'); await p.waitForTimeout(250);
+  await p.click('button:has-text("Excluir conta")'); await p.waitForTimeout(250);
   await p.click('dialog[open] .btn:has-text("Excluir")'); await p.waitForTimeout(1500);
   confere('excluir apaga a conta', JSON.stringify(await rpcs(p, 'cofre_excluir')) === JSON.stringify([{ p_id:C3 }])
     && await p.evaluate(() => location.hash) === '#/acessos/cofre/gestao' && await p.locator(TODAS).count() === 3);
@@ -258,7 +258,7 @@ const OTP = `otpauth://totp/Google:equipe@neurodynamics.dev?secret=${SEGREDO}&is
   confere('sem a navegação da gestão e sem "Nova conta"', await p.locator('#main .n-secoes').count() === 0 && await p.locator('a:has-text("Nova conta")').count() === 0);
   confere('pelo acesso concedido, usa mas não troca', /Pelo acesso concedido/.test(await texto(p, `#cof-${C3} .mt`))
     && await p.locator(`#cof-${C3} button:has-text("Trocar")`).count() === 0);
-  confere('o responsável troca e edita', await p.locator(`#cof-${C1} button:has-text("Trocar a senha")`).count() === 1);
+  confere('o responsável troca e edita', await p.locator(`#cof-${C1} button:has-text("Trocar senha")`).count() === 1);
   await ir(p, '#/acessos/cofre/gestao', 1000);
   confere('a gestão pelo endereço devolve à lista', await p.evaluate(() => location.hash) === '#/acessos/cofre');
   await ir(p, `#/acessos/cofre/editar/${C1}`, 1200);

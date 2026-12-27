@@ -94,7 +94,7 @@
 .aloc-sem-mouse{display:none}
 @media (hover:none){.aloc-com-mouse{display:none}.aloc-sem-mouse{display:inline}}
 
-#aloc-pop{position:fixed;z-index:400;display:grid;gap:14px;padding:16px;border-radius:var(--raio-camada);background:var(--camada);color:var(--tinta);box-shadow:var(--sombra);pointer-events:none}
+#aloc-pop{position:fixed;z-index:400;display:grid;gap:14px;padding:16px;border-radius:var(--raio-camada);background:var(--camada);color:var(--tinta);box-shadow:var(--sombra);pointer-events:none} /* auditar: ok, cartão que flutua sobre a lista */
 #aloc-pop[hidden]{display:none}
 #aloc-pop :is(b,small){white-space:normal}
 

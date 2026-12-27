@@ -148,7 +148,7 @@ const acsTextoPasso = x => typeof x === 'string' ? x : x?.texto || '';
 function acsFichaLibera(r){
   const i = r.item, p = ACS_PROVISAO[i.provisao]; if (!p || i.rota) return '';
   const passos = (t, titulo) => t?.length ? `<h3 class="acs-sub">${titulo}</h3><ol class="acs-passos">${t.map(x => `<li>${esc(acsTextoPasso(x))}</li>`).join('')}</ol>` : '';
-  return UI.secao({ titulo:'Liberação', corpoHtml:`<p>${esc(p[1])}${r.provisao_grupo ? ` Grupo: ${esc(r.provisao_grupo.nome)}.` : ''}</p>${passos(r.tarefas, 'Para liberar')}${passos(r.tarefas_retirar, 'Para revogar')}${i.instrucoes ? `<h3 class="acs-sub">Instruções de acesso</h3><p class="acs-instr">${esc(i.instrucoes)}</p>` : ''}` });
+  return UI.secao({ titulo:'Liberação', info:p[1], corpoHtml:`${UI.pares([['Forma', esc(p[0])], r.provisao_grupo && ['Grupo', esc(r.provisao_grupo.nome)]])}${passos(r.tarefas, 'Para liberar')}${passos(r.tarefas_retirar, 'Para revogar')}${i.instrucoes ? `<h3 class="acs-sub">Instruções de acesso</h3><p class="acs-instr">${esc(i.instrucoes)}</p>` : ''}` });
 }
 function acsCaminho(p, i){
   if (!p.ok && !p.etapas) return `<p class="acs-fraco">${esc(p.status === 'tela_propria' ? 'Solicitação em tela própria.' : acsMotivo(p))}</p>`;
@@ -177,7 +177,7 @@ async function acsAbrirAcesso(reg, chave){
     ${UI.pares([['Motivo', a.grupo ? `Participação no grupo ${esc(a.grupo.nome)}.` : `${pd?.motivo ? esc(pd.motivo) : esc(a.origem === 'direto' ? 'Concessão direta, sem solicitação.' : a.origem === 'perfil' ? 'Incluído no perfil do grupo ou do cargo.' : 'Sem registro do motivo.')}`],
       a.pedido && ['Solicitação', acsProtocolo(a.pedido)], sim.length ? ['Aprovado por', sim.map(e => `${esc(e.decidida_por.nome)}, ${esc(UI.dataCurta(e.decidida_em))}`).join('<br>')] : null, deixou && ['Concedido por', esc(deixou.nome)], a.renovacao && ['Renovação', acsProtocolo(a.renovacao)]])}
     ${h.ok && h.eventos.length ? `<h3 class="acs-tit">Histórico</h3>${UI.tempo(h.eventos.map(acsEvento))}` : ''}`;
-  const meu = acsMeuEste(a), b = [a.grupo?.id ? `<a class="btn ghost" href="#/pessoas/grupos/${a.grupo.id}">Ver o grupo</a>` : '', a.posso?.renovar ? `<button type="button" class="btn ghost" data-ato="renovar">Renovar</button>` : '', acsPodeNivel(a, i, r) ? '<button type="button" class="btn ghost" data-ato="nivel">Alterar nível</button>' : '',
+  const meu = acsMeuEste(a), b = [a.grupo?.id ? `<a class="btn ghost" href="#/diretorio/grupos/${a.grupo.id}">Ver o grupo</a>` : '', a.posso?.renovar ? `<button type="button" class="btn ghost" data-ato="renovar">Renovar</button>` : '', acsPodeNivel(a, i, r) ? '<button type="button" class="btn ghost" data-ato="nivel">Alterar nível</button>' : '',
     a.situacao === 'preparando' && r.gere ? '<button type="button" class="btn solid" data-ato="liberar">Liberar</button>' : '', a.situacao === 'retirando' && r.gere ? '<button type="button" class="btn solid" data-ato="tirei">Confirmar revogação</button>' : '', a.posso?.revogar ? `<button type="button" class="btn perigo acs-dir" data-ato="${meu ? 'devolver' : 'retirar'}">${meu ? 'Devolver' : 'Revogar'}</button>` : ''].filter(Boolean);
   if (b.length){ pe.innerHTML = b.join(''); pe.hidden = false; }
   const atos = { renovar:() => acsRenovar(a.id), nivel:() => acsDarAcesso(i.chave, +reg), liberar:() => acsLiberar(a.id), tirei:() => acsJaTirei(a.id), retirar:() => acsRetirar(a.id), devolver:() => acsDevolver(a.id) };

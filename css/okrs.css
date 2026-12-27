@@ -20,7 +20,7 @@
 
 /* o mapa: a mesa é a superfície e cada objetivo é um miolo sobre ela */
 .okr-tela{position:relative;height:calc(100dvh - 262px);min-height:440px;border-radius:var(--raio-g);overflow:hidden;
-  background:radial-gradient(var(--linha) 1px,transparent 1.3px) 0 0/22px 22px,var(--superficie); /* auditar: ok, os pontos da mesa que se arrasta */
+  background:var(--superficie);
   cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .okr-tela:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
 .okr-tela.arrastando{cursor:grabbing}
@@ -43,13 +43,13 @@
 .okr-abre svg{transform:rotate(90deg);transition:transform var(--rapido)}
 .okr-abre[aria-expanded="true"] svg{transform:rotate(-90deg)}
 .okr-folha{font-size:var(--t-menor);color:var(--tinta-3)}
-.okr-ferr{position:absolute;z-index:3;display:flex;align-items:center;gap:2px;padding:4px;border-radius:var(--raio-camada);background:var(--camada);box-shadow:var(--sombra);cursor:default}
+.okr-ferr{position:absolute;z-index:3;display:flex;align-items:center;gap:2px;padding:4px;border-radius:var(--raio-camada);background:var(--camada);box-shadow:var(--sombra);cursor:default} /* auditar: ok, camada que flutua sobre o mapa */
 .okr-ferr-busca{left:12px;top:12px;width:min(320px,calc(100% - 24px));padding:0}
 .okr-ferr-busca input{width:100%}
 .okr-ferr-zoom{right:12px;bottom:12px}
 .okr-pct{min-width:50px;min-height:var(--alvo);border-radius:var(--raio);font-size:var(--t-menor);color:var(--tinta-2);font-variant-numeric:tabular-nums}
 .okr-pct:hover{background:var(--toque);color:var(--tinta)}
-.okr-res{position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:320px;padding:4px;overflow-y:auto;border-radius:var(--raio-camada);background:var(--camada);box-shadow:var(--sombra)}
+.okr-res{position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:320px;padding:4px;overflow-y:auto;border-radius:var(--raio-camada);background:var(--camada);box-shadow:var(--sombra)} /* auditar: ok, camada que flutua sobre o mapa */
 .okr-res .op{display:flex;align-items:baseline;gap:10px;width:100%;min-height:var(--alvo);padding:8px 10px;border-radius:var(--raio);text-align:left;line-height:1.35}
 .okr-res .op:hover,.okr-res .op:focus-visible{background:var(--toque)}
 .okr-res p{padding:8px 10px}
@@ -77,7 +77,8 @@
 .okr-prazos .n-acoes{padding-bottom:3px}
 .okr-quem{margin:var(--e4) 0 0;padding:0;border:0}
 .okr-quem legend{margin-bottom:6px;padding:0;font-size:var(--t-menor);font-weight:550}
-.okr-quem small{color:var(--tinta-3)}
+.okr-quem .check{flex:none}
+.okr-quem small{display:block;color:var(--tinta-3)}
 @media (max-width:700px){
   .okr-tela{height:calc(100dvh - 240px);min-height:380px}
   .okr-ferr-zoom .btn{display:none}

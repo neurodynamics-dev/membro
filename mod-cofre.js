@@ -39,7 +39,10 @@ const COF_CAMPO = {
   instrucoes:'Instruções: limite de 2.000 caracteres.', notas:'Notas: limite de 5.000 caracteres.',
   senha:'Informe uma senha de 1 a 500 caracteres.', rotacao_dias:'Prazo de troca inválido.',
   totp:'Chave inválida. Use letras de A a Z e números de 2 a 7, com 16 caracteres ou mais.' };
-const COF_MOTIVO = { vazio:'Nenhum segredo guardado nesta conta.', sem_totp:'Conta sem código de duas etapas.', totp_invalido:'Chave do código de duas etapas inválida. O responsável pela conta precisa cadastrar outra.' };
+const COF_MOTIVO = { vazio:'Nenhum segredo guardado nesta conta.', sem_totp:'Conta sem código de duas etapas.', totp_invalido:'Chave do código de duas etapas inválida. O responsável pela conta precisa cadastrar outra.',
+  so_no_portal:'O cofre só abre no portal, com a sua própria sessão.', precisa_aal2:'Segunda etapa de verificação necessária.', sem_ficha:'Conta sem vínculo com uma ficha. Fale com o Depto. de Pessoal.', conta_bloqueada:'Conta bloqueada. Fale com o Depto. de Pessoal.', sem_sessao:'Sessão encerrada. Entre de novo.' };
+/* a segunda etapa se resolve em Conta: o aviso leva até lá */
+const cofNaoDeu = (data, error, padrao) => toast(cofMotivo(data, error, padrao), true, data?.status === 'precisa_aal2' ? { rotulo:'Verificar', fazer:() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); location.hash = '#/conta/seguranca'; } } : null);
 const cofMotivo = (data, error, padrao) => error ? motivoRPC(null, error, padrao) : COF_MOTIVO[data?.status] || motivoRPC(data, null, padrao);
 const cofNome = c => c ? `${c.item_nome}${c.rotulo ? ` (${c.rotulo})` : ''}` : '';
 const cofHost = url => String(url || '').replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '');
@@ -120,7 +123,7 @@ function cofMenu(bt, id){
 const COF_MOSTRA_S = 20, COF_LIMPA_S = 60;
 async function cofRevelar(id, campo, acao){
   const { data, error } = await sb.rpc('cofre_revelar', { p_id:id, p_campo:campo, p_acao:acao }).then(x => x, e => ({ error:e }));
-  if (error || data?.status !== 'ok'){ toast(cofMotivo(data, error, 'Não foi possível abrir o cofre'), true); return null; }
+  if (error || data?.status !== 'ok'){ cofNaoDeu(data, error, 'Não foi possível abrir o cofre'); return null; }
   return data.valor;
 }
 async function cofCopiarTexto(texto){
@@ -184,7 +187,7 @@ const cofCodigoFmt = c => String(c || '').length === 8 ? c.slice(0, 4) + ' ' + c
 async function cofCodigo(id){
   const vl = document.querySelector(`#cofc-${id} .vl`); if (!vl) return; const bt = vl.querySelector('.btn');
   const { data, error } = await NRO.ocupado(bt, () => sb.rpc('cofre_codigo', { p_id:id }).then(x => x, e => ({ error:e })));
-  if (error || data?.status !== 'ok') return toast(cofMotivo(data, error, 'Não foi possível gerar o código'), true);
+  if (error || data?.status !== 'ok') return cofNaoDeu(data, error, 'Não foi possível gerar o código');
   const cod = esc(cofCodigoFmt(data.codigo));
   vl.innerHTML = `<span class="v cof-cod" data-cod="${esc(data.codigo)}">${cod}</span><span class="cof-anel"><b></b></span><button type="button" class="n-bic" aria-label="Copiar o código" data-dica="Copiar o código" onclick="cofCopiarCodigo('${id}')">${UI.ic('copiar')}</button>`;
   cofContar(vl.querySelector('.cof-anel'), Number(data.restante), Number(data.periodo) || 30, () => { vl.innerHTML = `<span class="v cof-cod venceu">${cod}</span><button type="button" class="btn ghost mini" onclick="cofCodigo('${id}')">Outro código</button>`; });

@@ -40,8 +40,8 @@ await parte('Meus acessos', { quem:12 }, async () => {
   const falta = (await rpc('acessos_meus')).acessos.filter(a => a.situacao === 'preparando'); ok(falta.length >= 1 && (await Promise.all(falta.map(a => p.locator('#main .n-lateral', { hasText:a.item.nome }).count()))).every(Boolean), 'e o que falta liberar está em andamento');
   ok(await n('#main a[href*="pedidos/novo/acesso"]') >= 1, 'dá para pedir um acesso dali');
   const dela = meus.find(a => a.posso?.revogar && a.situacao === 'ativo'), i = await p.evaluate(id => acsNome(acsAchar(id).item), dela.id);
-  await p.evaluate(id => { acsDevolver(id); }, dela.id); await p.waitForTimeout(200); ok(/Você deixa de entrar/.test(await t(J)), 'devolver explica o que acontece antes'); await confirma('Terminei o que ia fazer.', 'Devolver');
-  const r = (await rpc('acessos_meus')).acessos.find(a => a.id === dela.id); ok(!r || r.situacao !== 'ativo', 'devolver tira o acesso no banco', r); ok(/Devolvido/.test(await aviso()), 'e avisa', i);
+  await p.evaluate(id => { acsDevolver(id); }, dela.id); await p.waitForTimeout(200); ok(/Um novo acesso exige outra solicitação/.test(await t(J)), 'devolver explica o que acontece antes'); await confirma('Terminei o que ia fazer.', 'Devolver');
+  const r = (await rpc('acessos_meus')).acessos.find(a => a.id === dela.id); ok(!r || r.situacao !== 'ativo', 'devolver tira o acesso no banco', r); ok(/Acesso devolvido/.test(await aviso()), 'e avisa', i);
 });
 
 await parte('Renovar', { quem:4 }, async () => {
@@ -55,8 +55,8 @@ await parte('Diretório de sistemas', {}, async () => {
   const s = (await rpc('sistemas_lista')).sistemas, linhas = '#main .n-tab tbody tr'; ok(await n(linhas) >= 8, 'o catálogo mostra os sistemas', await n(linhas));
   await p.fill('#main .n-busca input', 'touca'); await p.waitForTimeout(300); ok(await p.locator(linhas, { hasText:'nebula-firmware' }).count() === 1, 'buscar pelo apelido acha o repositório');
   await p.fill('#main .n-busca input', ''); await p.waitForTimeout(200);
-  await ir('#/acessos/sistemas/github'); const gh = await t(); ok(/GitHub/.test(await t('#main h1')) && ['nebula-firmware', 'ortese-controle', 'site'].every(x => gh.includes(x)), 'a ficha do GitHub traz os repositórios');
-  ok(/Quem cuida/.test(await t()) && /Por onde passa um pedido/.test(await t()) && /Quem entra aqui/.test(await t()), 'com quem cuida, o caminho do pedido e quem entra');
+  await ir('#/acessos/sistemas/github'); const gh = await t(); ok(/GitHub/.test(await t('#main h1')) && ['nebula-firmware', 'ortese-controle', 'site'].every(x => gh.includes(x)), 'a ficha do GitHub traz os repositórios'); const titulos = (await p.locator('#main .n-secao h2').allTextContents()).map(x => x.trim());
+  ok(['Responsável', 'Etapas da solicitação', 'Pessoas com acesso'].every(x => titulos.includes(x)), 'com o responsável, as etapas da solicitação e as pessoas com acesso', titulos);
   ok(s.length >= 10 && await p.evaluate(() => document.querySelectorAll('#acs-caminho li, #acs-caminho [class*=caminho]').length > 0), 'o caminho vem do banco, com as pessoas');
   await ir('#/acessos/sistemas/nao-existe'); ok(/não/i.test(await t()) && await n('#main a[href="#/acessos/sistemas"]') >= 1, 'sistema que não existe diz isso e mostra a volta');
 });
@@ -66,33 +66,33 @@ await parte('Criar e editar um sistema', {}, async () => {
   await p.fill('#ed-nome', 'Osciloscópio de bancada'); await p.fill('#ed-descricao', 'Ver o sinal da placa'); await clica('#ed-salvar'); await fim();
   ok(/^#\/acessos\/sistemas\/osciloscopio/.test(await h()) && /Osciloscópio de bancada/.test(await t('#main h1')), 'criado, abre a ficha dele', [await h(), await aviso()]);
   await clica('#main a[href$="/editar"]'); await pronta(); await p.fill('#ed-descricao', 'Ver o sinal da placa, na bancada 2'); await clica('#ed-salvar'); await fim(); ok(/na bancada 2/.test(await t()), 'editar grava');
-  await menu('#main button[aria-label="Mais ações"]', 'Tirar de uso'); if (await n(J)) await confirma(await n(`${J} #n-perg`) ? 'Quebrou.' : null, 'Tirar'); ok(/Fora de uso/.test(await t()), 'tirar de uso marca a ficha', await aviso());
+  await menu('#main button[aria-label="Mais ações"]', 'Desativar'); await confirma(null, 'Desativar'); ok(await p.locator('#main .n-cab .n-estado', { hasText:'Desativado' }).count() === 1, 'desativar marca a ficha', await aviso());
 });
 
-await parte('Conceder, ver por quê e retirar', { quem:11 }, async () => {
-  await ir('#/acessos/sistemas/github'); await clica('#main button', 'Dar acesso'); await clica(`${J} .btn.confirma`); ok(await n(`${J} [aria-invalid=true]`) === 1, 'sem pessoa não concede');
+await parte('Conceder, ver o motivo e revogar', { quem:11 }, async () => {
+  await ir('#/acessos/sistemas/github'); await clica('#main button', 'Conceder acesso'); await clica(`${J} .btn.confirma`); ok(await n(`${J} [aria-invalid=true]`) === 1, 'sem pessoa não concede');
   await p.selectOption(`${J} #acs-quem-c`, '26'); await clica(`${J} .btn.confirma`); ok(await p.locator('#acs-mot').getAttribute('aria-invalid') === 'true', 'sem motivo também não');
   await p.fill(`${J} #acs-mot`, 'Vai revisar o firmware da touca.'); await clica(`${J} .btn.confirma`); await fim();
   let v = await rpc('sistema_ver', { p_chave:'github' }), a = v.pessoas.find(x => x.pessoa.registro === 26); ok(!!a, 'o acesso existe no banco', await aviso());
   if (a.situacao === 'preparando'){
-    ok(/Falta fazer/.test(await t()), 'o que é manual pede para liberar no sistema');
+    ok(/Pendências/.test(await t()), 'o que é manual pede para liberar no sistema');
     await clica('#main button', 'Liberar'); await p.waitForTimeout(300); const m = p.locator(`${J} [data-t]`); for (let k = 0; k < await m.count(); k++) await m.nth(k).check(); await clica(`${J} .btn.confirma`); await fim();
     a = (await rpc('sistema_ver', { p_chave:'github' })).pessoas.find(x => x.pessoa.registro === 26); ok(a?.situacao === 'ativo', 'conferidos os passos, a pessoa entra', a?.situacao); }
-  await linha('acs-quem', a.pessoa.nome).locator('td').first().click(); await p.waitForTimeout(500); const f = await t(J); ok(/Vai revisar o firmware|Dado direto|Por quê/.test(f) && /Bruno/.test(f), 'a folha diz por que entra e quem deixou', f.slice(0, 300));
-  await clica(`${J} .btn`, 'Retirar'); await p.waitForTimeout(200); await clica(`${J} .btn`, 'Retirar'); ok(await n(`${J} [aria-invalid=true]`) === 1, 'retirar exige o motivo: a pessoa vai ler');
-  await confirma('A revisão terminou.', 'Retirar'); v = await rpc('sistema_ver', { p_chave:'github' }); const sai = v.retirando.find(x => x.pessoa.registro === 26);
-  ok(!v.pessoas.some(x => x.pessoa.registro === 26 && x.situacao === 'ativo'), 'retirado, sai da lista');
-  if (sai){ await clica('#main button', 'Já tirei'); await p.waitForTimeout(200); await confirma(null, 'Já tirei'); ok(!(await rpc('sistema_ver', { p_chave:'github' })).retirando.some(x => x.pessoa.registro === 26), 'e a retirada se confirma quando alguém tira de verdade'); }
-  const g = await rpc('registro_buscar', { p:{ pessoa:26, limite:20 } }); ok(g.eventos.filter(e => e.tipo === 'acesso').length >= 2, 'conceder e retirar ficam no registro', g.eventos.map(e => e.acao));
+  await linha('acs-quem', a.pessoa.nome).locator('td').first().click(); await p.waitForTimeout(500); const f = await t(J); ok(/Motivo ?(Vai revisar o firmware|Concessão direta, sem solicitação)/.test(f) && /Concedido por ?Bruno/.test(f), 'a folha diz o motivo e quem concedeu', f.slice(0, 300));
+  await clica(`${J} .btn`, 'Revogar'); await p.waitForTimeout(200); await clica(`${J} .btn`, 'Revogar'); ok(await n(`${J} [aria-invalid=true]`) === 1, 'revogar exige o motivo: a pessoa vai ler');
+  await confirma('A revisão terminou.', 'Revogar'); v = await rpc('sistema_ver', { p_chave:'github' }); const sai = v.retirando.find(x => x.pessoa.registro === 26);
+  ok(!v.pessoas.some(x => x.pessoa.registro === 26 && x.situacao === 'ativo'), 'revogado, sai da lista');
+  if (sai){ await clica('#main button', 'Confirmar revogação'); await p.waitForTimeout(200); await confirma(null, 'Confirmar revogação'); ok(!(await rpc('sistema_ver', { p_chave:'github' })).retirando.some(x => x.pessoa.registro === 26), 'e a revogação se confirma quando alguém a faz no sistema'); }
+  const g = await rpc('registro_buscar', { p:{ pessoa:26, limite:20 } }); ok(g.eventos.filter(e => e.tipo === 'acesso').length >= 2, 'conceder e revogar ficam no registro', g.eventos.map(e => e.acao));
 });
 
-await parte('Quem tem o quê', {}, async () => {
+await parte('Matriz de acessos', {}, async () => {
   await ir('#/acessos/sistemas/matriz'); ok(await n('#main .n-cruza') === 1 && await n('#main .n-cruza tbody tr') > 10, 'a matriz cruza pessoas e sistemas');
   const antes = await n('#main .n-cruza tbody tr'); await clica('#acs-mat-g'); await p.waitForTimeout(150);
   ok(await p.evaluate(() => { const r = s => parseFloat(getComputedStyle(document.querySelector(s)).borderTopLeftRadius); return r('#acs-mat-gs .n-escolha') > 100 && r('#acs-mat-g') < 20; }), 'os grupos são pílulas de escolha múltipla, e só eles');
   await p.locator('#acs-mat-gs .n-escolha').nth(0).click(); await p.waitForTimeout(150); const um = await n('#main .n-cruza tbody tr'); await p.locator('#acs-mat-gs .n-escolha').nth(1).click(); await p.waitForTimeout(150); const dois = await n('#main .n-cruza tbody tr');
   ok(um < antes && dois > um, 'dois grupos somam as pessoas dos dois', [antes, um, dois]);
-  await p.locator('#main .n-cruza tbody td button, #main .n-cruza tbody td a').first().click(); await p.waitForTimeout(500); ok(/Por quê/.test(await t(J)), 'um cruzamento abre o porquê'); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  await p.locator('#main .n-cruza tbody td button, #main .n-cruza tbody td a').first().click(); await p.waitForTimeout(500); ok(/Motivo/.test(await t(J)), 'um cruzamento abre o motivo'); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   await clica('#main .n-recorte button', 'Lista'); await p.waitForTimeout(200); ok(!await n('#main .n-cruza') || await p.locator('#main .n-cruza').isHidden(), 'a mesma leitura em lista');
   const [d] = await Promise.all([p.waitForEvent('download', { timeout:4000 }).catch(() => null), clica('#main button', 'Baixar planilha')]); ok(d && /\.csv$/.test(d.suggestedFilename()), 'e em planilha', d?.suggestedFilename());
 });
@@ -107,31 +107,31 @@ await parte('Contas', {}, async () => {
   ok(/convite/.test(await t(`${J} .acs-link`)) && /só agora/.test(await t(J)), 'o link aparece uma vez, com o aviso', await t(J)); await clica(`${J} #acs-cp`); ok(/^http/.test(await p.evaluate(() => navigator.clipboard.readText())), 'e se copia'); await clica(`${J} .btn`, 'Fechar'); await fim();
   ok(/Carla Mendonça/.test(await t('#main .n-lateral')), 'o convite entra na lista dos abertos');
   /* quem criou a conta sozinho espera uma ficha */
-  await clica('#main button', 'Ligar'); await fim(); ok(/Ligada/.test(await aviso()) && !/Parece ser Teresa/.test(await t()), 'ligar a ficha sugerida resolve na hora', [esp.length, await aviso()]);
-  await clica('#main button', 'Recusar'); await p.waitForTimeout(200); await confirma('Não é da equipe.', 'Recusar'); ok(!/Esperando uma ficha/.test(await t()), 'recusar com motivo esvazia a espera', await aviso());
+  ok(/Sugestão: Teresa/.test(await t()), 'a conta sem ficha vem com a sugestão'); await clica('#main button', 'Vincular'); await fim(); ok(/Conta vinculada/.test(await aviso()) && !/Sugestão: Teresa/.test(await t()), 'vincular a ficha sugerida resolve na hora', [esp.length, await aviso()]);
+  ok(/Contas sem ficha/.test(await t()), 'a outra continua à espera'); await clica('#main button', 'Recusar'); await p.waitForTimeout(200); await confirma('Não é da equipe.', 'Recusar'); ok(!/Contas sem ficha/.test(await t()), 'recusar com motivo esvazia a espera', await aviso());
   /* uma conta por dentro */
-  await linha('acs-contas', 'Fábio Lins').locator('td').first().click(); await p.waitForTimeout(400); ok(/O que pode/.test(await t(J)) && /Papel e ficha/.test(await t(J)), 'a conta abre com o que pode e de onde vem');
+  await linha('acs-contas', 'Fábio Lins').locator('td').first().click(); await p.waitForTimeout(400); ok(/Papéis/.test(await t(J)) && /Papel e ficha/.test(await t(J)), 'a conta abre com o que pode e de onde vem');
   await clica(`${J} .btn`, 'Bloquear'); await p.waitForTimeout(200); await confirma('Aparelho perdido.', 'Bloquear'); ok(/Bloqueada/.test(await linha('acs-contas', 'Fábio Lins').textContent()), 'bloquear marca a conta');
   await linha('acs-contas', 'Fábio Lins').locator('td').first().click(); await p.waitForTimeout(400); ok(/Aparelho perdido/.test(await t(J)), 'e diz o motivo a quem abre'); await clica(`${J} .btn`, 'Desbloquear'); await p.waitForTimeout(200); await confirma('Aparelho achado.', 'Desbloquear'); ok(!/Bloqueada/.test(await linha('acs-contas', 'Fábio Lins').textContent()), 'desbloquear devolve');
   await linha('acs-contas', 'Ana Figueiredo').locator('td').first().click(); await p.waitForTimeout(300); ok(!/Bloquear/.test(await t(J)) && await p.locator(`${J} #acs-pf-p`).isDisabled(), 'ninguém bloqueia nem muda o papel da própria conta');
 });
 
 await parte('Agentes de IA', {}, async () => {
-  await ir('#/acessos/agentes'); const antes = await n('#main .acs-ag'); ok(antes >= 3 && /O que nenhum agente faz/.test(await t()), 'os agentes, com quem responde e o que nenhum faz');
-  await clica('#main .n-cab-acoes button', 'Registrar um agente'); await p.fill(`${J} #acs-ag-n`, 'Leitor de atas'); await p.fill(`${J} #acs-ag-p`, 'Resumir as atas da semana'); await clica(`${J} .btn.solid`); await fim(); ok(await n('#main .acs-ag') === antes + 1 && /Leitor de atas/.test(await t()), 'registrar põe o agente na lista', await aviso());
+  await ir('#/acessos/agentes'); const antes = await n('#main .acs-ag'); ok(antes >= 3 && /Ações não permitidas/.test(await t()), 'os agentes, com o responsável e as ações não permitidas');
+  await clica('#main .n-cab-acoes button', 'Registrar agente'); await p.fill(`${J} #acs-ag-n`, 'Leitor de atas'); await p.fill(`${J} #acs-ag-p`, 'Resumir as atas da semana'); await clica(`${J} .btn.solid`); await fim(); ok(await n('#main .acs-ag') === antes + 1 && /Leitor de atas/.test(await t()), 'registrar põe o agente na lista', await aviso());
   await clica('#main .acs-ag:has-text("Leitor de atas") button', 'Suspender'); await p.waitForTimeout(200); await confirma(null, 'Suspender'); ok(/Suspenso/.test(await t('#main .acs-ag:has-text("Leitor de atas")')), 'suspender para o agente');
-  await menu('#main .acs-ag:has-text("Leitor de atas") .n-bic', 'Revogar de vez'); await clica(`${J} .btn`, 'Revogar'); ok(await n(`${J} [aria-invalid=true]`) === 1, 'revogar exige o motivo'); await confirma('Não uso mais.', 'Revogar'); ok(/Revogado/.test(await t('#main .acs-ag:has-text("Leitor de atas")')), 'e é de vez');
+  await menu('#main .acs-ag:has-text("Leitor de atas") .n-bic', 'Revogar'); await clica(`${J} .btn`, 'Revogar'); ok(await n(`${J} [aria-invalid=true]`) === 1, 'revogar exige o motivo'); await confirma('Não uso mais.', 'Revogar'); ok(/Revogado/.test(await t('#main .acs-ag:has-text("Leitor de atas")')), 'e é de vez');
   await p.evaluate(() => { window.__demo.conector = true; }); const g = await rpc('acesso_conceder', { p:{ registro:26, item_id:'github', nivel:'leitura', dias:30, motivo:'Tentativa do agente.' } }); ok(g.status !== 'ok', 'com a sessão de um agente, o banco não concede', g.status);
-  await ir('#/acessos/sistemas/github'); await clica('#main button', 'Dar acesso'); await p.selectOption(`${J} #acs-quem-c`, '26'); await p.fill(`${J} #acs-mot`, 'Tentativa do agente.'); await clica(`${J} .btn.confirma`); await p.waitForTimeout(400); ok(await n(J) === 1 && /pessoa|agente/i.test(await aviso()), 'e a tela diz que quem decide é gente', await aviso());
+  await ir('#/acessos/sistemas/github'); await clica('#main button', 'Conceder acesso'); await p.selectOption(`${J} #acs-quem-c`, '26'); await p.fill(`${J} #acs-mot`, 'Tentativa do agente.'); await clica(`${J} .btn.confirma`); await p.waitForTimeout(400); ok(await n(J) === 1 && /pessoa|agente/i.test(await aviso()), 'e a tela diz que quem decide é gente', await aviso());
 });
 
 await parte('Revisões', {}, async () => {
-  await ir('#/acessos/revisoes'); ok(/Abertas/.test(await t()) && /com você/.test(await t()), 'as revisões, com o que espera por mim');
-  await clica('#main .acs-rv', 'com você'); await pronta(); const feitos = () => t('#main .acs-rev-p b'), a = await feitos(); await clica('#main button[aria-label$=" fica"]'); await fim(); const c = await feitos(); ok(a !== c, 'dizer que fica conta como conferido', [a, c]);
-  await ir('#/acessos/revisoes'); await clica('#main button', 'Abrir uma revisão'); await p.fill(`${J} #acs-rv-n`, 'Conferência dos críticos'); await clica(`${J} .n-escolha`, 'Restrito'); await clica(`${J} .btn.solid`); await fim(); ok(/^#\/acessos\/revisoes\/.+/.test(await h()) && /Conferência dos críticos/.test(await t('#main h1')), 'abrir uma revisão leva até ela', await aviso());
+  await ir('#/acessos/revisoes'); ok(/Abertas/.test(await t()) && /com você/.test(await t()) && /\d+ acessos? para conferir/.test(await t('#main .n-cab')), 'as revisões, com o que espera por mim');
+  await clica('#main .acs-rv', 'com você'); await pronta(); const feitos = () => t('#main .acs-rev-p b'), a = await feitos(); await clica('#main button[aria-label^="Manter "]'); await fim(); const c = await feitos(); ok(a !== c, 'manter conta como conferido', [a, c]);
+  await ir('#/acessos/revisoes'); await clica('#main button', 'Nova revisão'); await p.fill(`${J} #acs-rv-n`, 'Conferência dos críticos'); await clica(`${J} .n-escolha`, 'Restrito'); await clica(`${J} .btn.solid`); await fim(); ok(/^#\/acessos\/revisoes\/.+/.test(await h()) && /Conferência dos críticos/.test(await t('#main h1')), 'abrir uma revisão leva até ela', await aviso());
   await clica('#main .n-recorte button', 'Todos'); await p.waitForTimeout(150); const l = p.locator('#n-tab-acs-revt tbody input[type=checkbox]'); const q = await l.count(); ok(q >= 1, 'há o que marcar', q);
   await l.first().check(); await p.waitForTimeout(150); if (q > 1) await l.nth(1).check(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(100);
-  ok(await p.evaluate(() => document.querySelector('.n-decisao').getBoundingClientRect().bottom <= innerHeight), 'a barra do lote fica à vista enquanto se marca'); await clica('.n-decisao .btn', 'Tirar'); await p.waitForTimeout(200); await clica(`${J} .btn`, 'Tirar'); ok(await n(`${J} [aria-invalid=true]`) === 1, 'tirar em lote exige o motivo'); await confirma('Não usa há meses.', 'Tirar'); ok(/Sai/.test(await t('#acs-rev')) || /sai/.test(await t('.acs-rev-p')), 'e os marcados saem', await aviso());
+  ok(await p.evaluate(() => document.querySelector('.n-decisao').getBoundingClientRect().bottom <= innerHeight), 'a barra do lote fica à vista enquanto se marca'); await clica('.n-decisao .btn', 'Revogar'); await p.waitForTimeout(200); await clica(`${J} .btn`, 'Revogar'); ok(await n(`${J} [aria-invalid=true]`) === 1, 'revogar em lote exige o motivo'); await confirma('Não usa há meses.', 'Revogar'); ok(/Revogado/.test(await t('#acs-rev')) || /sai/.test(await t('.acs-rev-p')), 'e os marcados saem', await aviso());
 });
 
 await parte('Registro', {}, async () => {
@@ -143,9 +143,15 @@ await parte('Registro', {}, async () => {
 });
 
 await parte('Quem não gere', { quem:31 }, async () => {
-  for (const r of ['contas', 'registro', 'revisoes', 'sistemas/matriz', 'sistemas/novo']){ await ir('#/acessos/' + r); const x = await t(); ok(!/undefined|\[object/.test(x) && !await n('#n-tab-acs-contas tbody tr') && !await n('#main .n-cruza') && !await n('#ed-salvar') && /é de quem administra|não|só|seu|ninguém/i.test(x), `${r}: diz o que falta e não mostra o que não é dela`, x.slice(0, 220)); }
-  await ir('#/acessos/registro'); ok(!await n('#main .n-secoes'), 'sem as abas de quem cuida de um sistema');
-  await ir('#/acessos/sistemas/github'); ok(!await n('#main button:has-text("Dar acesso")') && !await n('#n-tab-acs-quem'), 'na ficha, sem dar acesso e sem a lista de quem entra');
+  /* a tela fechada mostra o aviso e nada mais: nem linha, nem cruzamento, nem formulário, nem ato */
+  for (const r of ['contas', 'sistemas/matriz', 'sistemas/novo']){ await ir('#/acessos/' + r); const x = await t();
+    ok(/Acesso restrito à administração\./.test(x) && !await n('#main :is(table, form, input, select, .n-item, .n-cruza, .n-metrica, .n-guia)') && await p.locator('#main .n-cab button, #main .n-cab .btn').count() === 0, `${r}: diz que é restrito e não mostra mais nada`, x.slice(0, 220)); }
+  /* revisões e registro abrem para todos, com o que o banco devolve para a pessoa */
+  await ir('#/acessos/revisoes'); const rv = (await rpc('revisoes_lista')).revisoes; ok(rv.length === 0 && /Nenhuma revisão\./.test(await t()) && !await n('#main .acs-rv') && !await n('#main button:has-text("Nova revisão")'), 'revisões: nenhuma é dela, e não abre outra', (await t()).slice(0, 220));
+  await ir('#/acessos/registro'); const ev = (await rpc('registro_buscar', { p:{ limite:100 } })).eventos, tela = await p.locator('#main .acs-reg li').allTextContents(), todos = await p.evaluate(async () => { window.__demo.entrarComo(4); const x = (await sb.rpc('registro_buscar', { p:{ limite:100 } })).data.eventos.length; window.__demo.entrarComo(31); return x; });
+  ok(ev.length < todos && ev.every(e => [e.autor?.registro, e.pessoa?.registro].includes(31)) && tela.length === ev.length && !/\bFichas\b/.test(await t('#main .n-recorte')), 'registro: só os eventos dela, sem as alterações de ficha', [ev.length, todos, tela]);
+  await ir('#/acessos/registro'); ok(!await n('#main .n-secoes'), 'sem as abas da administração de acessos');
+  await ir('#/acessos/sistemas/github'); ok(!await n('#main button:has-text("Conceder acesso")') && !await n('#n-tab-acs-quem') && !/Pessoas com acesso|Solicitações para decidir/.test(await t()), 'na ficha, sem conceder e sem a lista de pessoas com acesso');
 });
 
 await parte('Banco antigo e segunda etapa', {}, async () => {

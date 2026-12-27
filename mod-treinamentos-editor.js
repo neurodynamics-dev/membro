@@ -186,7 +186,7 @@ function treEdModHTML(m, i){
         <div class="n-recorte" role="group" aria-label="Modo"><button type="button" aria-pressed="${!vendo}" onclick="treEdVer(${i},false)">Escrever</button><button type="button" aria-pressed="${vendo}" onclick="treEdVer(${i},true)">Ver</button></div>
         ${!vendo ? `<span class="tre-ed-ferr" role="group" aria-label="Inserir no texto">${[['negrito', 'Negrito', `treEdInserir(${i},'negrito')`], ['texto', 'Subtítulo', `treEdInserir(${i},'titulo')`], ['lista', 'Passo a passo', `treEdInserir(${i},'lista')`],
             ['link', 'Link', `treEdInserir(${i},'link')`], ['documento', 'Link para um arquivo da equipe', `treEdEscolherArquivo(${i})`], ['video', 'Vídeo do YouTube', `treEdVideoModal(${i})`], ['ideia', 'Caixa de dica', `treEdInserir(${i},'dica')`]].map(b => treBic(...b)).join('')}</span>
-          <a class="n-link tre-ed-ajuda" href="#/treinamentos/config/readme" target="_blank" rel="noopener">Formato do texto</a>` : ''}
+          <a class="tre-a tre-ed-ajuda" href="#/treinamentos/config/readme" target="_blank" rel="noopener">Formato do texto</a>` : ''}
       </div>
       ${vendo ? `<div class="n-miolo tre-md tre-ed-previa">${treMd(m.corpo) || treNada('Módulo sem texto.')}</div>`
         : `<textarea id="tre-c-${i}" class="tre-ed-corpo" rows="14" aria-label="Texto do módulo ${i + 1}, em Markdown" oninput="treEdMod(${i},'corpo',this.value)"

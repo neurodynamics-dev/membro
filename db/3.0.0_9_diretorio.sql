@@ -381,7 +381,7 @@ begin
           select d.nome, jsonb_build_object('item_id', d.id, 'nome', d.nome, 'cfg', d.cfg, 'nivel', d.nivel, 'acao', 'dar', 'referencia', (select referencia from grupo_ligacao_recursos where ligacao_id = l.id and item_id = d.id)) as j from deve d
           union all
           select i.nome, jsonb_build_object('item_id', i.id, 'nome', i.nome, 'cfg', i.provisao_cfg, 'nivel', x.nivel, 'acao', 'tirar', 'referencia', x.referencia)
-            from grupo_ligacao_recursos x join itens_de_acesso i on i.id = x.item_id where x.ligacao_id = l.id and x.situacao = 'dentro' and not exists (select 1 from deve d where d.id = x.item_id)) z), '[]'::jsonb));
+            from grupo_ligacao_recursos x join itens_de_acesso i on i.id = x.item_id where x.ligacao_id = l.id and x.situacao <> 'alta' and not exists (select 1 from deve d where d.id = x.item_id)) z), '[]'::jsonb));
   end loop;
   return jsonb_build_object('status', 'ok', 'itens', v_r);
 end $$;

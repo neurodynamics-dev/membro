@@ -56,7 +56,7 @@ function patVoltarEtapa(){ const f = pat.form; patLerEtapa(f); const p = patPass
 function patFormTipo(f){
   const op = (t, titulo, texto) => `<button type="button" class="n-miolo pat-tipo${f.tipo === t ? ' on' : ''}" onclick="patEscolherTipo('${t}')">
     ${patCorTag(t)}<span><b>${titulo}</b><small>${texto}</small></span>${UI.ic('ir')}</button>`;
-  return `<h2 class="pat-h">Tipo do bem</h2>
+  return `<h2 class="pat-h">Tipo de bem</h2>
     <div class="pat-tipos">
       ${op('equipe', 'Bem da equipe', 'Adquirido pela NeuroDynamics ou para ela. ID azul, com aprovação da coordenação.')}
       ${op('pessoal', 'Bem pessoal', 'De um membro, de um ex-membro ou de alguém de fora, guardado na equipe. ID amarelo.')}

@@ -26,7 +26,7 @@ async function pageServicos(sub, sub2){
     $('#main').innerHTML = UI.esqueleto(5);
     try { await carregarModulo(mod[0]); }
     catch(e){
-      $('#main').innerHTML = UI.vazio({ titulo:'Esta parte não carregou', texto:'Confira a conexão e tente de novo.', acaoHtml:'<button type="button" class="btn solid" onclick="location.reload()">Recarregar a página</button>' });
+      $('#main').innerHTML = UI.vazio({ titulo:'Tela não carregada', texto:'Verifique a conexão e recarregue a página.', acaoHtml:'<button type="button" class="btn solid" onclick="location.reload()">Recarregar</button>' });
       return;
     }
   }

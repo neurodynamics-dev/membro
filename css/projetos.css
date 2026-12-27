@@ -33,7 +33,7 @@
 .pj-card .n-cobre:focus-visible{outline:none}
 .pj-card .n-cobre:focus-visible::after{outline:2px solid var(--acento);outline-offset:-2px}
 .pj-card :is(.pj-trbs a,.btn){position:relative;z-index:1}
-.pj-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--tinta-2);line-height:1.45}
+.pj-desc{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;color:var(--tinta-2);line-height:1.45}
 .pj-equipe{display:flex;align-items:center;gap:10px;font-size:var(--t-menor);color:var(--tinta-3)}
 .pj-trbs{display:grid;gap:2px;margin:0 -8px}
 .pj-trbs a{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:36px;padding:4px 8px;border-radius:var(--raio);font-size:var(--t-menor)}
@@ -83,6 +83,8 @@ button.pkm-op:hover{background:var(--toque-2);color:var(--tinta)}
 /* as janelas de projeto e de trabalho */
 .pj-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e4);margin-top:var(--e5)}
 .pj-campos>.todo{grid-column:1/-1}
+/* o vão entre rótulo e campo é o da peça: campo com e sem (i) ficam na mesma linha */
+.pj-campos .fld>label{margin-bottom:0}
 .pj-cands{max-height:232px}
 .pj-campos .pj-cands{margin-top:4px}
 .pj-cands .pj-nada{padding:10px 0}

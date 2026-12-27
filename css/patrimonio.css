@@ -157,8 +157,16 @@
     .pat-foto-campo{flex-direction:column}
     .pat-foto-acoes{width:100%}
     .pat-mov-topo{flex-wrap:wrap}
-    .pat-linha{flex-wrap:wrap}
-    .pat-linha>:is(select,.n-item-fim){margin-left:52px;max-width:none}
+    /* o nome fica com a linha toda; a situação e a escolha de pessoa descem */
+    .pat-linha:has(>select){grid-template-columns:auto minmax(0,1fr)}
+    .pat-linha>select{grid-column:2;width:100%;max-width:none;margin-top:6px}
+    .pat-linha .n-item-fim{margin-top:6px}
+    #n-tab-pat-itens td.c-fim{order:3;flex:0 0 100%;text-align:left}
+    /* na ficha, a ação principal ocupa a linha; o PDF e o menu dividem a de baixo */
+    .n-cab-acoes:has(#pat-mais)>.btn.solid{order:-1;flex:1 0 100%}
+    /* etapas só com nome: duas por linha, sem a coluna vazia da direita */
+    .pat-etapas .n-caminho{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .pat-etapas .n-caminho>li{grid-template-columns:minmax(0,1fr)}
     .pat-pe .btn{flex:1}
     .pat-etq-previa{max-width:100%}
   }
