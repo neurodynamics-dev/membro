@@ -21,7 +21,7 @@
     { id:'organizacao',  titulo:'Áreas, grupos, liderança e a cadeia de reporte',     tipo:'leitura', ancora:'equipe' },
     { id:'dados',        titulo:'Conferir os seus dados',                              tipo:'fato', fato:'dados', ancora:'conta' },
     { id:'termo',        titulo:'Assinar o termo de sigilo do LABBIO',                 tipo:'fato', fato:'termo', ancora:'servicos' },
-    { id:'soma',         titulo:'Usar o SOMA: tarefas, agenda, presença e Serviços',   tipo:'leitura', ancora:'inicio' },
+    { id:'soma',         titulo:'Usar o SOMA: atividades, agenda, presença e Solicitações',   tipo:'leitura', ancora:'inicio' },
     { id:'treinamentos', titulo:'Treinamentos obrigatórios e segurança no laboratório', tipo:'fato', fato:'treinamentos', ancora:'treinamentos' },
     { id:'proximos',     titulo:'Próximos passos com a sua liderança',                 tipo:'leitura', ancora:'ajuda' }
   ];

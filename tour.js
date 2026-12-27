@@ -456,7 +456,7 @@ function etConta(){
       tom:'nexo', arte:['veu', { v:ok ? 1 : .66 }],
       acoes: ok ? [noSoma('#/conta/dados', 'Conferir dados')] : [],
       corpo: `
-        ${ok ? '' : bloco({ titulo:'Como resolver', corpoHtml:`${passos([
+        ${ok ? '' : bloco({ titulo:'Vínculo com o quadro', corpoHtml:`${passos([
             ['Enviar o e-mail desta conta ao Depto. de Pessoal', `<span class="n-cod">${esc(T.perfil?.email || '')}</span> não está na sua ficha.`],
             ['Aguardar o vínculo', 'O Depto. de Pessoal faz em Acessos, Contas. Vale na hora.'],
             ['Recarregar esta página', 'Até lá, a conta não recebe atividades, não comenta, não faz check-in e não abre solicitações.']])}` })}
@@ -506,7 +506,7 @@ function traduzErro(e, padrao){
   if (/password/i.test(m)) return 'A senha não foi aceita. Use pelo menos 8 caracteres, misturando letras e números.';
   if (/invalid.*email|email.*invalid|validate email/i.test(m)) return 'Endereço de e-mail inválido. Confira o que foi digitado.';
   if (/fetch|network|failed to|load failed/i.test(m)) return 'Sem conexão com o SOMA agora. Confira a internet e tente de novo.';
-  return `${padrao}: ${m || 'erro inesperado'}.`;
+  return `${padrao}: ${m || 'sem resposta do servidor'}.`;
 }
 async function criarConta(){
   const email = $('#c-email').value.trim().toLowerCase(), p1 = $('#c-senha').value, p2 = $('#c-senha2').value;
@@ -759,7 +759,7 @@ function atividadeHTML(t, pessoa){
     <div class="n-kan-pe">${retrato(pessoa || { nome:'Bruno Tavares' }, 'p')}${t.quando ? `<span class="n-kan-meta"><span class="n-kan-prazo ${t.tom || ''}">${esc(t.quando)}</span></span>` : ''}</div></div>`;
 }
 function quadroHTML(l, pessoa){
-  return `<div class="mk tr-kan" role="img" aria-label="O quadro, com as cinco colunas">${COLUNAS.map(([k, rot, marca, ex]) => {
+  return `<div class="mk tr-kan" role="group" tabindex="0" aria-label="Quadro com as cinco colunas">${COLUNAS.map(([k, rot, marca, ex]) => {
     const cs = l.filter(t => t.status === k);
     return `<div class="tr-col"><div class="tr-col-topo">${UI.estado(marca, rot)}<span>${cs.length || ''}</span></div>${cs.slice(0, 2).map(t => atividadeHTML(t, pessoa)).join('')}
       ${cs.length > 2 ? `<small>e mais ${cs.length - 2}</small>` : ''}<small class="ex">${esc(ex)}</small></div>`;
@@ -782,7 +782,7 @@ function etAtividades(){
         ['Sinalizar um impedimento', 'Em Mais ações, <b>Sinalizar</b>, com o motivo. Quem segue a atividade e o gestor do responsável recebem o aviso.'],
         ['Enviar para revisão ou concluir', 'Para revisão quando alguém precisa conferir. Quem confere conclui ou devolve.'],
         ['Seguir', 'Em Mais ações, para receber os avisos de uma atividade de outra pessoa.']]) })}
-      ${bloco({ tam:'w5', titulo:'Onde ficam as suas', corpoHtml:UI.lista([
+      ${bloco({ tam:'w5', titulo:'Listas de atividades', corpoHtml:UI.lista([
         linha({ rota:'#/atividades', iconeHtml:UI.quadro('atividades'), titulo:'Atividades, Minhas', detalhe:'De todos os quadros, por prazo', fimHtml:ic('ir', 'n-seta') }),
         linha({ rota:'#/', iconeHtml:UI.quadro('inicio', { tom:'cortex' }), titulo:'Início', detalhe:'As abertas, fora do Backlog', fimHtml:ic('ir', 'n-seta') }),
         linha({ rota:'#/agenda', iconeHtml:UI.quadro('agenda'), titulo:'Agenda', detalhe:'No dia do prazo', fimHtml:ic('ir', 'n-seta') }),
@@ -850,7 +850,7 @@ function etPlacar(){
           ['Olhar a tela da entrada', 'O QR Code muda a cada 40 segundos: vale o que está na tela.'],
           ['Apontar a câmera do celular', 'E tocar no link que aparece.'],
           ['Conferir a confirmação', 'O SOMA abre, registra e mostra a visita do mês.'],
-          ['Entrar, se for solicitado', 'Sem a conta aberta naquele navegador, o SOMA pede a senha e registra em seguida.']])}</div>` })}
+          ['Entrar, se for solicitado', 'Sem a conta aberta naquele navegador, o SOMA exige a senha e registra em seguida.']])}</div>` })}
       ${bloco({ tam:'w7', titulo:'Problemas no check-in', corpoHtml:duvidas([
         ['Tela da entrada desligada', 'Use a <b>folha de check-in</b> impressa, no laboratório. O QR dela é fixo e vale do mesmo jeito.'],
         ['QR expirado', 'O código já tinha mudado. Leia de novo o que está na tela.'],
@@ -914,7 +914,7 @@ function etAgenda(){
         ['Reagendar', 'Arrastar na grade. Convidados e respostas continuam, e o SOMA pergunta se avisa'],
         ['Evento que se repete', 'A mudança vale para este ou para este e os seguintes'],
         ['Quem muda', 'Quem organizou, e a gestão']]) })}
-      ${bloco({ tam:'w5', titulo:'Quem vê', corpoHtml:fatos([
+      ${bloco({ tam:'w5', titulo:'Visibilidade', corpoHtml:fatos([
         ['Toda a equipe', 'Visível para todos'], ['Só convidados', 'O padrão de um evento novo'], ['Privado', 'Só quem criou'],
         ['Férias e afastamentos', 'Para os outros, só indisponível, sem o motivo'],
         ['Calendários', 'Eventos, equipe, ausências, atividades, publicações e treinamentos ligam e desligam um a um']]) })}
@@ -953,7 +953,7 @@ function etTreinos(){
     tom:'dendrito', arte:['veu', { v:.7 }], acoes:[noSoma('#/treinamentos', 'Abrir Treinamentos')],
     corpo: `
       ${vivo('v-treinos', 'Seus treinamentos', 'w7')}
-      ${bloco({ tam:'w5', titulo:'Onde ficam', corpoHtml:UI.lista([
+      ${bloco({ tam:'w5', titulo:'Endereços', corpoHtml:UI.lista([
         linha({ rota:'#/treinamentos', iconeHtml:UI.quadro('capelo'), titulo:'Para você', detalhe:'Obrigatórios, começados e recomendados', fimHtml:ic('ir', 'n-seta') }),
         linha({ rota:'#/treinamentos/todos', iconeHtml:UI.quadro('grade', { tom:'dendrito' }), titulo:'Todos', detalhe:'O catálogo, aberto a qualquer pessoa', fimHtml:ic('ir', 'n-seta') }),
         linha({ rota:'#/treinamentos/certificados', iconeHtml:UI.quadro('certificado'), titulo:'Meus certificados', detalhe:'Concluídos, em PDF', fimHtml:ic('ir', 'n-seta') })]) })}
@@ -1024,7 +1024,7 @@ function etStudio(){
         ['Ideias', 'A pauta guardada numa frase']], true)}` })}
       ${bloco({ titulo:'Pilares', info:'Toda publicação tem um pilar. O Quadro e o Calendário mostram se o mês está equilibrado.', corpoHtml:`<div class="tr-etqs">${['Educar', 'Inspirar', 'Conectar', 'Entreter', 'Institucional', 'Convidar'].map(t => `<span class="n-tag">${t}</span>`).join('')}</div>` })}`
       : `
-      ${bloco({ tam:'w5', titulo:'Quem usa', corpoHtml:`${fatos([
+      ${bloco({ tam:'w5', titulo:'Acesso ao Studio', corpoHtml:`${fatos([
         ['Grupos da comunicação', 'O Studio é a ferramenta de trabalho deles'],
         ['Precisa usar', lk('#/pedidos/novo/acesso', 'Solicitar acesso')],
         ['Tem uma ideia de publicação', 'Leve a alguém da comunicação: ela entra em Ideias']])}` })}
@@ -1052,7 +1052,7 @@ function etServicos(){
   const naHora = [
     ['certificado', 'Declaração de vínculo', 'PDF no modelo da NRO, com treinamentos, eventos e código verificador, conferido em auth.neurodynamics.dev', '#/servicos/declaracao'],
     ['evento', 'Eventos e participações', 'Congresso, feira ou palestra. Depois de aprovado, cada participante recebe a declaração por e-mail', '#/servicos/eventos'],
-    ['cofre', 'Cofre de senhas', 'Contas da equipe que o seu acesso permite: usuário, senha e o código da segunda etapa', '#/acessos/cofre']
+    ['cofre', 'Cofre de senhas', 'Contas da equipe que o seu acesso permite: login, senha e o código da segunda etapa', '#/acessos/cofre']
   ];
   const pedidos = [
     ['chave', 'Acesso', 'Sistema, documento ou local, com o motivo e o tempo', '#/pedidos/novo/acesso'],
@@ -1104,7 +1104,7 @@ function etEquipe(){
       ${bloco({ tam:'w7', titulo:'Projetos', acaoHtml:`<a href="${PORTAL}#/projetos"${ALVO()}>Abrir a carteira</a>`, corpoHtml:`${fatos([
           ['Projeto', 'Código (NEBULA), supervisor, equipe e um Pokémon, que evolui com ele'],
           ['Equipe', 'É um grupo. Quem entra nele vê o projeto e o quadro'],
-          ['Arquivos do projeto', 'Termo de abertura, USRS, relatórios de teste e o que o padrão pedir'],
+          ['Arquivos do projeto', 'Termo de abertura, USRS, relatórios de teste e o que o padrão exigir'],
           ['Trabalhos', 'O que está em curso, com quem e até quando']])}
         ${sub('Objetivos')}<p class="n-ajuda">Do estratégico ao operacional, num mapa que se arrasta e amplia. Cada um tem código (OE1, OT1.2), responsáveis, prazo e comentários; o progresso vem dos desdobramentos concluídos. ${lk('#/projetos/objetivos', 'Abrir os objetivos')}</p>` })}
       ${bloco({ titulo:'Arquivos', info:'O controle de documentos e registros da NeuroDynamics. A revisão (Rev. A, B, C) fica fora do código: o NRO-PES-007 é o mesmo documento em todas.', corpoHtml:`<div class="tr-duas"><div>
@@ -1320,7 +1320,7 @@ function etAjuda(){
       <section class="n-secao w5"><div class="missao" data-missao="grande"></div></section>
       ${bloco({ tam:'w7', titulo:'Outras plataformas', corpoHtml:UI.lista(eco.map(([u, d, t, s, icone, tom]) =>
         UI.item({ href:u, quebra:true, iconeHtml:UI.quadro(icone, { tom }), titulo:t, detalhe:s, fimHtml:`<span class="n-cod">${d}</span>${ic('externo')}` }).replace(/^<a /, '<a target="_blank" rel="noopener" '))) })}
-      ${bloco({ titulo:'Onde fica cada coisa', info:'No SOMA, a tecla / abre a busca, que leva a qualquer uma delas.', corpoHtml:`<div class="bolso">${UI.lista(bolso.map(([icone, qq, rr, r]) =>
+      ${bloco({ titulo:'Guia de bolso', info:'No SOMA, a tecla / abre a busca, que leva a qualquer uma delas.', corpoHtml:`<div class="bolso">${UI.lista(bolso.map(([icone, qq, rr, r]) =>
         linha({ rota:r, classe:'g', iconeHtml:UI.quadro(icone), titulo:qq, detalhe:rr, fimHtml:ic('ir', 'n-seta') })))}</div>` })}
       ${bloco({ titulo:'Dúvidas', corpoHtml:duvidas(faq) })}
       <section class="tr-fim noite tom-cortex w12">${UI.pintura('horizonte', { noite:true, v:.8, semente:5 })}<div><h2>Boas-vindas à equipe</h2>
@@ -1370,8 +1370,8 @@ function desenharCabecalho(){
   const hc = $('#hd-conta');
   if (hc){
     if (logado()){ const m = eu() || { nome:T.perfil?.nome || T.perfil?.email };
-      hc.innerHTML = `${retrato(m, 'p')}<span class="nm">${esc(primeiroNome(m.nome) || 'Sua conta')}</span>`;
-      hc.setAttribute('aria-label', 'Sua conta: ' + (m.nome || ''));
+      hc.innerHTML = `<span aria-hidden="true">${retrato(m, 'p')}</span><span class="nm">${esc(primeiroNome(m.nome) || 'Conta')}</span><span class="sr">, abrir a etapa da conta</span>`;
+      hc.removeAttribute('aria-label');
     } else { hc.textContent = 'Entrar'; hc.setAttribute('aria-label', 'Entrar ou criar conta'); }
   }
   const escuro = document.documentElement.dataset.tema === 'escuro', bt = $('#hd-tema');
