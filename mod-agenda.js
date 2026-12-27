@@ -283,7 +283,7 @@ function agModalEntrevista(it){
       ${cands.map(c => `<div>${ic('users')} <b>${esc(c.nome)}</b>
         <a class="btn ghost mini" href="#/selecao/candidatos/${esc(c.id)}" onclick="fechaModal()">Ver ficha</a></div>`).join('')}
     </div>
-    <div class="acts"><a class="btn ghost" href="#/selecao/agenda" onclick="fechaModal()">Agenda da Seleção</a>
+    <div class="acts"><a class="btn ghost" href="#/selecao/agenda" onclick="fechaModal()" autofocus>Agenda da Seleção</a>
       ${link ? `<a class="btn solid" href="${esc(link)}" target="_blank" rel="noopener">${ic('video')} Entrar na chamada</a>` : ''}</div>`);
 }
 
@@ -392,7 +392,7 @@ function agModalAusencia(it){
   const b = it?.bruto, d0 = b ? b.data_inicio : (agenda.ref && agenda.visao !== 'mes' ? isoDia(agenda.ref) : hojeISO());
   const pode = !it || it.editavel;
   abreModal(`<div class="n-tit"><h3>${it ? esc(it.titulo) : 'Ausência'}</h3>${UI.info('Só você e o Depto. de Pessoal veem férias e afastamento. Para a equipe, o horário aparece ocupado.', 'Sobre a ausência')}</div>
-    <div class="fld"><label for="au-tipo">Tipo</label><select id="au-tipo" ${pode ? '' : 'disabled'}>${Object.entries(AG_AUSENCIAS).map(([k, l]) =>
+    <div class="fld"><label for="au-tipo">Tipo</label><select id="au-tipo" ${pode ? 'autofocus' : 'disabled'}>${Object.entries(AG_AUSENCIAS).map(([k, l]) =>
       `<option value="${k}" ${b?.tipo === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <label class="check"><input type="checkbox" id="au-dia" ${!b || b.dia_inteiro ? 'checked' : ''} ${pode ? '' : 'disabled'}
       onchange="document.getElementById('au-horas').hidden=this.checked"> <span>Dia inteiro</span></label>
@@ -404,7 +404,7 @@ function agModalAusencia(it){
     <div class="fld"><label for="au-obs">Observação</label><input id="au-obs" maxlength="120" value="${esc(b?.pauta || '')}" ${pode ? '' : 'disabled'}></div>
     <p class="err-msg" id="au-erro"></p>
     <div class="acts">${it && pode ? `<button class="btn perigo" onclick="agRemoverAusencia('${esc(it.ref)}')">Excluir</button>` : ''}
-      <button class="btn ghost" onclick="fechaModal()">${pode ? 'Cancelar' : 'Fechar'}</button>
+      <button class="btn ghost" onclick="fechaModal()"${pode ? '' : ' autofocus'}>${pode ? 'Cancelar' : 'Fechar'}</button>
       ${pode ? `<button class="btn solid" onclick="agSalvarAusencia(${it ? `'${esc(it.ref)}'` : 'null'})">Salvar</button>` : ''}</div>`);
 }
 /* gravou por cima do calendário: ele se atualiza sem remontar */

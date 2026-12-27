@@ -136,7 +136,7 @@ async function desenharDecisao(el, protocolo, aoDecidir, op = {}){
 const DEC_SENSIVEL = { restrito:'Restrito', critico:'Crítico' };
 function decPintar(m){
   const { el, p, op } = m, po = p.posso || {}, x = p.contexto, i = p.item, titulo = i ? i.nome : p.titulo;
-  const pede = `${PEDIDO.primeiro(p.para)} pede ${i ? titulo : (p.servico?.nome || 'algo').toLowerCase()}`;
+  const pede = `${PEDIDO.primeiro(p.para)} solicita ${i ? titulo : (p.servico?.nome || 'algo').toLowerCase()}`;
   if (op.folha){ const h = op.folha.querySelector('h2'); if (h) h.textContent = PEDIDO.meu(p) ? p.titulo : pede; }
   const partes = { el:'', ...decPartes(m) };
   el.innerHTML = op.pagina ? `

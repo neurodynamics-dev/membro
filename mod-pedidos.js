@@ -56,7 +56,7 @@ async function pedItens(p){
   const q = norm(p.busca); return (state.itensAcesso || []).filter(i => i.ativo !== false && !p.pai && (!q || norm(i.nome).includes(q))).map(i => ({ ...i, antigo:true, tipo:i.categoria, descricao:CAT_ACESSO[i.categoria] || '', rota:i.chave === 'labbio_biometria' ? '#/servicos/biometria' : null }));
 }
 function pedLinhaItem(i){
-  const tem = i.tenho, fim = i.pedido_aberto ? UI.estado('andamento1', 'Já pedido') : tem ? `<span>${esc(`Você tem: ${tem.nivel_nome || 'sim'}${tem.vence_em ? ', até ' + UI.dataCurta(tem.vence_em) : ''}`)}</span>` : i.colegas?.length ? UI.pessoas(i.colegas, 3) : '';
+  const tem = i.tenho, fim = i.pedido_aberto ? UI.estado('andamento1', 'Em andamento') : tem ? `<span>${esc(`Você tem: ${tem.nivel_nome || 'sim'}${tem.vence_em ? ', até ' + UI.dataCurta(tem.vence_em) : ''}`)}</span>` : i.colegas?.length ? UI.pessoas(i.colegas, 3) : '';
   return UI.item({ href:i.pedido_aberto ? '#/pedidos/' + i.pedido_aberto : i.rota || `#/pedidos/novo/acesso/${encodeURIComponent(i.chave || i.id)}`, iconeHtml:PEDIDO.icone({ ...i, niveis:i.niveis || [] }), titulo:i.pai ? `${i.pai.nome}, ${i.nome}` : i.nome, detalhe:i.descricao || '', fimHtml:fim, quebra:true });
 }
 const pedLinhaServico = s => UI.item({ href:pedLugar(s), iconeHtml:PEDIDO.icone(s), titulo:s.nome, detalhe:s.resumo });
@@ -128,7 +128,7 @@ async function pedEscolher(){
     href:i => i.pedido_aberto ? '#/pedidos/' + i.pedido_aberto : i.rota || `#/pedidos/novo/acesso/${encodeURIComponent(i.chave || i.id)}`,
     colunas:[{ chave:'nome', nome:'Nome', cel:'nome', valor:i => i.nome, html:i => `<span class="n-pessoa">${PEDIDO.icone({ ...i, niveis:i.niveis || [] })}<span><b>${esc(i.nome)}</b><small>${esc(i.descricao || '')}</small></span></span>` },
       { chave:'usam', nome:'Usado por', valor:i => i.usam ?? 0, html:i => i.colegas?.length ? `${UI.pessoas(i.colegas, 3)}` : '<span class="dim">Ninguém</span>', cel:'nao' },
-      { chave:'eu', nome:'Você', valor:i => i.tenho ? 1 : 0, html:i => i.pedido_aberto ? UI.estado('andamento1', 'Já pedido') : i.tenho ? esc(`${i.tenho.nivel_nome || 'Tem'}${i.tenho.vence_em ? ', até ' + UI.dataCurta(i.tenho.vence_em) : ''}`) : '<span class="dim">Não tem</span>' }] })
+      { chave:'eu', nome:'Você', valor:i => i.tenho ? 1 : 0, html:i => i.pedido_aberto ? UI.estado('andamento1', 'Em andamento') : i.tenho ? esc(`${i.tenho.nivel_nome || 'Tem'}${i.tenho.vence_em ? ', até ' + UI.dataCurta(i.tenho.vence_em) : ''}`) : '<span class="dim">Não tem</span>' }] })
     : UI.nota('erro', 'Não consegui ler a lista de sistemas. <button type="button" class="ir" onclick="pedEscolher()">Tentar de novo</button>'));
 }
 
@@ -293,7 +293,7 @@ async function pedAcessoAntigo(chave){
 function pedOuvidoria(){
   $('#main').innerHTML = UI.cab({ voltar:['Solicitações', '#/pedidos'], titulo:'Ouvidoria anônima', info:'Só a mensagem e a data ficam registradas, e a Gestão de Pessoas lê. Não há resposta: para ter retorno, use Outra solicitação.' }) + `<section class="n-superficie n-coluna">
       <fieldset class="fld ped-prazo"><legend class="n-rot">Assunto</legend>${UI.escolhas({ nome:'ped-ouv', valor:'gestao_pessoas', itens:[['gestao_pessoas', 'Gestão de pessoas'], ['conduta', 'Conduta'], ['sugestao', 'Sugestão'], ['outro', 'Outro']] })}</fieldset>
-      ${UI.campo({ id:'ped-ouv-msg', rotulo:'Mensagem', linhas:7, ajuda:'Não inclua dados que identifiquem você.' })}
+      ${UI.campo({ id:'ped-ouv-msg', rotulo:'Mensagem', linhas:7, exemplo:'Sem nomes ou dados que identifiquem você' })}
       <div class="ped-envio"><button type="button" class="btn solid grande" id="ped-ouv-bt">Enviar anonimamente</button></div></section>`;
   $('#ped-ouv-bt').onclick = () => { const t = $('#ped-ouv-msg').value.trim(); if (t.length < 15) return UI.erroNoCampo('ped-ouv-msg', 'Escreva ao menos 15 letras.');
     NRO.ocupado($('#ped-ouv-bt'), async () => { const r = await PEDIDO.chamar('portal_ouvidoria_enviar', { p_categoria:document.querySelector('[name="ped-ouv"]:checked')?.value || 'outro', p_mensagem:t }); if (!r.ok) return toast(PEDIDO.motivo(r.data, r.error, 'A mensagem não foi enviada'), true);
@@ -458,7 +458,7 @@ function pedFlEtapas(foco){
   const SE = [['', 'Sempre'], ['critico', 'Sistema crítico'], ['restrito,critico', 'Sistema restrito ou crítico'], ['dias:90', 'Acima de 90 dias'], ['dias:180', 'Acima de 6 meses']], seV = s => s?.sensibilidade?.length ? s.sensibilidade.join(',') : s?.dias_acima ? 'dias:' + s.dias_acima : '';
   const sel = (n, k, rot, op, val) => { const id = `fl-${k}-${n}`; return UI.campo({ id, rotulo:rot, valor:val, opcoes:op.some(o => String(o[0]) === String(val)) ? op : [...op, [val, 'Outra combinação']] }).replace('<select', `<select onchange="pedFlMuda(${n},'${k}',this.value)"`); };
   el.innerHTML = `<div class="n-sup-topo"><h2>Etapas</h2><span class="n-ajuda">${E.length} de 6</span></div><ol class="fl-lista">${E.map((e, n) => `<li class="n-miolo"><div class="fl-topo"><b>${n + 1}. ${esc(e.nome || 'Sem nome')}</b><span>
-        <button type="button" class="n-bic p" ${n ? '' : 'disabled'} aria-label="Subir a etapa ${n + 1}" onclick="pedFlMove(${n},-1)">${UI.ic('seta-cima')}</button><button type="button" class="n-bic p" ${n < E.length - 1 ? '' : 'disabled'} aria-label="Descer a etapa ${n + 1}" onclick="pedFlMove(${n},1)">${UI.ic('seta-baixo')}</button><button type="button" class="n-bic p" ${E.length > 1 ? '' : 'disabled'} aria-label="Tirar a etapa ${n + 1}" onclick="pedFlTira(${n})">${UI.ic('fechar')}</button></span></div>
+        <button type="button" class="n-bic p" ${n ? '' : 'disabled'} aria-label="Subir a etapa ${n + 1}" onclick="pedFlMove(${n},-1)">${UI.ic('seta-cima')}</button><button type="button" class="n-bic p" ${n < E.length - 1 ? '' : 'disabled'} aria-label="Descer a etapa ${n + 1}" onclick="pedFlMove(${n},1)">${UI.ic('seta-baixo')}</button><button type="button" class="n-bic p" ${E.length > 1 ? '' : 'disabled'} aria-label="Excluir a etapa ${n + 1}" onclick="pedFlTira(${n})">${UI.ic('fechar')}</button></span></div>
       <div class="dupla">${sel(n, 'quem', 'Quem decide', QUEM, v(e.quem))}${e.quem.tipo === 'grupo' ? sel(n, 'valor', 'Grupo', [['', 'Escolha'], ...(state.grupos || []).map(g => [g.id, g.nome])], e.quem.valor || '') : e.quem.tipo === 'pessoa' ? sel(n, 'valor', 'Pessoa', [['', 'Escolha'], ...state.membros.filter(m => m.status === 'Ativo').map(m => [m.registro, m.nome])], e.quem.valor || '') : ''}
         ${UI.campo({ id:`fl-nome-${n}`, rotulo:'Nome da etapa', valor:e.nome }).replace('<input', `<input oninput="pedFlMuda(${n},'nome',this.value)"`)}${sel(n, 'sla_horas', 'Prazo', [[24, '1 dia útil'], [48, '2 dias úteis'], [72, '3 dias úteis'], [120, '5 dias úteis'], [240, '10 dias úteis']], e.sla_horas)}
         ${sel(n, 'se', 'Condição', SE, seV(e.se))}${['grupo', 'papel'].includes(e.quem.tipo) ? sel(n, 'regra', 'Decisão', [['um', 'De uma pessoa'], ['todos', 'De todos']], e.regra || 'um') : ''}</div></li>`).join('')}</ol>

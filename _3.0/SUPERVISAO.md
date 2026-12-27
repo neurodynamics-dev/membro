@@ -94,7 +94,7 @@ Na MISSAO, defina o contador da Caixa: decidir mais fazer. Avisos vêm de `notif
 | `equipe/quadro`, `equipe/<registro>`, `equipe/presenca` | `pessoas`, `pessoas/<registro>`, `pessoas/presenca` |
 | `okrs/…` | `projetos/objetivos/…` |
 | `admin/acessos`, `contas`, `auditoria` | `acessos/sistemas`, `acessos/contas`, `acessos/registro` |
-| `admin/solicitacoes`, `grupos`, `onboarding` | `pedidos/atendimento`, `pessoas/grupos`, `pessoas/entrada` |
+| `admin/solicitacoes`, `grupos`, `onboarding` | `pedidos/atendimento`, `diretorio/grupos`, `pessoas/entrada` |
 | os outros `admin/…` | `gestao/…` |
 | `selecao`, `ri` | Ficam; só o menu os põe em Gestão. São de comitê, não de admin |
 | `studio`, `marca`, `sala`, `versoes`, `dev` | Ficam até a plataforma própria existir |

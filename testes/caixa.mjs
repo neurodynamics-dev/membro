@@ -64,15 +64,15 @@ console.log('\nDecidir');
   await fecha();
 }
 
-console.log('\nAprovar vários');
+console.log('\nAprovar em lote');
 {
   const { p, fecha } = await abrir('#/caixa'), antes = await n(p, '#cx-lista [data-id]');
-  await p.getByRole('button', { name:'Aprovar vários' }).click();
+  await p.getByRole('button', { name:'Aprovar em lote' }).click();
   const livres = p.locator('#cx-lista input:not(:disabled)'), q = await livres.count();
-  confere('só dá para marcar o que o banco aceita junto', q > 1 && await n(p, '#cx-lista input:disabled') > 0 && /um por vez/.test(await t(p, '#cx-lista .cx-marca:has(input:disabled)')));
+  confere('só dá para marcar o que o banco aceita junto', q > 1 && await n(p, '#cx-lista input:disabled') > 0 && /decisão individual/.test(await t(p, '#cx-lista .cx-marca:has(input:disabled)')));
   confere('sem marcar nada, o botão não aprova', await p.locator('#cx-ok').isDisabled());
   await livres.nth(0).check(); await livres.nth(1).check(); await respira(p);
-  confere('o botão diz quantos, e cada um mostra o motivo', await t(p, '#cx-ok') === 'Aprovar 2 pedidos' && (await p.locator('#cx-lado .cx-mot').allTextContents()).every(x => x.trim().length > 3));
+  confere('o botão diz quantos, e cada um mostra o motivo', await t(p, '#cx-ok') === 'Aprovar 2' && (await p.locator('#cx-lado .cx-mot').allTextContents()).every(x => x.trim().length > 3));
   await p.click('#cx-ok'); await p.waitForSelector(J);
   confere('a pergunta lista os dois', await n(p, `${J} .cx-conf li`) === 2);
   await p.locator(`${J} .btn.confirma`).click(); await p.waitForTimeout(1200);
@@ -101,18 +101,18 @@ console.log('\nSeções, recorte e estados');
 }
 {
   const { p, fecha } = await abrir('#/caixa', { teste:{ caixa:'vazia' } });
-  confere('vazia diz que está tudo em dia', /Tudo em dia/.test(await t(p, '#cx'))); await fecha();
+  confere('vazia diz que não há decisão pendente', /Nenhuma decisão pendente/.test(await t(p, '#cx'))); await fecha();
 }
 {
   const { p, fecha } = await abrir('#/caixa', { teste:{ caixa:'erro' } });
-  confere('com o servidor fora, avisa que pode faltar coisa e não diz que está em dia', /não carregou inteira/.test(await t(p, '#cx')) && !/Tudo em dia/.test(await t(p, '#cx')));
+  confere('com o servidor fora, avisa que pode faltar coisa e não diz que está vazia', /Caixa incompleta/.test(await t(p, '#cx')) && !/Nenhuma (decisão pendente|pendência)/.test(await t(p, '#cx')));
   confere('e oferece tentar de novo', await p.getByRole('button', { name:'Tentar de novo' }).isVisible()); await fecha();
 }
 
 console.log('\nConta');
 {
   const { p, fecha } = await abrir('#/conta');
-  await p.locator('#cta-ext button').first().click(); await p.fill('#cta-gh-u', 'nome com espaço'); await p.locator(`${J} .solid`).click();
+  await p.locator('#cta-ext .n-item button').first().click(); await p.fill('#cta-gh-u', 'nome com espaço'); await p.locator(`${J} .solid`).click();
   confere('um usuário do GitHub impossível é recusado no campo', /letras, números e hífen/.test(await t(p, '#cta-gh-u-er')));
   await p.fill('#cta-gh-u', 'https://github.com/ana-teste'); await p.locator(`${J} .solid`).click(); await respira(p);
   confere('o endereço inteiro vira só o usuário', /@ana-teste/.test(await t(p, '#cta-ext')), await t(p, '#cta-ext'));
@@ -131,8 +131,8 @@ console.log('\nConta');
   const ses = await n(p, '#cta-ses .n-item'); await p.locator('#cta-ses .n-item button').first().click(); await respira(p);
   confere('encerrar tira o aparelho; o atual não tem o botão', await n(p, '#cta-ses .n-item') === ses - 1 && await n(p, '#cta-ses .n-item:has(.n-tag) button') === 0);
   const ia = await n(p, '#cta-ia [data-cliente]'); await p.locator('#cta-ia [data-cliente]').first().click(); await p.waitForSelector(J); await p.keyboard.press('Escape'); await respira(p);
-  confere('retirar um assistente pergunta antes', await n(p, '#cta-ia [data-cliente]') === ia && !(await auth(p)).includes('revokeGrant'));
-  await p.locator('#cta-ia [data-cliente]').first().click(); await p.locator(`${J} .btn`, { hasText:'Retirar' }).click(); await respira(p);
+  confere('revogar um assistente pergunta antes', await n(p, '#cta-ia [data-cliente]') === ia && !(await auth(p)).includes('revokeGrant'));
+  await p.locator('#cta-ia [data-cliente]').first().click(); await p.locator(`${J} .btn`, { hasText:'Revogar' }).click(); await respira(p);
   confere('e, confirmado, ele sai', await n(p, '#cta-ia [data-cliente]') === ia - 1 && (await auth(p)).includes('revokeGrant'));
   await p.locator('#cta .n-item button', { hasText:'Desligar' }).click(); await p.locator(`${J} .btn`, { hasText:'Desligar' }).click(); await respira(p);
   confere('desligar a segunda etapa volta a oferecer Ligar', (await auth(p)).includes('unenroll') && await n(p, '#cta a[href*="nivel=aal2"]') === 1);
@@ -140,7 +140,7 @@ console.log('\nConta');
 }
 {
   const { p, fecha } = await abrir('#/conta/aparencia', { w:390, h:844 });
-  await p.locator('#cta label', { hasText:'Descansa a vista' }).click(); await respira(p);
+  await p.locator('#cta label', { hasText:'Escuro' }).click(); await respira(p);
   confere('escolher o tema muda na hora e fica neste aparelho', await p.evaluate(() => localStorage.getItem('nd.tema') === 'escuro' && document.documentElement.dataset.tema === 'escuro'), await p.evaluate(() => [localStorage.getItem('nd.tema'), { ...document.documentElement.dataset }]));
   await fecha();
 }
@@ -165,9 +165,9 @@ console.log('\nConta');
 }
 {
   const { p, fecha } = await abrir('#/conta', { teste:{ sem3:true, semOauth:true } });
-  confere('sem a 3.0 no banco, a Conta abre e diz o que ainda chega', /próxima atualização do banco/.test(await t(p, '#cta-sub')) && /Ana Figueiredo/.test(await t(p, '#cta')));
+  confere('sem a 3.0 no banco, a Conta abre e diz o que ainda chega', /até a atualização do banco/.test(await t(p, '#cta-sub')) && /Ana Figueiredo/.test(await t(p, '#cta')));
   await p.evaluate(() => { location.hash = '#/conta/seguranca'; }); await p.waitForSelector('#cta-ses');
-  confere('e a segurança mantém sair dos outros aparelhos', /Sair dos outros já funciona/.test(await t(p, '#cta-ses')) && /ainda não lista/.test(await t(p, '#cta-ia')));
+  confere('e a segurança mantém sair dos outros aparelhos', await p.locator('#cta-ses button', { hasText:'Sair dos outros aparelhos' }).isEnabled() && /até a atualização do banco/.test(await t(p, '#cta-ses')) && /Lista indisponível/.test(await t(p, '#cta-ia')));
   await fecha();
 }
 await b.close();

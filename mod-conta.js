@@ -128,7 +128,7 @@ async function ctaSeguranca(){
   el.innerHTML = `<div class="cta-col">
     ${falta ? UI.nota('atencao', `<b>Segunda etapa obrigatória para decidir e conceder.</b> Ligue a segunda etapa e entre de novo.`) : ''}
     ${UI.secao({ titulo:'Entrada', corpoHtml:ctaEntrada() })}
-    ${UI.secao({ titulo:'Aparelhos conectados', info:'Um aparelho encerrado pode levar até uma hora para sair.', id:'cta-ses', acaoHtml:'<button type="button" onclick="ctaSairDosOutros(this)">Sair dos outros aparelhos</button>', corpoHtml:ctaSessoes(s) })}
+    ${UI.secao({ titulo:'Aparelhos', info:'Um aparelho encerrado pode levar até uma hora para sair.', id:'cta-ses', acaoHtml:'<button type="button" onclick="ctaSairDosOutros(this)">Sair dos outros aparelhos</button>', corpoHtml:ctaSessoes(s) })}
     ${UI.secao({ titulo:'Assistentes de IA', info:'Um assistente lê e prepara em seu nome. Aprovar, conceder e revogar acesso continua só com você.', id:'cta-ia', acaoHtml:'<a href="#/acessos/agentes">Agentes</a>', corpoHtml:ctaAssistentes() })}</div>`;
 }
 /* a segunda etapa se liga na entrada única, que já sabe fazer isso, e volta para cá */

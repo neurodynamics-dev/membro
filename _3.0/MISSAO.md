@@ -57,7 +57,7 @@ Trilho escuro à esquerda, igual em todas as plataformas. Só o espaço aberto m
 #/pessoas                       Diretório
 #/pessoas/<registro>[/acessos|trabalho|historico]
 #/pessoas/organograma|presenca|publicacoes
-#/pessoas/grupos[/<prefixo>]
+#/diretorio, #/diretorio/solicitar[/<prefixo>], #/diretorio/grupos[/<prefixo>[/<parte>]], #/diretorio/recursos, #/diretorio/conexoes[/<id>]
 #/pessoas/entrada[/<id>]        admissão, mudança e saída
 #/acessos                       Meus acessos
 #/acessos/sistemas[/<chave>]

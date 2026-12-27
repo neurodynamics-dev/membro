@@ -79,7 +79,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
     return { ids:l.map(x => x.dataset.mz), pesos:l.map(x => peso(x.dataset.mz)), luz:l.map(x => x.classList.contains('luz')), nome:document.querySelector('#sec-pend').getAttribute('aria-label'),
       total:state.contagens.caixa, somados:bl.filter(b => ['aprovar', 'liberar', 'responder', 'cuidados'].includes(b.id)).reduce((s, b) => s + b.n, 0), zero:document.querySelector('.n-mz-zero')?.innerText || '' }; });
   const m0 = await mosaico();
-  confere('o mosaico tem nome e vai do que pesa mais ao que pesa menos', m0.nome === 'O que espera por você' && m0.ids.length >= 3 && m0.pesos.every((x, i) => !i || m0.pesos[i - 1] >= x), m0);
+  confere('o mosaico tem nome e vai do que pesa mais ao que pesa menos', m0.nome === 'Pendências' && m0.ids.length >= 3 && m0.pesos.every((x, i) => !i || m0.pesos[i - 1] >= x), m0);
   confere('uma área de cor só, no primeiro bloco', m0.luz[0] === true && m0.luz.filter(Boolean).length === 1, m0.luz);
   confere('o menu mostra o mesmo total da Caixa', (await texto(p, '#lt-nav a[href="#/caixa"] .n-n')) === (m0.total ? String(m0.total) : ''), m0.total);
   confere('as suas tarefas abertas, com a vencida dita por extenso', await p.locator('#mz-tarefas').count() === 1 && /ORT-|prazo|vence|venceu/.test(await texto(p, '#mz-tarefas')), await texto(p, '#mz-tarefas'));
@@ -92,7 +92,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('uma aprovação atrasada passa à frente', m1.ids[0] === 'aprovar' && m1.luz[0] && m1.pesos.every((x, i) => !i || m1.pesos[i - 1] >= x), m1);
   confere('e o foco continua no bloco em que estava', await p.evaluate(() => document.activeElement.closest('[data-mz]')?.dataset.mz) === 'tarefas');
   const tipos = await p.evaluate(() => [...document.querySelectorAll('#mz-aprovar .n-tipos a')].map(a => [a.innerText.trim(), a.getAttribute('href')]));
-  confere('quantas aprovações de cada tipo, e o caminho para só aquele tipo', tipos.some(t => /pedido/.test(t[0]) && t[1] === '#/caixa?tipo=pedido') && tipos.some(t => /evento/.test(t[0]) && t[1] === '#/caixa?tipo=evento'), tipos);
+  confere('quantas aprovações de cada tipo, e o caminho para só aquele tipo', tipos.some(t => /solicitaç/.test(t[0]) && t[1] === '#/caixa?tipo=pedido') && tipos.some(t => /evento/.test(t[0]) && t[1] === '#/caixa?tipo=evento'), tipos);
   await p.evaluate(() => { state.caixa = state.caixa.filter(i => !['t1', 't2'].includes(i.id) && !caixaDecide(i)); document.dispatchEvent(new CustomEvent('caixa', { detail:state.caixa })); }); await p.waitForTimeout(500);
   const m2 = await mosaico();
   confere('resolvidas todas, o bloco sai e a linha de baixo diz que está em dia', !m2.ids.includes('aprovar') && /Em dia:.*aprovações/.test(m2.zero), m2);
@@ -117,9 +117,9 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   const rotulos = await p.evaluate(() => [...document.querySelectorAll('#card-links a.ini-lk small')].map(x => x.textContent.trim()));
   confere('o nível de acesso vem por extenso, não pela chave do banco', !rotulos.some(x => /^(administracao|gestao|uso|leitura|edicao)$/.test(x)), rotulos);
 
-  /* 3.0.0: "Abertos por último" saiu do início e mora na busca, antes de se escrever qualquer coisa. */
+  /* 3.0.0: "Recentes" saiu do início e mora na busca, antes de se escrever qualquer coisa. */
   const recentes = async () => { await p.keyboard.press('/'); await p.waitForSelector('#paleta[open]');
-    const r = await p.evaluate(() => { const g = document.querySelector('#pl-res [aria-label="Abertos por último"]');
+    const r = await p.evaluate(() => { const g = document.querySelector('#pl-res [aria-label="Recentes"]');
       return g ? [...g.querySelectorAll('[role=option] b')].map(x => x.textContent.trim()) : null; });
     await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.getElementById('paleta').open); return r; };
   confere('abertos por último, na busca: nada no começo', await recentes() === null, await recentes());

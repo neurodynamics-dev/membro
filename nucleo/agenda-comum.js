@@ -43,7 +43,7 @@ const CAMADAS_AGENDA = [
   ['marcos', 'Calendário da equipe', '#CEDC00'], // auditar: ok, cor de dado ou de canvas, precisa ser literal
   ['ausencias', 'Ausências', '#4C6FBF'], // auditar: ok, cor de dado ou de canvas, precisa ser literal
   ['entrevistas', 'Entrevistas do PS', '#4ADE97'], // auditar: ok, cor de dado ou de canvas, precisa ser literal
-  ['tarefas', 'Minhas tarefas', '#7FA7F2'], // auditar: ok, cor de dado ou de canvas, precisa ser literal
+  ['tarefas', 'Minhas atividades', '#7FA7F2'], // auditar: ok, cor de dado ou de canvas, precisa ser literal
   ['publicacoes', 'Minhas publicações', '#A78BFA'], // auditar: ok, cor de dado ou de canvas, precisa ser literal
   ['treinamentos', 'Treinamentos a vencer', '#F5C36A'] // auditar: ok, cor de dado ou de canvas, precisa ser literal
 ];

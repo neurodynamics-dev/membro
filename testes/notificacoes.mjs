@@ -73,10 +73,10 @@ console.log('\nOs avisos');
   await p.click('#topo-avisos');
   await p.waitForSelector('#cx-avisos');
   confere('o sino abre os Avisos da Caixa', await p.evaluate(() => location.hash) === '#/caixa/avisos');
-  confere('cada aviso tem o seu ×', await p.locator('#cx-avisos [data-aviso] button[aria-label="Apagar este aviso"]').count() === 2);
-  confere('"Apagar os lidos" aparece, porque há um lido', await p.locator('#cx-limpar').isVisible());
-  confere('e a regra dos 30 dias está no pé', (await p.textContent('#cx-avisos')).includes('30 dias'));
-  await p.locator('#cx-avisos [data-aviso="1"] button[aria-label="Apagar este aviso"]').click();
+  confere('cada aviso tem o seu ×', await p.locator('#cx-avisos [data-aviso] button[aria-label="Excluir o aviso"]').count() === 2);
+  confere('"Excluir lidos" aparece, porque há um lido', await p.locator('#cx-limpar').isVisible());
+  confere('e a regra dos 30 dias está no (i)', /30 dias/.test(await p.locator('#cx-avisos .n-info').getAttribute('data-dica')));
+  await p.locator('#cx-avisos [data-aviso="1"] button[aria-label="Excluir o aviso"]').click();
   await p.waitForTimeout(400);
   const r = await rpcs(p, 'notificacoes_limpar');
   confere('o × apaga pelo id, só aquele', r.length === 1 && JSON.stringify(r[0].p.p_ids) === '[1]', r);
@@ -85,15 +85,15 @@ console.log('\nOs avisos');
   await p.click('#cx-limpar');
   await p.waitForTimeout(400);
   const r2 = await rpcs(p, 'notificacoes_limpar');
-  confere('"Apagar os lidos" chama sem ids (o banco apaga os lidos da pessoa)', r2.length === 2 && !r2[1].p?.p_ids && !r2[1].p?.p_todas);
+  confere('"Excluir lidos" chama sem ids (o banco apaga os lidos da pessoa)', r2.length === 2 && !r2[1].p?.p_ids && !r2[1].p?.p_todas);
   confere('e a lista fica vazia, com o recado de sempre', await p.locator('#cx-avisos .n-vazio').count() === 1);
-  confere('diz quantos saíram', (await toasts(p)).some(t => /1 aviso lido apagado/.test(t)), await toasts(p));
+  confere('diz quantos saíram', (await toasts(p)).some(t => /1 aviso lido excluído/.test(t)), await toasts(p));
   confere('sem erro na página', erros.length === 0, erros);
   await ctx.close();
 }
 {
   const { ctx, p } = await abrir({ hash:'#/caixa/avisos', teste: { v32: 'falta' } });
-  await p.locator('#cx-avisos button[aria-label="Apagar este aviso"]').first().click();
+  await p.locator('#cx-avisos button[aria-label="Excluir o aviso"]').first().click();
   await p.waitForTimeout(300);
   confere('sem a 32.0, o × diz qual migração falta', (await toasts(p)).some(t => /v32_fila_e_notificacoes/.test(t)), await toasts(p));
   await ctx.close();
@@ -269,9 +269,9 @@ console.log('\nO teste de e-mail');
 /* ---------- 6. o painel da fila ---------- */
 console.log('\nO painel da fila');
 for (const [fila, espera, nome] of [
-  [undefined, 'A fila anda sozinha', 'com o agendamento em dia, diz que a fila anda sozinha'],
-  ['parada', 'as passadas não chegam à função', 'agendado mas sem chegar: aponta a verificação de JWT'],
-  ['sem_cron', 'não está ligado', 'sem o Cron: diz como ligar']]){
+  [undefined, 'Última passada do agendamento', 'com o agendamento em dia, diz quando foi a última passada'],
+  ['parada', 'As passadas do agendamento não chegam à função', 'agendado mas sem chegar: aponta a verificação de JWT'],
+  ['sem_cron', 'Agendamento automático desligado', 'sem o Cron: diz como ligar']]){
   const { ctx, p, erros } = await abrir({ hash:'#/admin/emails/programados', teste: fila ? { fila } : {} });
   await p.waitForFunction(() => !document.querySelector('#ml-fila .carregando'), null, { timeout:8000 });
   const t = await p.textContent('#ml-fila');
@@ -280,8 +280,8 @@ for (const [fila, espera, nome] of [
     confere('conta o que espera em cada fila', /3\s*avisos do sino/.test(t) && /2\s*programados vencidos/.test(t), t);
     await p.click('#ml-rodar');
     await p.waitForTimeout(600);
-    confere('"Rodar a fila agora" chama a função e diz o que saiu', (await invocacoes(p)).some(i => i.corpo?.origem === 'teste')
-      && (await toasts(p)).some(x => /Passada feita/.test(x)), await toasts(p));
+    confere('"Processar a fila agora" chama a função e diz o que saiu', (await invocacoes(p)).some(i => i.corpo?.origem === 'teste')
+      && (await toasts(p)).some(x => /Fila processada/.test(x)), await toasts(p));
   }
   if (fila === 'parada') confere('com o último erro', t.includes('401 Invalid JWT'));
   confere('sem erro na página', erros.length === 0, erros);

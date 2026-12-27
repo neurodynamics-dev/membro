@@ -20,7 +20,7 @@ const semLimpar = e => /notificacoes_limpar/.test(e?.message || '') ? 'Falta apl
 async function apagarNotificacao(id, ev){
   ev?.stopPropagation();
   const { error } = await sb.rpc('notificacoes_limpar', { p_ids: [id] });
-  if (error) return toast(semLimpar(error) || 'Não foi possível apagar: ' + error.message, true);
+  if (error) return toast(semLimpar(error) || 'Não foi possível excluir: ' + error.message, true);
   state.notifs = (state.notifs || []).filter(n => n.id !== id);
   await carregarNotificacoes();
 }
@@ -28,7 +28,7 @@ async function limparLidas(){
   const { data, error } = await sb.rpc('notificacoes_limpar');
   if (error) return toast(semLimpar(error) || 'Não foi possível limpar: ' + error.message, true);
   await carregarNotificacoes();
-  toast(data ? `${data} ${data === 1 ? 'aviso lido apagado' : 'avisos lidos apagados'}.` : 'Nenhum aviso lido para apagar.');
+  toast(data ? `${data} ${data === 1 ? 'aviso lido excluído' : 'avisos lidos excluídos'}.` : 'Nenhum aviso lido.');
 }
 async function irNotificacao(id, href){
   /* marca aqui na hora, para o número não esperar a rede */

@@ -65,15 +65,29 @@ O SOMA manda o estado desejado inteiro; a função `provisionar` lê o real, cor
 - `diretorio_grupo(p_grupo)` → `{status, grupo:{id,nome,prefixo,entrada,prazo_padrao_dias,prazo_maximo_dias,papel,item}, gere, cuida, estou, aberta, fluxo:[nome da etapa], pessoas:[{pessoa, acesso_id, desde, vence_em, origem, origem_nome, por, via, posso}], solicitacoes:[resumo], recursos:[{item, nivel, nivel_nome, dias, de, pela_ligacao, situacao}], ligacoes:[ligação], historico:[…]}`
 - `diretorio_recursos()` → `{status, recursos:[{item, grupos:[{grupo, nivel, nivel_nome, pela_ligacao, situacao}]}]}`
 - `diretorio_conexoes()` → `{status, ligacoes:[ligação + pessoas + recursos], sem_conta:[{pessoa, provedores:[…]}]}` (admin e DP)
-- `grupo_politica_salvar(p {grupo_id, entrada, prazo_padrao_dias, prazo_maximo_dias})`
-- `grupo_incluir(p {grupo_id, registros:[…], dias, motivo})`; sair e retirar: `acesso_revogar(p {id, motivo})`; renovar: `acesso_renovar`
+- `grupo_politica_salvar(p {grupo_id, entrada, prazo_padrao_dias, prazo_maximo_dias})`. `null` mantém o valor: não existe grupo sem prazo máximo.
+- `grupo_recurso_salvar(p {grupo_id, item_id, nivel, dias, tirar})`: inclui ou retira um recurso para todos, inclusive quem já está no grupo. Item crítico não entra em grupo.
+- `grupo_incluir(p {grupo_id, registros:[…], dias, motivo})` → `{status, incluidos}`; sair e retirar: `acesso_revogar(p {id, motivo})`; renovar: `acesso_renovar`
 - `ligacao_salvar(p {id, grupo_id, provedor, alvo, modo})`, `ligacao_excluir(p_id)`, `ligacao_sincronizar(p_id)`, `ligacao_liberar(p_id)`, `ligacao_retirar(p {ligacao_id, conta})` (admin e DP)
 
 **ligação**: `{id, grupo, provedor, alvo, modo, estado:'nova'|'em_dia'|'diferente'|'travada'|'erro', codigo, detalhe, sincronizada_em, proxima_em, contagem:{dentro, convite, falta, sobra, estranha, sem_conta}}`
 
 ## Rotas
 
-`#/diretorio` (Meus grupos), `#/diretorio/grupos[/PREFIXO]`, `#/diretorio/solicitar[/PREFIXO]`, `#/diretorio/recursos`, `#/diretorio/conexoes`. `#/pessoas/grupos` e `#/admin/grupos` levam para cá.
+`#/diretorio` (Meus grupos), `#/diretorio/grupos[/PREFIXO[/recursos|conexoes|config|historico]]`, `#/diretorio/solicitar[/PREFIXO]`, `#/diretorio/recursos`, `#/diretorio/conexoes[/ID]`. `#/pessoas/grupos` e `#/admin/grupos` levam para cá.
+
+## Arquivos
+
+| Parte | Onde |
+|---|---|
+| Meus grupos, solicitar, recursos | `mod-diretorio.js` |
+| Grupo: pessoas, recursos, configuração, histórico | `mod-diretorio-grupos.js` |
+| Conexões | `mod-diretorio-conexoes.js` |
+| Banco | `db/3.0.0_9_diretorio.sql` (teste `db/testes/3.0.0_t8_diretorio.sql`) |
+| Quem fala com o Google e o GitHub | `supabase/functions/provisionar` |
+| Banco de demonstração e teste das telas | `testes/stub-diretorio.js`, `testes/diretorio.mjs` |
+
+Sem a parte 9 no banco, as telas mostram os grupos da ficha e escondem solicitação, prazo e conexões.
 
 ## Para ligar de verdade
 

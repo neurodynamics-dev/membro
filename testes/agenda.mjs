@@ -99,11 +99,11 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   await ir(p, `#/agenda/novo/${dia(3)}T14:00~15:00`, 1200);
   await p.fill('#ev-busca', 'Bruno'); await p.waitForTimeout(300); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   const lido = () => p.evaluate(() => document.querySelector('#ev-data').value + 'T' + document.querySelector('#ev-hi').value);
-  await p.click('.evp-disp-topo button'); await p.waitForTimeout(700);
+  await p.click('.evp-disp-topo .btn'); await p.waitForTimeout(700);
   const l1 = await lido();
-  await p.click('.evp-disp-topo button'); await p.waitForTimeout(700);
+  await p.click('.evp-disp-topo .btn'); await p.waitForTimeout(700);
   const l2 = await lido();
-  await p.click('.evp-disp-topo button'); await p.waitForTimeout(700);
+  await p.click('.evp-disp-topo .btn'); await p.waitForTimeout(700);
   const l3 = await lido();
   confere('cada clique em "Próximo horário livre" traz um horário depois do anterior', l1 < l2 && l2 < l3, [l1, l2, l3]);
   confere('a régua de disponibilidade cobre as 24 h', await p.evaluate(() => /^0h/.test(document.querySelector('.evd-regua span')?.textContent || '')
@@ -128,7 +128,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   const lista = await texto(p, '#ev-conv-lista');
   confere('o grupo aparece na lista, com as pessoas dele', /NRO_MANAGERS/.test(lista) && /Grupo, 1 pessoa/.test(lista) && /Carla/.test(lista), lista);
   await p.click('#ev-conv-lista button:is([title="Remover Carla Mendonça"],[aria-label="Remover Carla Mendonça"])'); await p.waitForTimeout(300);
-  confere('tirar quem está no grupo pede para desvincular o grupo', /desvincule o grupo/.test(await texto(p, '#toast'))
+  confere('tirar quem está no grupo pede para desvincular o grupo', /Desvincule o grupo/.test(await texto(p, '#toast'))
     && /Carla/.test(await texto(p, '#ev-conv-lista')));
   await p.selectOption('#ev-rep', 'Semanal'); await p.waitForTimeout(100);
   await p.click('#ev-salvar'); await p.waitForTimeout(900);

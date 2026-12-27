@@ -134,9 +134,9 @@ for (const tema of ['escuro', 'claro']){
   confere('a prévia usa o mesmo desenho do quadro', await p.locator('#a-preview .sl-progresso.f-ion').count() === 1
     && /aria-valuenow="88"/.test(await p.locator('#a-preview').innerHTML()));
   await p.click('.lay[data-lay="citacao"]');
-  confere('citação: os rótulos mudam (Quem disse, A frase)', await p.evaluate(() =>
-    document.querySelector('#a-titulo').closest('.fld').querySelector('label').textContent === 'Quem disse'
-    && document.querySelector('#a-corpo').closest('.fld').querySelector('label').textContent === 'A frase'));
+  confere('citação: os rótulos mudam (Autor, Frase)', await p.evaluate(() =>
+    document.querySelector('#a-titulo').closest('.fld').querySelector('label').textContent === 'Autor'
+    && document.querySelector('#a-corpo').closest('.fld').querySelector('label').textContent === 'Frase'));
   await p.click('.lay[data-lay="progresso"]');
   await p.click('#a-salvar'); await p.waitForTimeout(400);
   const w = await p.evaluate(() => (window.__escritas || []).filter(e => e.tabela === 'portal_avisos' && e.op === 'update').pop());

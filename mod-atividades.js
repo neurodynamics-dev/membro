@@ -1548,7 +1548,7 @@ function modalSinalizar(){
   }
   abreModal(`<div class="n-tit"><h3>Sinalizar atividade</h3>${UI.info('Avisa quem segue a atividade e o gestor do responsável.', 'Sobre a sinalização')}</div>
     <div class="fld"><label for="sn-motivo">Motivo</label>
-      <textarea id="sn-motivo" rows="3" placeholder="Bloqueada pelo fornecedor, sem resposta há uma semana"></textarea></div>
+      <textarea id="sn-motivo" rows="3" autofocus placeholder="Bloqueada pelo fornecedor, sem resposta há uma semana"></textarea></div>
     <div class="acts">
       <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
       <button class="btn solid" onclick="salvarSinal(true)">Sinalizar</button></div>`);

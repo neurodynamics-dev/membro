@@ -1596,7 +1596,7 @@
              cobrança. As opções: { cobranca:'nenhuma'|'aviso'|'obrigatoria',
              semLiderados, mudancas, enviado, fechado, consolidado } ---- */
           if (/^reporte_(meu|cadeia_atualizar|participante|cobranca_estado|ausente|lider_painel|avaliacoes_de|consolidado_pode)$/.test(nome)
-              || (/^reporte_(salvar|enviar|unificado)$/.test(nome) && (window.__teste || {}).reporteLider)){
+              || (/^reporte_(salvar|enviar|unificado|painel|configurar)$/.test(nome) && (window.__teste || {}).reporteLider)){
             (window.__rpcs ||= []).push({ nome, p:args });
             const L = (window.__teste || {}).reporteLider;
             const ok = d => ({ data:{ status:'ok', ...d }, error:null });
@@ -1664,6 +1664,9 @@
             }
             if (nome === 'reporte_consolidado_pode') return { data: !!L.consolidado, error:null };
             if (nome === 'reporte_ausente'){ L.ausente = true; return ok({}); }
+            if (nome === 'reporte_painel') return ok({ ciclo, frentes:[],
+              config:{ dia_prazo:4, hora_prazo:'16:00:00', dia_reuniao:4, hora_reuniao:'16:00:00', modelo_lider_desde:'2026-10-05', suspenso_desde:null, suspenso_ate:null } });
+            if (nome === 'reporte_configurar') return ok({});
             if (nome === 'reporte_lider_painel'){
               if (!L.consolidado) return { data:{ status:'sem_permissao' }, error:null };
               return ok({ ciclo, config:{ dia_prazo:4, hora_prazo:'16:00:00', dia_reuniao:4, hora_reuniao:'16:00:00', modelo_lider_desde:'2026-10-05' },

@@ -160,7 +160,7 @@ console.log('\nAtividades: os cartões mais completos');
   const es = (await rpcs(p, 'atividade_espelhar'))[0];
   confere('espelhar é a opção padrão e manda o cartão e o quadro', es?.grupo_id === 3 && !!es?.id && !(await rpcs(p, 'atividade_mover')).length, es);
   const qds = await p.evaluate(() => [...document.querySelectorAll('#cd-quadros .cd-quadro')].map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  confere('o cartão mostra os quadros, o dono primeiro', qds.length === 2 && /ORT Órtese, dono/.test(qds[0]) && /DEP Depto de Pessoal/.test(qds[1]), qds);
+  confere('o cartão mostra os quadros, o principal primeiro', qds.length === 2 && /ORT Órtese, principal/.test(qds[0]) && /DEP Depto de Pessoal/.test(qds[1]), qds);
   await ir(p, '#/atividades/DEP', 1100);
   confere('e aparece no quadro do espelho, marcado', await p.locator('.n-kan-cartao:has(.n-cod:text-is("ORT-1")) .n-kan-sinal[data-dica^="Também em"]').count() === 1);
   await ir(p, '#/atividades/card/ORT-1', 1100);

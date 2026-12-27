@@ -30,7 +30,7 @@ try{
     await p.waitForSelector('.etapas');
     confere('as três etapas', (await p.locator('.etapas li').allInnerTexts()).length === 3);
     await p.fill('#bio-just', 'curta'); await p.locator('#bio-tempo .n-escolha').first().click(); await p.click('#bio-continuar');
-    confere('justificativa curta bloqueia', (await p.locator('#bio-erro').innerText()).includes('pelo menos 10')
+    confere('justificativa curta bloqueia', (await p.locator('#bio-erro').innerText()).includes('ao menos 10')
       && (await rpcs(p, 'labbio_pedido_criar')).length === 0);
     await p.fill('#bio-just', 'Projeto da órtese na bancada'); await p.click('#bio-continuar');
     await p.waitForFunction(() => location.hash === '#/servicos/biometria/dados');
@@ -71,7 +71,7 @@ try{
   {
     const t = await abrir('#/servicos/biometria/foto', { bio:{ etapa:'rascunho' } }), { p } = t;
     await p.waitForSelector('#bio-sem-camera:not([hidden])');
-    confere('sem câmera: a mensagem e o campo de arquivo', (await p.locator('#bio-sem-camera').innerText()).includes('Não conseguimos usar a câmera')
+    confere('sem câmera: a mensagem e o campo de arquivo', (await p.locator('#bio-sem-camera').innerText()).includes('Câmera indisponível')
       && await p.locator('#bio-arq').count() === 1 && await p.locator('#bio-arq[capture]').count() === 0);
     await fechar(t);
   }
@@ -81,7 +81,7 @@ try{
     const t = await abrir('#/servicos/biometria', { bio:{ etapa:'labbio' } }), { p } = t;
     await p.waitForSelector('.bio-trilha');
     confere('a trilha com "Encaminhado ao LABBIO" em destaque', (await p.locator('.bio-trilha li.atual').innerText()).includes('Encaminhado ao LABBIO')
-      && await p.getByRole('button', { name:'Cancelar o pedido' }).count() === 1);
+      && await p.getByRole('button', { name:'Cancelar solicitação' }).count() === 1);
     /* 2.19.2: a barra de progresso da análise */
     const prog = await p.evaluate(() => ({ pct:document.querySelector('.bio-prog-barra')?.getAttribute('aria-valuenow'),
       atual:document.querySelector('.bio-prog li.atual')?.textContent, feitas:[...document.querySelectorAll('.bio-prog li.feita')].map(l => l.textContent) }));
@@ -92,7 +92,7 @@ try{
   {
     const t = await abrir('#/servicos/biometria', { bio:{ temAcesso:true } }), { p } = t;
     await p.waitForSelector('.n-feito');
-    confere('quem já tem acesso', (await p.locator('.n-feito').innerText()).includes('Você já tem acesso biométrico ao LABBIO') && await p.locator('.etapas').count() === 0);
+    confere('quem já tem acesso', (await p.locator('.n-feito').innerText()).includes('Acesso biométrico já concedido') && await p.locator('.etapas').count() === 0);
     await fechar(t);
   }
   {
@@ -126,7 +126,7 @@ try{
   {
     const t = await abrir('#/atividades/card/DEP-1', { papel:'pessoal', bio:{ etapa:'pessoal' } }), { p } = t;
     await p.waitForSelector('#bio-pessoal h3');
-    confere('o aviso de que encaminhar não concede', (await p.locator('#bio-pessoal').innerText()).includes('Encaminhar não concede o acesso'));
+    confere('o aviso de que encaminhar não concede', (await p.locator('#bio-pessoal').innerText()).includes('depois do cadastro da biometria pelo LABBIO'));
     await p.getByRole('button', { name:'Encaminhar ao LABBIO' }).click();
     await p.waitForFunction(() => (window.__rpcs || []).some(x => x.nome === 'labbio_pedido_pessoal'));
     confere('encaminhar', (await rpcs(p, 'labbio_pedido_pessoal')).at(-1).p.p_acao === 'encaminhar');

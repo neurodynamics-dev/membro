@@ -74,7 +74,7 @@ function acoesDaCasca(){
     ['Declaração de vínculo', 'PDF autenticável em auth.neurodynamics.dev', '#/servicos/declaracao'],
     ['Registrar evento', 'Participação da equipe e declarações', '#/servicos/eventos/novo'],
     ['Eventos e participações', 'Eventos registrados, aprovações e declarações', '#/servicos/eventos'],
-    ['Cofre de senhas', 'Contas da equipe: usuário, senha e código de duas etapas', '#/servicos/cofre'],
+    ['Cofre de senhas', 'Contas compartilhadas, com senha e código de duas etapas', '#/servicos/cofre'],
     ['Aproveitamento de AACC', 'Atividade complementar do curso (Resolução 02/2019)', '#/servicos/aproveitamento'],
     ['Treinamentos', 'Obrigatórios, opcionais e concluídos', '#/treinamentos'],
     ['Todos os treinamentos', 'Catálogo de formação da equipe', '#/treinamentos/todos'],

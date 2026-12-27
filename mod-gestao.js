@@ -171,7 +171,7 @@ function ficResumo(){
   const met = [vivos && [vivos.length + (v.pelo_grupo?.length || 0), 'Acessos', { href:ficHref('acessos'), sub:vence ? `${vence} ${vence === 1 ? 'vence' : 'vencem'} em até duas semanas` : v.pelo_grupo?.length ? `${v.pelo_grupo.length} pelos grupos` : 'nenhum vencimento próximo' }],
     f.treinos && [obrig.length ? emDia : 0, 'Treinamentos em dia', { href:ficHref('treinamentos'), un:obrig.length ? `de ${obrig.length}` : '', sub:obrig.length ? emDia === obrig.length ? 'todos em dia' : `${obrig.length - emDia} por fazer` : 'nenhum obrigatório' }],
     [pjs.length + tbs.length, 'Projetos e trabalhos', { href:ficHref('trabalho'), sub:tbs.length ? `${tbs.length} ${tbs.length === 1 ? 'trabalho aberto' : 'trabalhos abertos'}` : 'nenhum trabalho aberto' }],
-    ve && [f.avals.length, 'Avaliações', { href:ficHref('avaliacoes'), sub:f.avals[0] ? `última no ciclo ${f.avals[0].ciclo}` : 'nenhuma no histórico' }]].filter(Boolean);
+    ve && [f.avals.length, 'Avaliações', { href:ficHref('avaliacoes'), sub:f.avals[0] ? `última no ciclo ${f.avals[0].ciclo}` : '' }]].filter(Boolean);
   const ativosDeQuemSaiu = ficSaiu(m) ? vivos ? vivos.length : f.acessos.filter(a => a.ativo).length : 0;
   $('#ficha-body').innerHTML = `${ativosDeQuemSaiu ? UI.nota('erro', `<b>Fora da equipe com ${ativosDeQuemSaiu} ${ativosDeQuemSaiu === 1 ? 'acesso ativo' : 'acessos ativos'}.</b><div class="n-acoes"><a class="btn solid" href="${ficHref('acessos')}">Ver acessos</a></div>`) : ''}
     ${met.length > 1 ? UI.metricas(met) : ''}
@@ -456,8 +456,8 @@ function renderTabPess(){
   }
   const blocos = []; CAMPOS_PESS.filter(c => !c.k || c.so !== 'editar').forEach(c => c.g ? blocos.push([c.g, []]) : blocos.at(-1)[1].push(c));
   const valor = c => { const v = c.k === 'endereco' ? enderecoPess(p) : p[c.k]; return c.t === 'date' ? v ? esc(fmtD(v)) : ficVazio : c.t === 'bool' ? v === true ? 'Sim' : v === false ? 'Não' : ficVazio : v ? esc(v) : ficVazio; };
-  el.innerHTML = UI.nota('atencao', '<b>Dados protegidos pela LGPD.</b><p>Não copie para relatórios nem mensagens.</p>')
-    + UI.secao({ titulo:'Dados pessoais', acaoHtml:can() ? `<button type="button" class="btn ghost mini" onclick="ficEditar('pessoais')">${UI.ic('editar')}Editar</button>` : '',
+  el.innerHTML = UI.nota('atencao', '<b>Dados protegidos pela LGPD.</b>')
+    + UI.secao({ titulo:'Dados pessoais', info:'Não copie estes dados para relatórios nem mensagens.', acaoHtml:can() ? `<button type="button" class="btn ghost mini" onclick="ficEditar('pessoais')">${UI.ic('editar')}Editar</button>` : '',
       corpoHtml:p ? `<div class="fic-pess">${blocos.map(([g, cs]) => `<div><h3 class="pess-grupo">${esc(g)}</h3>${UI.pares(cs.map(c => [c.l, valor(c)]))}</div>`).join('')}</div>` : UI.vazio({ titulo:'Nenhum dado pessoal preenchido.' }) });
 }
 async function salvarPess(bt){

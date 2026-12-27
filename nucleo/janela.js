@@ -12,7 +12,7 @@ function abreModal(html, tamanho, persistente){
   m.classList.toggle('imensa', tamanho === 'imenso');
   m.dataset.persistente = persistente ? '1' : '';
   const t = m.querySelector('h1,h2,h3'); if (t){ t.id ||= 'modal-t'; m.setAttribute('aria-labelledby', t.id); } else m.removeAttribute('aria-labelledby');
-  m.classList.add('open'); if (!m.open) m.showModal(); m.scrollTop = 0;
+  m.classList.add('open'); if (!m.open) m.showModal(); NRO.focoNaJanela?.(m); m.scrollTop = 0;
 }
 function fechaModal(){ const m = $('#modal'); if (m.open) m.close(); m.classList.remove('open'); m.dataset.persistente = ''; }
 function fecharPeloVeu(){
