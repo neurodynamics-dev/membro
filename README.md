@@ -246,10 +246,11 @@ para toda a equipe, e um link assinado venceria.
 
 `tour.html` (no rodapé, *Ajuda › Tour do SOMA*; no ar, `membro.neurodynamics.dev/tour`)
 é para quem nunca abriu o SOMA. Ele parte do zero, sem supor que a pessoa
-saiba o que é o sistema, e vai em treze etapas: as boas-vindas, a conta, o que
-é seu, a página inicial, as tarefas, o placar do LABBIO, a agenda, os
-treinamentos, o Studio, os serviços, a equipe e os documentos, o celular, e a
-ajuda com os próximos passos.
+saiba o que é o sistema, e vai em treze etapas: boas-vindas, conta, seu SOMA,
+início e caixa, atividades, placar do LABBIO, agenda, treinamentos, Studio,
+solicitações e acessos, pessoas e arquivos, no celular e ajuda. A página é
+`tour.html`, com `tour.css` e `tour.js`; `tour.html?ensaio` mostra a jornada
+com uma pessoa simulada, sem tocar no banco (`tour-ensaio.js`).
 
 - **Conduz a criar a conta ali mesmo.** Criar, entrar e *esqueci a senha*
   são do próprio tour, com os erros traduzidos (senha errada, e-mail ainda
@@ -1288,7 +1289,7 @@ navegador; o membro copia o endereço e cola na janela de horários.
 | `admin.html`   | Encaminhamento — o painel virou `#/admin` |
 | `quiosque.html`, `quiosque.css`, `quiosque.js` | O quiosque do check-in do LABBIO, para a tela da entrada: entra uma vez com a conta do quiosque (sem segredo no código), widgets que giram, a chegada e a hora do dia; `?layout=b` para a composição de faixa e palco. Ver `PUBLICACAO-2.19.md` |
 | `mailer/`      | Ícones e logos recoloridas que os e-mails do Full mailer mostram por link ([detalhes](mailer/README.md)) |
-| `tour.html`    | O tour do SOMA: conduz quem chega a criar a conta e mostra cada espaço com os dados da própria pessoa ([detalhes](#o-tour-do-soma)) |
+| `tour.html`, `tour.css`, `tour.js` | O tour do SOMA: conduz quem chega a criar a conta e mostra cada espaço com os dados da própria pessoa ([detalhes](#o-tour-do-soma)) |
 | `manifest.webmanifest`, `icone-*.png` | O SOMA instalável: nome, cores e ícones da tela de início (iPhone e Android) e o selo das notificações |
 | `sw.js`        | O *service worker*: recebe as notificações do aparelho e abre o SOMA na tela do aviso. Sem cache |
 | [`PADROES.md`](PADROES.md) | Os padrões do sistema: navegação, rotas, busca, módulos, identidade |

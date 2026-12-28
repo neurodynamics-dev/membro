@@ -12,7 +12,7 @@
 /* ---------- o alto ---------- */
 .tr-nome{margin-right:auto}
 .tr-etapas-bt{display:none}
-.tr-etapas-bt .n-n{position:static!important;min-width:0!important;height:auto!important;padding:0!important;background:none!important;box-shadow:none!important;color:var(--tinta-3)!important;font-weight:500}
+.tr-etapas-bt .n-n{position:static!important;min-width:0!important;height:auto!important;padding:0!important;background:none!important;box-shadow:none!important;color:var(--tinta-3)!important;font-weight:500} /* auditar: ok, a contagem de etapas dentro de um botão */
 #hd-conta .n-retrato{margin-left:-6px}
 
 /* ---------- a lista das etapas ---------- */
@@ -24,7 +24,7 @@
 .tr-treze .agora{background:var(--destaque)}
 :root:not([data-tema="escuro"]) .tr-conta .agora{box-shadow:inset 0 0 0 1px var(--marca)}
 .tour :is(.n-trilho,.n-folha) .n-bloco ul{margin:0;padding:0;list-style:none}
-.tour .n-espaco{min-height:36px}
+.tour .n-espaco{min-height:36px} /* auditar: ok, o seletor de espaço na barra do tour, menor que no portal */
 .tr-visto{width:16px!important;height:16px!important;margin-left:auto;color:var(--acento)}
 .missao{margin:20px 0 0;padding:16px 12px 0;border-top:1px solid var(--linha)}
 .tr-missao-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;margin-bottom:10px}
@@ -33,7 +33,7 @@
 .ms-l{display:grid;gap:0;margin:10px 0 0;padding:0;list-style:none}
 .ms-l a{display:flex;align-items:center;min-height:32px;padding:5px 0;text-decoration:none;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.35}
 .ms-l a:hover{color:var(--tinta);text-decoration:underline;text-underline-offset:.2em}
-.ms-l .n-estado{align-items:flex-start;padding:0;background:none;white-space:normal;color:inherit;line-height:1.35}
+.ms-l .n-estado{align-items:flex-start;padding:0;background:none;white-space:normal;color:inherit;line-height:1.35} /* auditar: ok, miniatura de tela, sem fundo */
 .ms-l .n-estado svg{margin-top:1px}
 .ms-l .feito a{color:var(--tinta-3)}
 .missao[data-missao="grande"]{margin:0;padding:0;border:0}
@@ -110,7 +110,7 @@
 /* ladrilhos: o quadro do assunto, o nome e uma linha */
 .tr-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tr-tiles.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.tr-tile .n-quadro:not([class*="tom-"]){background:var(--folha)}
+.tr-tile .n-quadro:not([class*="tom-"]){background:var(--folha)} /* auditar: ok, o quadro neutro sobre o miolo do tour */
 .tr-tile{display:grid;grid-template-columns:36px minmax(0,1fr);align-content:start;gap:0 12px;padding:14px;border-radius:var(--raio-m);background:var(--miolo);color:var(--tinta);transition:background var(--rapido)}
 .tr-tile .n-quadro{grid-row:span 2}
 .tr-tile b{align-self:end;font-weight:550;line-height:1.35}
@@ -140,7 +140,7 @@ a.tr-tile:hover{background:var(--toque-2)}
 .tr-form h3{margin:0;font-size:var(--t-4)}
 .tr-form>:is(.fld,.n-nota,p,.n-pares,.n-acoes){margin:0}
 .auth>.n-nota{margin:var(--e4) 0 0}
-.tr-form .n-pares{background:none;padding:0}
+.tr-form .n-pares{background:none;padding:0} /* auditar: ok, os dados da conta dentro do formulário */
 .tr-junto{display:grid;align-items:center}
 .tr-junto>*{grid-area:1/1}
 .tr-junto input{padding-right:92px}
@@ -203,7 +203,7 @@ a.tr-tile:hover{background:var(--toque-2)}
 .mk-quiosque small{font-size:var(--t-nota)}
 .mk-quiosque .qr{width:min(132px,100%);padding:8px;border-radius:var(--raio-p);background:#fff} /* auditar: ok, QR Code exige fundo branco literal */
 .mk-quiosque svg,.qr-cx svg{display:block;width:100%;height:auto}
-.mk-quiosque .barra{width:min(132px,100%);height:4px;border-radius:var(--raio-p);background:color-mix(in srgb,currentColor 28%,transparent)}
+.mk-quiosque .barra{width:min(132px,100%);height:4px;border-radius:var(--raio-p);background:color-mix(in srgb,currentColor 28%,transparent)} /* auditar: ok, miniatura do quiosque */
 .mk-quiosque .barra i{display:block;width:62%;height:100%;border-radius:inherit;background:currentColor}
 .mk-fone{width:100%;max-width:236px;margin:0 auto;padding:6px;border-radius:26px;background:var(--sulco);box-shadow:var(--sombra)} /* auditar: ok, a moldura de um aparelho desenhado */
 .mk-fone .tela{position:relative;display:flex;flex-direction:column;min-height:210px;border-radius:20px;overflow:hidden;background:var(--superficie);font-size:var(--t-nota);color:var(--tinta)} /* auditar: ok, a tela de um aparelho desenhado */
@@ -218,7 +218,7 @@ a.tr-tile:hover{background:var(--toque-2)}
 .tela-fundo{display:grid;align-content:start;gap:10px;flex:1;padding:18px 16px}
 .tela-fundo i{height:10px;border-radius:var(--raio-p);background:var(--toque-2)}
 .inst .folha{margin:0 8px 8px;border-radius:var(--raio-g);background:var(--camada);box-shadow:var(--sombra);overflow:hidden}
-.inst .cab{display:flex;align-items:center;gap:10px;padding:12px}
+.inst .cab{display:flex;align-items:center;gap:10px;padding:12px} /* auditar: ok, miniatura do navegador */
 .inst .cab img{border-radius:var(--raio)}
 .inst .cab small{display:block;color:var(--tinta-3)}
 .inst .it{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:0 12px;border-top:1px solid var(--linha)}
@@ -290,7 +290,7 @@ a.tr-tile:hover{background:var(--toque-2)}
 #v-aparelho:not(:empty){margin-bottom:var(--e4)}
 #v-aparelho .n-nota{margin:0}
 .bolso .n-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e6)}
-.bolso .n-item:nth-child(2){border-top:0}
+.bolso .n-item:nth-child(2){border-top:0} /* auditar: ok, miniatura do celular */
 .tr-fim{--pintura-texto:1;display:flex;align-items:center;min-height:190px;padding:26px 28px;border-radius:var(--raio-g)}
 .tr-fim h2{margin:0;font-size:var(--t-1);letter-spacing:-.03em;color:#fff} /* auditar: ok, texto sobre a pintura escura */
 .tr-fim p{margin:6px 0 16px;color:rgba(255,255,255,.92)} /* auditar: ok, texto sobre a pintura escura */
@@ -316,11 +316,11 @@ a.tr-tile:hover{background:var(--toque-2)}
   .tr-nome,#hd-cta,.et-nav,#hd-conta .nm{display:none}
   .tour #trilho{display:none}
   .tour .n-topo #hd-conta{min-width:44px;min-height:44px;padding:0 10px}
-  #hd-conta .n-retrato{--tam:32px;margin:0}
-  .tour .n-espaco{min-height:46px}
+  #hd-conta .n-retrato{--tam:32px;margin:0} /* auditar: ok, retrato na barra do tour */
+  .tour .n-espaco{min-height:46px} /* auditar: ok, alvo de toque no celular */
   .tr-pe{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:45;display:flex;gap:6px;padding:6px;border-radius:var(--raio-g);background:var(--camada);box-shadow:var(--sombra)} /* auditar: ok, barra fixa sobre a página */
   .tr-pe{min-height:58px;box-sizing:border-box}
-  .tr-pe .btn{min-height:46px}
+  .tr-pe .btn{min-height:46px} /* auditar: ok, alvo de toque no celular */
   .tr-pe .prox{flex:1;min-width:0}
   .tr-pe .prox span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tour :is(#toast,.n-recados){bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -334,7 +334,7 @@ a.tr-tile:hover{background:var(--toque-2)}
   .tour .n-item.quebra:not(:has(>.n-quadro)) .n-item-fim{grid-column:1/-1}
   .tr-kan{grid-template-columns:repeat(5,minmax(168px,1fr));margin-inline:calc(var(--dentro)*-1);padding-inline:var(--dentro);overflow-x:auto;scrollbar-width:none}
   .tr-lado.fone,.mk-cr,.mk-cr+.tr-passos,.bolso .n-lista{grid-template-columns:minmax(0,1fr)}
-  .bolso .n-item:nth-child(2){border-top:1px solid var(--linha)}
+  .bolso .n-item:nth-child(2){border-top:1px solid var(--linha)} /* auditar: ok, miniatura do celular */
   .mk-ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px}
   .tr-fluxo.em-pe .n-caminho>li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .qr-cx{grid-template-columns:110px minmax(0,1fr)}
@@ -344,6 +344,6 @@ a.tr-tile:hover{background:var(--toque-2)}
   .auth .n-recorte>*{justify-content:center;padding:0 8px}
   .codigo span{padding:12px 4px} /* auditar: ok, código para ler e digitar */
 }
-@media (pointer:coarse){.faq summary{min-height:48px}.tour .n-secao .tr-etqs .btn{min-height:44px}}
+@media (pointer:coarse){.faq summary{min-height:48px}.tour .n-secao .tr-etqs .btn{min-height:44px}} /* auditar: ok, os botões de exemplo dentro da etapa */
 @media print{.tr-pe,.et-nav,.n-topo,.n-trilho{display:none!important}}
 }

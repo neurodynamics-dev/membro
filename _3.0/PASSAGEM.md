@@ -14,7 +14,7 @@ Para quem continua o SOMA e o Projects. O pacote dos outros sistemas está em `b
 | Entrada única e provisão, com os passos manuais | `SSO.md` (parte 9) |
 | Regras de convivência, dono de cada arquivo, `VERSAO` e carimbo | `../PADROES.md` |
 
-Tudo está no branch `claude/funny-feynman-iqlw6c` dos três repositórios, em pull requests de rascunho. **Nada foi para a produção**: nem código, nem banco, nem funções.
+**No ar desde 28/12/2026**: o portal (PR 86), o Projects (PR 4) e a biblioteca (PR 37). No banco, as migrações `db/3.0.0_1` a `_7`, `_9` e `_10`. A tabela `migracoes` diz o que já foi aplicado: confira antes de rodar qualquer uma. A função `provisionar` não foi publicada.
 
 ## O que está pronto
 
@@ -34,16 +34,11 @@ Tudo está no branch `claude/funny-feynman-iqlw6c` dos três repositórios, em p
 
 ### 2. Tour
 
-`tour.html` (2429 linhas) e `tour-ensaio.js` ainda usam `ds/`. É a única página nessa situação.
+Pronto: `tour.html`, `tour.css` e `tour.js` na raiz, com a biblioteca e o conteúdo da 3.0. As 13 etapas, os endereços (`tour#celular` é chamado em `mod-conta.js`), as marcas `nd.tour.*` e o ensaio (`tour.html?ensaio`, `tour-ensaio.js`) continuam. O passo dos avisos lê `notificacao_canais_meus`. A vitrine (`scripts/vitrine.mjs`) leva o Tour, sempre no ensaio.
 
-- Separe em `tour.html`, `tour.css` e `tour.js`, na raiz. O modelo é `labbio/`.
-- Mantenha `sso/`, `?ensaio`, as 13 etapas, os endereços (`tour#celular` é chamado em `mod-conta.js`), as consultas e as marcas `nd.tour.*`.
-- O conteúdo descreve a 2.x. Hoje: Serviços é Solicitações (`#/pedidos`), Equipe é Pessoas, o cofre fica em `#/acessos/cofre`, os avisos em `#/conta/avisos`, e há Caixa, Acessos e Diretório Ativo.
-- Provável defeito: o passo "avisos" lê `notificacao_preferencias.email_modo`, e a 3.0 grava em `notificacao_canais`.
-- A saudação é "Bem-vindo, Ana!": use uma que sirva a qualquer pessoa.
 - Testes: `tour.mjs` e `onboarding-ensaio.mjs`.
-
-Depois dele, **`ds/` sai**: `css/fotos.css:110`, `scripts/vitrine.mjs:24`, `testes/ds.mjs`, `brand/scripts/distribuir.mjs` e as citações em `nucleo/telas.js:20`, `css/00-antigo.css`, `README.md`, `PADROES.md` e `GUIA-EXECUCAO.md`.
+- Falta trocar o formulário próprio pela entrada única: parte 5.
+- **`ds/` ainda não sai**: `css/fotos.css:110` usa. Depois dele, faltam `scripts/vitrine.mjs`, `testes/ds.mjs`, `brand/scripts/distribuir.mjs` e as citações em `nucleo/telas.js:20`, `css/00-antigo.css`, `README.md`, `PADROES.md` e `GUIA-EXECUCAO.md`.
 
 ### 3. Criador de peças e Studio
 
@@ -63,10 +58,10 @@ Depois dele, **`ds/` sai**: `css/fotos.css:110`, `scripts/vitrine.mjs:24`, `test
 
 Detalhe na parte 8 do `SSO.md`.
 
-- Tour (`tour.html:1191`, `:1200`, `:1207`), notícia (`noticia.html:74`, `:106`), LABBIO (`labbio/labbio.js:123`, `:135`, `:150`) e quiz (`quiz/quiz.js:132` a `:199`) ainda têm formulário próprio: trocar por `sso.irParaEntrada()`. No LABBIO, `telaConvite` e `criarConta` ficam, porque o convite é outro. No quiz, `NQ_LOCAL` fica à parte.
+- Tour (`tour.js`: `f-criar`, `f-entrar` e `f-senha`), notícia (`noticia.html:74`, `:106`), LABBIO (`labbio/labbio.js:123`, `:135`, `:150`) e quiz (`quiz/quiz.js:132` a `:199`) ainda têm formulário próprio: trocar por `sso.irParaEntrada()`. No LABBIO, `telaConvite` e `criarConta` ficam, porque o convite é outro. No quiz, `NQ_LOCAL` fica à parte.
 - `sala.html`, `quiosque.html`, `aproveitamento/index.html` e `auth/index.html` ainda carregam a supabase-js de CDN: usar `sso/supabase-js-2.120.0.js`, com **aspas simples** na etiqueta, para o carimbo não pôr `?v=`.
 - `jsqr`, `xlsx`, `jszip`, `jspdf` e os geradores de QR vêm de CDN em dez arquivos: copiar para `vendor/`, na mesma versão, antes do passo 9.
-- Com o passo 5, a senha mínima passa de 8 para 12 caracteres também em `tour.html` e `labbio/labbio.js`.
+- Com o passo 5, a senha mínima passa de 8 para 12 caracteres também em `tour.js` e `labbio/labbio.js`.
 - Provisão no Google e no GitHub (`supabase/functions/provisionar/`): o código tem testes, mas nunca rodou contra os serviços de verdade.
 
 ### 6. Alvos de toque

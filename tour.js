@@ -753,7 +753,7 @@ const COLUNAS = [
 /* a atividade como o quadro do SOMA a mostra (as classes são as do quadro da biblioteca) */
 function atividadeHTML(t, pessoa){
   const pri = { alta:'Alta', urgente:'Urgente' }[t.prioridade];
-  return `<div class="n-kan-cartao${t.sinal ? ' trava' : ''}${t.status === 'concluida' ? ' apagado' : ''}"><div class="n-kan-topo"><span class="n-cod">${esc(t.codigo)}</span>${
+  return `<div class="n-kan-cartao${t.sinal ? ' trava' : ''}${t.status === 'concluida' ? ' apagado' : ''}"><div class="n-kan-topo"><span class="n-cod">${esc(t.codigo)}</span>${ /* auditar: ok, apagado é a classe do cartão na biblioteca */
       pri ? `<span class="n-kan-nivel ${t.prioridade === 'urgente' ? 'erro' : ''}">${ic('bandeira')}${pri}</span>` : ''}</div>
     <span class="n-kan-tit">${esc(t.titulo)}</span>${t.sinal ? `<span class="n-kan-alerta">${ic('alerta')}${esc(t.sinal)}</span>` : ''}
     <div class="n-kan-pe">${retrato(pessoa || { nome:'Bruno Tavares' }, 'p')}${t.quando ? `<span class="n-kan-meta"><span class="n-kan-prazo ${t.tom || ''}">${esc(t.quando)}</span></span>` : ''}</div></div>`;
