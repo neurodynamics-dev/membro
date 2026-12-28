@@ -52,7 +52,7 @@ function registrarBusca(f){
 function acoesDaCasca(){
   const a = [
     ['Início', 'Pendências, semana e publicações', '#/'],
-    ['Assinatura de e-mail','Marca','#/marca/assinatura'],['Modelos de documentos e peças','Marca','#/marca'],
+    ['Assinatura de e-mail','Marca','#/marca/assinatura'],['Skill de IA','Marca','#/marca/skill'],['Modelos de documentos e peças','Marca','#/marca'],
     ['Agenda', 'Semana', '#/agenda'],
     ['Novo evento', 'Evento na agenda da equipe', '#/agenda/novo'],
     ['Agenda do mês', 'Compromissos do mês', '#/agenda/mes'],

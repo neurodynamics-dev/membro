@@ -13,6 +13,7 @@
     'Presença no LABBIO e placar do mês',
     'Equipe: nome, cargo, grupos e e-mail institucional',
     'Suas notificações do SOMA',
+    'Fotos aprovadas do banco de imagens da marca',
   ];
   const FAZ = [
     'Criar, editar, comentar e arquivar atividades nos quadros em que você participa, e atribuir a colegas',
@@ -67,7 +68,7 @@
       return desenhar(`Conectar ${nome} ao SOMA`, nota('erro', 'Esta conta não pode conectar aplicativos: o vínculo foi encerrado, é sob demanda ou é de fora da equipe.') + `<div class="cs-acoes">${bt('Recusar', 'recusar')}</div>`);
     /* o e-mail é só da Liderança e a arte, de quem entra no Studio: quem decide é o banco */
     const [email, studio, ag] = await Promise.all([chamar('email_aviso_pode'), chamar('studio_pode_acessar'), chamar('agentes_lista')]);
-    const faz = [...FAZ, ...(email === true ? ['Enviar avisos por e-mail para a equipe, porque você é da Liderança'] : []), ...(studio === true ? ['Gerar artes de convite e comunicado, porque você tem acesso ao Studio'] : [])];
+    const faz = [...FAZ, ...(email === true ? ['Enviar avisos por e-mail para a equipe, porque você é da Liderança'] : []), ...(studio === true ? ['Gerar peças da marca, como publicações, convites e comunicados, porque você tem acesso ao Studio'] : [])];
     const dono = (ag?.agentes || []).find(a => a.conector_id && a.conector_id === cliente.id && a.situacao === 'ativo');
     /* as listas e o endereço ficam à vista: são a decisão da pessoa, não explicação */
     desenhar(`Conectar ${nome} ao SOMA`, `

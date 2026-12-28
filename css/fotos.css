@@ -37,7 +37,9 @@ button.gal-foto:focus-visible{outline-offset:-3px}
 #marca-sig-previa.resposta{height:150px}
 #marca-sig-previa.foco{outline:2px solid var(--acento);outline-offset:2px}
 .gal .btn.mini{height:auto;padding-block:4px;white-space:normal} /* auditar: ok, o nome longo quebra a linha quando a letra aumenta */
-.marca-passos{padding-left:20px;display:grid;gap:6px}
+.marca-endereco{overflow-wrap:anywhere;white-space:normal}
+.marca-endereco+.n-acoes,#marca-ia-qual+div,#marca-ia-qual~.n-acoes{margin-top:var(--e4)}
+.marca-passos{padding-left:20px;list-style:decimal;display:grid;gap:6px}
 @media (max-width:1080px){.marca-sig{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- galeria de fotos ---------- */

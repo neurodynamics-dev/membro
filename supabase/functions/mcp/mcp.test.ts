@@ -32,6 +32,7 @@ let chamadas: Chamada[] = [];
 let cenario: {
   ativa?: boolean; usuarioOk?: boolean; semPessoas?: boolean; semAusencia?: boolean; storageFalha?: boolean;
   rpc?: Record<string, unknown>;
+  status?: string;
 } = {};
 /** O que as funções de escrita do banco respondem, quando o cenário não diz outra coisa. */
 const RPC_PADRAO: Record<string, unknown> = {
@@ -69,7 +70,9 @@ function responder(status: number, corpo: unknown) {
     return cenario.usuarioOk === false ? responder(401, { msg: "expirado" }) : responder(200, { id: "u1", email: "ana@neurodynamics.dev" });
   }
   if (p === "/rest/v1/rpc/conta_ativa") return responder(200, cenario.ativa ?? true);
-  if (p === "/rest/v1/rpc/portal_registro_atual") return responder(200, 7);
+  if (p === "/rest/v1/rpc/portal_registro_atual") return responder(200, cenario.rpc && "portal_registro_atual" in cenario.rpc ? cenario.rpc.portal_registro_atual : 7);
+  if (u.hostname === "fotos.exemplo") return new Response(new Uint8Array(p.endsWith(".webp") ? [82, 73, 70, 70] : [0xFF, 0xD8, 1, 2]));
+  if (p === "/marca/skill/marca.md") return new Response("# Marca");
   if (p === "/rest/v1/rpc/papeis_atuais") return responder(200, ["lideranca", "leitura"]);
   if (p === "/rest/v1/rpc/agenda_itens") {
     return responder(200, [
@@ -114,6 +117,7 @@ function responder(status: number, corpo: unknown) {
     return responder(200, [{ registro: 7, registrado_em: "2026-12-16T12:00:00Z" }, { registro: 7, registrado_em: "2026-12-16T11:00:00Z" }]);
   }
   if (p === "/rest/v1/status_membro") return responder(200, [{ registro: 7, tipo: "foco", local: "Bancada 2" }, { registro: 9, tipo: "remoto", local: "Casa" }]);
+  if (p === "/rest/v1/membros" && cenario.status) return responder(200, [{ ...MEMBROS[0], status: cenario.status }]);
   if (p === "/rest/v1/membros") {
     const reg = u.searchParams.get("registro");
     const lista = reg ? MEMBROS.filter((x) => reg.slice(4, -1).split(",").map(Number).includes(x.registro)) : MEMBROS;
@@ -519,6 +523,88 @@ const corpoRpc = (nome: string) => {
     (t: string, _f: string, _p: number, _e: string, tam: number) => t.length * tam * .5, { nro: "", labbio: "" });
   const ys = [...longo.matchAll(/<text x="[\d.]+" y="([\d.]+)"/g)].map((x) => Number(x[1]));
   ok("svgArte: título longo encolhe e não passa do topo", Math.min(...ys) > 150, Math.min(...ys));
+  cenario = {};
+  m.definirMotorArte(null);
+}
+
+/* ---------------- o perfil da skill: /mcp/marca ---------------- */
+
+{
+  const BASE = "https://proj.supabase.co/functions/v1/mcp/marca";
+  const mandar = (corpo: unknown, token: string | null = TOKEN) => m.servir(new Request(BASE, { method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(corpo) }));
+  const usar = async (name: string, args: Record<string, unknown> = {}) =>
+    (await (await mandar({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })).json()).result;
+
+  const sem = await mandar({ jsonrpc: "2.0", id: 1, method: "tools/list" }, null);
+  ok("marca: sem login, 401 com os metadados do perfil", sem.status === 401 &&
+     sem.headers.get("WWW-Authenticate")!.includes("/mcp/marca/.well-known/oauth-protected-resource"), sem.headers.get("WWW-Authenticate"));
+  const meta = await (await m.servir(new Request(`${BASE}/.well-known/oauth-protected-resource`))).json();
+  ok("marca: o recurso é o endereço do perfil", meta.resource === BASE, meta);
+  const metaSoma = await (await m.servir(new Request("https://proj.supabase.co/functions/v1/mcp/.well-known/oauth-protected-resource"))).json();
+  ok("marca: o perfil completo não mudou de recurso", metaSoma.resource === "https://proj.supabase.co/functions/v1/mcp");
+
+  const lista = (await (await mandar({ jsonrpc: "2.0", id: 1, method: "tools/list" })).json()).result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
+  ok("marca: escreve só na agenda, além de gerar a peça", lista.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort().join() ===
+     "cancelar_evento,criar_evento,editar_evento,gerar_peca,responder_convite", lista.map((t) => t.name));
+  const fora = await (await mandar({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "criar_tarefa", arguments: { quadro: "ORT", titulo: "x" } } })).json();
+  ok("marca: criar_tarefa e enviar_email não existem aqui", fora.error?.code === -32602 && !lista.some((t) => t.name === "enviar_email"), fora);
+  ok("marca: o perfil completo segue sem gerar_peca", !m.FERRAMENTAS.some((f: { name: string }) => f.name === "gerar_peca"));
+
+  // o status do membro
+  cenario = { ativa: false };
+  ok("marca: conta bloqueada, 403", (await mandar({ jsonrpc: "2.0", id: 1, method: "tools/list" })).status === 403);
+  cenario = { status: "Egresso", rpc: { studio_pode_acessar: true } };
+  let v = await usar("verificar_acesso");
+  ok("marca: egresso não é ativo nem cria", v.structuredContent.membro_ativo === false && v.structuredContent.pode_criar === false && !!v.structuredContent.motivo, v);
+  chamadas = [];
+  for (const [n, a] of [["agenda", {}], ["criar_evento", { titulo: "x", data: "2026-12-30" }], ["gerar_peca", { formato: "feed", titulo: "x" }], ["buscar_fotos", {}], ["guia_da_marca", {}], ["colegas", {}]] as const) {
+    ok(`marca: egresso não usa ${n}`, (await usar(n, a)).isError === true);
+  }
+  ok("marca: e nada foi lido nem escrito", !chamadas.some((c) => /agenda_|fotos_banco|storage/.test(c.url)));
+  cenario = { rpc: { portal_registro_atual: null, studio_pode_acessar: true } };
+  ok("marca: conta sem registro não passa", (await usar("verificar_acesso")).structuredContent.membro_ativo === false && (await usar("agenda")).isError);
+  cenario = {};
+  v = await usar("verificar_acesso");
+  ok("marca: ativo sem Studio, entra e não cria", v.structuredContent.membro_ativo && !v.structuredContent.pode_criar && /Studio/.test(v.structuredContent.motivo), v);
+  ok("marca: ativo usa a agenda", !(await usar("agenda")).isError);
+  ok("marca: ativo cria evento", (await usar("criar_evento", { titulo: "Reunião", data: "2026-12-30" })).structuredContent.criado === true);
+  ok("marca: guia da marca", (await usar("guia_da_marca")).structuredContent.guia === "# Marca");
+
+  // as peças
+  const svgs: string[] = [];
+  m.definirMotorArte({ medir: (t: string, _f: string, _p: number, _e: string, tam: number) => t.length * tam * .5,
+    png: (svg: string) => { svgs.push(svg); return new Uint8Array([137, 80, 78, 71]); }, logos: { nro: "TlJP", labbio: "TEFC" } });
+  ok("gerar_peca: sem Studio é barrado", (await usar("gerar_peca", { formato: "feed", titulo: "Oi" })).isError && !svgs.length);
+  const foto = (id: string, mais = {}) => ({ banco: "unsplash", banco_id: id, imagem: `https://fotos.exemplo/${id}`, descricao: "Prótese na bancada",
+    tema: "reabilitacao", tema_nome: "Reabilitação", familia: "ion", tags: ["prótese"], autor: "Ana", licenca: "Licença Unsplash", ...mais });
+  const fotos = { status: "ok", fotos: [foto("um.jpg"), foto("dois.webp"), foto("tres.jpg", { imagem: null }),
+    foto("quatro.jpg", { banco: "link", tags: ["gerada com IA"], descricao: "Bobina" })] };
+  cenario = { rpc: { studio_pode_acessar: true, fotos_banco_publico: fotos } };
+  chamadas = [];
+  let r = await usar("gerar_peca", { formato: "feed", familia: "retina", titulo: "A <b> & o passo", selo: "Pesquisa", destacar_selo: true, foto_id: "um.jpg" });
+  let svg = svgs.pop() ?? "";
+  ok("gerar_peca: tamanho, cor, foto e crédito", !r.isError && svg.includes('width="1080" height="1350"') && svg.includes("#142A75") &&
+     svg.includes("data:image/jpeg") && r.structuredContent.credito === "Foto: Ana / Unsplash" && svg.includes("Unsplash"), r);
+  ok("gerar_peca: escapa o texto", svg.includes("&lt;b&gt;") && !svg.includes("<b>"));
+  ok("gerar_peca: guarda com o token da pessoa, na pasta dela", chamadas.some((c) => c.url.includes("/conector-artes/u1/") && c.auth === `Bearer ${TOKEN}`));
+  ok("gerar_peca: um ponto em Synapse, só no selo", (svg.match(/#CEDC00/g) ?? []).length === 1);
+  ok("gerar_peca: foto fora do banco é recusada", (await usar("gerar_peca", { formato: "feed", titulo: "x", foto_id: "https://outro.exemplo/x.jpg" })).isError);
+  ok("gerar_peca: foto em formato que o motor não lê", (await usar("gerar_peca", { formato: "feed", titulo: "x", foto_id: "dois.webp" })).isError);
+  ok("gerar_peca: formato e família fora da lista", (await usar("gerar_peca", { formato: "outdoor", titulo: "x" })).isError &&
+     (await usar("gerar_peca", { formato: "feed", familia: "rosa", titulo: "x" })).isError);
+  r = await usar("gerar_peca", { formato: "story", evento_id: "11111111-2222-3333-4444-555555555555" });
+  svg = svgs.pop() ?? "";
+  ok("gerar_peca: do evento", r.structuredContent.titulo === "Reunião geral de dezembro" && svg.includes("14h às 15h30") && svg.includes("LABBIO"), r);
+  ok("gerar_peca: o que não cabe é recusado, não cortado", (await usar("gerar_peca", { formato: "capa_linkedin", titulo: "palavra ".repeat(13),
+    linhas: Array(4).fill({ rotulo: "Onde", valor: "um lugar comprido ".repeat(4) }) })).isError);
+  r = await usar("buscar_fotos", { texto: "protese" });
+  ok("buscar_fotos: sem acento, só com endereço, e a prévia vem como imagem", r.structuredContent.total === 2 && r.content[1]?.mimeType === "image/jpeg" &&
+     r.structuredContent.previas.join() === "um.jpg", r.structuredContent);
+  ok("buscar_fotos: sem_ia", (await usar("buscar_fotos", { sem_ia: true })).structuredContent.fotos.every((f: { gerada_com_ia: boolean }) => !f.gerada_com_ia));
+  for (const [k, f] of Object.entries(m.FAMILIAS) as [string, { base: string; luz: string }][]) {
+    ok(`família ${k}: a luz respeita o contraste do branco`, m.forcaDaLuz(f.base, f.luz) > .5);
+  }
   cenario = {};
   m.definirMotorArte(null);
 }

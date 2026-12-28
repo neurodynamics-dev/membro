@@ -59,7 +59,7 @@ try {
     confere('com o pedido no endereço de volta', new URL(p.url()).searchParams.get('voltar') === `${PAG}?authorization_id=a1`, p.url());
     await p.getByLabel('E-mail').fill(ana.email); await p.getByLabel('Senha', { exact:true }).fill(ana.senha); await bt(p, /^Entrar$/).click();
     confere('depois de entrar, vê o pedido', await titulo(p, 'Conectar Muse ao SOMA') === true && p.url().endsWith('?authorization_id=a1'));
-    confere('mostra o que ele vai ler', await secao(p, 'Leitura').count() === 6);
+    confere('mostra o que ele vai ler', await secao(p, 'Leitura').count() === 7);
     confere('mostra o que ele vai fazer', await secao(p, 'Ações em seu nome').count() === 4);
     confere('e o que ele não pode', /Aprovar ou recusar solicitações/.test(await secao(p, 'Não incluído no conector').first().innerText()));
     confere('sem e-mail nem arte para quem não é da Liderança nem do Studio', !/e-mail para a equipe|artes/.test((await secao(p, 'Ações em seu nome').allInnerTexts()).join()));

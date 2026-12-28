@@ -33,6 +33,7 @@
      GET  .../.well-known/oauth-protected-resource   metadados (sem login)
      GET  .../oauth-protected-resource               idem
      POST /mcp                                       JSON-RPC do MCP (com login)
+     .../mcp/marca  (as mesmas três)                 o perfil da skill: marca, fotos e agenda
      GET  /mcp, DELETE /mcp                          405: não há stream nem sessão
 
    Variáveis de ambiente (o Supabase injeta as duas):
@@ -54,7 +55,7 @@ const env = (nome: string): string =>
 const URL_BASE = env("SUPABASE_URL").replace(/\/+$/, "");
 const CHAVE_ANON = env("SUPABASE_ANON_KEY");
 
-export const VERSAO = "1.1.0";
+export const VERSAO = "1.2.0";
 /** As versões do protocolo MCP que este servidor fala, da mais nova à mais velha. */
 export const PROTOCOLOS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 /** Status de membro que contam como "da equipe hoje" (o mesmo corte do banco). */
@@ -73,16 +74,16 @@ const CORS = {
 
 /* ---------------- endereços ---------------- */
 
-export const urlRecurso = () => `${URL_BASE}/functions/v1/mcp`;
-export const urlMetadados = () => `${urlRecurso()}/.well-known/oauth-protected-resource`;
+export const urlRecurso = (perfil: Perfil = "soma") => `${URL_BASE}/functions/v1/mcp${perfil === "marca" ? "/marca" : ""}`;
+export const urlMetadados = (perfil: Perfil = "soma") => `${urlRecurso(perfil)}/.well-known/oauth-protected-resource`;
 
-export function metadadosRecurso() {
+export function metadadosRecurso(perfil: Perfil = "soma") {
   return {
-    resource: urlRecurso(),
+    resource: urlRecurso(perfil),
     authorization_servers: [`${URL_BASE}/auth/v1`],
     bearer_methods_supported: ["header"],
     scopes_supported: ["openid", "email", "profile"],
-    resource_name: "SOMA · NeuroDynamics",
+    resource_name: perfil === "marca" ? "NeuroDynamics, marca e agenda" : "SOMA · NeuroDynamics",
     resource_documentation: "https://membro.neurodynamics.dev/",
   };
 }
@@ -94,10 +95,10 @@ function json(corpo: unknown, status = 200, extra: Record<string, string> = {}):
   });
 }
 
-function naoAutorizado(motivo: string): Response {
+function naoAutorizado(motivo: string, perfil: Perfil = "soma"): Response {
   return json({ error: "invalid_token", error_description: motivo }, 401, {
     "WWW-Authenticate":
-      `Bearer resource_metadata="${urlMetadados()}", error="invalid_token", error_description="${motivo}"`,
+      `Bearer resource_metadata="${urlMetadados(perfil)}", error="invalid_token", error_description="${motivo}"`,
   });
 }
 
@@ -170,19 +171,19 @@ export function payloadJwt(token: string): Record<string, unknown> | null {
   }
 }
 
-export async function identificar(req: Request): Promise<Pessoa | Response> {
+export async function identificar(req: Request, perfil: Perfil = "soma"): Promise<Pessoa | Response> {
   const cabecalho = req.headers.get("Authorization") ?? "";
   const token = cabecalho.replace(/^Bearer\s+/i, "").trim();
-  if (!token || token === cabecalho) return naoAutorizado("Entre com a conta da NeuroDynamics.");
+  if (!token || token === cabecalho) return naoAutorizado("Entre com a conta da NeuroDynamics.", perfil);
   const carga = payloadJwt(token);
-  if (!carga || carga.role !== "authenticated") return naoAutorizado("Token inválido.");
+  if (!carga || carga.role !== "authenticated") return naoAutorizado("Token inválido.", perfil);
 
   const r = await fetch(`${URL_BASE}/auth/v1/user`, {
     headers: { apikey: CHAVE_ANON, Authorization: `Bearer ${token}` },
   });
-  if (!r.ok) return naoAutorizado("Sessão expirada ou revogada. Conecte de novo.");
+  if (!r.ok) return naoAutorizado("Sessão expirada ou revogada. Conecte de novo.", perfil);
   const u = await r.json() as { id?: string; email?: string };
-  if (!u.id) return naoAutorizado("Token inválido.");
+  if (!u.id) return naoAutorizado("Token inválido.", perfil);
   return {
     token,
     usuario: u.id,
@@ -1609,6 +1610,10 @@ function carregarMotor(): Promise<MotorArte> {
       ...[...css.matchAll(/url\((https:[^)]+\.ttf)\)/g)].map((m) => baixar(m[1])),
     ]);
     if (fontes.length < 4) throw new Error("fontes da arte: o Google Fonts não devolveu os TTF");
+    // as letras de gerar_peca, com os pesos exatos da marca; sem elas, a peça sai com a Archivo acima
+    const daPeca = await Promise.all(["archivo-400", "archivo-450", "instrument-sans-400", "instrument-sans-500"].map((n) =>
+      baixar(`${PORTAL}/marca/skill/fontes/${n}.ttf`).catch((e) => { console.error("[mcp] fonte:", e); return null; })));
+    fontes.push(...daPeca.filter((f) => f !== null));
     await rv.initWasm(wasm.buffer as ArrayBuffer);
     const op = { font: { fontBuffers: fontes, loadSystemFonts: false, defaultFontFamily: "Archivo" } };
     const cache = new Map<string, number>();
@@ -1690,10 +1695,10 @@ export function legendaWhatsApp(c: Arte, link?: string | null): string {
 /** Resultado com imagem: o protocolo devolve o texto e a imagem como conteúdos separados. */
 export class ComImagem {
   dados: Record<string, unknown>;
-  png: Uint8Array;
-  constructor(dados: Record<string, unknown>, png: Uint8Array) {
+  imagens: { bytes: Uint8Array; mime: string }[];
+  constructor(dados: Record<string, unknown>, imagens: Uint8Array | { bytes: Uint8Array; mime: string }[]) {
     this.dados = dados;
-    this.png = png;
+    this.imagens = imagens instanceof Uint8Array ? [{ bytes: imagens, mime: "image/png" }] : imagens;
   }
 }
 
@@ -1778,7 +1783,456 @@ const FERRAMENTA_ARTE: Ferramenta = {
 };
 
 
+/* ============================================================
+   O PERFIL MARCA: .../functions/v1/mcp/marca
+   O conector da skill da NeuroDynamics (repositório brand,
+   _skill/). O mesmo login, com menos ferramentas: criar peças,
+   buscar fotos, ler o guia da marca e cuidar da agenda. Nenhuma
+   outra escrita aparece aqui: nem atividades, nem e-mail, nem
+   notificações. Toda ferramenta, menos verificar_acesso, exige
+   membro com registro e status em STATUS_ATIVOS; gerar_peca exige
+   também studio_pode_acessar(), conferido outra vez pela política
+   do bucket.
+
+   O perfil limita as FERRAMENTAS, não o token: o token é o do
+   Supabase Auth, o mesmo do perfil completo, e quem o limita é o
+   banco (_3.0/SSO.md, parte 6).
+   ============================================================ */
+
+export type Perfil = "soma" | "marca";
+const URL_KIT = `${PORTAL}/marca/skill`;
+
+async function situacaoMembro(cx: Conexao) {
+  const reg = await meuRegistro(cx);
+  const eu = reg != null ? (await membrosPorRegistro(cx, [reg])).get(reg) : undefined;
+  const ativo = !!eu?.status && STATUS_ATIVOS.includes(eu.status);
+  return { reg, eu, ativo };
+}
+
+/** Só membro ativo passa. Na dúvida (sem registro, sem ficha legível), não passa. */
+async function exigirMembroAtivo(cx: Conexao) {
+  const { reg, eu, ativo } = await situacaoMembro(cx);
+  if (ativo) return;
+  throw new ErroFerramenta(reg == null || !eu
+    ? "Esta conta não está ligada a um membro da NeuroDynamics. Fale com o Depto. de Pessoal."
+    : `Só membros ativos usam esta skill. Status atual: ${eu.status ?? "não informado"}.`);
+}
+
+const podeCriar = (cx: Conexao) => rpc<boolean>(cx, "studio_pode_acessar").then((v) => v === true).catch((e) => {
+  if (faltaNoBanco(e)) return false;
+  throw e;
+});
+
+/* ---------------- a peça ---------------- */
+
+/** Os campos de cor de _biblioteca/proposta-marca (brand): a base, a luz no canto e a sombra. */
+export const FAMILIAS: Record<string, { base: string; luz: string; sombra: string; assunto: string }> = {
+  cortex: { base: "#00594F", luz: "#2C9384", sombra: "#00352F", assunto: "a instituição" },
+  void: { base: "#050807", luz: "#00594F", sombra: "#00352F", assunto: "a instituição, em fundo escuro" },
+  ion: { base: "#0E5750", luz: "#2B9C90", sombra: "#073833", assunto: "agenda e projetos" },
+  retina: { base: "#142A75", luz: "#3456E3", sombra: "#0D1C52", assunto: "pesquisa" },
+  neuron: { base: "#1F4A22", luz: "#5AA65E", sombra: "#102E13", assunto: "pessoas e processo seletivo" },
+  nexo: { base: "#251C66", luz: "#5A4ED4", sombra: "#17104A", assunto: "acessos" },
+  dendrito: { base: "#3B2A7A", luz: "#7C67D9", sombra: "#21164D", assunto: "treinamentos" },
+  ritmo: { base: "#6B2E08", luz: "#D9712F", sombra: "#451B02", assunto: "LABBIO e patrimônio" },
+  lumen: { base: "#5C4300", luz: "#A8830A", sombra: "#3A2A00", assunto: "prazos" },
+  glia: { base: "#38483F", luz: "#6E8577", sombra: "#222D27", assunto: "documentos" },
+  plexo: { base: "#7A1C48", luz: "#CE4C86", sombra: "#4C0E2B", assunto: "publicações e marca" },
+  iris: { base: "#5C2168", luz: "#A855B9", sombra: "#381041", assunto: "agentes de IA" },
+  impulso: { base: "#7F1722", luz: "#D23F4C", sombra: "#520C14", assunto: "alerta" },
+};
+
+/** seguro: o que a interface da rede cobre em cima e embaixo; coluna: onde o texto fica na peça deitada. */
+export const FORMATOS: Record<string, { w: number; h: number; uso: string; seguro?: [number, number]; coluna?: [number, number] }> = {
+  feed: { w: 1080, h: 1350, uso: "Instagram e LinkedIn" },
+  quadrado: { w: 1080, h: 1080, uso: "WhatsApp e feed" },
+  story: { w: 1080, h: 1920, uso: "Stories e capa de Reels", seguro: [250, 320] },
+  paisagem: { w: 1200, h: 628, uso: "link no LinkedIn e no X" },
+  thumb: { w: 1280, h: 720, uso: "YouTube" },
+  slide: { w: 1920, h: 1080, uso: "apresentação e TV" },
+  capa_linkedin: { w: 1584, h: 396, uso: "capa do perfil no LinkedIn", coluna: [.42, .96] },
+};
+
+export interface Peca {
+  formato: string; familia: string; titulo: string; selo?: string; destacar_selo?: boolean; apoio?: string;
+  numero?: string; linhas: { rotulo: string; valor: string }[]; credito?: string; semente: number;
+  foto?: { bytes: Uint8Array; mime: string; posicao: string };
+}
+
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const luminancia = (c: number[]) => {
+  const [r, g, b] = c.map((v) => v / 255).map((v) => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+};
+/** O quanto a luz pode entrar sobre a base sem o branco cair de 4,5:1 (o selo fica em cima dela). */
+export function forcaDaLuz(base: string, luz: string): number {
+  const b = rgb(base), l = rgb(luz);
+  let f = 1;
+  while (f > 0 && 1.05 / (luminancia(b.map((v, i) => v + (l[i] - v) * f)) + .05) < 4.5) f -= .05;
+  return Math.max(0, +f.toFixed(2));
+}
+
+/** O sinal em pontos. calmo(x, y) de 0 a 1 diz quanto o ponto cede ao texto que passa por cima. */
+export function pontosDoSinal(w: number, h: number, semente: number, centro: number, calmo: (x: number, y: number) => number): string {
+  const passo = .0245 * Math.sqrt(w * h), s = semente * 7.3;
+  let d = "";
+  for (let y = passo / 2; y < h; y += passo) {
+    for (let x = passo / 2; x < w; x += passo) {
+      const u = x / w, v = y / h;
+      const c = centro + .16 * Math.sin(u * 5.2 + s) + .07 * Math.sin(u * 11 + s * 2.1);
+      const k = Math.max(0, 1 - Math.abs(v - c) / (.2 + .12 * Math.sin(u * 3 + s)));
+      const r = (Math.pow(k, 1.6) * .42 + .045) * passo;
+      const op = (.16 + .62 * k * (.35 + .65 * u)) * (1 - .85 * calmo(x, y));
+      if (op > .02) d += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" opacity="${op.toFixed(2)}"/>`;
+    }
+  }
+  return `<g fill="#fff">${d}</g>`;
+}
+
+/** Quebra em linhas; palavra maior que a linha é partida, para nunca sair da peça. */
+function quebrarTexto(t: string, max: number, larg: (s: string) => number): string[] {
+  const saida: string[] = [];
+  for (const par of t.split("\n")) {
+    let atual = "";
+    for (let p of par.split(/\s+/).filter(Boolean)) {
+      const junto = atual ? `${atual} ${p}` : p;
+      if (larg(junto) <= max) { atual = junto; continue; }
+      if (atual) saida.push(atual);
+      while (larg(p) > max && p.length > 1) {
+        let n = p.length - 1;
+        while (n > 1 && larg(p.slice(0, n)) > max) n--;
+        saida.push(p.slice(0, n));
+        p = p.slice(n);
+      }
+      atual = p;
+    }
+    if (atual) saida.push(atual);
+    // sem palavra sozinha na última linha
+    const pen = saida[saida.length - 2]?.split(" ") ?? [];
+    if (saida.length > 1 && atual && !atual.includes(" ") && pen.length >= 3) {
+      const nova = `${pen.pop()} ${atual}`;
+      if (larg(nova) <= max) saida.splice(-2, 2, pen.join(" "), nova);
+    }
+  }
+  return saida;
+}
+
+/** O SVG da peça. De pé: o alto, a foto ou o sinal, e o texto embaixo. Deitada: o texto numa coluna. */
+export function svgPeca(p: Peca, medir: Medir, logo: string): { svg: string; cabe: boolean } {
+  const { w, h, seguro = [0, 0], coluna } = FORMATOS[p.formato], f = FAMILIAS[p.familia];
+  const deitada = w > h * 1.2;
+  const u = deitada ? Math.min(w, h * (coluna ? 1.75 : 1.3)) : w; // a medida de que saem as letras
+  const M = u * .065;
+  const x0 = coluna ? w * coluna[0] : M;
+  const x1 = coluna ? w * coluna[1] : deitada ? (p.foto ? w * .56 : w * .7) : w - M;
+  const xSelo = deitada && !p.foto ? w - M : x1; // sem foto, o selo vai até a borda
+  const larg = x1 - x0, topo = seguro[0] + M, chao = h - seguro[1] - M;
+  const TIT = "Archivo", TXT = "Instrument Sans";
+  const med = (t: string, fam: string, peso: number, tam: number, esp: number) =>
+    medir(t, fam, peso, "normal", tam) + esp * tam * Math.max(0, [...t].length - 1);
+  const txt = (t: string, x: number, y: number, tam: number, fam: string, peso: number, esp = 0, op = 1, fim = false) =>
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${fam}" font-weight="${peso}" font-size="${tam.toFixed(1)}"` +
+    `${esp ? ` letter-spacing="${(esp * tam).toFixed(2)}"` : ""}${op < 1 ? ` fill-opacity="${op}"` : ""}${fim ? ' text-anchor="end"' : ""} fill="#fff">${escXml(t)}</text>`;
+
+  // o alto: a marca e o selo
+  const partes: string[] = [];
+  const hLogo = u * (deitada ? .27 : .34) * 214 / 1253, wLogo = hLogo * 1253 / 214;
+  partes.push(`<image href="data:image/png;base64,${logo}" x="${x0.toFixed(1)}" y="${topo.toFixed(1)}" width="${wLogo.toFixed(1)}" height="${hLogo.toFixed(1)}"/>`);
+  let cabe = true;
+  if (p.selo) {
+    let tam = u * .028;
+    const livre = xSelo - x0 - wLogo - u * .1;
+    const lg = med(p.selo, TXT, 500, tam, 0);
+    if (lg > livre) tam = Math.max(tam * .72, tam * livre / lg);
+    const real = med(p.selo, TXT, 500, tam, 0);
+    if (real > livre) cabe = false;
+    const base = topo + hLogo / 2 + tam * .35;
+    partes.push(txt(p.selo, xSelo, base, tam, TXT, 500, 0, 1, true));
+    if (p.destacar_selo) partes.push(`<circle cx="${(xSelo - real - tam * .75).toFixed(1)}" cy="${(base - tam * .35).toFixed(1)}" r="${(tam * .32).toFixed(1)}" fill="#CEDC00"/>`);
+  }
+  const abaixoDoAlto = topo + hLogo + M * .8;
+
+  // o texto, medido de baixo para cima; o título encolhe até caber
+  const fotoMin = p.foto && !deitada ? h * .34 : 0;
+  let tamTit = u * (p.numero ? .075 : .114), k = 1;
+  let blocos: { alt: number; des: (y: number) => string }[] = [], alt = 0;
+  for (let n = 0; n < 16; n++) {
+    blocos = [];
+    if (p.numero) {
+      let t = u * .25 * k;
+      const l = med(p.numero, TIT, 400, t, -.05);
+      if (l > larg) t *= larg / l;
+      blocos.push({ alt: t * .8 + u * .035, des: (y) => txt(p.numero!, x0 - t * .03, y + t * .74, t, TIT, 400, -.05) });
+    }
+    const tit = quebrarTexto(p.titulo, larg, (s) => med(s, TIT, 450, tamTit, -.04));
+    blocos.push({ alt: tit.length * tamTit * 1.0 - tamTit * .1, des: (y) => tit.map((l, i) => txt(l, x0 - tamTit * .03, y + tamTit * (i + .78), tamTit, TIT, 450, -.04)).join("") });
+    if (p.apoio) {
+      const t = u * .036 * Math.max(.8, k), ls = quebrarTexto(p.apoio, larg, (s) => med(s, TXT, 400, t, 0));
+      blocos.push({ alt: u * .035 + ls.length * t * 1.4, des: (y) => ls.map((l, i) => txt(l, x0, y + u * .035 + t * (1.4 * i + 1), t, TXT, 400, 0, .9)).join("") });
+    }
+    if (p.linhas.length) {
+      const t = u * .031 * Math.max(.8, k), pad = t * .75, cr = larg * .28;
+      const ls = p.linhas.map((l) => [
+        quebrarTexto(l.rotulo, cr - pad * 2, (s) => med(s, TXT, 400, t, 0)), quebrarTexto(l.valor, larg - cr - pad * 2, (s) => med(s, TXT, 500, t, 0)),
+      ]);
+      const alts = ls.map(([a, b]) => Math.max(a.length, b.length) * t * 1.3 + pad * 1.1);
+      const total = alts.reduce((a, b) => a + b, 0) + pad * .8;
+      blocos.push({ alt: u * .045 + total, des: (y) => {
+        let yy = y + u * .045;
+        let s = `<rect x="${x0.toFixed(1)}" y="${yy.toFixed(1)}" width="${larg.toFixed(1)}" height="${total.toFixed(1)}" rx="${(u * .022).toFixed(1)}" fill="#fff" fill-opacity=".12"/>`;
+        yy += pad * .4;
+        ls.forEach(([a, b], i) => {
+          a.forEach((l, j) => { s += txt(l, x0 + pad * 1.2, yy + pad * .55 + t * (1.3 * j + 1), t, TXT, 400, 0, .85); });
+          b.forEach((l, j) => { s += txt(l, x0 + cr, yy + pad * .55 + t * (1.3 * j + 1), t, TXT, 500); });
+          yy += alts[i];
+        });
+        return s;
+      } });
+    }
+    if (p.credito) {
+      const t = Math.max(u * .02, 13), ls = quebrarTexto(p.credito, larg, (s) => med(s, TXT, 400, t, 0));
+      blocos.push({ alt: u * .03 + ls.length * t * 1.35, des: (y) => ls.map((l, i) => txt(l, x0, y + u * .03 + t * (1.35 * i + 1), t, TXT, 400, 0, .85)).join("") });
+    }
+    alt = blocos.reduce((s, b) => s + b.alt, 0);
+    if (alt <= chao - abaixoDoAlto - fotoMin - (fotoMin ? M * .7 : 0)) break;
+    if (n === 15) cabe = false;
+    k *= .93; tamTit *= .93;
+  }
+  const yTexto = chao - alt;
+  let y = yTexto;
+  for (const b of blocos) { partes.push(b.des(y)); y += b.alt; }
+
+  // atrás do texto: o campo de cor, e a foto ou o sinal
+  const luz = forcaDaLuz(f.base, f.luz);
+  let fundo = `<rect width="${w}" height="${h}" fill="${f.base}"/><rect width="${w}" height="${h}" fill="url(#s)"/><rect width="${w}" height="${h}" fill="url(#l)"/>`;
+  let defs = `<radialGradient id="l" cx="0" cy="0" r="1" gradientTransform="translate(.92 0) scale(.95 .7)"><stop offset="0" stop-color="${f.luz}" stop-opacity="${luz}"/><stop offset=".7" stop-color="${f.luz}" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="s" cx="0" cy="0" r="1" gradientTransform="translate(0 1) scale(.9 .7)"><stop offset="0" stop-color="${f.sombra}"/><stop offset=".72" stop-color="${f.sombra}" stop-opacity="0"/></radialGradient>`;
+  if (p.foto) {
+    const r = coluna ? { x: M, y: M, w: x0 - M * 2.2, h: h - 2 * M }
+      : deitada ? { x: x1 + M, y: M, w: w - x1 - 2 * M, h: h - 2 * M }
+      : { x: M, y: abaixoDoAlto, w: w - 2 * M, h: yTexto - abaixoDoAlto - M * .7 };
+    const corte = { centro: "xMidYMid", topo: "xMidYMin", base: "xMidYMax", esquerda: "xMinYMid", direita: "xMaxYMid" }[p.foto.posicao] ?? "xMidYMid";
+    const box = `x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}"`;
+    defs += `<clipPath id="f"><rect ${box} rx="${(u * .03).toFixed(1)}"/></clipPath>`;
+    fundo += `<g clip-path="url(#f)"><image href="data:${p.foto.mime};base64,${base64(p.foto.bytes)}" ${box} preserveAspectRatio="${corte} slice"/></g>`;
+  } else {
+    const centro = deitada ? .5 : Math.min(.5, Math.max(.24, (abaixoDoAlto + yTexto) / 2 / h));
+    const folga = u * .05, ramo = u * .12;
+    fundo += pontosDoSinal(w, h, p.semente, centro, (x, yy) => {
+      const alto = Math.min(1, Math.max(0, (topo + hLogo + folga + ramo - yy) / ramo)); // a marca e o selo
+      const emY = Math.min(1, Math.max(0, (yy - (yTexto - folga - ramo * .4)) / ramo));
+      const emX = !deitada ? 1 : coluna ? Math.min(1, Math.max(0, (x - (x0 - ramo)) / ramo)) : Math.min(1, Math.max(0, (x1 + ramo - x) / ramo));
+      return Math.max(alto * (deitada && !p.selo ? emX : 1), emY * emX);
+    });
+  }
+  return { cabe, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${fundo}${partes.join("")}</svg>` };
+}
+
+/* ---------------- o banco de imagens ---------------- */
+
+interface Foto {
+  banco: string; banco_id: string; pagina: string | null; imagem: string | null; descricao: string | null; tema: string | null;
+  tema_nome: string | null; familia: string | null; tags: string[] | null; autor: string | null; licenca: string | null; enquadramento: string | null;
+}
+const bancoDeFotos = async (cx: Conexao) =>
+  ((await rpc<{ fotos?: Foto[] }>(cx, "fotos_banco_publico", {}))?.fotos ?? []).filter((f) => f.imagem && /^https:\/\//.test(f.imagem));
+const ehIA = (f: Foto) => /gerad[ao] com IA/i.test(`${(f.tags ?? []).join(" ")} ${f.licenca ?? ""}`);
+const creditoFoto = (f: Foto) => ehIA(f) ? "Imagem gerada com IA, NeuroDynamics"
+  : `Foto: ${f.autor ?? "autoria não informada"}${({ unsplash: " / Unsplash", pexels: " / Pexels" } as Record<string, string>)[f.banco] ?? ""}`;
+
+/** O endereço na largura pedida: o Unsplash e o Pexels redimensionam; os outros vêm como estão. */
+export function fotoNaLargura(url: string, largura: number): string {
+  const u = new URL(url);
+  if (u.hostname === "images.unsplash.com") {
+    for (const [k, v] of Object.entries({ w: String(largura), fm: "jpg", q: "82", fit: "max" })) u.searchParams.set(k, v);
+  } else if (u.hostname === "images.pexels.com") {
+    u.search = `?auto=compress&cs=tinysrgb&w=${largura}`;
+  }
+  return u.toString();
+}
+
+const MAX_FOTO = 12 * 1024 * 1024;
+async function baixarFoto(url: string): Promise<{ bytes: Uint8Array; mime: string }> {
+  const r = await fetch(url);
+  if (!r.ok) throw new ErroFerramenta(`A foto não abriu (${r.status}). Escolha outra em buscar_fotos.`);
+  if (Number(r.headers.get("content-length") ?? 0) > MAX_FOTO) throw new ErroFerramenta("A foto passa de 12 MB. Escolha outra em buscar_fotos.");
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length > MAX_FOTO) throw new ErroFerramenta("A foto passa de 12 MB. Escolha outra em buscar_fotos.");
+  const mime = bytes[0] === 0xFF && bytes[1] === 0xD8 ? "image/jpeg" : bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : null;
+  if (!mime) throw new ErroFerramenta("A foto não está em JPG nem em PNG. Escolha outra em buscar_fotos.");
+  return { bytes, mime };
+}
+
+/* ---------------- as ferramentas do perfil ---------------- */
+
+const FERRAMENTAS_MARCA: Ferramenta[] = [
+  {
+    name: "verificar_acesso",
+    title: "Verificar acesso",
+    description:
+      "CHAME PRIMEIRO, em toda conversa. Diz quem é a pessoa conectada, o status dela como membro da NeuroDynamics e se ela " +
+      "pode criar peças (acesso ao Studio). Com membro_ativo falso, não crie nada e não use as outras ferramentas. Com " +
+      "pode_criar falso, não crie publicações, documentos, apresentações nem vídeos: só agenda, fotos, guia e revisão.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    rodar: async (cx) => {
+      const { reg, eu, ativo } = await situacaoMembro(cx);
+      const criar = ativo && await podeCriar(cx);
+      return {
+        membro_ativo: ativo, pode_criar: criar, nome: eu?.nome ?? null, registro: reg, cargo: eu?.cargo ?? null, status: eu?.status ?? null,
+        ...(!ativo ? { motivo: reg == null || !eu ? "A conta não está ligada a um membro." : "O status não é de membro ativo." }
+          : !criar ? { motivo: "Sem acesso ao Studio. Quem libera é a gestão do Studio, em Studio, Configurações, Acesso e aprovação." } : {}),
+        hoje: hojeSP(), fuso: "America/Sao_Paulo",
+      };
+    },
+  },
+  {
+    name: "guia_da_marca",
+    title: "Guia da marca",
+    description:
+      "As regras da marca em vigor: cor, letra, composição, texto, fotos, formatos e a lista de revisão de layout. Leia antes de criar ou " +
+      "revisar qualquer peça. Vale mais que a cópia que veio na skill.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    rodar: async () => {
+      const r = await fetch(`${URL_KIT}/marca.md`);
+      if (!r.ok) throw new ErroFerramenta("O guia da marca não abriu agora. Use a cópia que veio na skill.");
+      return { guia: await r.text() };
+    },
+  },
+  {
+    name: "buscar_fotos",
+    title: "Buscar fotos",
+    description:
+      "Busca no banco de imagens da marca, só com as fotos aprovadas. Devolve o foto_id (para gerar_peca), a descrição, o tema, " +
+      "a família de cor, o crédito e o link para baixar. As primeiras vêm também como imagem, para escolher olhando. Use só " +
+      "fotos daqui, a menos que a pessoa envie as dela. Temas: dispositivos, eletronica, reabilitacao, neuro, digital, " +
+      "laboratorio, equipe, sinais, hospital, cuidado, abstrato.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        texto: { type: "string", description: "Na descrição, nas tags ou no autor. As descrições estão em português ou inglês: tente os dois." },
+        tema: { type: "string" },
+        familia: { type: "string", enum: Object.keys(FAMILIAS) },
+        sem_ia: { type: "boolean", description: "Deixa de fora as imagens geradas com IA. Use em peça que mostra resultado, paciente ou equipe." },
+        limite: { type: "integer", minimum: 1, maximum: 40, description: "Padrão 12." },
+        previas: { type: "integer", minimum: 0, maximum: 4, description: "Quantas vêm como imagem. Padrão 3." },
+      },
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const simples = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const termos = simples(texto(a.texto, "texto", 80) ?? "").split(/\s+/).filter(Boolean);
+      const todas = await bancoDeFotos(cx);
+      const tema = texto(a.tema, "tema", 40)?.toLowerCase(), familia = umDe(a.familia, "familia", Object.keys(FAMILIAS));
+      const achadas = todas.filter((f) => {
+        const onde = simples([f.descricao, f.autor, f.tema_nome, ...(f.tags ?? [])].filter(Boolean).join(" "));
+        return (!tema || f.tema === tema) && (!familia || f.familia === familia) && (!a.sem_ia || !ehIA(f)) && termos.every((t) => onde.includes(t));
+      });
+      const lista = achadas.slice(0, inteiro(a.limite, 12, 1, 40));
+      const imagens = (await Promise.all(lista.slice(0, inteiro(a.previas, 3, 0, 4)).map(async (f) => {
+        try {
+          const b = await baixarFoto(fotoNaLargura(f.imagem!, 480));
+          return b.bytes.length < 600_000 ? { ...b, id: f.banco_id } : null;
+        } catch { return null; }
+      }))).filter((x) => x !== null);
+      return new ComImagem({
+        total: achadas.length,
+        ...(achadas.length ? {} : { temas: [...new Set(todas.map((f) => f.tema).filter(Boolean))] }),
+        fotos: lista.map((f) => ({
+          foto_id: f.banco_id, descricao: f.descricao, tema: f.tema, familia: f.familia, tags: f.tags ?? [], gerada_com_ia: ehIA(f),
+          credito: creditoFoto(f), licenca: f.licenca, enquadramento: f.enquadramento, pagina: f.pagina, link: fotoNaLargura(f.imagem!, 1920),
+        })),
+        previas: imagens.map((i) => i.id),
+      }, imagens);
+    },
+  },
+  {
+    name: "gerar_peca",
+    title: "Gerar peça",
+    description:
+      "SÓ PARA QUEM TEM ACESSO AO STUDIO. Desenha uma peça pronta em PNG na marca da NeuroDynamics: campo de cor com luz e o sinal " +
+      "em pontos, ou uma foto do banco, com a logo, o título e o apoio. Formatos: " +
+      Object.entries(FORMATOS).map(([k, f]) => `${k} (${f.w}×${f.h}, ${f.uso})`).join(", ") + ". Famílias por assunto: " +
+      Object.entries(FAMILIAS).map(([k, f]) => `${k} (${f.assunto})`).join(", ") + ". Carrossel: uma chamada por lâmina, com a mesma família e " +
+      "sementes seguidas. Devolve a imagem e um link público com nome aleatório: não ponha dado sigiloso na peça. Não publica " +
+      "nada: a publicação passa pela aprovação no Studio.",
+    anotacoes: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        formato: { type: "string", enum: Object.keys(FORMATOS) },
+        familia: { type: "string", enum: Object.keys(FAMILIAS), description: "Uma por peça, pelo assunto. Padrão: cortex." },
+        titulo: { type: "string", maxLength: 110, description: "Curto, até umas 8 palavras. Caixa de frase, sem ponto final. Enter quebra a linha." },
+        selo: { type: "string", maxLength: 36, description: "O assunto ou o evento, no alto à direita. Ex.: Pesquisa, Simpósio 2026." },
+        destacar_selo: { type: "boolean", description: "O ponto em Synapse ao lado do selo. Só quando o selo é o que a peça chama: uma data, um agora." },
+        apoio: { type: "string", maxLength: 180, description: "Uma frase embaixo do título." },
+        numero: { type: "string", maxLength: 9, description: "Um dado em destaque, ex.: 3,2° ou 412. O título vira a explicação dele." },
+        linhas: {
+          type: "array", maxItems: 4, description: "Informações em pares. Ex.: Quando, Horário, Onde.",
+          items: { type: "object", properties: { rotulo: { type: "string", maxLength: 20 }, valor: { type: "string", maxLength: 90 } }, required: ["rotulo", "valor"] },
+        },
+        evento_id: { type: "string", description: "Preenche título e linhas a partir de um evento da agenda." },
+        foto_id: { type: "string", description: "Uma foto do banco (buscar_fotos). O crédito entra sozinho." },
+        foto_posicao: { type: "string", enum: ["centro", "topo", "base", "esquerda", "direita"], description: "O lado da foto que fica ao recortar." },
+        semente: { type: "integer", minimum: 1, maximum: 99, description: "Outro desenho do sinal. Padrão 1." },
+      },
+      required: ["formato"],
+      additionalProperties: false,
+    },
+    rodar: async (cx, a, pessoa) => {
+      if (!await podeCriar(cx)) throw new ErroFerramenta("Só quem tem acesso ao Studio cria peças. Quem libera é a gestão do Studio.");
+      const formato = umDe(a.formato, "formato", Object.keys(FORMATOS));
+      if (!formato) throw new ErroFerramenta(`Falta o formato: ${Object.keys(FORMATOS).join(", ")}.`);
+      if (a.linhas != null && !Array.isArray(a.linhas)) throw new ErroFerramenta("linhas deve ser uma lista de {rotulo, valor}.");
+      let titulo = texto(a.titulo, "titulo", 110);
+      let linhas = (a.linhas as { rotulo?: unknown; valor?: unknown }[] | undefined)?.map((l) => ({
+        rotulo: texto(l?.rotulo, "rotulo", 20, true)!, valor: texto(l?.valor, "valor", 90, true)!,
+      }));
+      if (a.evento_id != null) {
+        const ev = exigirOk(await rpc<Retorno>(cx, "agenda_evento", { p_id: uuid(a.evento_id, "evento_id") }), "ler o evento").evento as Record<string, unknown> | undefined;
+        if (!ev) throw new ErroFerramenta("Não achei esse evento, ou você não tem acesso.");
+        titulo ??= String(ev.titulo ?? "").slice(0, 110);
+        linhas ??= linhasDoEvento(ev);
+      }
+      if (!titulo) throw new ErroFerramenta("Falta o título (ou um evento_id).");
+      if (linhas && linhas.length > 4) throw new ErroFerramenta("No máximo 4 linhas.");
+
+      let foto: Peca["foto"], ficha: Foto | undefined;
+      if (a.foto_id != null) {
+        ficha = (await bancoDeFotos(cx)).find((f) => f.banco_id === a.foto_id);
+        if (!ficha) throw new ErroFerramenta("Essa foto não está no banco de imagens aprovado. Use um foto_id de buscar_fotos.");
+        const posicao = umDe(a.foto_posicao, "foto_posicao", ["centro", "topo", "base", "esquerda", "direita"]) ?? "centro";
+        foto = { ...await baixarFoto(fotoNaLargura(ficha.imagem!, FORMATOS[formato].w)), posicao };
+      }
+      const peca: Peca = {
+        formato, familia: umDe(a.familia, "familia", Object.keys(FAMILIAS)) ?? "cortex", titulo, linhas: linhas ?? [],
+        selo: texto(a.selo, "selo", 36), destacar_selo: a.destacar_selo === true, apoio: texto(a.apoio, "apoio", 180), numero: texto(a.numero, "numero", 9),
+        credito: ficha ? creditoFoto(ficha) : undefined, semente: inteiro(a.semente, 1, 1, 99), foto,
+      };
+      const motor = await carregarMotor();
+      const { svg, cabe } = svgPeca(peca, motor.medir, motor.logos.nro);
+      if (!cabe) throw new ErroFerramenta(`O texto não cabe no formato ${formato}. Encurte o título, o selo ou as linhas, ou use um formato mais alto.`);
+      const png = motor.png(svg);
+      const url = await guardarArte(pessoa, png);
+      const { w, h } = FORMATOS[formato];
+      return new ComImagem({
+        peca: `${w}×${h} PNG`, link_da_imagem: url,
+        ...(url ? {} : { aviso: "A imagem não foi guardada. Ela segue anexa aqui." }),
+        formato, familia: peca.familia, titulo, ...(ficha ? { credito: peca.credito } : {}),
+        texto_alternativo: [peca.numero, titulo, peca.apoio, ...peca.linhas.map((l) => `${l.rotulo}: ${l.valor}`)].filter(Boolean).join(". "),
+        proximo_passo: "Olhe a imagem com a lista de revisão do guia_da_marca antes de entregar. Para publicar, a pessoa leva ao Studio (https://studio.neurodynamics.dev), que cuida da aprovação.",
+      }, png);
+    },
+  },
+];
+
+/** Do perfil completo, o que a skill também usa: a agenda, e os colegas para convidar. */
+const DA_AGENDA = ["agenda", "evento", "criar_evento", "editar_evento", "cancelar_evento", "responder_convite", "colegas"];
+
 export const FERRAMENTAS: Ferramenta[] = [...FERRAMENTAS_LEITURA, ...FERRAMENTAS_ESCRITA, FERRAMENTA_EMAIL, FERRAMENTA_ARTE];
+export const POR_PERFIL: Record<Perfil, Ferramenta[]> = {
+  soma: FERRAMENTAS,
+  marca: [...FERRAMENTAS_MARCA, ...FERRAMENTAS.filter((f) => DA_AGENDA.includes(f.name))],
+};
 
 /* ---------------- o protocolo (JSON-RPC 2.0) ---------------- */
 
@@ -1793,6 +2247,14 @@ const INSTRUCOES =
   "(ferramenta colegas). Antes de criar evento com convidados, enviar e-mail ou apagar algo, confirme com a pessoa. " +
   "São dados internos: não os repasse para fora da conversa sem a pessoa pedir.";
 
+const INSTRUCOES_MARCA =
+  "O conector de criação da NeuroDynamics: peças na marca, banco de imagens e agenda da equipe. Comece sempre por " +
+  "verificar_acesso. Sem membro_ativo, pare e diga o motivo. Sem pode_criar, não crie publicações, documentos, apresentações " +
+  "nem vídeos. Leia guia_da_marca antes de criar ou revisar. Peças prontas saem de gerar_peca; não desenhe a logo nem imite a " +
+  "marca com gerador de imagem. Este conector só escreve na agenda. Antes de criar, mudar ou cancelar evento, mostre título, data, " +
+  "horário, lugar e convidados e espere a confirmação: os convidados recebem aviso. Datas em AAAA-MM-DD, fuso America/Sao_Paulo. " +
+  "São dados internos: não os repasse para fora da conversa sem a pessoa pedir.";
+
 export function negociarProtocolo(pedida: unknown): string {
   return typeof pedida === "string" && PROTOCOLOS.includes(pedida) ? pedida : PROTOCOLOS[0];
 }
@@ -1802,7 +2264,7 @@ function erro(id: Pedido["id"], code: number, message: string) {
 }
 
 /** Responde um pedido JSON-RPC. Notificação (sem id) devolve null. */
-export async function atender(p: Pedido, pessoa: Pessoa): Promise<Record<string, unknown> | null> {
+export async function atender(p: Pedido, pessoa: Pessoa, perfil: Perfil = "soma"): Promise<Record<string, unknown> | null> {
   if (!p || typeof p !== "object" || p.jsonrpc !== "2.0" || typeof p.method !== "string") {
     return erro(p?.id, -32600, "Pedido JSON-RPC inválido.");
   }
@@ -1815,27 +2277,29 @@ export async function atender(p: Pedido, pessoa: Pessoa): Promise<Record<string,
       return ok({
         protocolVersion: negociarProtocolo(p.params?.protocolVersion),
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "soma", title: "SOMA · NeuroDynamics", version: VERSAO },
-        instructions: INSTRUCOES,
+        serverInfo: perfil === "marca" ? { name: "neurodynamics-marca", title: "NeuroDynamics, marca e agenda", version: VERSAO }
+          : { name: "soma", title: "SOMA · NeuroDynamics", version: VERSAO },
+        instructions: perfil === "marca" ? INSTRUCOES_MARCA : INSTRUCOES,
       });
     case "ping":
       return ok({});
     case "tools/list":
       return ok({
-        tools: FERRAMENTAS.map(({ name, title, description, inputSchema, anotacoes }) =>
+        tools: POR_PERFIL[perfil].map(({ name, title, description, inputSchema, anotacoes }) =>
           ({ name, title, description, inputSchema, annotations: { title, ...(anotacoes ?? SO_LEITURA) } })),
       });
     case "tools/call": {
       const nome = p.params?.name;
-      const f = FERRAMENTAS.find((x) => x.name === nome);
+      const f = POR_PERFIL[perfil].find((x) => x.name === nome);
       if (!f) return erro(p.id, -32602, `Ferramenta desconhecida: ${String(nome)}`);
       const args = (p.params?.arguments ?? {}) as Args;
       if (typeof args !== "object" || Array.isArray(args)) return erro(p.id, -32602, "arguments deve ser um objeto.");
       try {
+        if (perfil === "marca" && f.name !== "verificar_acesso") await exigirMembroAtivo({ token: pessoa.token });
         const saida = await f.rodar({ token: pessoa.token }, args, pessoa);
         const dados = saida instanceof ComImagem ? saida.dados : saida;
         const content: Record<string, unknown>[] = [{ type: "text", text: JSON.stringify(dados, null, 1) }];
-        if (saida instanceof ComImagem) content.push({ type: "image", data: base64(saida.png), mimeType: "image/png" });
+        if (saida instanceof ComImagem) for (const i of saida.imagens) content.push({ type: "image", data: base64(i.bytes), mimeType: i.mime });
         return ok({
           content,
           structuredContent: dados && typeof dados === "object" && !Array.isArray(dados) ? dados : { dados },
@@ -1871,11 +2335,13 @@ export async function servir(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const caminho = url.pathname.replace(/\/+$/, "");
 
+  const perfil: Perfil = /\/mcp\/marca(\/|$)/.test(caminho) ? "marca" : "soma";
+
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
   if (/\/(\.well-known\/)?oauth-protected-resource(\/.*)?$/.test(caminho)) {
     if (req.method !== "GET") return json({ error: "método não permitido" }, 405, { Allow: "GET" });
-    return json(metadadosRecurso(), 200, { "Cache-Control": "public, max-age=3600" });
+    return json(metadadosRecurso(perfil), 200, { "Cache-Control": "public, max-age=3600" });
   }
 
   if (req.method !== "POST") {
@@ -1883,7 +2349,7 @@ export async function servir(req: Request): Promise<Response> {
     return json({ error: "Use POST com JSON-RPC." }, 405, { Allow: "POST, OPTIONS" });
   }
 
-  const pessoa = await identificar(req);
+  const pessoa = await identificar(req, perfil);
   if (pessoa instanceof Response) return pessoa;
 
   // conta bloqueada (desligado, egresso, sob demanda), quiosque ou gestor externo do LABBIO: nada
@@ -1909,7 +2375,7 @@ export async function servir(req: Request): Promise<Response> {
   const lote = Array.isArray(corpo);
   const pedidos = (lote ? corpo : [corpo]) as Pedido[];
   if (!pedidos.length) return json(erro(null, -32600, "Lote vazio."), 400);
-  const respostas = (await Promise.all(pedidos.map((p) => atender(p, pessoa)))).filter((r) => r !== null);
+  const respostas = (await Promise.all(pedidos.map((p) => atender(p, pessoa, perfil)))).filter((r) => r !== null);
   if (!respostas.length) return new Response(null, { status: 202, headers: CORS });
 
   const iniciou = pedidos.find((p) => p?.method === "initialize");

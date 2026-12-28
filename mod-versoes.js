@@ -28,6 +28,9 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.1.0', data:'2026-12-28', titulo:'Skill de IA da marca', itens:[
+    ['novo', '**Skill de IA**, em Marca: ensina a marca ao Claude, ao ChatGPT e a outros assistentes, com login no SOMA. Quem tem acesso ao Studio cria publicações, documentos, apresentações e vídeos; todo membro ativo busca fotos, revisa layout e cuida da agenda pela conversa.'],
+  ] },
   { v:'3.0.0', data:'2026-12-28', titulo:'Portal novo, acompanhamento e reuniões gerais', itens:[
     ['novo', '**Início** com avisos no alto e as suas pendências logo abaixo: aprovações, atividades, eventos e solicitações em blocos que mudam de tamanho conforme o que pede atenção.'],
     ['novo', '**Caixa**: tudo o que espera uma decisão ou uma ação sua num lugar só, com aprovação ali mesmo.'],

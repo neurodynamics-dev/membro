@@ -101,6 +101,37 @@ tabela: o assistente só chega ao que uma ferramenta expõe, e cada uma lê com 
 RLS da pessoa (ocorrências, solicitações e avaliações de outras pessoas ficam
 fechadas como no portal).
 
+## O perfil marca: o conector da skill de IA
+
+```
+https://rxzmkyjttzzpwtodqkve.supabase.co/functions/v1/mcp/marca
+```
+
+A mesma função e o mesmo login, com 11 ferramentas em vez de 32. É o conector
+da skill `neurodynamics` (repositório `brand`, `_skill/`), que a pessoa baixa em
+Marca › Skill de IA.
+
+| Ferramenta | O que faz | Quem |
+| --- | --- | --- |
+| `verificar_acesso` | diz se a conta é de membro ativo e se pode criar | qualquer conta |
+| `guia_da_marca` | o guia em vigor, lido de `marca/skill/marca.md` | membro ativo |
+| `buscar_fotos` | o banco de imagens aprovado, com crédito e prévia | membro ativo |
+| `gerar_peca` | PNG na marca, em 7 formatos, com ou sem foto do banco | membro ativo com acesso ao Studio |
+| `agenda`, `evento`, `criar_evento`, `editar_evento`, `cancelar_evento`, `responder_convite`, `colegas` | as mesmas do perfil completo | membro ativo |
+
+- **Membro ativo** é ter registro e status "Ativo" ou "Em pausa / avaliação". É
+  mais estreito que `conta_ativa()`, que deixa passar conta sem registro.
+- **O perfil limita as ferramentas, não o token.** O token é o mesmo do perfil
+  completo, e a página de consentimento lista o que um conector alcança em geral,
+  porque ela não sabe qual endereço foi pedido.
+- **A única escrita no SOMA é a agenda.** `gerar_peca` guarda o PNG em
+  `conector-artes`, com link público, como `gerar_arte`.
+- **O que roda no assistente** (apresentação, documento e vídeo) não passa por
+  aqui: ali a checagem de membro é instrução da skill, não trava do servidor.
+
+`marca/skill/` é gerado no `brand`, com `python3 scripts/empacotar-skill.py`. Não
+edite aqui. **Publique o portal antes da função:** ela lê o guia e as letras de lá.
+
 ## Segurança
 
 - **A regra é do banco.** Não há chave de serviço aqui: toda leitura e escrita
@@ -203,7 +234,7 @@ node --experimental-strip-types supabase/functions/mcp/mcp.test.ts
 node testes/oauth-consentimento.mjs
 ```
 
-O primeiro é o servidor, sem rede (141 conferências: descoberta, 401, conta
+O primeiro é o servidor, sem rede (186 conferências, com o perfil marca: descoberta, 401, conta
 bloqueada, o protocolo, cada ferramenta com os campos que manda ao banco, que
 toda leitura e escrita vai com o token da pessoa, os limites, o e-mail barrado
 para quem não é da Liderança e a arte para quem não tem Studio). O segundo é a página de consentimento no Chromium, com o
