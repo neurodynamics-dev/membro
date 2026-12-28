@@ -2,9 +2,6 @@
    resto vem da biblioteca; .pj-campos e .pj-cands são de css/projetos.css.
    .pt-chips e .conv-anel aparecem também na ficha da pessoa e no menu. */
 @layer telas{
-.pt-chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip:is(.pt-pj,.pt-trb){max-width:260px;overflow:hidden}
-.chip.pt-trb b{font-weight:500;color:var(--acento)}
 
 /* o trabalho se cita pelo número: ele vem antes do nome */
 .trb-num{flex:none;min-width:44px;font-family:var(--f-titulo);font-size:var(--t-1);font-weight:400;line-height:1;letter-spacing:-.04em;text-align:center;font-variant-numeric:tabular-nums;color:var(--acento)}

@@ -2,24 +2,13 @@
    .logo-pj também aparece no menu, em Arquivos e na ficha (logoProjeto, no
    nucleo/acervo.js); .pj-rostos, no Studio. */
 @layer telas{
-/* o Pokémon do projeto, sobre a cor do tipo dele */
-.logo-pj{--pk:var(--glia);position:relative;display:inline-grid;place-items:center;flex:none;width:var(--px);height:var(--px);overflow:hidden;border-radius:var(--raio-m);vertical-align:middle;
-  background:color-mix(in srgb,var(--pk) 24%,var(--superficie))} /* auditar: ok, a cor do tipo do Pokémon */
-.logo-pj img{width:112%;height:112%;max-width:none;object-fit:contain}
-.logo-pj.mini{border-radius:var(--raio-p)}
-.logo-pj.mini img{width:150%;height:150%;image-rendering:pixelated}
-.logo-pj.sem-arte::after{content:attr(data-ini);font-family:var(--f-titulo);font-size:calc(var(--px)*.34);color:var(--tinta)}
-.t-fogo,.t-lutador{--pk:var(--impulso)}.t-agua,.t-voador{--pk:var(--retina)}
-.t-planta,.t-inseto{--pk:var(--neuron)}.t-eletrico{--pk:var(--lumen)}
-.t-gelo,.t-dragao{--pk:var(--ion)}.t-veneno,.t-fantasma{--pk:var(--dendrito)}
-.t-psiquico,.t-fada{--pk:var(--plexo)}.t-terra,.t-pedra{--pk:var(--ritmo)}
-.t-normal,.t-sombrio,.t-aco{--pk:var(--glia)}
+
+ /* auditar: ok, a cor do tipo do Pokémon */
 
 .pj-rostos{display:inline-flex;align-items:center;gap:3px;flex:none}
 .pj-rostos .mais{margin-left:5px;font-size:var(--t-menor);color:var(--tinta-3);white-space:nowrap}
 .pj-nada{margin:0;color:var(--tinta-3)}
 .pj-sup{font-size:var(--t-menor);color:var(--acento);white-space:nowrap}
-.pj-explica{margin:0 0 var(--e3)}
 
 /* a carteira */
 .pj-barra{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:var(--e4)}

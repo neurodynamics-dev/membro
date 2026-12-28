@@ -4,7 +4,7 @@
      #/pedidos                             o que dá para pedir, com busca
      #/pedidos/novo/<serviço>[/<item>]     um pedido, uma pergunta por vez
      #/pedidos/meus[/encerrados]           os meus
-     #/pedidos/<protocolo>                 um pedido (a peça de nucleo/decidir.js)
+     #/pedidos/<protocolo>                 um pedido (a peça de mod-decidir.js)
      #/pedidos/atendimento[/<recorte>]     a fila de quem decide e libera
      #/pedidos/fluxos[/<id>]               por onde cada tipo de pedido passa
 

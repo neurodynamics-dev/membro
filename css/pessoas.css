@@ -191,13 +191,11 @@ span.org-abre{pointer-events:none}
 .dir-logo{color:var(--atencao);font-weight:500}
 #dir-l{margin-top:var(--e3)}
 .gru-topo h2{font-family:var(--f-titulo);font-size:var(--t-2);font-weight:400;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere}
-.gru-marcas{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px}
+
 .gru-desc{max-width:68ch;margin-top:4px;color:var(--tinta-2)}
 .gru-parte{margin-top:var(--e5);padding-top:var(--e4);border-top:1px solid var(--linha)}
 .gru-parte .pes-da{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 20px}
-.gru-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:2px 16px;margin:10px 0 0;padding:0;list-style:none}
-.gru-gente li{display:flex;align-items:center;gap:8px;min-width:0;min-height:52px}
-.gru-gente .pes-liga{flex:1;min-width:0}
+
 .gru-barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin-bottom:10px}
 .gru-barra h3{margin:0}
 .gru-sel{display:grid;gap:2px;max-height:340px;margin:8px -8px 0;padding:0;overflow:auto;list-style:none;scrollbar-width:thin}
@@ -229,8 +227,7 @@ button.jor-marca:hover{box-shadow:inset 0 0 0 2px var(--acento);color:var(--acen
 .jor-dono .sem{color:var(--atencao);font-weight:500}
 .jor-dono .erro{color:var(--erro);font-weight:500}
 .jor-fim{display:flex;align-items:center;gap:6px}
-.jor-lista{margin:8px 0 0;padding:0;list-style:none;font-size:var(--t-menor);color:var(--tinta-2)}
-.jor-lista li{padding:2px 0}
+
 .jor-prox{display:inline-flex;flex-direction:column;line-height:1.35}
 
 @media (max-width:760px){
@@ -249,7 +246,7 @@ button.jor-marca:hover{box-shadow:inset 0 0 0 2px var(--acento);color:var(--acen
   .org-foco{grid-template-columns:minmax(0,1fr);gap:var(--e4)}
   .org-abre{width:44px;height:44px;margin-right:-8px}
   .org-arv ul{margin-left:10px;padding-left:4px}
-  .org-gente,.gru-gente{grid-template-columns:minmax(0,1fr)}
+  .org-gente{grid-template-columns:minmax(0,1fr)}
   .org-cadeia button,.org-cadeia a,.pes-liga,.org-volta,.jor-fim .btn,.pes-longe button{min-height:44px}
   .org-cadeia a{display:inline-flex;align-items:center}
   .jor-topo{grid-template-columns:minmax(0,1fr);gap:var(--e4)}
@@ -274,9 +271,7 @@ button.jor-marca:hover{box-shadow:inset 0 0 0 2px var(--acento);color:var(--acen
 .pes-lab>.pes-rostos{flex:1;justify-content:end}
 }
 @layer telas{
-.gru-perfil{margin:0 0 var(--e4)}
-.gru-perfil li>span:nth-child(2){flex:1}
-.gru-perfil select{width:auto;max-width:46%}
+
 }
 @layer telas{
 .jor-trilha{white-space:nowrap;display:inline-grid;grid-template-columns:120px auto;align-items:center;gap:12px;font-size:var(--t-menor);color:var(--tinta-2)}
@@ -288,7 +283,7 @@ button.jor-marca:hover{box-shadow:inset 0 0 0 2px var(--acento);color:var(--acen
 .pres-hero{display:flex;align-items:baseline;gap:12px;margin-bottom:var(--e4)}
 .pres-hero .n{color:inherit;font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:var(--t-capa);line-height:.9;letter-spacing:-.05em}
 .pres-onde{margin-top:var(--e4)}
-.pres-ajuda{margin:var(--e3) 0 0}
+
 #pres-folhas{margin-top:var(--e3)}
 .pres-acoes{margin-top:var(--e4);justify-content:flex-start}
 .pres-h{margin:var(--e5) 0 var(--e2);font-family:var(--f-titulo);font-size:var(--t-base);font-weight:550;letter-spacing:-.01em}

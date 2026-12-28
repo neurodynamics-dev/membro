@@ -100,3 +100,36 @@ async function sairDoCheckin(){
   render(route());
 }
 
+/* ---------- o placar do LABBIO ----------
+   O ranking do mês (dias com check-in) e as sequências em dias úteis
+   (labbio_placar, v29). O início e Equipe › Presença desenham o mesmo. */
+function placarLABBIO(limite){
+  return sb.rpc('labbio_placar', { p_limite: limite || 10 })
+    .then(r => r.error ? { erro: r.error } : (r.data || null), e => ({ erro: e }));
+}
+function placarHTML(p, n){
+  if (!p) return '<p class="small muted">Sem dados.</p>';
+  if (p.erro) return `<p class="small muted">${/labbio_placar/.test(p.erro.message || '')
+    ? 'Falta aplicar a migração db/v29_presenca_e_inicio.sql.' : esc(p.erro.message || 'O placar não carregou.')}</p>`;
+  const eu = state.perfil?.registro;
+  const mes = MESES_LONGOS[Number(String(p.mes || '').slice(5, 7)) - 1] || 'mês';
+  const pessoa = x => (state.membros || []).find(m => m.registro === x.registro) || { registro: x.registro, nome: x.nome || 'Registro ' + x.registro };
+  const nome = x => { const ps = String(pessoa(x).nome || '').split(' ').filter(Boolean); return ps.length > 1 ? ps[0] + ' ' + ps[ps.length - 1] : ps[0] || ''; };
+  const rk = (p.ranking || []).slice(0, n), sq = (p.sequencias || []).slice(0, n);
+  const teto = Math.max(1, p.dias_uteis_mes || 0, ...rk.map(r => r.dias));
+  const linha = (x, i, valor, barra) => `<li class="${x.registro === eu ? 'eu' : ''}">
+    <span class="pos">${i + 1}</span>${avatarFoto(pessoa(x), 26, 10)}<span class="nm">${esc(nome(x))}</span>
+    ${barra != null ? `<span class="bar"><i style="width:${barra}%"></i></span>` : ''}<span class="v">${valor}</span></li>`;
+  const me = p.eu;
+  return `${me ? `<div class="plc-eu">
+      <div><b>${me.posicao ? me.posicao + 'º' : '–'}</b><span>posição em ${esc(mes)}</span></div>
+      <div><b>${me.dias}</b><span>${me.dias === 1 ? 'dia' : 'dias'} no mês</span></div>
+      <div><b>${ic('fogo')}${me.atual}</b><span>sequência${me.recorde ? `, recorde ${me.recorde}` : ''}</span></div></div>` : ''}
+    <div class="plc-cols">
+      <div><div class="ini-grp">${ic('trofeu')} Ranking de ${esc(mes)}</div>
+        ${rk.length ? `<ol class="plc-l">${rk.map((r, i) => linha(r, i, r.dias, Math.round(100 * r.dias / teto))).join('')}</ol>`
+          : '<p class="small muted">Nenhum check-in no mês.</p>'}</div>
+      <div><div class="ini-grp">${ic('fogo')} Sequências</div>
+        ${sq.length ? `<ol class="plc-l">${sq.map((s, i) => linha(s, i, s.atual)).join('')}</ol>`
+          : '<p class="small muted">Nenhuma sequência em curso.</p>'}</div></div>`;
+}

@@ -1,5 +1,5 @@
 /* Pedidos: pedir, um pedido, atender, os caminhos. A peça de decidir (dec-)
-   mora em nucleo/decidir.js e aparece também na Caixa e nos quadros. */
+   mora em mod-decidir.js e aparece também na Caixa e nos quadros. */
 @layer telas{
 
 /* ---------- um pedido ---------- */

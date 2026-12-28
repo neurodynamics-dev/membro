@@ -19,56 +19,30 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<!-- a biblioteca de interface (cópia gerada pelo brand: scripts/distribuir-biblioteca.mjs) e o CSS próprio do SOMA -->
+<!-- o banco: a conexão começa antes de alguém chamar -->
+<link rel="preconnect" href="https://rxzmkyjttzzpwtodqkve.supabase.co" crossorigin>
+<!-- que folha e que módulo cada tela usa: scripts/carimbar.mjs escreve a linha, por scripts/folhas.mjs. O que a
+     rota aberta precisa começa a baixar aqui; quem liga cada parte é carregarModulo (nucleo/modulos.js) -->
+<script>
+window.NRO_FOLHAS = {"v":"df2d51f4ce","ordem":["00-antigo","entrada","atividades","markdown","comum","agenda","inicio","pecas","presenca","agenda-pessoal","servicos","versoes","trabalho","gestao","okrs","selecao","projetos","arquivos","admin","gestao-ferramentas","studio","criador","treinamentos","documentos","formularios","cofre","reporte","avisos-layouts","termo","recadastro","biometria","biblioteca","ri","aproveitamento","trabalhos","arquivos-pastas","fotos","patrimonio","caixa","conta","pedidos","acessos","pessoas","interface","acompanhamento"],"de":{"atividades":["atividades","treinamentos","documentos","biometria","pedidos"],"inicio":["atividades","inicio","avisos-layouts","trabalhos","fotos","pedidos"],"agenda":["agenda","agenda-pessoal","selecao","treinamentos","recadastro"],"patrimonio-ficha":["agenda","documentos","patrimonio"],"feed":["inicio","agenda-pessoal","fotos"],"versoes":["versoes","documentos"],"admin-painel":["gestao","pedidos"],"admin":["gestao","admin","treinamentos","avisos-layouts"],"relatorios":["gestao","gestao-ferramentas"],"arquivos-config":["gestao","arquivos"],"okrs":["okrs","projetos","gestao-ferramentas","treinamentos","documentos","ri","patrimonio","pedidos","pessoas"],"ri-mapa":["okrs","treinamentos","ri"],"selecao-agenda":["selecao","treinamentos"],"selecao-dinamica":["selecao"],"selecao":["selecao"],"selecao-site":["selecao"],"selecao-trainees":["selecao","trabalhos"],"projetos":["projetos","admin","documentos","trabalhos"],"trabalhos":["projetos","arquivos","admin","gestao-ferramentas","documentos","trabalhos","arquivos-pastas"],"arquivos":["arquivos","documentos","arquivos-pastas"],"acompanhamento":["arquivos","trabalhos","pessoas","acompanhamento"],"arquivos-acesso":["arquivos","documentos"],"arquivos-ficha":["arquivos","documentos","pedidos"],"formularios":["arquivos","documentos","formularios"],"admin-avisos":["admin","treinamentos","avisos-layouts"],"admin-importar":["admin","gestao-ferramentas"],"studio-config":["admin","studio","treinamentos","documentos"],"site":["admin","treinamentos","documentos","fotos"],"diretorio-grupos":["admin","gestao-ferramentas","treinamentos","ri","trabalhos","pessoas"],"mailer":["gestao-ferramentas","treinamentos","recadastro","fotos","conta"],"criador":["gestao-ferramentas","criador","treinamentos","avisos-layouts","recadastro","conta"],"gestao":["gestao-ferramentas","treinamentos","documentos","recadastro","trabalhos","fotos","patrimonio","pessoas"],"studio":["studio","documentos"],"studio-publicacao":["studio","criador","documentos","pedidos"],"fotos":["criador","fotos"],"treinamentos-gestao":["treinamentos","documentos"],"treinamentos":["treinamentos","documentos"],"treinamentos-editor":["treinamentos","documentos"],"acessos-cofre":["treinamentos","cofre","acessos"],"acompanhamento-casos":["treinamentos","pedidos","pessoas","acompanhamento"],"acompanhamento-gestao":["treinamentos","pessoas","acompanhamento"],"cofre":["treinamentos","cofre","acessos"],"indicar":["treinamentos","documentos","ri"],"presenca":["treinamentos","recadastro","pessoas"],"ri-contato":["treinamentos","documentos","ri"],"ri-financiamento":["treinamentos","documentos","ri"],"documentos":["documentos","pedidos"],"acessos-contas":["documentos","recadastro","acessos"],"acessos-editar":["documentos","acessos"],"acessos-sistemas":["documentos","acessos"],"acessos":["documentos","acessos"],"aproveitamento":["documentos","aproveitamento","pedidos"],"biometria":["documentos","biometria"],"cadastro":["documentos","termo","recadastro"],"conta":["documentos","conta"],"decidir":["documentos","conta","pedidos"],"diretorio-conexoes":["documentos","pedidos","pessoas"],"diretorio":["documentos","pedidos","pessoas"],"patrimonio-coordenacao":["documentos","patrimonio"],"pedidos":["documentos","pedidos"],"recursos":["documentos","biblioteca"],"templates":["documentos"],"termo":["documentos","termo"],"marca":["reporte","fotos"],"reporte":["reporte","acompanhamento"],"sala":["recadastro"],"biometria-rosto":["biometria"],"ri":["ri"],"ri-missoes":["ri"],"caixa":["ri","caixa"],"pessoas-organograma":["ri","pessoas"],"patrimonio-cadastro":["patrimonio"],"patrimonio":["patrimonio"],"patrimonio-movimentos":["patrimonio"],"acessos-revisoes":["acessos"],"acessos-matriz":["acessos"],"pessoas-entrada":["pessoas"],"pessoas":["pessoas"],"progresso":["pessoas","acompanhamento"],"interface":["interface"]},"com":{"caixa":["decidir"],"pedidos":["decidir"],"acessos":["decidir"],"acessos-sistemas":["decidir"],"diretorio":["decidir"],"diretorio-grupos":["decidir"],"admin-avisos":["inicio"]},"rotas":{"marca":["marca"],"home":["inicio"],"caixa":["caixa"],"pedidos":["pedidos"],"pessoas":["pessoas"],"acessos":["acessos"],"diretorio":["diretorio"],"conta":["conta"],"acompanhamento":["pessoas","acompanhamento"],"agenda":["agenda"],"biblioteca":["recursos"],"ri":["ri"],"sala":["sala"],"atividades":["atividades"],"okrs":["okrs"],"versoes":["versoes"],"projetos":["projetos"],"patrimonio":["patrimonio"],"arquivos":["arquivos"],"treinamentos":["treinamentos"],"studio":["studio"],"selecao":["selecao"],"admin":["admin"],"interface":["interface"],"dev":["templates"]},"partes":{"pessoas/\\d":["gestao"],"pessoas/organograma":["pessoas-organograma"],"pessoas/presenca":["presenca"],"pessoas/entrada":["pessoas-entrada"],"acompanhamento/(ocorrencias|reunioes|processo)":["acompanhamento-casos"],"acompanhamento/gestao":["acompanhamento-gestao"],"acompanhamento/reporte":["reporte"],"diretorio":["pessoas"],"diretorio/grupos":["diretorio-grupos"],"acessos/sistemas":["acessos-sistemas"],"acessos/cofre":["cofre"],"acessos/(contas|agentes)":["acessos-contas"],"projetos/objetivos":["okrs"],"conta/recadastro":["cadastro"]}};
+(function(F){ var h = location.hash.replace(/^#\/?/, '').split('?')[0], l = (F.rotas[h.split('/')[0] || 'home'] || []).slice(), foi = {}, p, i;
+  function ja(href, como){ if (foi[href]) return; foi[href] = 1; var k = document.createElement('link'); k.rel = 'preload'; k.as = como; k.href = href + '?v=' + F.v; document.head.appendChild(k); }
+  for (p in F.partes) if (new RegExp('^' + p).test(h)) l = l.concat(F.partes[p]);
+  for (i = 0; i < l.length; i++){ l = l.concat((F.com[l[i]] || []).filter(function(x){ return l.indexOf(x) < 0; })); (F.de[l[i]] || []).forEach(function(c){ ja('css/' + c + '.css', 'style'); }); ja('mod-' + l[i] + '.js', 'script'); }
+})(NRO_FOLHAS);
+</script>
+<!-- a biblioteca de interface (cópia gerada pelo brand: scripts/distribuir-biblioteca.mjs) e o CSS próprio do SOMA que toda tela usa -->
 <link rel="preload" href="ui/fontes/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="ui/fontes/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="ui/nro-ui.css?v=77420e006d">
-<link rel="stylesheet" href="css/00-antigo.css?v=77420e006d">
-<link rel="stylesheet" href="css/entrada.css?v=77420e006d">
-<link rel="stylesheet" href="css/atividades.css?v=77420e006d">
-<link rel="stylesheet" href="css/markdown.css?v=77420e006d">
-<link rel="stylesheet" href="css/comum.css?v=77420e006d">
-<link rel="stylesheet" href="css/agenda.css?v=77420e006d">
-<link rel="stylesheet" href="css/inicio.css?v=77420e006d">
-<link rel="stylesheet" href="css/pecas.css?v=77420e006d">
-<link rel="stylesheet" href="css/presenca.css?v=77420e006d">
-<link rel="stylesheet" href="css/agenda-pessoal.css?v=77420e006d">
-<link rel="stylesheet" href="css/organizacao.css?v=77420e006d">
-<link rel="stylesheet" href="css/servicos.css?v=77420e006d">
-<link rel="stylesheet" href="css/versoes.css?v=77420e006d">
-<link rel="stylesheet" href="css/trabalho.css?v=77420e006d">
-<link rel="stylesheet" href="css/gestao.css?v=77420e006d">
-<link rel="stylesheet" href="css/okrs.css?v=77420e006d">
-<link rel="stylesheet" href="css/selecao.css?v=77420e006d">
-<link rel="stylesheet" href="css/projetos.css?v=77420e006d">
-<link rel="stylesheet" href="css/arquivos.css?v=77420e006d">
-<link rel="stylesheet" href="css/admin.css?v=77420e006d">
-<link rel="stylesheet" href="css/gestao-ferramentas.css?v=77420e006d">
-<link rel="stylesheet" href="css/studio.css?v=77420e006d">
-<link rel="stylesheet" href="css/criador.css?v=77420e006d">
-<link rel="stylesheet" href="css/treinamentos.css?v=77420e006d">
-<link rel="stylesheet" href="css/documentos.css?v=77420e006d">
-<link rel="stylesheet" href="css/formularios.css?v=77420e006d">
-<link rel="stylesheet" href="css/cofre.css?v=77420e006d">
-<link rel="stylesheet" href="css/reporte.css?v=77420e006d">
-<link rel="stylesheet" href="css/avisos-layouts.css?v=77420e006d">
-<link rel="stylesheet" href="css/termo.css?v=77420e006d">
-<link rel="stylesheet" href="css/recadastro.css?v=77420e006d">
-<link rel="stylesheet" href="css/biometria.css?v=77420e006d">
-<link rel="stylesheet" href="css/biblioteca.css?v=77420e006d">
-<link rel="stylesheet" href="css/ri.css?v=77420e006d">
-<link rel="stylesheet" href="css/aproveitamento.css?v=77420e006d">
-<link rel="stylesheet" href="css/trabalhos.css?v=77420e006d">
-<link rel="stylesheet" href="css/arquivos-pastas.css?v=77420e006d">
-<link rel="stylesheet" href="css/fotos.css?v=77420e006d">
-<link rel="stylesheet" href="css/patrimonio.css?v=77420e006d">
-<link rel="stylesheet" href="css/caixa.css?v=77420e006d">
-<link rel="stylesheet" href="css/conta.css?v=77420e006d">
-<link rel="stylesheet" href="css/pedidos.css?v=77420e006d">
-<link rel="stylesheet" href="css/acessos.css?v=77420e006d">
-<link rel="stylesheet" href="css/pessoas.css?v=77420e006d">
-<link rel="stylesheet" href="css/interface.css?v=77420e006d">
-<link rel="stylesheet" href="css/acompanhamento.css?v=77420e006d">
+<link rel="stylesheet" href="ui/nro-ui.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/00-antigo.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/entrada.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/markdown.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/comum.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/pecas.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/presenca.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/servicos.css?v=df2d51f4ce">
+<link rel="stylesheet" href="css/trabalho.css?v=df2d51f4ce">
 </head>
 <body>
 <a class="salto" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Pular para o conteúdo</a>
@@ -140,31 +114,30 @@
 
 <!-- a sessão da equipe (_3.0/SSO.md). A supabase-js leva a versão no nome: aspas simples, para o carimbo não pôr ?v= nela -->
 <script src='sso/supabase-js-2.120.0.js'></script>
-<script src="sso/nro-sso.js?v=77420e006d"></script>
-<script src="ui/nro-ui.js?v=77420e006d"></script>
-<script src="nucleo/config.js?v=77420e006d"></script>
-<script src="nucleo/apoio.js?v=77420e006d"></script>
-<script src="nucleo/icones.js?v=77420e006d"></script>
-<script src="nucleo/telas.js?v=77420e006d"></script>
-<script src="nucleo/texto.js?v=77420e006d"></script>
-<script src="nucleo/dominio.js?v=77420e006d"></script>
-<script src="nucleo/modulos.js?v=77420e006d"></script>
-<script src="nucleo/conta.js?v=77420e006d"></script>
-<script src="nucleo/rotas.js?v=77420e006d"></script>
-<script src="nucleo/menu.js?v=77420e006d"></script>
-<script src="nucleo/acervo.js?v=77420e006d"></script>
-<script src="nucleo/menu-desenho.js?v=77420e006d"></script>
-<script src="nucleo/tema.js?v=77420e006d"></script>
-<script src="nucleo/paleta.js?v=77420e006d"></script>
-<script src="nucleo/avisos.js?v=77420e006d"></script>
-<script src="nucleo/janela.js?v=77420e006d"></script>
-<script src="nucleo/caixa.js?v=77420e006d"></script>
-<script src="nucleo/decidir.js?v=77420e006d"></script>
-<script src="nucleo/inicio.js?v=77420e006d"></script>
-<script src="nucleo/agenda-comum.js?v=77420e006d"></script>
-<script src="nucleo/checkin.js?v=77420e006d"></script>
-<script src="nucleo/organizacao.js?v=77420e006d"></script>
-<script src="nucleo/servicos.js?v=77420e006d"></script>
-<script src="nucleo/iniciar.js?v=77420e006d"></script>
+<script src="sso/nro-sso.js?v=df2d51f4ce"></script>
+<script src="ui/nro-ui.js?v=df2d51f4ce"></script>
+<script src="nucleo/config.js?v=df2d51f4ce"></script>
+<script src="nucleo/apoio.js?v=df2d51f4ce"></script>
+<script src="nucleo/icones.js?v=df2d51f4ce"></script>
+<script src="nucleo/telas.js?v=df2d51f4ce"></script>
+<script src="nucleo/texto.js?v=df2d51f4ce"></script>
+<script src="nucleo/dominio.js?v=df2d51f4ce"></script>
+<script src="nucleo/modulos.js?v=df2d51f4ce"></script>
+<script src="nucleo/conta.js?v=df2d51f4ce"></script>
+<script src="nucleo/rotas.js?v=df2d51f4ce"></script>
+<script src="nucleo/menu.js?v=df2d51f4ce"></script>
+<script src="nucleo/acervo.js?v=df2d51f4ce"></script>
+<script src="nucleo/menu-desenho.js?v=df2d51f4ce"></script>
+<script src="nucleo/tema.js?v=df2d51f4ce"></script>
+<script src="nucleo/paleta.js?v=df2d51f4ce"></script>
+<script src="nucleo/avisos.js?v=df2d51f4ce"></script>
+<script src="nucleo/janela.js?v=df2d51f4ce"></script>
+<script src="nucleo/caixa.js?v=df2d51f4ce"></script>
+<script src="nucleo/comuns.js?v=df2d51f4ce"></script>
+<script src="nucleo/agenda-comum.js?v=df2d51f4ce"></script>
+<script src="nucleo/checkin.js?v=df2d51f4ce"></script>
+<script src="nucleo/organizacao.js?v=df2d51f4ce"></script>
+<script src="nucleo/servicos.js?v=df2d51f4ce"></script>
+<script src="nucleo/iniciar.js?v=df2d51f4ce"></script>
 </body>
 </html>

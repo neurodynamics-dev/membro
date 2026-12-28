@@ -51,10 +51,4 @@
 .vs-votos{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--e2)}
 .vs-registrar{display:flex;align-items:center;justify-content:space-between;gap:12px}
 
-/* a janela de atalhos (nucleo/inicio.js) */
-.atl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;align-items:center;font-size:var(--t-menor)}
-.atl h4{grid-column:1/-1;margin-top:12px;font-weight:550;font-size:var(--t-menor);color:var(--tinta-3)}
-.atl h4:first-child{margin-top:0}
-.atl kbd{padding:2px 7px;border:1px solid var(--linha-2);border-radius:var(--raio-p);background:var(--miolo);font-family:var(--f-codigo);font-size:var(--t-nota);white-space:nowrap}
-.atl .ks{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:var(--t-nota);color:var(--tinta-3)}
 }

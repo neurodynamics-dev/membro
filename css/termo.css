@@ -6,8 +6,7 @@
 .termo-lead{max-width:var(--medida);color:var(--tinta-2);line-height:1.55}
 .termo-antigo{margin-top:var(--e3)}
 .termo-pe{margin-top:var(--e5);align-items:center}
-/* o espaço antes do botão de quem terminou: falta em .n-feito, na biblioteca */
-.n-feito .n-acoes{margin-top:var(--e4)}
+
 :is(.termo-passo,.termo-ja) p a,.termo-passos a,.termo-nota a{color:var(--acento);text-decoration:underline;text-underline-offset:.25em}
 .termo-ja p{line-height:1.55;color:var(--tinta-2)}
 .termo-ja .n-acoes,.termo-foto .n-acoes{margin-top:var(--e4)}
@@ -36,9 +35,5 @@
 }
 /* a coluna do termo na lista da equipe (mod-gestao) */
 @layer antigo{
-.termo-col{text-align:center}
-.termo-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--raio);color:var(--dim)}
-.termo-ic .ic{width:15px;height:15px}
-button.termo-ic{cursor:pointer;border:1px solid transparent} button.termo-ic:hover{border-color:var(--line2);background:rgba(var(--tom),.05)}
-.termo-ic.ok{color:var(--ok-tx)} .termo-ic.info{color:var(--info-tx)} .termo-ic.err{color:var(--bad-tx)} .termo-ic.warn{color:var(--warn-tx)}
+
 }

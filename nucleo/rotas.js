@@ -9,7 +9,7 @@
    para o início, em vez de desenhar uma tela vazia. */
 const ROTAS = {
   marca: {desenha:'pageMarca',modulo:'marca'},
-  home:        { desenha:'pageHome' },
+  home:        { desenha:'pageHome', modulo:'inicio' },
   /* 3.0.0: os espaços novos. Cada um mora no seu módulo. */
   caixa:       { desenha:'pageCaixa', modulo:'caixa' },
   pedidos:     { desenha:'pagePedidos', modulo:'pedidos' },
@@ -117,6 +117,10 @@ function tituloDaAba(){
   if (document.title !== t) document.title = t;
 }
 async function render(rt){
+  try { await desenharTela(rt); }
+  finally { $('#ft')?.classList.add('posto'); }   /* o rodapé só aparece depois da primeira tela: antes, ela o empurrava */
+}
+async function desenharTela(rt){
   pararBoard();
   /* o modo restrito (2.22.0) abre o início, o aproveitamento e o feed;
      Serviços leva ao aproveitamento, e o resto volta ao início */
@@ -159,6 +163,5 @@ async function render(rt){
   document.querySelectorAll('.n-secoes').forEach(centrarAtual);
   registrarRecente(firme);
   tituloDaAba();
-  atualizarRodape(firme);
 }
 

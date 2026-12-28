@@ -103,7 +103,7 @@ dialog .acr-texto{margin-bottom:var(--e3)}
 .prg-pares>div{min-width:0}
 .prg-pilha{display:grid;gap:var(--e5)}.prg-pilha .n-ajuda{margin:0}
 #prg-base>div{flex-wrap:wrap}
-.prg-vao,.n-meta+.n-pares{margin-top:var(--e4)}
+.prg-vao{margin-top:var(--e4)}
 .prg-grande{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 var(--e3)}
 .prg-grande b{font-family:var(--f-titulo);font-weight:400;font-size:var(--t-1);line-height:1;letter-spacing:-.04em}
 .prg-grande .n-muda{flex:1 0 100%}

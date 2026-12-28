@@ -9,6 +9,7 @@
    e os nomes de usuário reais que sobraram nos dados de teste são trocados. O
    Sair recarrega a vitrine em vez de levar à entrada única. A saída não entra
    no repositório. */
+import { ORDEM } from './folhas.mjs';
 import { readFileSync, writeFileSync, mkdirSync, cpSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,16 +40,17 @@ let html = ler('index.html');
 html = html.replace(/<!-- a sessão da equipe[^>]*-->\n<script src=['"]sso\/supabase-js-[^>]+><\/script>\n<script src="sso\/nro-sso\.js[^>]*><\/script>/, '<script src="vitrine/banco.js"></script>');
 if (/supabase-js|src=['"]sso\//.test(html)) throw new Error('O Supabase de verdade ainda está no index.html');
 
-/* São mais de cem arquivos, e quem hospeda cobra por arquivo. As folhas vão numa só, na ordem do index.html; os scripts da
+/* São mais de cem arquivos, e quem hospeda cobra por arquivo. As folhas vão numa só, na ordem da cascata (scripts/folhas.mjs); os scripts da
    casca, noutro; e os módulos num terceiro, como texto, para cada um continuar entrando só quando a tela dele abre. */
 const folhas = [...html.matchAll(/<link rel="stylesheet" href="css\/([\w-]+\.css)[^>]*>\n/g)], scripts = [...html.matchAll(/<script src="nucleo\/([\w-]+\.js)[^>]*><\/script>\n/g)];
-gravar('soma.css', folhas.map(m => `/* ==== css/${m[1]} ==== */\n${ler('css/' + m[1]).replace(/url\((['"]?)\.\.\//g, 'url($1')}`).join('\n'));
+gravar('soma.css', ORDEM.map(f => `/* ==== css/${f}.css ==== */\n${ler(`css/${f}.css`).replace(/url\((['"]?)\.\.\//g, 'url($1')}`).join('\n'));
 gravar('soma.js', scripts.map(m => `/* ==== nucleo/${m[1]} ==== */\n${m[1] === 'config.js' ? cfg : m[1] === 'modulos.js' ? moduloEmTexto(ler('nucleo/modulos.js')) : ler('nucleo/' + m[1])}`).join('\n;\n'));
 function moduloEmTexto(t){
-  return troca(t, 'const carregarModulo = nome => carregarScript(`mod-${nome}.js?v=${CARIMBO}`);', `const _postos = new Set();
+  return troca(t, t.match(/const carregarModulo = nome =>[\s\S]*?\)\]\);/)?.[0] || 'const carregarModulo', `const _postos = new Set();
 const carregarModulo = async nome => {
   if (_postos.has(nome)) return;
-  await carregarScript('modulos.js');
+  await carregarScript('modulos.js'); await Promise.all((NRO_FOLHAS.com[nome] || []).map(carregarModulo));
+  if (_postos.has(nome)) return;
   if (!(nome in window.__modulos)) throw new Error('módulo fora da vitrine');
   _postos.add(nome);
   const s = document.createElement('script'); s.textContent = window.__modulos[nome]; document.head.appendChild(s);
@@ -61,6 +63,9 @@ const primeiro = (l, novo) => l.forEach((m, i) => { html = html.replace(m[0], i 
 primeiro(folhas, '<link rel="stylesheet" href="soma.css">'); primeiro(scripts, '<script src="soma.js"></script>');
 html = html.replace(/(ui\/nro-ui\.(?:css|js))\?v=\w+/g, '$1');
 html = html.replace(/<link rel="manifest"[^>]*>\n/, '');
+/* o que adianta arquivo e conexão não serve aqui: fica só o mapa, que os módulos leem */
+html = html.replace(/<!-- o banco: a conexão[^>]*-->\n<link rel="preconnect"[^>]*>\n/, '').replace(/(window\.NRO_FOLHAS = \{.*\};\n)\(function\(F\)[\s\S]*?\}\)\(NRO_FOLHAS\);\n/, '$1');
+if (/supabase\.co/.test(html)) throw new Error('O endereço do banco ainda está no index.html');
 html = troca(html, '<title>SOMA | NeuroDynamics</title>', '<title>SOMA 3.0</title>\n<meta name="claude:search" content="Vitrine navegável do SOMA 3.0, o portal interno de uma equipe: início com pendências, caixa de aprovações, solicitações, acessos, Diretório Ativo com grupos, pessoas, quadro de atividades, agenda, projetos e gestão. Todas as pessoas e os dados são inventados. Uma barra em cima troca a pessoa por quem se vê o portal.">', 'index.html');
 html = troca(html, '</head>', '<link rel="stylesheet" href="vitrine/barra.css">\n</head>', 'index.html');
 html = troca(html, '</body>', '<script src="vitrine/barra.js"></script>\n</body>', 'index.html');

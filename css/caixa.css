@@ -15,7 +15,6 @@
 .cx-teclas span{display:inline-flex;align-items:center;gap:4px}
 @media (pointer:coarse){.cx-teclas{display:none}}
 
-
 /* o detalhe */
 .cx-lado{min-width:0}
 /* aqui quem rola é a página: a barra prende na borda da janela */
@@ -46,5 +45,5 @@
 .cx-lido .n-item-tx b{font-weight:400;color:var(--tinta-2)}
 #cx-avisos:focus{outline:none}
 @media (max-width:640px){#cx-avisos time{display:none}#cx-avisos .n-barra .n-bic{margin-left:auto}.cx-av-acoes{order:3;margin:0 0 0 -12px;width:100%}}
-.cx-regra{margin-top:var(--e4)}
+
 }

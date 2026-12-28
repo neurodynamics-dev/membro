@@ -10,27 +10,11 @@
 .pres-hero{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
 .pres-hero .n{font-family:var(--fd);font-size:var(--t-1);font-weight:500;color:var(--syn-tx);line-height:1}
 .pres-hero .l{font-size:var(--t-nota);color:var(--muted);line-height:1.45}
-.pline{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.pline:first-of-type{border-top:none}
-.pline .pinfo{flex:1;min-width:0}
-.pline .pn{font-size:var(--t-menor);font-weight:500}
-.pline .ps{font-size:var(--t-nota);color:var(--muted)}
-.pline .ps .fma{color:var(--info);font-weight:500}
-.pline .ps .ndp{color:var(--bad);font-weight:500}
-.pline .h{font-family:var(--fm);font-size:var(--t-nota);color:var(--dim);white-space:nowrap}
-.stat-mono{font-family:var(--fm);color:var(--syn-tx);font-weight:500}
 
 /* ============ A FOTO DE PERFIL (2.17.0) ============
    O avatar abre o envio: na linha da conta, no menu, e na ficha (o botão
    da câmera, para a própria pessoa, admin e o Depto. de Pessoal). */
-.lt-foto{cursor:pointer;border-radius:50%;line-height:0}
-.lt-foto:hover .avx{box-shadow:0 0 0 2px var(--syn-borda)}
-.ficha-foto{position:relative;line-height:0;flex:none}
-.ficha-foto .foto-bt{position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line2);
-  color:var(--ink);transition:border-color .15s,color .15s}
-.ficha-foto .foto-bt:hover{border-color:var(--syn-borda);color:var(--syn-tx)}
-.ficha-foto .foto-bt .ic{width:14px;height:14px}
+
 .fto-ed{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;margin-top:14px}
 @media (max-width:560px){.fto-ed{grid-template-columns:1fr;justify-items:center}}
 .fto-palco{width:220px;height:220px;display:flex;align-items:center;justify-content:center;border-radius:var(--raio);
@@ -47,4 +31,112 @@
 .calm-cab span.fds{color:rgba(var(--ink-rgb),.35)}
 .calm-cel.fds{background:rgba(var(--tom),.012)}
 .calm-cel.sobre{background:rgba(var(--syn-rgb),.08);box-shadow:inset 0 0 0 1px var(--syn-borda)}
+}
+/* O que o núcleo e as peças comuns desenham em várias telas. Morava em folhas
+   de uma tela só, que agora descem com ela (scripts/folhas.mjs confere). */
+@layer antigo{
+th.ord,th.ord-auto{cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap}
+th.ord:hover,th.ord-auto:hover{color:var(--tinta)}
+th.ord-auto:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+:is(th.ord,th.ord-auto)[aria-sort="ascending"]::after,:is(th.ord,th.ord-auto)[aria-sort="descending"]::after{content:'';display:inline-block;margin-left:7px;vertical-align:middle;
+  border:4px solid transparent}
+:is(th.ord,th.ord-auto)[aria-sort="ascending"]::after{border-top-width:0;border-bottom-color:currentColor}
+:is(th.ord,th.ord-auto)[aria-sort="descending"]::after{border-bottom-width:0;border-top-color:currentColor}
+th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--tinta)}
+.fb-pop [role=option]{width:100%;text-align:left;white-space:nowrap}
+.fb-pop [role=option]:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.toast-acao{margin-left:14px;padding:0;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);letter-spacing:var(--tr-label);color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.toast{display:flex;align-items:center}
+/* só para leitor de tela */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+input[data-codigo]{font-family:var(--fm)} /* auditar: ok, campo de código, não rótulo */
+@media (max-width:760px){.tabela.trabalho.fixa{min-width:var(--tab-min,880px)}}
+/* sem zoom sem querer: o iOS dá zoom ao focar um campo com menos de 16 px, e o toque duplo também */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+@media (hover:none) and (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{font-size:var(--t-base)}}
+/* um ícone fora de um contêiner que lhe dê tamanho sairia enorme; :where() deixa qualquer regra ganhar */
+:where(svg.ic){width:1.2em;height:1.2em}
+}
+@layer telas{
+.via-conector{display:inline-block;padding:0 6px;border:0;border-radius:var(--raio-p);background:var(--toque-2);font-family:var(--f-texto);font-size:var(--t-nota);line-height:1.6;letter-spacing:0;color:var(--tinta-3)}
+.md-barra{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-bottom:6px}
+.md-barra[hidden]{display:none}
+.md-bt{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 6px;border-radius:var(--raio);font-size:var(--t-menor);color:var(--tinta-2)}
+.md-bt:hover{background:var(--toque-2);color:var(--tinta)}
+.md-bt .ic{width:16px;height:16px}
+.md-dica{margin-left:auto;font-family:var(--f-texto);font-size:var(--t-nota);font-weight:400;color:var(--tinta-3)}
+#sec-pend{min-height:var(--alt,0);align-content:start}
+.cx-verbo{color:var(--acento);font-weight:500}
+.cx-atraso{color:var(--erro)}
+@media (max-width:640px){.n-item .cx-verbo{display:none}}
+.ini-grp{display:flex;align-items:center;gap:6px;padding:14px 0 4px;font-size:var(--t-menor);color:var(--tinta-3)}
+.ini-grp svg{width:14px;height:14px}
+.plc-eu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:var(--e3)}
+.plc-eu>div{padding:12px 12px 13px;display:flex;flex-direction:column;gap:3px;border-radius:var(--raio-m);background:var(--miolo)}
+.plc-eu b{display:flex;align-items:center;gap:5px;font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:var(--t-2);line-height:1;letter-spacing:-.04em}
+.plc-eu b svg{width:18px;height:18px;color:var(--ritmo)}
+.plc-eu span{font-size:var(--t-nota);color:var(--tinta-3);line-height:1.3}
+.plc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 var(--e5)}
+.plc-l{display:flex;flex-direction:column}
+.plc-l li{display:flex;align-items:center;gap:10px;min-height:38px;font-size:var(--t-menor);min-width:0}
+.plc-l .pos{width:16px;color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.plc-l .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plc-l .bar{width:56px;height:5px;border-radius:var(--raio-p);background:var(--toque-2);overflow:hidden}
+.plc-l .bar i{display:block;height:100%;border-radius:inherit;background:var(--acento)}
+.plc-l .v{min-width:20px;text-align:right;font-variant-numeric:tabular-nums}
+.plc-l li.eu .nm{font-weight:600;color:var(--acento)}
+.modo-restrito :is(.so-equipe,#busca-abre,#busca-abre-m){display:none}
+.modo-restrito .n-topo .n-marca{margin-right:auto}
+/* o rodapé espera a primeira tela (render, em nucleo/rotas.js) */
+#ft:not(.posto){visibility:hidden}
+/* a janela de atalhos (nucleo/comuns.js) */
+.atl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;align-items:center;font-size:var(--t-menor)}
+.atl h4{grid-column:1/-1;margin-top:12px;font-weight:550;font-size:var(--t-menor);color:var(--tinta-3)}
+.atl h4:first-child{margin-top:0}
+.atl kbd{padding:2px 7px;border:1px solid var(--linha-2);border-radius:var(--raio-p);background:var(--miolo);font-family:var(--f-codigo);font-size:var(--t-nota);white-space:nowrap}
+.atl .ks{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:var(--t-nota);color:var(--tinta-3)}
+.n-janela>.n-ajuda{margin-top:6px}
+.n-janela .n-tit>h3{font-size:var(--t-3);letter-spacing:-.03em;line-height:1.15;font-weight:400}
+/* o Pokémon do projeto (logoProjeto, em nucleo/acervo.js), sobre a cor do tipo dele */
+.logo-pj{--pk:var(--glia);position:relative;display:inline-grid;place-items:center;flex:none;width:var(--px);height:var(--px);overflow:hidden;border-radius:var(--raio-m);vertical-align:middle;
+  background:color-mix(in srgb,var(--pk) 24%,var(--superficie))}
+.logo-pj img{width:112%;height:112%;max-width:none;object-fit:contain}
+.logo-pj.mini{border-radius:var(--raio-p)}
+.logo-pj.mini img{width:150%;height:150%;image-rendering:pixelated}
+.logo-pj.sem-arte::after{content:attr(data-ini);font-family:var(--f-titulo);font-size:calc(var(--px)*.34);color:var(--tinta)}
+.t-fogo,.t-lutador{--pk:var(--impulso)}
+.t-agua,.t-voador{--pk:var(--retina)}
+.t-planta,.t-inseto{--pk:var(--neuron)}
+.t-eletrico{--pk:var(--lumen)}
+.t-gelo,.t-dragao{--pk:var(--ion)}
+.t-veneno,.t-fantasma{--pk:var(--dendrito)}
+.t-psiquico,.t-fada{--pk:var(--plexo)}
+.t-terra,.t-pedra{--pk:var(--ritmo)}
+.t-normal,.t-sombrio,.t-aco{--pk:var(--glia)}
+[data-n-tab^="arq-"] .cod{white-space:nowrap}
+.n-feito .n-acoes{margin-top:var(--e4)}
+.rec-painel.modal{width:min(1180px,100%);margin:auto;padding:clamp(20px,3vw,36px);border-radius:var(--raio-g);background:var(--fundo);box-shadow:var(--sombra)}
+@media (max-width:640px){.rec-painel.modal{min-height:100dvh;margin:0;padding:var(--e5) var(--margem) calc(var(--e5) + env(safe-area-inset-bottom));border-radius:0;box-shadow:none}}
+.pt-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip:is(.pt-pj,.pt-trb){max-width:260px;overflow:hidden}
+.chip.pt-trb b{font-weight:500;color:var(--acento)}
+.arqv{position:relative;display:inline-block;height:var(--h,64px);aspect-ratio:.8;flex:none;line-height:0}
+.arqv svg{position:relative;width:100%;height:100%;overflow:visible}
+.arqv .folha{fill:var(--fam-l);stroke:var(--fam-p);stroke-width:1.2}
+.arqv .dobra{fill:var(--fam-m);stroke:var(--fam-p);stroke-width:1.2}
+.arqv .glifo{stroke:var(--fam-d)}
+.arqv .ext{position:absolute;left:4%;bottom:12%;padding:2px 4px;border-radius:3px;font-family:var(--fm);font-size:max(7px,calc(var(--h) * .13));
+  font-weight:500;line-height:1.15;background:var(--fam-d);color:var(--fam-l)}
+.arqv.vidro .folha{fill:var(--miolo);stroke:var(--tinta-3);stroke-dasharray:3 2.4}
+.arqv.vidro .dobra{fill:var(--folha);stroke:var(--tinta-3)}
+.arqv.vidro .glifo{stroke:var(--tinta-3)}
+.arqv.vidro .ext{background:var(--tinta-2);color:var(--superficie)}
+.arqv.link{display:grid;place-items:center;border-radius:var(--raio);background:var(--miolo);color:var(--tinta-2)}
+.arqv.link svg{width:24px;height:24px}
+#main>.n-tab:not(:last-child){margin-bottom:var(--vao)}
+.n-tab-lote{display:contents}
+.n-cruza{position:relative}
+.n-cruza thead a:hover,.n-cruza tbody th a:hover span:last-child{text-decoration:underline;text-underline-offset:.2em}
+.n-secao>.fld:last-child{margin-bottom:0}
+.n-meta+.n-pares{margin-top:var(--e4)}
 }

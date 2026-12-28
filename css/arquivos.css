@@ -1,19 +1,5 @@
 @layer antigo{
-/* A lista de filtros (filtroBarra) e o cabeçalho que ordena: ainda servem às
-   telas que não passaram para a tabela da biblioteca. */
-th.ord,th.ord-auto{cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap}
-th.ord:hover,th.ord-auto:hover{color:var(--tinta)}
-th.ord-auto:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
-:is(th.ord,th.ord-auto)[aria-sort="ascending"]::after,:is(th.ord,th.ord-auto)[aria-sort="descending"]::after{content:'';display:inline-block;margin-left:7px;vertical-align:middle;
-  border:4px solid transparent}
-:is(th.ord,th.ord-auto)[aria-sort="ascending"]::after{border-top-width:0;border-bottom-color:currentColor}
-:is(th.ord,th.ord-auto)[aria-sort="descending"]::after{border-bottom-width:0;border-top-color:currentColor}
-th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--tinta)}
-.fb-busca{height:32px;width:min(260px,100%);padding:0 12px;border-radius:var(--raio);border:1px solid var(--linha-campo);
-  background:var(--campo);color:var(--tinta);font:inherit;font-size:var(--t-menor)}
-.fb-busca:focus{outline:2px solid var(--foco);outline-offset:-1px}
-.fb-pop [role=option]{width:100%;text-align:left;white-space:nowrap}
-.fb-pop [role=option]:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+
 #arq-fb,.q-filtros{margin-bottom:14px}
 }
 @layer telas{
@@ -38,7 +24,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--tinta)}
 .arq-npn,.arq-pend{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:var(--raio-p);font-size:var(--t-nota);white-space:nowrap}
 .arq-npn{background:var(--miolo);color:var(--tinta-2)}
 .arq-pend{background:var(--atencao-fundo);color:var(--atencao)}
-[data-n-tab^="arq-"] .cod{white-space:nowrap}
+
 .arq-rev{font-size:var(--t-menor)}
 .arq-quem{display:block;font-size:var(--t-nota);color:var(--tinta-3)}
 .arq-cls{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
