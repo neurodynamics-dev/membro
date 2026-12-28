@@ -50,8 +50,11 @@ const NOTAS_VERSAO = [
     ['melhoria', 'Nas sequências de check-in, o ponto facultativo e o dia perto de feriado são de tolerância: o check-in conta, a falta não quebra. A semana com um desses dias também não quebra. O Progresso conta como o placar.'],
     ['melhoria', 'Textos mais curtos e o mesmo nome em todas as telas: *solicitação*, *quadro de atividades*, *salvar*. A explicação que faz falta fica no (i) ao lado do título.'],
     ['melhoria', 'O zoom por pinça funciona em todas as telas do celular.'],
+    ['melhoria', 'As telas abrem com cerca de metade do estilo que baixavam, e o que cada uma usa começa a chegar antes.'],
+    ['melhoria', 'O formulário da PCM e da PERMA usa a largura da tela: a escala na linha da pergunta, e o prazo, as partes e os botões ao lado.'],
+    ['correcao', 'A conversa registrada numa sinalização vale em todos os lugares: a ocorrência passa a *Conversa registrada*, e o acordo aparece na ficha da pessoa, na linha do tempo e no relatório.'],
     ['correcao', 'Os PDF e as planilhas de **Relatórios** e a lista de e-mails de candidatos voltam a sair.'],
-    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das três `db/3.1.1_*`, que são desta mesma versão. Exige ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
+    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das quatro `db/3.1.1_*`, que são desta mesma versão. Exige ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
   ]},
   { v:'2.42.0', data:'2026-12-16', titulo:'Boas festas no quadro de avisos', itens:[
     ['novo', 'Layout **Boas festas** no quadro de avisos: uma árvore feita de rede neural, com os nós piscando, sinais correndo pelas ligações e neve de pontos de sinal. A banda fica escura também no tema claro, e com movimento reduzido a arte fica parada. *palavra* no título sai em Synapse.'],

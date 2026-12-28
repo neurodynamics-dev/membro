@@ -1,6 +1,7 @@
 /* ferramentas de acompanhamento, reuniões gerais, processo e progresso */
 @layer telas{
-.acp-form .n-caminho{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);margin:0 0 var(--vao)}.acp-form .n-caminho>li{display:flex}
+.acp-lado{display:flex;flex-direction:column;gap:var(--vao);margin:0 0 var(--vao)}.acp-lado>*{margin:0}
+.acp-perg{container:acp-perg/inline-size}
 .acp-form>section{padding-bottom:var(--e4)}
 .acp-form h2:focus{outline:0}
 .acp-sobre{margin:0 0 var(--e4)}.acp-sobre .n-ajuda{margin:4px 0 0}
@@ -11,7 +12,7 @@
 .acp-q .fld{margin:0}
 .acp-linha{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px var(--e5)}
 .acp-reg{flex:0 1 calc(var(--n)*72px);min-width:0}
-.acp-reg[style*="--n:11"]{flex-basis:560px}
+.acp-reg.longa{flex-basis:560px}
 .acp-escala{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
 .acp-escala>label{justify-content:center;min-height:44px;padding:0;font-variant-numeric:tabular-nums}
 .acp-pontas{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:var(--t-menor);color:var(--tinta-3)}
@@ -124,8 +125,39 @@ dialog .acr-texto{margin-bottom:var(--e3)}
 @media (max-width:700px){.acr-ano{gap:6px}.acr-bloco{min-height:92px;padding:10px 9px}.acr-bloco small,.acr-bloco .sit>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.acr-bloco .sit svg{width:16px;height:16px}.acr-datas{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){.acr-dois,.prg-cal{grid-template-columns:minmax(0,1fr)}#prg-dia{padding:var(--e4) 0 0;border-left:0;border-top:1px solid var(--linha)}}
 @media (max-width:560px){#prg-corpo .n-metas,#acp-corpo .acp-metas{grid-template-columns:minmax(0,1fr)}}
+/* na tela estreita, as partes ficam deitadas e o aviso só aparece na primeira */
+@media (max-width:1080px){
+  .acp-lado.depois>.n-nota{display:none}
+  .acp-lado .n-caminho{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}.acp-lado .n-caminho>li{display:flex;align-items:stretch}.acp-lado .n-etapa-d{display:none}
+  .acp-form .n-decisao p{flex:1 1 80px}
+}
+/* na larga, as perguntas ocupam a tela, e o prazo, as partes e os botões ficam ao lado: nada cobre pergunta */
+@media (min-width:1081px){
+  .acp-form{display:grid;grid-template-columns:minmax(0,1fr) 284px;grid-template-rows:auto 1fr;gap:0 var(--vao);align-items:start}
+  .acp-perg{grid-column:1;grid-row:1/3;margin:0}
+  .acp-lado{grid-column:2;grid-row:1}
+  .acp-lado .n-caminho{grid-template-columns:minmax(0,1fr)}
+  .acp-form .n-decisao{grid-column:2;grid-row:2;bottom:auto;top:calc(var(--alto) + 4px);margin:0}
+  .acp-form .n-decisao p{flex:1 0 100%}.acp-form .n-decisao .dir{flex:1;margin:0}
+}
+/* a pergunta de um lado e a escala do outro, quando as duas cabem na linha; na de 0 a 10, as pontas vão para os lados da escala */
+@container acp-perg (min-width:660px){
+  .acp-q{padding:var(--e4) 0}
+  fieldset.acp-q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--e5)}
+  .acp-q legend{margin:0;padding-top:10px}
+  .acp-reg{flex:none;width:272px}
+  .acp-q .n-erro{grid-column:1/-1}
+  .acp-q:has(.longa) legend{padding:0 0 10px;align-self:center}.acp-q:has(.longa) .acp-linha{display:contents}.acp-q:has(.longa) .acp-na{grid-column:2;grid-row:1;min-height:32px;margin-bottom:8px}
+  .acp-reg.longa{grid-column:1/-1;width:auto;display:grid;grid-template-columns:98px minmax(0,1fr) 98px;align-items:center;gap:0 10px}
+  .longa .acp-escala{grid-column:2;grid-row:1;gap:4px}
+  .longa .acp-pontas{display:contents}.longa .acp-pontas span{grid-row:1;grid-column:1;text-align:right;line-height:1.3}.longa .acp-pontas span+span{grid-column:3;text-align:left}
+}
+@container acp-perg (min-width:1060px){
+  .acp-q:has(.longa) legend{padding:10px 0 0;align-self:start}.acp-q:has(.longa) .acp-na{grid-column:1;grid-row:2;margin:4px 0 0}
+  .acp-reg.longa{grid-column:2;grid-row:1/3;width:700px;align-self:start}
+}
 @media (max-width:640px){
-  .acp-reg,.acp-reg[style*="--n:11"]{flex-basis:100%}
-  .acp-reg[style*="--n:11"] .acp-escala{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .acp-reg,.acp-reg.longa{flex-basis:100%}
+  .acp-reg.longa .acp-escala{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 }

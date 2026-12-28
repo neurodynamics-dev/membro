@@ -68,6 +68,13 @@ pesquisa:() => parte('pesquisa', { como:18 }, async ({ p, ir, como, confere, t, 
   confere('quem não é do Pessoal não vê gestão nenhuma', !/Inativa/.test(await t(F)) && await n('#main a[href*="/gestao/"], #lt-nav a[href*="/gestao/"]') === 0);
   await clica('PCM', F); await p.waitForTimeout(600); confere('a PCM abre na equipe, em três partes', /Equipe.*Gestão.*Reunião geral/.test(await t('#acp-form .n-caminho')) && /Sinto que faço parte da equipe/.test(await t('#acp-form')) && !/Meu gestor/.test(await t('#acp-form')), await t('#acp-form'));
   confere('diz como a resposta é guardada e quem lê o comentário', /sem o seu nome/.test(await t('#acp-form .n-nota')) && /Só o Depto. de Pessoal lê/.test(await t('#acp-form')));
+  const caixa = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x:r.left, y:r.top, l:r.width, dir:r.right, pe:r.bottom }; }, q), tamanho = p.viewportSize();
+  const lado = async () => { const [perg, leg, esc1, bar, main] = await Promise.all(['.acp-perg', '.acp-q legend', '.acp-q .acp-reg', '#acp-form .n-decisao', '#main'].map(caixa)); return { perg, leg, esc1, bar, main }; };
+  await p.setViewportSize({ width:1333, height:675 }); let v = await lado();
+  confere('na tela larga, o formulário ocupa a largura e a escala fica na linha da pergunta', v.bar.dir - v.perg.x > v.main.l * .9 && v.esc1.x >= v.leg.dir && Math.abs(v.esc1.y - v.leg.y) < 12, v);
+  confere('e os botões ficam ao lado, sem cobrir pergunta', v.bar.x >= v.perg.dir && v.bar.pe <= 675, v.bar);
+  await p.setViewportSize({ width:390, height:844 }); v = await lado(); confere('no celular, a escala vai para baixo da pergunta e a barra para o pé, sem rolar de lado', v.esc1.y >= v.leg.pe && v.bar.y > 600 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), v);
+  await p.setViewportSize(tamanho);
   await botao(); confere('faltando resposta, não segue e marca as perguntas', await n(falta) === 4 && await p.locator('#acp-form .n-erro', { hasText:'Escolha uma resposta.' }).count() === 4);
   await nota(0); await p.locator('#acp-form textarea').fill('Mais conversa entre os grupos.'); await botao(); confere('a segunda parte é a gestão, com o nome de quem lidera', /Ana Figueiredo/.test(await t('#acp-form')) && /Meu gestor se importa/.test(await t('#acp-form')), await t('#acp-form'));
   await clica('Voltar', '#acp-form'); confere('voltar não perde nada', await n('#acp-form input:checked') === 4 && await p.inputValue('#acp-form textarea') === 'Mais conversa entre os grupos.'); await botao();
