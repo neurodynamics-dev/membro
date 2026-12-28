@@ -64,6 +64,35 @@ console.log('\nDecidir');
   await fecha();
 }
 
+console.log('\nRascunho de e-mail');
+for (const w of [1440, 390]){
+  const { p, fecha } = await abrir('#/caixa/fazer', { w, teste:{ emails:true } });
+  await p.locator('#cx-lista [data-tipo="email"]').click(); await respira(p);
+  if (w > 1080) await p.locator('#cx-lado .cx-ir a').click();
+  await p.waitForSelector('.cx-email'); await respira(p);
+  confere('a Caixa leva à revisão', /^#\/caixa\/email\//.test(await p.evaluate(() => location.hash)));
+  const para = await t(p, '#main .n-pares');
+  confere('mostra assunto, destino, quantos recebem e de onde veio', /Recesso de fim de ano/.test(para) && /NRO_LEADERSHIP, Dora Alves, 9 pessoas/.test(para) && /via Claude/.test(para), para);
+  confere('a prévia traz o nome da pessoa', /Olá, Ana\./.test(await p.frameLocator('.cx-email').locator('body').innerText()));
+  confere('e script no e-mail não roda no portal', await p.evaluate(() => window.__invadiu === undefined));
+  confere('um botão principal só', await n(p, '#main .btn.solid') === 1);
+  await p.locator('#cx-email-enviar').click(); await p.waitForSelector(J);
+  confere('enviar pergunta antes, e diz para quantos', /9 pessoas/.test(await t(p, J)) && !(await auth(p)).includes('email_rascunho_enviar'));
+  await p.keyboard.press('Escape'); await respira(p);
+  confere('Esc desiste e nada é enviado', !(await auth(p)).includes('email_rascunho_enviar'));
+  if (w > 1080){
+    await p.locator('#cx-email-enviar').click(); await p.locator(J).getByRole('button', { name:'Enviar' }).click(); await p.waitForTimeout(1200);
+    confere('confirmado, envia a versão que estava na tela', await p.evaluate(() => { const x = window.__auth.find(y => y.nome === 'email_rascunho_enviar'); return x?.p.p_versao === 2; }));
+  } else {
+    await p.getByRole('button', { name:'Excluir' }).click(); await p.locator(J).getByRole('button', { name:'Excluir' }).click(); await p.waitForTimeout(1200);
+    confere('excluir tira o rascunho sem enviar', (await auth(p)).includes('email_rascunho_excluir') && !(await auth(p)).includes('email_rascunho_enviar'));
+  }
+  confere('e ele sai da Caixa', await p.evaluate(() => location.hash) === '#/caixa/fazer' && await n(p, '#cx-lista [data-tipo="email"]') === 0);
+  await p.evaluate(() => { location.hash = '#/caixa/email/8c3d8f3e-1b2a-4c5d-9e8f-0a1b2c3d4e5f'; }); await respira(p);
+  confere('o endereço de um rascunho que não existe mais diz isso', /Rascunho não encontrado/.test(await t(p, '#main')));
+  await fecha();
+}
+
 console.log('\nAprovar em lote');
 {
   const { p, fecha } = await abrir('#/caixa'), antes = await n(p, '#cx-lista [data-id]');

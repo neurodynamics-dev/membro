@@ -10,20 +10,28 @@
     'Seu nome, registro, cargo e papéis no SOMA',
     'Suas atividades e as dos quadros que você vê',
     'Agenda como você a vê: eventos, marcos e ausências',
-    'Presença no LABBIO e placar do mês',
+    'Seus check-ins e a sua sequência no LABBIO',
+    'Suas reuniões gerais: presença, faltas e justificativas',
     'Equipe: nome, cargo, grupos e e-mail institucional',
     'Suas notificações do SOMA',
+    'Suas solicitações e o catálogo do que pode solicitar',
+    'Treinamentos disponíveis para você e as suas propostas',
+    'Reporte semanal dos seus liderados, se você tem equipe, e o cronograma do Studio, se você entra nele',
     'Fotos aprovadas do banco de imagens da marca',
   ];
   const FAZ = [
-    'Criar, editar, comentar e arquivar atividades nos quadros em que você participa, e atribuir a colegas',
-    'Criar, mudar e cancelar seus eventos, convidar pessoas e responder convites',
-    'Marcar ausências, trabalho remoto, marcos pessoais e seu status do dia',
-    'Marcar suas notificações como lidas',
+    'Criar e comentar atividades nos quadros em que você participa, e mudar a descrição e o status delas',
+    'Criar eventos nos próximos 30 dias, convidar pessoas e responder convites',
+    'Justificar a sua ausência em reuniões gerais',
+    'Abrir solicitações em seu nome, comentar e responder nas suas',
+    'Criar treinamentos e enviar para a revisão',
+    'Preencher e enviar o reporte semanal, se você tem equipe',
+    'Guardar trackers seus',
   ];
   /* o que não existe entre as ferramentas da função mcp. Não é promessa sobre
      o token: quem o limita é o banco (_3.0/SSO.md, parte 6). */
   const NAO = [
+    'Enviar e-mails, excluir atividades ou cancelar eventos',
     'Aprovar ou recusar solicitações',
     'Conceder ou revogar acessos',
     'Ver senhas, e-mail pessoal ou telefone de colegas',
@@ -66,9 +74,9 @@
     const escopos = String(data.scope || '').split(/\s+/).filter(Boolean).map(s => ESCOPOS[s] || s);
     if (await chamar('conta_ativa') === false)
       return desenhar(`Conectar ${nome} ao SOMA`, nota('erro', 'Esta conta não pode conectar aplicativos: o vínculo foi encerrado, é sob demanda ou é de fora da equipe.') + `<div class="cs-acoes">${bt('Recusar', 'recusar')}</div>`);
-    /* o e-mail é só da Liderança e a arte, de quem entra no Studio: quem decide é o banco */
-    const [email, studio, ag] = await Promise.all([chamar('email_aviso_pode'), chamar('studio_pode_acessar'), chamar('agentes_lista')]);
-    const faz = [...FAZ, ...(email === true ? ['Enviar avisos por e-mail para a equipe, porque você é da Liderança'] : []), ...(studio === true ? ['Gerar peças da marca, como publicações, convites e comunicados, porque você tem acesso ao Studio'] : [])];
+    /* o rascunho de e-mail é só do NRO_LEADERSHIP e as peças, de quem entra no Studio: quem decide é o banco */
+    const [email, studio, ag] = await Promise.all([chamar('email_rascunho_pode'), chamar('studio_pode_acessar'), chamar('agentes_lista')]);
+    const faz = [...FAZ, ...(email === true ? ['Deixar rascunhos de e-mail na sua Caixa, sem enviar, porque você está no NRO_LEADERSHIP'] : []), ...(studio === true ? ['Criar ideias, publicações e peças da marca, porque você tem acesso ao Studio'] : [])];
     const dono = (ag?.agentes || []).find(a => a.conector_id && a.conector_id === cliente.id && a.situacao === 'ativo');
     /* as listas e o endereço ficam à vista: são a decisão da pessoa, não explicação */
     desenhar(`Conectar ${nome} ao SOMA`, `

@@ -23,7 +23,7 @@ function confere(nome, ok, detalhe){
 
 async function abrir(q, { logado = true, totp = false, ativa = true, rpc = {}, largura = 1440, altura = 900, semVolta, volta = MUSE, nome = 'Muse' } = {}){
   const auth = new AuthFalso(), ana = auth.conta({ email:'ana@neurodynamics.dev', totp });
-  Object.assign(auth.rpc, { conta_ativa:ativa, email_aviso_pode:false, studio_pode_acessar:false, conta_situacao:{ status:'ok' }, ...rpc });
+  Object.assign(auth.rpc, { conta_ativa:ativa, email_rascunho_pode:false, studio_pode_acessar:false, conta_situacao:{ status:'ok' }, ...rpc });
   let conectados = [{ client:{ id:'cli-1', name:'Muse' }, scopes:['email'], granted_at:'2026-12-10T12:00:00Z' }];
   const decisao = (corpo) => semVolta ? {} : { redirect_url:`${volta}?${corpo.action === 'approve' ? 'code=c1' : 'error=access_denied'}&state=s` };
   auth.funcoes = { '/oauth/authorizations/velho':({ erro }) => erro(404, 'oauth_authorization_not_found', 'authorization not found'),
@@ -59,10 +59,10 @@ try {
     confere('com o pedido no endereço de volta', new URL(p.url()).searchParams.get('voltar') === `${PAG}?authorization_id=a1`, p.url());
     await p.getByLabel('E-mail').fill(ana.email); await p.getByLabel('Senha', { exact:true }).fill(ana.senha); await bt(p, /^Entrar$/).click();
     confere('depois de entrar, vê o pedido', await titulo(p, 'Conectar Muse ao SOMA') === true && p.url().endsWith('?authorization_id=a1'));
-    confere('mostra o que ele vai ler', await secao(p, 'Leitura').count() === 7);
-    confere('mostra o que ele vai fazer', await secao(p, 'Ações em seu nome').count() === 4);
-    confere('e o que ele não pode', /Aprovar ou recusar solicitações/.test(await secao(p, 'Não incluído no conector').first().innerText()));
-    confere('sem e-mail nem arte para quem não é da Liderança nem do Studio', !/e-mail para a equipe|artes/.test((await secao(p, 'Ações em seu nome').allInnerTexts()).join()));
+    confere('mostra o que ele vai ler', await secao(p, 'Leitura').count() === 11);
+    confere('mostra o que ele vai fazer', await secao(p, 'Ações em seu nome').count() === 7);
+    confere('e o que ele não pode', /Enviar e-mails[\s\S]*Aprovar ou recusar solicitações/.test((await secao(p, 'Não incluído no conector').allInnerTexts()).join('\n')));
+    confere('sem e-mail nem peças para quem não é do NRO_LEADERSHIP nem do Studio', !/e-mail|peças/.test((await secao(p, 'Ações em seu nome').allInnerTexts()).join()));
     const tudo = await p.locator('#passo').innerText();
     confere('diz para onde volta, e que o nome não é prova', /agent\.meta\.ai/.test(await p.locator('.hint').innerText()) && /nome é o que o aplicativo informou/.test(tudo));
     confere('diz que fica marcado via o conector', /via Muse/.test(tudo));
@@ -72,10 +72,10 @@ try {
 
   console.log('Liderança com Studio, e aplicativo com responsável');
   {
-    const t = await abrir('?authorization_id=a1', { rpc:{ email_aviso_pode:true, studio_pode_acessar:true, agentes_lista:{ status:'ok', agentes:[{ conector_id:'cli-1', situacao:'ativo', dono:{ registro:3, nome:'Dora Alves' } }] } } }), { p } = t;
+    const t = await abrir('?authorization_id=a1', { rpc:{ email_rascunho_pode:true, studio_pode_acessar:true, agentes_lista:{ status:'ok', agentes:[{ conector_id:'cli-1', situacao:'ativo', dono:{ registro:3, nome:'Dora Alves' } }] } } }), { p } = t;
     await titulo(p, 'Conectar Muse');
     const faz = (await secao(p, 'Ações em seu nome').allInnerTexts()).join();
-    confere('lista o e-mail e a arte', await secao(p, 'Ações em seu nome').count() === 6 && faz.includes('Liderança') && faz.includes('Studio'), faz);
+    confere('lista o e-mail e a arte', await secao(p, 'Ações em seu nome').count() === 9 && faz.includes('sem enviar') && faz.includes('Studio'), faz);
     confere('diz quem responde por ele', /Responsável no SOMA: Dora Alves/.test(await p.locator('#passo').innerText()));
     await fechar(t);
   }

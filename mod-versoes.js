@@ -28,6 +28,17 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.2.0', data:'2026-12-28', titulo:'Conector de IA único', itens:[
+    ['novo', '**Trackers**: eventos, prazos, checklists e solicitações aparecem como cartões na conversa com o assistente, com contagem, itens que se marcam e resposta ao convite.'],
+    ['novo', 'Pelo assistente, todo membro **abre e acompanha solicitações** e **cria treinamentos**, que seguem para a revisão de quem gere os treinamentos.'],
+    ['novo', 'Quem tem liderados **preenche o reporte semanal** pela conversa. Reporte com sinalização é enviado só no portal.'],
+    ['novo', 'Quem entra no Studio consulta o **cronograma de publicações** e registra ideias.'],
+    ['novo', 'Cada membro consulta os **próprios check-ins** dos últimos 60 dias e a sequência, e **justifica ausência em reunião geral** pela conversa.'],
+    ['novo', 'O assistente de quem está no NRO_LEADERSHIP deixa **rascunhos de e-mail na Caixa**. O envio é confirmado pela pessoa, no SOMA.'],
+    ['melhoria', 'O SOMA passa a ter **um conector só**, com um endereço. Pelo assistente, atividades mudam só na descrição e no status, e saem as ações de excluir, cancelar evento, ausências, marcos, status do dia e placar. No portal, tudo continua.'],
+    ['melhoria', 'Pelo assistente, eventos são criados só nos **próximos 30 dias**. No portal, nada muda.'],
+    ['aviso', 'Precisa das migrações `db/3.2.0_1`, `_2` e `_3` e da nova publicação da função `mcp`.'],
+  ] },
   { v:'3.1.0', data:'2026-12-28', titulo:'Skill de IA da marca', itens:[
     ['novo', '**Skill de IA**, em Marca: ensina a marca ao Claude, ao ChatGPT e a outros assistentes, com login no SOMA. Quem tem acesso ao Studio cria publicações, documentos, apresentações e vídeos; todo membro ativo busca fotos, revisa layout e cuida da agenda pela conversa.'],
   ] },

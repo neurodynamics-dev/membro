@@ -137,9 +137,9 @@ function marcaInterfaces(){
 /* ---------------- a assinatura de e-mail ---------------- */
 /* ---------------- a skill de IA (3.1.0) ----------------
    O zip e o guia nascem no brand (_skill/neurodynamics) e chegam em marca/skill/
-   por scripts/empacotar-skill.py; não edite aqui. O conector é a função mcp, no
-   perfil marca: quem confere o membro e o acesso ao Studio é o servidor. */
-const MARCA_CONECTOR='https://rxzmkyjttzzpwtodqkve.supabase.co/functions/v1/mcp/marca';
+   por scripts/empacotar-skill.py; não edite aqui. O conector é o mesmo
+   de todo o SOMA (função mcp): quem confere o membro e o acesso ao Studio é o servidor. */
+const MARCA_CONECTOR='https://rxzmkyjttzzpwtodqkve.supabase.co/functions/v1/mcp';
 const MARCA_IAS={
  claude:['Claude',['Em Customize, Connectors, adicione um conector personalizado com o endereço desta tela.','Entre com a conta do SOMA e escolha Permitir.','Em Customize, Skills, escolha Upload a skill e envie o arquivo baixado. A execução de código precisa estar ligada.']],
  chatgpt:['ChatGPT',['Em Settings, crie um conector com o endereço desta tela e autenticação OAuth.','Entre com a conta do SOMA e escolha Permitir.','No menu do perfil, em Skills, crie uma skill com o arquivo baixado.']],
@@ -151,7 +151,7 @@ function marcaSkill(){
  const cria=podeStudio();
  $('#main').innerHTML=marcaTopo('Skill de IA','skill',{info:'Ensina a marca ao seu assistente de IA e liga ele ao SOMA. Funciona para membros ativos, com login.',
    acoes:[`<a class="btn solid" href="marca/skill/neurodynamics.zip" download="neurodynamics.zip">${UI.ic('baixar')}Baixar a skill</a>`]})
-  +`<div class="marca-sig"><div>${UI.secao({titulo:'Recursos',info:'Criar exige acesso ao Studio, liberado pela gestão do Studio. A skill só escreve na agenda, e a publicação continua no Studio.',
+  +`<div class="marca-sig"><div>${UI.secao({titulo:'Recursos',info:'Criar exige acesso ao Studio, liberado pela gestão do Studio. A publicação continua no Studio.',
     corpoHtml:UI.pares([...['Publicações','Documentos','Apresentações','Vídeos'].map(x=>[x,cria?'Liberado':'Exige acesso ao Studio']),['Banco de imagens','Liberado'],['Revisão de layout','Liberado'],['Agenda','Liberado']])})}</div>
    <div>${UI.secao({titulo:'Endereço do conector',corpoHtml:`<p class="n-cod marca-endereco">${esc(MARCA_CONECTOR)}</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="copiar(MARCA_CONECTOR)">${UI.ic('copiar')}Copiar endereço</button></div>`})}
    ${UI.secao({titulo:'Instalação',info:'Conector próprio e skills dependem do plano da IA e de quem administra a conta. Para desligar, use Aplicativos conectados.',
