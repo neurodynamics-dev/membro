@@ -45,6 +45,12 @@ begin
   perform ok((r -> 'calendario' -> (acomp_hoje() - 3)::text ->> 'f')::integer = 1 and not (r -> 'calendario' -> (acomp_hoje() - 1)::text) ? 'r', 'compromisso no LABBIO sem check-in marca o dia; convite recusado não reserva');
   update evento_participantes set resposta = 'vou' where evento_id = c; r := como(511, 'progresso_ver(null, ''1m'')');
   perform ok((r -> 'calendario' -> (acomp_hoje() - 1)::text ->> 'r')::integer = 1 and (r -> 'laboratorio' -> 'agora' ->> 'checkins')::integer = 6 and (r -> 'laboratorio' -> 'agora' ->> 'reservados')::integer = 1, 'um reservado em seis');
+  update eventos set espaco_id = null, local = null where id = c; perform ok((select count(evento_id) from progresso_checkins(511, acomp_hoje() - 1, acomp_hoje() - 1)) = 1, 'compromisso sem lugar informado reserva');
+  update eventos set meet_url = 'https://meet.google.com/abc' where id = c; perform ok((select count(evento_id) from progresso_checkins(511, acomp_hoje() - 1, acomp_hoje() - 1)) = 0, 'só com link de vídeo, é online: não reserva');
+  update eventos set local = 'Sala do labbio' where id = c; perform ok((select count(evento_id) from progresso_checkins(511, acomp_hoje() - 1, acomp_hoje() - 1)) = 1, 'com vídeo e no LABBIO, reserva');
+  update eventos set local = 'Auditório 3' where id = c; perform ok((select count(evento_id) from progresso_checkins(511, acomp_hoje() - 1, acomp_hoje() - 1)) = 0, 'em outro lugar, não reserva');
+  update presencas set origem = 'reuniao' where registro = 511 and registrado_em::date >= acomp_hoje() - 1; perform ok((select count(evento_id) from progresso_checkins(511, acomp_hoje() - 1, acomp_hoje() - 1)) = 1, 'o QR da reunião geral vale onde ela for');
+  update presencas set origem = 'folha' where registro = 511 and origem = 'reuniao'; update eventos set espaco_id = x, local = null, meet_url = null where id = c;
 
   raise notice 'As metas';
   delete from progresso_equipe; j := como(511, 'progresso_ver(null, ''1m'')') -> 'indicadores';

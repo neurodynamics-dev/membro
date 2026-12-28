@@ -10,7 +10,8 @@
 --     com pelo menos cinco pessoas, e nunca diz de quem é.
 --   . Sem nota geral, sem ranking, e nada daqui vira ocorrência.
 --   . Cada check-in é cruzado com a agenda da pessoa: reservado, quando
---     havia compromisso naquele horário, ou espontâneo.
+--     havia compromisso naquele horário no LABBIO ou sem lugar informado,
+--     ou espontâneo. Compromisso online ou em outro lugar não reserva.
 --   . Passa a contar daqui em diante o uso do SOMA (sessões e tempo) e os
 --     documentos abertos. O GitHub entra pela função soma-github: só o
 --     tipo do que foi feito, a data e o repositório, sem o texto de commit.
@@ -112,16 +113,17 @@ returns numeric language sql stable security definer set search_path = public as
 
 -- os compromissos com hora marcada: os que a pessoa criou e os convites que ela não recusou. Os horários são de Brasília
 create or replace function public.progresso_compromissos(p_reg integer, p_de date, p_ate date)
-returns table (evento_id uuid, dia date, inicio timestamp, fim timestamp, sala text, labbio boolean, resposta text) language sql stable security definer set search_path = public as $$
-  select e.id, d::date, d::date + e.hora_inicio, d::date + greatest(coalesce(e.hora_fim, e.hora_inicio), e.hora_inicio), coalesce(s.nome, nullif(btrim(e.local), '')), coalesce(s.labbio, false), case when e.owner_registro = p_reg then 'vou' else coalesce(p.resposta, 'pendente') end
+returns table (evento_id uuid, dia date, inicio timestamp, fim timestamp, sala text, labbio boolean, resposta text, reserva boolean) language sql stable security definer set search_path = public as $$
+  select e.id, d::date, d::date + e.hora_inicio, d::date + greatest(coalesce(e.hora_fim, e.hora_inicio), e.hora_inicio), coalesce(s.nome, nullif(btrim(e.local), '')), coalesce(s.labbio, false), case when e.owner_registro = p_reg then 'vou' else coalesce(p.resposta, 'pendente') end,
+    coalesce(s.labbio, false) or (e.espaco_id is null and (e.local ~* 'labbio' or (coalesce(btrim(e.local), '') = '' and nullif(btrim(e.meet_url), '') is null)))
     from eventos e left join espacos s on s.id = e.espaco_id left join evento_participantes p on p.evento_id = e.id and p.registro = p_reg
    cross join lateral generate_series(greatest(e.data, p_de), least(coalesce(e.data_fim, e.data), e.data + 31, p_ate), interval '1 day') d
    where e.hora_inicio is not null and coalesce(e.status, '') <> 'Cancelado' and e.data <= p_ate and coalesce(e.data_fim, e.data) >= p_de and (e.owner_registro = p_reg or (p.registro is not null and p.resposta is distinct from 'nao')) $$;
--- cada check-in com o compromisso daquele horário, de meia hora antes do início até o fim
+-- cada check-in com o compromisso daquele horário, de meia hora antes do início até o fim. O QR da reunião geral vale onde ela for
 create or replace function public.progresso_checkins(p_reg integer, p_de date, p_ate date)
 returns table (id bigint, em timestamptz, dia date, origem text, evento_id uuid) language sql stable security definer set search_path = public as $$
   with c as materialized (select * from public.progresso_compromissos(p_reg, p_de, p_ate))
-  select k.id, k.registrado_em, t.l::date, coalesce(k.origem, 'quiosque'), (select c.evento_id from c where c.dia = t.l::date and t.l >= c.inicio - interval '30 minutes' and t.l <= c.fim order by c.labbio desc, abs(extract(epoch from t.l - c.inicio)) limit 1)
+  select k.id, k.registrado_em, t.l::date, coalesce(k.origem, 'quiosque'), (select c.evento_id from c where (c.reserva or k.origem = 'reuniao') and c.dia = t.l::date and t.l >= c.inicio - interval '30 minutes' and t.l <= c.fim order by c.labbio desc, abs(extract(epoch from t.l - c.inicio)) limit 1)
     from presencas k cross join lateral (select k.registrado_em at time zone 'America/Sao_Paulo' as l) t
    where k.registro = p_reg and k.registrado_em >= public.acomp_ts(p_de, '00:00') and k.registrado_em < public.acomp_ts(p_ate + 1, '00:00') $$;
 
