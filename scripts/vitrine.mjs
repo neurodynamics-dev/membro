@@ -64,7 +64,15 @@ html = html.replace(/<link rel="manifest"[^>]*>\n/, '');
 html = troca(html, '<title>SOMA | NeuroDynamics</title>', '<title>SOMA 3.0</title>\n<meta name="claude:search" content="Vitrine navegável do SOMA 3.0, o portal interno de uma equipe: início com pendências, caixa de aprovações, solicitações, acessos, Diretório Ativo com grupos, pessoas, quadro de atividades, agenda, projetos e gestão. Todas as pessoas e os dados são inventados. Uma barra em cima troca a pessoa por quem se vê o portal.">', 'index.html');
 html = troca(html, '</head>', '<link rel="stylesheet" href="vitrine/barra.css">\n</head>', 'index.html');
 html = troca(html, '</body>', '<script src="vitrine/barra.js"></script>\n</body>', 'index.html');
-gravar('index.html', html);
+gravar('index.html', html.replace('href="tour"', 'href="tour.html"'));
+
+/* o Tour, sempre no ensaio: a pessoa simulada de tour-ensaio.js no lugar da conta */
+let tour = ler('tour.html');
+tour = troca(tour, tour.match(/<script src=['"]sso\/supabase-js-[^>]+><\/script>\n<script src="sso\/nro-sso\.js[^>]*><\/script>/)?.[0] || 'a sessão da equipe', '<script src="vitrine/banco.js"></script>', 'tour.html');
+tour = troca(tour, tour.match(/<script>if \(\/\[\?&\]ensaio[^\n]*<\/script>\n/)?.[0] || 'o ensaio', '<script src="tour-ensaio.js"></script>\n', 'tour.html');
+gravar('tour.html', tour.replace(/((?:ui\/nro-ui|tour)\.(?:css|js))\?v=\w+/g, '$1').replace(/<link rel="manifest"[^>]*>\n/, ''));
+gravar('tour.js', semEndereco(troca(ler('tour.js'), ler('tour.js').match(/const FOTOS_BASE = '[^']+'/)?.[0] || 'const FOTOS_BASE', "const FOTOS_BASE = 'https://vitrine.invalid/fotos/'", 'tour.js')));
+for (const f of ['tour.css', 'tour-ensaio.js']) gravar(f, semEndereco(ler(f)));
 
 /* o tamanho, para conferir com os limites de quem hospeda */
 const todos = []; (function anda(d){ for (const f of readdirSync(join(saida, d))){ const c = join(d, f); statSync(join(saida, c)).isDirectory() ? anda(c) : todos.push([c, statSync(join(saida, c)).size]); } })('');

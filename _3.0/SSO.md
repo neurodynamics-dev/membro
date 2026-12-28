@@ -206,7 +206,7 @@ O consentimento **não tem mais login próprio**: usa a entrada única.
 | `index.html` | Carrega `sso/supabase-js-2.120.0.js` e `sso/nro-sso.js`. Sai `#v-login`; fica `#v-falha`, o aviso de que a biblioteca não chegou |
 | `nucleo/config.js` | `sso = NROSSO.iniciar({ …, lerEndereco:false, fluxo:'implicit' })` e `sb = sso.sb` |
 | `nucleo/conta.js` | `boot()` usa `sso.exigirSessao()`; `sair()`, `sso.sair()`; `acessoEncerrado()` sai e vai à entrada com `motivo=encerrado`. A volta traz `?t=` e a rota inteiros |
-| `tour.html`, `noticia.html`, `labbio/`, `quiz/` | Os mesmos dois scripts, `NROSSO.cliente({ fluxo:'implicit' })` e `signOut({ scope:'local' })`. No quiz, o banco de `NQ_LOCAL` continua à parte |
+| `tour.html` e `tour.js`, `noticia.html`, `labbio/`, `quiz/` | Os mesmos dois scripts, `NROSSO.cliente({ fluxo:'implicit' })` e `signOut({ scope:'local' })`. No quiz, o banco de `NQ_LOCAL` continua à parte |
 
 - **`fluxo:'implicit'`.** O padrão da biblioteca é PKCE, em que o link do e-mail só abre
   no navegador que o pediu. Contas envia o link de senha para outra pessoa, e o tour e o
@@ -230,12 +230,12 @@ já é assim: `nucleo/{config,conta}.js` são o modelo.
 
 | Arquivo | Trocar | Teste |
 |---|---|---|
-| `tour.html` | Os formulários `f-criar`, `f-entrar` e `f-senha`, com `criarConta()`, `entrar()`, `pedirSenha()` e `reenviar()`, viram um botão que chama `sso.irParaEntrada()`. O tour continua aberto para quem não tem conta: não usar `exigirSessao()` | `tour.mjs`, `onboarding-ensaio.mjs` |
+| `tour.js` | Os formulários `f-criar`, `f-entrar` e `f-senha`, com `criarConta()`, `entrar()`, `pedirSenha()` e `reenviar()`, viram um botão que chama `sso.irParaEntrada()`. O tour continua aberto para quem não tem conta: não usar `exigirSessao()` | `tour.mjs`, `onboarding-ensaio.mjs` |
 | `noticia.html` | O formulário `#entrar` e `entrar()` viram o botão. A notícia continua aberta sem sessão | `noticia-reagir.mjs` |
 | `labbio/labbio.js` | Saem `telaLogin()`, `entrar()` e `esqueci()`; em `iniciar()`, sem sessão e fora do convite, `sso.irParaEntrada()`. **`telaConvite()` e `criarConta()` ficam**: o convite do LABBIO (`#/aceitar?c=`) não é o convite da entrada. O link de `esqueci()` volta hoje para `/labbio/`, que não tem tela de senha nova | `labbio-*.mjs` |
 | `quiz/quiz.js` | `telaLogin()` vira `sso.irParaEntrada()`, em `portao()`, em `sairDaConta()` e no `SIGNED_OUT`. Com `NQ_LOCAL`, continua como está | `quiz.mjs` |
 | `sala.html`, `quiosque.html`, `aproveitamento/index.html`, `auth/index.html` | A supabase-js do jsDelivr vira `sso/supabase-js-2.120.0.js`, com aspas simples. Só o endereço: a sessão delas não muda | `sala.mjs`, `quiosque.mjs`, `aproveitamento.mjs`, `validacao.mjs` |
-| `mod-acessos-cofre.js`, `mod-admin-importar.js`, `mod-arquivos.js`, `mod-criador.js`, `mod-feed.js`, `mod-relatorios.js`, `mod-studio-publicacao.js`, `mod-treinamentos-certificado.js`, `quiosque.html`, `tour.html` | `jsqr`, `xlsx`, `jszip`, `jspdf`, `jspdf-autotable` e os dois geradores de QR vêm de CDN: copiar para `vendor/`, na mesma versão, e trocar o endereço | O de cada módulo |
+| `mod-acessos-cofre.js`, `mod-admin-importar.js`, `mod-arquivos.js`, `mod-criador.js`, `mod-feed.js`, `mod-relatorios.js`, `mod-studio-publicacao.js`, `mod-treinamentos-certificado.js`, `quiosque.html`, `tour.js` | `jsqr`, `xlsx`, `jszip`, `jspdf`, `jspdf-autotable` e os dois geradores de QR vêm de CDN: copiar para `vendor/`, na mesma versão, e trocar o endereço | O de cada módulo |
 | `mod-acessos-contas.js` | Em `acsCopiarComoEntrar`, "Criar conta" passa a "Primeiro acesso", o nome do caminho na entrada | `acessos.mjs` |
 | Projects, `src/lib/sessao.tsx` | `sb.auth.signOut()` passa a `signOut({ scope:'local' })`. Hoje Sair derruba todos os aparelhos e os agentes de IA | `npx vitest run`, `npx playwright test entrada-unica` |
 | Projects, `src/sso/nro-sso.d.mts` | Declarar `exigirSessao()` | `npx tsc --noEmit` |
@@ -360,7 +360,7 @@ computador; ver se depois de entrar a pessoa volta para onde estava (o endereço
 
 **5. Senha.** Authentication › Sign In / Providers › Email: mínimo de **12**. Quem já
 tem senha menor continua entrando. No plano Pro, ligar também a recusa de senha
-vazada [10]. No mesmo dia, trocar 8 por 12 em `tour.html` (`criarConta()`, a frase do erro e o
+vazada [10]. No mesmo dia, trocar 8 por 12 em `tour.js` (`criarConta()`, a frase do erro e o
 rótulo) e em `labbio/labbio.js` (`criarConta()` e a ajuda do campo), que ainda dizem 8.
 *Conferir:* criar conta com 11 caracteres é recusado.
 
