@@ -228,7 +228,9 @@ async function gerarRelatorioMembro(){
       }).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
       y = secaoTabela(doc, y, 'ACESSOS', [['Item','Situação','Data','Responsável']], corpo);
     }
-    if(f.ocorr.length) y = secaoTabela(doc, y, 'OCORRÊNCIAS', [['Data','Tipo','Descrição','Responsável']],
+    if(f.disc?.pontos.length) y = secaoTabela(doc, y, 'OCORRÊNCIAS', [['Data','Tipo','Descrição e acordo','Registrada por']],
+      f.disc.pontos.map(p=>[fmtD(p.fato_em.slice(0,10)), p.nome, [p.relato, p.acordo && `Acordo: ${p.acordo}`].filter(Boolean).join('\n'), p.por||'—']), {2:{cellWidth:76}});
+    if(f.ocorr.length) y = secaoTabela(doc, y, 'ANOTAÇÕES DA FICHA', [['Data','Tipo','Descrição','Responsável']],
       f.ocorr.map(o=>[fmtD(o.data), o.tipo, o.descricao||'—', o.responsavel||'—']), {2:{cellWidth:76}});
     if(f.avals.length) y = secaoTabela(doc, y, 'AVALIAÇÕES PERIÓDICAS',
       [['Ciclo','Data','Assiduidade','Comprometimento','Depto de Pessoal','Responsável']],

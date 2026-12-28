@@ -60,6 +60,11 @@ async function carregarFicha(){
   f.treinos = tr.error || !Array.isArray(tr.data) ? null : tr.data;
   f.concl = co.error ? [] : (co.data || []);
 }
+/* as ocorrências do Acompanhamento, com os acordos e os processos. O banco diz o que cada um lê; aqui só se evita a chamada de quem não tem nada a ver. */
+async function ficDisciplina(f){
+  const m = pesMembro(f.reg); if (!(can() || f.reg === pesEu() || m?.gestor_registro === pesEu())){ f.disc = null; return; }
+  const r = await pesRpc('disciplina_da_pessoa', { p_registro:f.reg }); f.disc = r.ok && r.pontos && r.processos ? r : null;
+}
 /* Junta {apont:{grupo,responsavel}} aos itens pelo id. A junção é aqui
    porque a consulta aninhada depende da chave estrangeira declarada: sem
    ela, a consulta inteira falhava e a ficha vinha sem os resultados. */
@@ -84,12 +89,12 @@ const ficAqui = f => gestao.ficha === f && new RegExp(`^#/pessoas/${f.reg}(/|$|\
 async function pageFicha(reg, parte){
   pes.deFicha = true;
   const tab = FIC_PARTES.includes(parte) ? parte : FIC_ANTIGAS[parte] || '';
-  if (gestao.ficha?.reg === reg && gestao.ficha.pronta && Date.now() - gestao.ficha.em < 90e3){ gestao.ficha.tab = tab; gestao.ficha.editando = false; return renderFicha(); }
-  const f = gestao.ficha = { reg, tab, ocorr:[], acessos:[], avals:[], aponts:[], concl:[], treinos:null, pess:null, editando:false, em:Date.now() };
+  if (gestao.ficha?.reg === reg && gestao.ficha.eu === pesEu() && gestao.ficha.pronta && Date.now() - gestao.ficha.em < 90e3){ gestao.ficha.tab = tab; gestao.ficha.editando = false; return renderFicha(); }
+  const f = gestao.ficha = { reg, eu:pesEu(), tab, ocorr:[], acessos:[], avals:[], aponts:[], concl:[], treinos:null, pess:null, editando:false, em:Date.now() };
   const m = pesMembro(reg);
   $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m?.nome || 'Ficha' }) + UI.esqueleto(6);
   try {
-    const [v] = await Promise.all([pesRpc('pessoa_ver', { p_registro:reg }), pesAgora(), (async () => { if (podeVerFicha()){ await gestaoCarregar(); await carregarFicha(); } })()]);
+    const [v] = await Promise.all([pesRpc('pessoa_ver', { p_registro:reg }), pesAgora(), (async () => { if (podeVerFicha()){ await gestaoCarregar(); await carregarFicha(); } })(), ficDisciplina(f)]);
     f.v = v;
   } catch(e){
     if (!ficAqui(f)) return;
@@ -109,7 +114,7 @@ function abrirFicha(reg, parte = ''){
 /* depois de um ato: relê e desenha onde a pessoa estava */
 async function ficReler(){
   const f = gestao.ficha; f.acs = f.reg_ev = null;
-  const [v] = await Promise.all([pesRpc('pessoa_ver', { p_registro:f.reg }), podeVerFicha() ? carregarFicha() : null]);
+  const [v] = await Promise.all([pesRpc('pessoa_ver', { p_registro:f.reg }), podeVerFicha() ? carregarFicha() : null, ficDisciplina(f)]);
   if (!ficAqui(f)) return;
   f.v = v; f.em = Date.now(); renderFicha();
 }
@@ -135,7 +140,7 @@ function renderFicha(){
   const nAc = v.acessos ? v.acessos.length + (v.pelo_grupo?.length || 0) : f.acessos.filter(a => a.ativo).length;
   f.tab = FIC_ANTIGAS[f.tab] || f.tab;
   const abas = [['', 'Resumo'], ficVeProgresso(m) && ['progresso', 'Progresso'], ve && ['dados', 'Dados'], ve && ['pessoais', 'Dados pessoais'], (v.acessos || ve) && ['acessos', 'Acessos', nAc], ['trabalho', 'Trabalhos', pjs.length + tbs.length],
-    f.treinos && ['treinamentos', 'Treinamentos', f.concl.length], ve && ['avaliacoes', 'Avaliações', f.avals.length], can() && ['ocorrencias', 'Ocorrências', f.ocorr.length], (ve || eu) && ['historico', 'Linha do tempo']].filter(Boolean);
+    f.treinos && ['treinamentos', 'Treinamentos', f.concl.length], ve && ['avaliacoes', 'Avaliações', f.avals.length], (can() || ficTemOcorr(f)) && ['ocorrencias', 'Ocorrências', f.ocorr.length + (f.disc ? f.disc.pontos.length : 0)], (ve || eu) && ['historico', 'Linha do tempo']].filter(Boolean);
   if (!abas.some(([k]) => k === f.tab)) f.tab = '';
   $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m.nome, acoes:[
       ve && `<button type="button" class="btn ghost" onclick="relatorioDoMembro(this)">${UI.ic('relatorio')}Relatório</button>`,
@@ -162,7 +167,8 @@ function ficMais(bt){
   NRO.menu(bt, [{ texto:'Ver no organograma', icone:'organograma', fazer:() => { state.orgFoco = m.registro; location.hash = '#/pessoas/organograma'; } },
     m.email_nro && { texto:'Copiar e-mail', icone:'copiar', fazer:() => copiar(m.email_nro) },
     podeFotoDe(m.registro) && { texto:m.foto_url ? 'Trocar foto' : 'Enviar foto', icone:'camera', fazer:() => modalFoto(m.registro) },
-    can() && { texto:'Registrar ocorrência', icone:'registro', fazer:() => modalOcorrencia(m.registro) },
+    gestao.ficha.disc?.registra && { texto:'Registrar ocorrência', icone:'alerta', fazer:() => ficOcorrencia(() => acrRegistrar(m.registro)) },
+    can() && { texto:'Anotar na ficha', icone:'registro', fazer:() => modalOcorrencia(m.registro) },
     p.convidar && !v.conta?.tem && { texto:'Convidar para o portal', icone:'email', fazer:() => pesConvidar(m.registro, ficReler) },
     p.conceder && pesNaEquipe(m) && { texto:'Conceder acesso', icone:'chave', fazer:() => ficConceder() },
     p.jornada && pesNaEquipe(m) && { texto:'Registrar entrada', icone:'pessoa-mais', fazer:ir(`#/pessoas/entrada/nova?tipo=entrada&para=${m.registro}`) },
@@ -638,27 +644,47 @@ function modalAval(reg){
 /* ============================================================
    OCORRÊNCIAS E LINHA DO TEMPO
    ============================================================ */
-function renderTabOcorr(){
-  const f = gestao.ficha;
-  $('#ficha-body').innerHTML = UI.secao({ titulo:'Ocorrências', acaoHtml:can() ? `<button type="button" class="btn solid mini" onclick="modalOcorrencia(${f.reg})">Registrar ocorrência</button>` : '',
+/* Duas fontes: as ocorrências do Acompanhamento, que contam e têm conversa,
+   e as anotações da ficha (ingresso, cargo, grupos, elogio). O módulo das
+   ocorrências só desce quando há o que mostrar. */
+const ficTemOcorr = f => !!f.disc && f.disc.pontos.length + f.disc.processos.length > 0;
+async function ficOcorrencia(fazer){
+  try { await Promise.all(['acompanhamento', 'acompanhamento-casos'].map(carregarModulo)); } catch(e){ return toast('Não foi possível carregar as ocorrências. Confira a conexão.', true); }
+  const d = gestao.ficha.disc; acr.d = d; acr.pontos = d?.pontos || []; return fazer();
+}
+function ficOcorrencias(d){
+  const fala = p => [p.relato, p.acordo && `Acordo de ${acpDia(p.acordo_em)}${p.acordo_por ? `, com ${p.acordo_por}` : ''}: ${p.acordo}`].filter(Boolean).map(t => `<span class="fic-fala">${esc(t)}</span>`).join('');
+  return UI.secao({ id:'fic-ocorrencias', titulo:'Ocorrências', acaoHtml:d.registra ? '<button type="button" class="btn solid mini" onclick="ficOcorrencia(() => acrRegistrar(gestao.ficha.reg))">Registrar ocorrência</button>' : '',
+    corpoHtml:UI.lista([...d.processos.map(p => UI.item({ href:'#/acompanhamento/processo/' + p.id, iconeHtml:UI.quadro('documento'), titulo:'Processo disciplinar', detalhe:`Aberto em ${acpDia(p.aberto_em)}`, fimHtml:UI.estado(...ACR_PROC[p.estado]) + UI.ic('ir', 'n-seta') })),
+      ...d.pontos.map(p => UI.item({ classe:'fic-oc', quebra:true, iconeHtml:UI.quadro({ falta_reuniao:'calendario', sinalizacao:'documento', advertencia:'alerta' }[p.origem] || 'registro'), titulo:p.nome, detalheHtml:`${esc([acpDia(p.fato_em), p.por && `por ${p.por}`, p.situacao === 'valendo' && `conta até ${acpDia(p.vale_ate)}`].filter(Boolean).join(', '))}${fala(p)}`, fimHtml:UI.estado(...acrSit(p)) + UI.ic('ir', 'n-seta'), onclick:`acrPonto('${p.id}')` }))], '<p class="pes-nada">Nenhuma ocorrência.</p>') });
+}
+async function renderTabOcorr(){
+  const f = gestao.ficha, d = f.disc, el = $('#ficha-body');
+  el.innerHTML = (d ? '<div id="fic-disc"></div>' : '') + (can() ? ficAnotacoes(f) : '');
+  if (!d) return; if (typeof acrPonto !== 'function') $('#fic-disc').innerHTML = UI.esqueleto(3);
+  await ficOcorrencia(() => { if (ficAqui(f) && f.tab === 'ocorrencias' && $('#fic-disc')) $('#fic-disc').outerHTML = ficOcorrencias(d); });
+}
+function ficAnotacoes(f){
+  return UI.secao({ id:'fic-anotacoes', titulo:'Anotações da ficha', acaoHtml:`<button type="button" class="btn ghost mini" onclick="modalOcorrencia(${f.reg})">Anotar na ficha</button>`,
     corpoHtml:UI.lista(f.ocorr.map(o => UI.item({ classe:'fic-oc', quebra:true, iconeHtml:UI.quadro('registro', { tom:'glia' }), titulo:o.tipo, detalheHtml:`${esc(fmtD(o.data))}, por ${esc(o.responsavel || 'gestão')}${o.descricao ? `<span class="fic-fala">${esc(o.descricao)}</span>` : ''}`,
-      fimHtml:can() ? `<button type="button" class="n-bic" aria-label="Excluir ocorrência ${esc(o.tipo)} de ${esc(fmtD(o.data))}" onclick="excluirOcorrencia('${esc(o.id)}')">${UI.ic('excluir')}</button>` : '' })), UI.vazio({ titulo:'Nenhuma ocorrência.' })) });
+      fimHtml:`<button type="button" class="n-bic" aria-label="Excluir anotação ${esc(o.tipo)} de ${esc(fmtD(o.data))}" onclick="excluirOcorrencia('${esc(o.id)}')">${UI.ic('excluir')}</button>` })), '<p class="pes-nada">Nenhuma anotação.</p>') });
 }
 function modalOcorrencia(reg){
-  const tipos = gestao.tiposOcorrencia.map(t => t.nome);
-  pesForma({ titulo:'Registrar ocorrência', botao:'Registrar', corpoHtml:`<div class="pes-campos"><div>${UI.campo({ id:'oc-tipo', rotulo:'Tipo', opcoes:tipos.length ? tipos : ['Outro'] })}</div><div>${UI.campo({ id:'oc-data', rotulo:'Data', tipo:'date', valor:hojeISO() })}</div></div>${UI.campo({ id:'oc-desc', rotulo:'Descrição', linhas:3, opcional:true, info:'Visível para o Depto. de Pessoal e a administração.' })}`,
+  /* a advertência conta para o processo: quem pode registrá-la usa Registrar ocorrência */
+  const tipos = gestao.tiposOcorrencia.map(t => t.nome).filter(t => t !== 'Advertência' || !gestao.ficha?.disc?.registra);
+  pesForma({ titulo:'Anotar na ficha', botao:'Anotar', corpoHtml:`<div class="pes-campos"><div>${UI.campo({ id:'oc-tipo', rotulo:'Tipo', opcoes:tipos.length ? tipos : ['Outro'] })}</div><div>${UI.campo({ id:'oc-data', rotulo:'Data', tipo:'date', valor:hojeISO() })}</div></div>${UI.campo({ id:'oc-desc', rotulo:'Descrição', linhas:3, opcional:true, info:'Visível para o Depto. de Pessoal e a administração.' })}`,
     enviar:async (f, bt) => {
       try {
         const { error } = await NRO.ocupado(bt, () => sb.from('ocorrencias').insert({ registro:reg, tipo:f.querySelector('#oc-tipo').value, data:f.querySelector('#oc-data').value || hojeISO(), descricao:f.querySelector('#oc-desc').value.trim() || null, responsavel:quemSouEu() }));
         if (error) throw error;
-      } catch(e){ falha(e, 'Não foi possível salvar a ocorrência'); return false; }
-      toast('Ocorrência registrada.'); await ficReler();
+      } catch(e){ falha(e, 'Não foi possível salvar a anotação'); return false; }
+      toast('Anotação salva.'); await ficReler();
     } });
 }
 async function excluirOcorrencia(id){
-  if (!await NRO.perguntar({ titulo:'Excluir esta ocorrência?', texto:'A ocorrência sai da ficha em definitivo.', botao:'Excluir', perigo:true })) return;
-  try { const { error } = await sb.from('ocorrencias').delete().eq('id', id); if (error) throw error; await ficReler(); toast('Ocorrência excluída.'); }
-  catch(e){ falha(e, 'Não foi possível excluir a ocorrência'); }
+  if (!await NRO.perguntar({ titulo:'Excluir esta anotação?', texto:'A anotação sai da ficha em definitivo.', botao:'Excluir', perigo:true })) return;
+  try { const { error } = await sb.from('ocorrencias').delete().eq('id', id); if (error) throw error; await ficReler(); toast('Anotação excluída.'); }
+  catch(e){ falha(e, 'Não foi possível excluir a anotação'); }
 }
 /* o que o portal anotou sobre a pessoa e, para quem cuida, as ocorrências no meio */
 async function ficHistorico(mais){
@@ -671,7 +697,9 @@ async function ficHistorico(mais){
   }
   const fim = f.reg_ev.proximo && f.reg_ev.l.length ? f.reg_ev.l.at(-1).quando : '';
   const oc = f.ocorr.map(o => ({ quando:o.criado_em || o.data + 'T12:00:00', icone:'registro', textoHtml:`<b>${esc(o.tipo)}</b>`, fala:o.descricao, dia:o.data })).filter(o => !fim || o.quando >= fim);
-  const l = [...f.reg_ev.l.map(e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`<b>${esc(e.autor ? e.autor.registro === pesEu() ? 'Você' : e.autor.nome : 'Portal')}</b>: ${esc(e.texto)}` })), ...oc].sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
+  /* a ocorrência e a conversa entram com o texto; o registro do ato, que só tem o nome, sai para não repetir */
+  const disc = (f.disc?.pontos || []).flatMap(p => [{ quando:p.fato_em, icone:'alerta', textoHtml:`<b>${esc(p.nome)}</b>${p.por ? `, por ${esc(p.por)}` : ''}`, fala:p.relato }, p.acordo && { quando:p.acordo_em, icone:'conversa', textoHtml:`<b>Conversa registrada</b>${p.acordo_por ? `, por ${esc(p.acordo_por)}` : ''}`, fala:p.acordo }].filter(Boolean)).filter(o => !fim || o.quando >= fim);
+  const l = [...disc, ...f.reg_ev.l.filter(e => !(f.disc && e.tipo === 'ocorrencia' && ['registrou', 'conversou', 'corrigiu'].includes(e.acao))).map(e => ({ autor:e.autor, icone:'historico', quando:e.quando, textoHtml:`<b>${esc(e.autor ? e.autor.registro === pesEu() ? 'Você' : e.autor.nome : 'Portal')}</b>: ${esc(e.texto)}` })), ...oc].sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
   el.innerHTML = `${f.reg_ev.erro && f.reg_ev.erro.status !== 'falta' && !l.length ? pesSemLeitura(f.reg_ev.erro, 'a linha do tempo') : UI.secao({ titulo:'Linha do tempo', corpoHtml:l.length ? UI.tempo(l) : UI.vazio({ titulo:'Nenhum registro.' }) })}
     ${f.reg_ev.proximo ? '<div class="n-acoes"><button type="button" class="btn ghost" onclick="NRO.ocupado(this, () => ficHistorico(true))">Ver mais antigos</button></div>' : ''}`;
 }

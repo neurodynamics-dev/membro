@@ -324,12 +324,13 @@ function pesIrFicha(){ pes.rola = window.scrollY; pes.folha?.close(); }
 /* ---------- de quem cuida: o que espera, os termos e as últimas ocorrências ---------- */
 async function pesDeQuemCuida(vez){
   const saiu = (state.membros || []).filter(m => ['Desligado', 'Egresso'].includes(m.status)).map(m => m.registro), ler = q => q.then(r => r.error ? [] : r.data || [], () => []);
-  const [ac, sin, av, termo, oc] = await Promise.all([
+  const [ac, sin, av, termo, notas, disc] = await Promise.all([
     saiu.length ? ler(sb.from('acessos_concedidos').select('registro').eq('ativo', true).in('registro', saiu)) : [],
     ler(sb.from('apontamento_itens').select('id').eq('sinalizado', true).eq('tratado', false)),
     ler(sb.from('avaliacoes').select('id').eq('encaminhar_pessoal', true).eq('tratado', false)),
     pesRpc('termo_painel'),
-    ler(sb.from('ocorrencias').select('*, membro:membros(nome)').order('data', { ascending:false }).order('criado_em', { ascending:false }).limit(8))]);
+    ler(sb.from('ocorrencias').select('*, membro:membros(nome)').order('data', { ascending:false }).order('criado_em', { ascending:false }).limit(8)),
+    state.obrigacao?.acomp?.pessoal ? pesRpc('disciplina_painel') : null]);
   if (!pesAqui(vez) || !$('#n-tab-pessoas')) return;
   const com = [...new Set(ac.map(a => a.registro))], pend = sin.length + av.length;
   if (com.length || pend) ($('#pes-topo') || $('#n-tab-pessoas')).insertAdjacentHTML('beforebegin', `<div id="pes-espera">${com.length ? UI.nota('erro', `<b>${com.length} ${com.length === 1 ? 'pessoa' : 'pessoas'} fora da equipe com acesso ativo.</b><div class="n-acoes">${com.slice(0, 5).map(r => `<a class="btn ghost" href="${pesHref(r)}/acessos">${esc(pesCurto(pesMembro(r)))}</a>`).join('')}</div>`) : ''}
@@ -338,8 +339,11 @@ async function pesDeQuemCuida(vez){
     pes.termo = Object.fromEntries((termo.pessoas || []).map(p => [p.registro, p]));
     const t = $('#n-tab-pessoas'); if (t && !t.contains(document.activeElement)){ t.outerHTML = pesTabela(); pesPorCartoes(); }
   }
+  /* as do Acompanhamento e as anotações da ficha, na mesma linha do tempo */
+  const oc = [...notas.map(o => ({ registro:o.registro, nome:o.membro?.nome, tipo:o.tipo, texto:o.descricao, data:o.data })),
+    ...(disc?.pontos || []).filter(p => p.situacao !== 'anulado').map(p => ({ registro:p.pessoa.registro, nome:p.pessoa.nome, tipo:p.nome, texto:p.relato, data:p.fato_em }))].sort((a, b) => a.data < b.data ? 1 : -1).slice(0, 8);
   const el = $('#pes-ocorr'); if (!el || !oc.length) return;
-  el.innerHTML = UI.secao({ titulo:'Últimas ocorrências', corpoHtml:UI.lista(oc.map(o => UI.item({ href:`${pesHref(o.registro)}/ocorrencias`, iconeHtml:pesRetrato(pesMembro(o.registro) || { nome:o.membro?.nome }), titulo:`${o.tipo}, ${o.membro?.nome || 'registro ' + o.registro}`, detalhe:o.descricao || '', fimHtml:esc(UI.dataCurta(o.data)) }))) });
+  el.innerHTML = UI.secao({ titulo:'Últimas ocorrências', corpoHtml:UI.lista(oc.map(o => UI.item({ href:`${pesHref(o.registro)}/ocorrencias`, iconeHtml:pesRetrato(pesMembro(o.registro) || { nome:o.nome }), titulo:`${o.tipo}, ${o.nome || 'registro ' + o.registro}`, detalhe:o.texto || '', fimHtml:esc(UI.dataCurta(o.data)) }))) });
 }
 /* o termo de sigilo do LABBIO (2.19.1): só para quem confere */
 const PES_TERMO = { conferido:['aprovado', 'Conferido'], enviado:['andamento', 'A conferir'], devolvido:['recusado', 'Devolvido'], pendente:['espera', 'Pendente'] };
