@@ -9,7 +9,9 @@
      reunioes     criar, confirmar, QR e check-in, presença à mão, justificativa
      ocorrencias  advertência, contestação, segunda ocorrência abre processo
      processo     defesa, decisão, recurso e julgamento
-     progresso    quem vê, período; regra de grupo; menu, Caixa e endereços antigos
+     progresso    metas, análise, dia do check-in cruzado com a agenda, quem vê, período
+     regra        inclusão automática num grupo, com a prévia
+     nucleo       menu, busca, Caixa e endereços antigos
 
    node testes/acompanhamento.mjs [parte ...]     repete com testes/amostras-acompanhamento.json
    GRAVAR=1 node testes/acompanhamento.mjs        contra o PostgreSQL local, e grava as amostras:
@@ -44,6 +46,7 @@ async function parte(nome, { antes, como, hash = '#/acompanhamento', w = 1440, h
     ato:nome => p.evaluate(x => (window.__rpcs || []).filter(c => c.nome === x).map(c => c.p).at(-1) || null, nome) };
   if (como) await c.como(como, hash);
   try { await faz(c); } catch(e){ confere('a parte vai até o fim', false, e.message.split('\n').slice(0, 4).join(' ')); if (process.env.FOTO) await p.screenshot({ path:`${process.env.FOTO}/${db}.png` }); }
+  if (GRAVAR){ await p.waitForTimeout(900); await pronta(); }   /* os contadores do menu leem por trás */
   confere('sem erro na página', !erros.length, erros); confere('sem rolar de lado', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (GRAVAR){
     const g = await p.evaluate(() => window.__gravadas);   /* leitura igual à anterior não precisa ir de novo */
@@ -57,25 +60,37 @@ const HOJE = "(now() at time zone 'America/Sao_Paulo')";
 
 const PARTES = {
 pesquisa:() => parte('pesquisa', { como:18 }, async ({ p, ir, como, confere, t, n, clica, envia, toast }) => {
-  confere('a lista diz o que falta responder', /2 para responder/.test(await t('#main .n-cab')) && /PCM.*Dezembro de 2026.*Pendente/.test(await t('#acp-minhas')), await t());
-  confere('quem não é do Pessoal não vê a gestão', await n('#acp-gere') === 0 && await n('#lt-nav a[href^="#/acompanhamento/gestao"]') === 0);
-  await clica('PCM', '#acp-minhas'); await p.waitForTimeout(600);
-  const total = await n('#acp-form fieldset'); confere('o formulário tem as 10 perguntas e os 2 comentários', total === 10 && await n('#acp-form textarea') === 2, total);
-  confere('e diz quem está sendo avaliado e como a resposta é guardada', /Ana Figueiredo/.test(await t('#acp-form')) && /sem o seu nome/.test(await t('#acp-form')));
-  await clica('Enviar respostas', '#acp-form'); confere('faltando resposta, não envia e marca as perguntas', await n('#acp-form .acp-q.falta') === 10 && await p.locator('#acp-form .n-erro', { hasText:'Escolha uma resposta.' }).count() === 10);
-  for (let k = 0; k < total; k++) await p.locator('#acp-form fieldset').nth(k).locator('.acp-escala label').nth(k % 5).click();
-  await p.locator('#acp-form textarea').first().fill('Reuniões mais curtas.'); confere('a conta das respostas acompanha', /10 de 10/.test(await t('#acp-conta')), await t('#acp-conta'));
-  await clica('Enviar respostas', '#acp-form'); confere('a janela avisa que não tem volta', /Não é possível corrigir depois/.test(await t(J)), await t(J)); await envia();
+  const F = '#acp-ferramentas', falta = '#acp-form .acp-q.falta', botao = () => p.locator('#acp-form .n-decisao .btn.solid').click().then(() => p.waitForTimeout(350)), nota = async k => { const l = p.locator('#acp-form fieldset'), q = await l.count(); for (let i = 0; i < q; i++) await l.nth(i).locator('.acp-escala label').nth((i + k) % 5).click(); return q; };
+  confere('a galeria diz o que falta responder', /2 para responder/.test(await t('#main .n-cab')) && /PCM.*Dezembro de 2026.*Pendente/.test(await t(F)), await t());
+  confere('o ícone fica à esquerda do texto', await p.locator(`${F} a`).first().evaluate(a => { const [i, x] = ['.n-quadro', '.txt'].map(q => a.querySelector(q).getBoundingClientRect()); return i.right < x.left && a.getBoundingClientRect().height >= 110; }));
+  confere('quem não é do Pessoal não vê gestão nenhuma', !/Inativa/.test(await t(F)) && await n('#main a[href*="/gestao/"], #lt-nav a[href*="/gestao/"]') === 0);
+  await clica('PCM', F); await p.waitForTimeout(600); confere('a PCM abre na equipe, em três partes', /Equipe.*Gestão.*Reunião geral/.test(await t('#acp-form .n-caminho')) && /Sinto que faço parte da equipe/.test(await t('#acp-form')) && !/Meu gestor/.test(await t('#acp-form')), await t('#acp-form'));
+  confere('diz como a resposta é guardada e quem lê o comentário', /sem o seu nome/.test(await t('#acp-form .n-nota')) && /Só o Depto. de Pessoal lê/.test(await t('#acp-form')));
+  await botao(); confere('faltando resposta, não segue e marca as perguntas', await n(falta) === 4 && await p.locator('#acp-form .n-erro', { hasText:'Escolha uma resposta.' }).count() === 4);
+  await nota(0); await p.locator('#acp-form textarea').fill('Mais conversa entre os grupos.'); await botao(); confere('a segunda parte é a gestão, com o nome de quem lidera', /Ana Figueiredo/.test(await t('#acp-form')) && /Meu gestor se importa/.test(await t('#acp-form')), await t('#acp-form'));
+  await clica('Voltar', '#acp-form'); confere('voltar não perde nada', await n('#acp-form input:checked') === 4 && await p.inputValue('#acp-form textarea') === 'Mais conversa entre os grupos.'); await botao();
+  await nota(1); await botao(); confere('a terceira é a última reunião geral, com a data', /Reunião geral de dezembro/.test(await t('#acp-form')) && /Satisfação com a reunião/.test(await t('#acp-form')), await t('#acp-form'));
+  await p.locator('#acp-form fieldset').first().locator('.acp-escala label').nth(4).click(); await p.locator('#acp-form fieldset').last().getByText('Prefiro não responder').click(); confere('a conta das respostas acompanha', /9 de 9/.test(await t('#acp-conta')), await t('#acp-conta'));
+  await botao(); confere('a janela avisa que não tem volta', /Não é possível corrigir depois/.test(await t(J)), await t(J)); await envia();
   confere('depois do envio, o formulário sai', /Respostas enviadas/.test(await t()) && await n('#acp-form') === 0, await t());
-  await ir('#/acompanhamento/pcm'); confere('e fica só o registro, sem as respostas', /Dezembro de 2026.*Enviado/i.test(await t()) && !/Reuniões mais curtas/.test(await t()), await t());
-  await ir('#/acompanhamento'); confere('a ferramenta deixa de ser pendência', /1 para responder/.test(await t('#main .n-cab')) && /PCM.*Enviado.*PERMA/.test(await t('#acp-minhas')), await t('#main'));
+  await ir('#/acompanhamento/pcm'); confere('e fica só o registro, sem as respostas', /Dezembro de 2026.*Enviado/i.test(await t()) && !/Mais conversa/.test(await t()), await t());
+  await ir('#/acompanhamento'); confere('a ferramenta deixa de ser pendência', /1 para responder/.test(await t('#main .n-cab')) && /PCM.*Enviado.*PERMA/.test(await t(F)), await t('#main'));
   await como(12, '#/acompanhamento/pcm/resultados'); confere('quem não lidera não vê resultado da PCM', !/Resultados/.test(await t('#main .n-secoes')) && !/de 5/.test(await t()), await t());
-  await como(4, '#/acompanhamento/pcm/resultados'); confere('quem lidera vê o próprio resultado e o dos gestores abaixo', /Resultados/.test(await t()) && /Bruno Tavares/.test(await t()), await t());
-  await como(12, '#/acompanhamento/perma/resultados'); confere('a PERMA mostra a equipe a todos', /Engajamento/.test(await t()) && /Butler/.test(await t()), await t());
+  await como(4, '#/acompanhamento/pcm/resultados'); confere('quem lidera vê a própria gestão, a equipe, a reunião e os gestores abaixo', await n('#acp-b-gestao') === 1 && await n('#acp-b-equipe') === 1 && await n('#acp-b-reuniao') === 1 && /Bruno Tavares/.test(await t('#acp-abaixo')), await t());
+  confere('cada número tem meta e rosto', /Meta \d+%/.test(await t('#acp-b-gestao')) && await n('#acp-b-gestao .n-rosto:is(.bom,.perto,.ruim)') === 1 && await n('#acp-corpo .n-meta-linha') === 9, await t('#acp-b-gestao'));
+  confere('o que se escreve sobre a equipe não chega a quem lidera', !/Comentários sobre a equipe/.test(await t()) && /Comentários sobre a gestão/.test(await t()));
+  await p.locator('#acp-corpo .n-meta-linha', { hasText:'Acolhimento' }).click(); await p.waitForTimeout(400); confere('a linha abre a análise, com a pergunta e o histórico', /Recebo respeito e acolhimento/.test(await t(J)) && /Histórico/.test(await t(J)) && /Rodada anterior/.test(await t(J)), await t(J));
+  await p.locator(`${J} label`, { hasText:'Rodada anterior' }).click(); confere('e compara com outra base', /da base/.test(await t(`${J} .topo`)), await t(`${J} .topo`)); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await clica('Bruno Tavares', '#acp-abaixo'); await p.waitForTimeout(500); confere('o cartão abre só a gestão daquela pessoa', await n('#acp-b-gestao') === 1 && await n('#acp-b-equipe') === 0 && /Bruno Tavares/.test(await t('.acp-de')), await t());
+  await como(21, '#/acompanhamento/pcm/resultados'); confere('o Pessoal vê a equipe, a reunião e os comentários, e não a gestão dos outros', /Comentários sobre a equipe/.test(await t()) && await n('#acp-b-reuniao') === 1 && !/Bruno Tavares|Helena Vaz/.test(await t('#acp-corpo')), await t());
+  await como(12, '#/acompanhamento/perma/resultados'); confere('a PERMA mostra a equipe a todos, com metas', /Engajamento/.test(await t()) && /Butler/.test(await t()) && /na meta/.test(await t()) && await n('#acp-corpo .n-meta-linha') === 8, await t());
 }),
 
 painel:() => parte('painel', { como:21, hash:'#/acompanhamento/gestao/pcm' }, async ({ p, ir, como, confere, t, n, clica, envia, menu, linha, hash, ato, toast }) => {
-  confere('o painel tem as cinco ferramentas', /Reporte.*PCM.*PERMA.*Recadastro.*Inventário/.test(await t('#main .n-secoes')), await t('#main .n-secoes'));
+  confere('a gestão é uma aba da ferramenta', /Responder.*Resultados.*Meus envios.*Gestão/.test(await t('#main .n-secoes')) && /PCM/.test(await t('#main h1')), await t('#main .n-secoes'));
+  await ir('#/acompanhamento'); confere('a galeria do Pessoal tem as cinco, sem botão de gestão à vista', await n('#acp-ferramentas a') === 5 && !/Gestão|Configurar/.test(await t('#acp-ferramentas')), await t('#acp-ferramentas'));
+  await clica('Reporte de liderança', '#acp-ferramentas'); await p.waitForTimeout(500); confere('escolher a ferramenta abre as opções dela', await hash() === '#/acompanhamento/gestao/reporte' && /Configurar/.test(await t('#main .n-cab')) && /Meu reporte.*Gestão/.test(await t('#main .n-secoes')), await t());
+  await ir('#/acompanhamento/gestao/pcm'); confere('a evolução das rodadas aparece com a meta', /mediana das encerradas/.test(await t('#acg-rodadas')), await t('#acg-rodadas'));
   await menu('Fábio Lins', 'Enviar link separado'); await p.fill('#ac-motivo', 'Viagem de campo'); await envia();
   const link = await t(`${J} .acg-links small`); confere('o link separado aparece para copiar, com o nome', /#\/acompanhamento\/link\/[0-9a-f-]{36}$/.test(link) && /Fábio Lins/.test(await t(J)), link);
   await clica('Copiar', J); confere('copiar leva o endereço inteiro', await p.evaluate(() => navigator.clipboard.readText()) === link);
@@ -135,8 +150,8 @@ bloqueio:() => parte('bloqueio', { antes:"update acomp_rodadas set prazo = now()
   confere('com a PCM fora do prazo, o portal leva a ela', await hash() === '#/acompanhamento/pcm' && /prazo encerrado/i.test(await t()), [await hash(), (await t()).slice(0, 200)]);
   await ir('#/pessoas'); confere('as outras telas não abrem', await hash() === '#/acompanhamento/pcm', await hash());
   for (const h of ['#/acompanhamento/ocorrencias', '#/acompanhamento/reunioes', '#/pedidos/novo/ouvidoria', '#/pedidos/novo/afastamento', '#/conta/seguranca']){ await ir(h); confere(`${h} continua aberto`, (await hash()).startsWith(h), await hash()); }
-  await ir('#/acompanhamento/pcm'); const total = await p.locator('#acp-form fieldset').count(); for (let k = 0; k < total; k++) await p.locator('#acp-form fieldset').nth(k).locator('.acp-escala label').nth(3).click();
-  await p.locator('#acp-form .n-decisao .btn').click(); await p.waitForTimeout(300); await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(1200);
+  await ir('#/acompanhamento/pcm'); while (!await p.locator(J).count()){ const l = p.locator('#acp-form fieldset'), q = await l.count(); for (let k = 0; k < q; k++) await l.nth(k).locator('.acp-escala label').nth(3).click(); await p.locator('#acp-form .n-decisao .btn.solid').click(); await p.waitForTimeout(300); }
+  await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(1200);
   await ir('#/atividades'); confere('respondeu, o portal volta', /^#\/atividades/.test(await hash()), await hash());
 }),
 
@@ -195,16 +210,35 @@ processo:() => parte('processo', { como:28, hash:'#/acompanhamento/ocorrencias' 
   confere('quem dirige a equipe julga, e o plano começa', /Plano/.test(await t('#main .n-cab')) && /Avisar pela agenda/.test(await t()), [await t('#main .n-cab'), await toast(), await t(J)]);
 }),
 
-progresso:() => parte('progresso', { como:12, hash:'#/pessoas/12' }, async ({ p, ir, como, confere, t, n, clica, ato }) => {
-  await clica('Progresso'); await p.waitForTimeout(700); confere('a própria pessoa vê os indicadores', /Laboratório/.test(await t()) && /Horário de chegada/.test(await t()) && /GitHub/.test(await t()), (await t()).slice(0, 300));
+progresso:() => parte('progresso', { como:12, hash:'#/pessoas/12' }, async ({ p, ir, como, confere, t, n, clica, ato, sql }) => {
+  await clica('Progresso'); await p.waitForTimeout(700); confere('a própria pessoa vê os indicadores, contra a meta', /\d+ de \d+ na meta/.test(await t('#prg-metas')) && /Check-in no horário reservado/.test(await t('#prg-indicadores')) && /GitHub/.test(await t()), (await t()).slice(0, 300));
+  confere('melhores 10% da equipe, sem dizer de quem', await p.locator('#prg-indicadores .n-rosto:is(.bom,.perto,.ruim)').count() >= 6); await p.locator('#prg-indicadores .n-meta-linha', { hasText:'Convites respondidos' }).click(); await p.waitForTimeout(400);
+  confere('a análise diz a base e entre quantas pessoas', /Melhores 10% da equipe/.test(await t(J)) && /Entre \d+ pessoas/.test(await t(J)) && !/Bruno|Ana|Tomás/.test(await t(J)), await t(J)); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  confere('sem dia escolhido, o resumo do mês', /Resumo do mês/.test(await t('#prg-dia')) && /Espontâneos/.test(await t('#prg-dia')), await t('#prg-dia'));
+  /* um dia com check-in reservado, um só com espontâneo e um compromisso no LABBIO sem check-in: achados no próprio calendário */
+  const acha = async de => { for (let k = 0; k < 6; k++){ const l = p.locator(`#prg-mes .n-me-dia${de}`); if (await l.count()) return l.first(); await p.locator('#prg-mes [aria-label="Mês anterior"]').click(); await p.waitForTimeout(150); } return null; };
+  await (await acha('[data-val*="reservado"]')).click(); await p.waitForTimeout(500); await p.waitForFunction(() => !window.__emVoo); await p.waitForTimeout(150);
+  confere('o dia mostra a hora, a forma e que estava reservado', /\d\d:\d\d (Folha com QR|Quiosque|QR da reunião geral)/.test(await t('#prg-dia')) && /Reservado/.test(await t('#prg-dia')), await t('#prg-dia'));
+  confere('e o dia fica marcado no calendário', await n('#prg-mes [aria-pressed=true]') === 1); await p.locator('#prg-dia [aria-label="Fechar o dia"]').click(); confere('fechar volta ao resumo', /Resumo do mês/.test(await t('#prg-dia')));
+  await (await acha('[data-val*="check-in"]:not([data-val*="reservado"]):not([data-val*="em check-in"]):not([data-val^="Nenhum"])')).click(); await p.waitForTimeout(500); await p.waitForFunction(() => !window.__emVoo); await p.waitForTimeout(150); confere('o espontâneo diz que não havia compromisso', /Espontâneo/.test(await t('#prg-dia')) && /Nenhum compromisso na agenda/.test(await t('#prg-dia')), await t('#prg-dia'));
+  await (await acha('[data-val*="sem check-in"]')).click(); await p.waitForTimeout(500); await p.waitForFunction(() => !window.__emVoo); await p.waitForTimeout(150); confere('compromisso aceito no LABBIO sem check-in aparece em vermelho', await n('#prg-dia .n-estado.erro') >= 1 && /Sem check-in/.test(await t('#prg-dia')), await t('#prg-dia'));
   for (const [nome, base] of [['Último mês', '1m'], ['6 meses', '6m'], ['Este ano', 'ano']]){ await p.locator('#prg-base :is(button,label)', { hasText:nome }).first().click(); await p.waitForTimeout(700); confere(`período: ${nome}`, JSON.stringify(await ato('progresso_ver')).includes(`"${base}"`), await ato('progresso_ver')); }
-  await como(11, '#/pessoas/12/progresso'); confere('o gestor vê', /Horário de chegada/.test(await t()));
-  await como(4, '#/pessoas/12/progresso'); confere('o gestor do gestor vê', /Horário de chegada/.test(await t()));
-  for (const [reg, quem] of [[32, 'um colega'], [21, 'o Depto. de Pessoal, fora da cadeia de gestão,']]){ await como(reg, '#/pessoas/12/progresso'); confere(`${quem} não vê a aba`, !/Horário de chegada/.test(await t()) && !/Progresso/.test(await t('#main .n-secoes')), await t('#main .n-secoes')); }
+  for (const [reg, quem] of [[11, 'o gestor'], [4, 'o gestor do gestor'], [21, 'o Depto. de Pessoal']]){ await como(reg, '#/pessoas/12/progresso'); confere(`${quem} vê`, /na meta/.test(await t('#prg-metas')), (await t()).slice(0, 200)); }
+  await como(32, '#/pessoas/12/progresso'); confere('um colega não vê a aba', await n('#prg-corpo') === 0 && !/Progresso/.test(await t('#main .n-secoes')), await t('#main .n-secoes'));
+}),
+
+regra:() => parte('regra', { como:21, hash:'#/diretorio/grupos/TRN/config' }, async ({ p, como, confere, t, n, clica, envia }) => {
+  const previa = async () => { await p.waitForTimeout(500); await p.waitForFunction(() => !window.__emVoo); await p.waitForTimeout(100); };
+  confere('o grupo começa sem regra', /Regra Nenhuma/.test(await t()) && await n('#main button:has-text("Criar regra")') === 1, await t());
+  await clica('Criar regra'); await p.locator(`${J} label`, { hasText:'Por cargo' }).first().click(); await p.locator(`${J} [data-tipo=cargo] label`, { hasText:/^Trainee$/ }).click(); await previa();
+  confere('antes de salvar, diz quem entra', /entra|Ninguém/.test(await t('#rg-previa')), await t('#rg-previa'));
+  await p.locator(`${J} label`, { hasText:'Gestores' }).first().click(); await previa(); confere('trocar a regra refaz a prévia', /pessoas entram agora/.test(await t('#rg-previa')) && /Bruno Tavares/.test(await t('#rg-previa')), await t('#rg-previa')); await envia();
+  confere('salva, conta quem entrou e deixa mudar', /Mudar regra/.test(await t()) && /Incluídos pela regra [1-9]/.test(await t()) && /Sai do grupo/.test(await t()), await t());
+  await como(12, '#/diretorio/grupos/TRN/config'); confere('quem não administra não muda a regra', await n('#main button:has-text("regra")') === 0, await t());
 }),
 
 nucleo:() => parte('nucleo', { como:21, hash:'#/' }, async ({ p, ir, como, confere, t, n }) => {
-  confere('o menu do Pessoal tem a gestão das ferramentas', await p.evaluate(() => [...document.querySelectorAll('#lt-nav a')].map(a => a.getAttribute('href')).filter(h => /acompanhamento/.test(h)).length) >= 3);
+  confere('o menu leva às ferramentas, às reuniões e às ocorrências, e a gestão fica dentro de cada uma', await p.evaluate(() => { const l = [...document.querySelectorAll('#lt-nav a')].map(a => a.getAttribute('href')).filter(h => /acompanhamento/.test(h)); return l.length >= 3 && !l.some(h => /gestao/.test(h)); }));
   confere('a busca acha as telas novas', await p.evaluate(() => ['Ferramentas de acompanhamento', 'PCM', 'PERMA', 'Reuniões gerais', 'Ocorrências', 'Meu progresso'].every(x => acoesDaCasca().some(a => a.titulo === x))));
   await ir('#/caixa'); confere('a justificativa entra em Para decidir', /justificativa de falta/.test(await t()), (await t()).slice(0, 500));
   await ir('#/caixa/fazer'); confere('e a PCM em Para fazer', /PCM, Dezembro de 2026/.test(await t()), (await t()).slice(0, 500));

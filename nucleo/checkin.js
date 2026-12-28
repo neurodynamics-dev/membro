@@ -60,7 +60,7 @@ async function registrarCheckin(token){
   if (error){ tela('warn', wI, 'Check-in não registrado', `Leia o QR de novo. Erro: ${esc(error.message)}`); return; }
   if (reuniao && ['ok', 'repetido', 'cedo', 'tarde', 'qr_invalido', 'fora_do_local'].includes(data?.status)){
     const [cls, ic, tit, txt] = { ok:['', okI, `Boas-vindas, ${esc(primeiroNome(data.nome))}`, `Presença registrada.<br><b>${esc(data.titulo)}</b>`], repetido:['', okI, 'Presença já registrada', esc(data.titulo)],
-      cedo:['warn', wI, 'Check-in fechado', `Abre em ${esc(UI.quando(data.abre_em))}.`], tarde:['warn', wI, 'Check-in encerrado', 'Quem esteve na reunião pede a marcação ao Depto. de Pessoal.'],
+      cedo:['warn', wI, 'Check-in fechado', `Abre em ${esc(UI.quando(data.abre_em))}.`], tarde:['warn', wI, 'Check-in encerrado', 'Quem esteve na reunião solicita a marcação ao Depto. de Pessoal.'],
       qr_invalido:['warn', wI, 'QR inválido', 'Leia o QR da reunião de hoje.'], fora_do_local:['warn', pinI, 'Fora do local da reunião', `Distância de <b>${data.distancia_m >= 1000 ? (data.distancia_m / 1000).toFixed(1).replace('.', ',') + ' km' : data.distancia_m + ' m'}</b> pelo GPS, com limite de ${data.raio_m} m.`] }[data.status];
     ckVolta = '#/acompanhamento/reunioes';
     tela(cls, ic, tit, txt, data.status === 'fora_do_local' ? outra + volta.replace('margin-top:24px', 'margin-top:12px') : null); return;

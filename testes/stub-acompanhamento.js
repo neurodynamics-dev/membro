@@ -10,8 +10,8 @@
    banco respondeu depois de salvar. */
 (function(){
   const N = window.__acessosInterno; if (!N) return;
-  const MINHA = /^(acomp_|pcm_|perma_|disciplina_|reuniao_|reunioes_|grupo_regra|progresso_|soma_batida|doc_aberto|inventario_acao|recadastro_campanha_salvar|reporte_semana_salvar|reporte_configurar)/;
-  const LE = /^(acomp_(estado|inicio|painel|formulario|link)|pcm_resultados|perma_resultados|disciplina_(painel|processo)|reunioes_inicio|reuniao_(ver|qr)|grupo_regra|progresso_ver|caixa_minha)$/, SOLTA = /^(soma_batida|doc_aberto)$/;
+  const MINHA = /^(acomp_|pcm_|perma_|disciplina_|reuniao_|reunioes_|grupo_regra|progresso_|soma_batida|doc_aberto|inventario_acao|recadastro_campanha_salvar|reporte_semana_salvar|reporte_configurar|reporte_historico)/;
+  const LE = /^(acomp_(estado|inicio|painel|formulario|link)|pcm_resultados|perma_resultados|disciplina_(painel|processo)|reunioes_inicio|reuniao_(ver|qr)|grupo_regra|progresso_(ver|dia)|reporte_historico|caixa_minha)$/, SOLTA = /^(soma_batida|doc_aberto)$/;
   const base = window.supabase.createClient, G = window.__gravadas = { l:{}, a:[] }; let atos = 0;
   const leitura = (nome, args) => LE.test(nome) || (nome === 'grupo_regra_salvar' && !args?.p?.salvar && !args?.p?.incluir_de_novo);
   const pergunta = (nome, args) => {
@@ -25,7 +25,7 @@
       return Promise.resolve(structuredClone(v[k] ?? { status:'nao_encontrado' }));
     }
     const vez = atos; window.__emVoo = (window.__emVoo || 0) + 1;
-    return fetch('http://localhost:8766/', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify({ reg, nome, args, db:window.__ponte }) }).then(r => r.json()).then(d => {
+    return fetch('http://localhost:8766/', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify({ reg, nome, args, db:window.__ponte, grupo:/^grupo_regra/.test(nome) ? N.D.grupos.find(g => g.id === (args.p_grupo ?? args.p?.grupo_id))?.nome : undefined }) }).then(r => r.json()).then(d => {
       if (le) (G.l[chave] ||= {})[vez] = d; else { G.a.push([nome, d]); atos++; }
       return d; }).finally(() => { window.__emVoo--; });
   };

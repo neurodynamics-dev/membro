@@ -114,7 +114,8 @@ async function ficReler(){
   f.v = v; f.em = Date.now(); renderFicha();
 }
 const ficPosso = () => gestao.ficha.v?.posso || {};
-/* a aba Progresso: só a própria pessoa e quem está acima dela na gestão. O banco confere de novo. */
+/* a aba Progresso: a própria pessoa, quem está acima dela na gestão e o Depto. de Pessoal. O banco confere de novo. */
+const ficVeProgresso = m => ficNaLinha(m) || !!state.obrigacao?.acomp?.gere && !ficSaiu(m);
 function ficNaLinha(m){ const eu = pesEu(), visto = new Set(); if (!eu || ficSaiu(m)) return false; for (let x = m; x && !visto.has(x.registro); x = pesMembro(x.gestor_registro)){ if (x.registro === eu) return true; visto.add(x.registro); } return false; }
 async function ficProgresso(){
   const f = gestao.ficha, el = $('#ficha-body'); if (typeof prgAba !== 'function') el.innerHTML = UI.esqueleto(6);
@@ -133,7 +134,7 @@ function renderFicha(){
   const pjs = projetosDe(m).filter(p => p.status !== 'encerrado'), tbs = trabalhosDe(m).filter(TRB_ABERTO);
   const nAc = v.acessos ? v.acessos.length + (v.pelo_grupo?.length || 0) : f.acessos.filter(a => a.ativo).length;
   f.tab = FIC_ANTIGAS[f.tab] || f.tab;
-  const abas = [['', 'Resumo'], ficNaLinha(m) && ['progresso', 'Progresso'], ve && ['dados', 'Dados'], ve && ['pessoais', 'Dados pessoais'], (v.acessos || ve) && ['acessos', 'Acessos', nAc], ['trabalho', 'Trabalhos', pjs.length + tbs.length],
+  const abas = [['', 'Resumo'], ficVeProgresso(m) && ['progresso', 'Progresso'], ve && ['dados', 'Dados'], ve && ['pessoais', 'Dados pessoais'], (v.acessos || ve) && ['acessos', 'Acessos', nAc], ['trabalho', 'Trabalhos', pjs.length + tbs.length],
     f.treinos && ['treinamentos', 'Treinamentos', f.concl.length], ve && ['avaliacoes', 'Avaliações', f.avals.length], can() && ['ocorrencias', 'Ocorrências', f.ocorr.length], (ve || eu) && ['historico', 'Linha do tempo']].filter(Boolean);
   if (!abas.some(([k]) => k === f.tab)) f.tab = '';
   $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m.nome, acoes:[

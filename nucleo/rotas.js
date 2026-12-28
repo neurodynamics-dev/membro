@@ -111,7 +111,8 @@ let abaVista = null;
 function tituloDaAba(){
   const main = $('#main');
   if (!abaVista && main){ let q = 0; abaVista = new MutationObserver(() => { q ||= setTimeout(() => { q = 0; tituloDaAba(); }, 120); }); abaVista.observe(main, { childList:true, subtree:true, characterData:true }); }
-  const h = main?.querySelector('h1'), nome = !location.hash || location.hash === '#/' ? 'Início' : h?.innerText.replace(/\s+/g, ' ').trim(), t = nome ? `${nome} | SOMA` : 'SOMA | NeuroDynamics';
+  /* a mesma ferramenta em abas: a aba entra no nome */
+  const h = main?.querySelector('h1'), aba = main?.querySelector('[data-aba]')?.dataset.aba, nome = !location.hash || location.hash === '#/' ? 'Início' : [aba, h?.innerText.replace(/\s+/g, ' ').trim()].filter(Boolean).join(', '), t = nome ? `${nome} | SOMA` : 'SOMA | NeuroDynamics';
   if (document.title !== t) document.title = t;
 }
 async function render(rt){

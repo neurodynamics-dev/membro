@@ -20,6 +20,11 @@ const acrTexto = t => `<p class="acr-texto">${esc(t)}</p>`;
 /* ============================================================
    REUNIÕES GERAIS
    ============================================================ */
+/* a presença de cada reunião realizada, contra a mediana delas; só para quem marca as datas */
+function acrEvolucao(r, idas){
+  const l = r.gere ? idas.filter(x => x.estado === 'realizada' && x.convidados).sort((a, b) => a.data < b.data ? -1 : 1).slice(-12) : []; if (l.length < 2) return '';
+  return `<div class="n-widgets acp-w">${UI.widget({ tam:'w12', id:'acr-evolucao', titulo:'Presença, por reunião', corpoHtml:acpEvolucao(l.map(x => ({ rotulo:UI.dataCurta(x.data), longo:x.titulo, valor:Math.round(x.presentes / x.convidados * 100), dica:`${Math.round(x.presentes / x.convidados * 100)}%, ${x.presentes} de ${x.convidados}` })), { titulo:'Presença', un:'%', ate:100 }) })}</div>`;
+}
 async function pageAcpReunioes(id){
   if (id) return acrReuniao(id);
   const vez = acp.vez, cab = (acoes) => UI.cab({ titulo:'Reuniões gerais', acoes }) + acpAbas('reunioes');
@@ -33,6 +38,7 @@ async function pageAcpReunioes(id){
       + (passou ? x.presente ? UI.estado('aprovado', 'Presente') : f ? UI.estado(...f) : UI.estado(...ACR_REU.realizada) : UI.estado(...ACR_REU[x.estado])) + UI.ic('ir', 'n-seta') }); };
   $('#main').innerHTML = cab(r.gere ? [`<button type="button" class="btn solid" onclick="acrReuniaoForma()">Nova reunião</button>`] : null)
     + UI.secao({ id:'acr-vivas', solta:!vivas.length, titulo:vivas.length ? 'Próximas' : '', corpoHtml:UI.lista(vivas.map(linha), UI.vazio({ titulo:'Nenhuma reunião marcada.' })) })
+    + acrEvolucao(r, idas)
     + (idas.length ? UI.secao({ id:'acr-idas', titulo:'Anteriores', corpoHtml:UI.lista(idas.map(linha)) }) : '');
 }
 function acrReuniaoForma(id){
@@ -194,9 +200,9 @@ async function pageAcpProcesso(id){
     </div></div>`;
 }
 function acrAviso(p, eu, k){
-  if (eu && k.defender) return UI.nota('atencao', `<b>Envie a defesa até ${esc(acpQuando(p.defesa_ate))}</b><p>Você também pode pedir uma conversa. Sem defesa, a decisão segue com o que está aqui.</p>`);
+  if (eu && k.defender) return UI.nota('atencao', `<b>Envie a defesa até ${esc(acpQuando(p.defesa_ate))}</b><p>Você também pode solicitar uma conversa. Sem defesa, a decisão segue com o que está aqui.</p>`);
   if (eu && k.recorrer) return UI.nota('atencao', `<b>Decisão de desligamento. Recurso até ${esc(acpQuando(p.recurso_ate))}</b>`);
-  if (p.conversa_pedida && !p.conversa && p.estado === 'defesa') return UI.nota('atencao', eu ? '<b>Conversa pedida.</b><p>O Depto. de Pessoal marca com você.</p>' : '<b>Conversa pedida na defesa.</b>');
+  if (p.conversa_pedida && !p.conversa && p.estado === 'defesa') return UI.nota('atencao', eu ? '<b>Conversa solicitada.</b><p>O Depto. de Pessoal marca com você.</p>' : '<b>Conversa solicitada na defesa.</b>');
   return '';
 }
 function acrEtapas(p){

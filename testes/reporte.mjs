@@ -41,7 +41,7 @@ try{
  /* Os favoritos antigos mantêm os sufixos e chegam à tela nova. */
  for(const [antiga,nova,titulo] of [
   ['#/equipe/reporte','#/servicos/reporte','Reporte semanal'],
-  ['#/equipe/reporte/config','#/servicos/reporte/config','Configurar ciclo'],
+  ['#/equipe/reporte/config','#/acompanhamento/gestao/reporte','Reporte de liderança'],
   ['#/equipe/apontamento','#/servicos/reporte','Reporte semanal'],
   ['#/equipe/reporte/f1/2','#/servicos/reporte/frente/f1/2','Órtese']
  ]){
@@ -101,8 +101,8 @@ try{
  /* Leitura não ganha acesso pela rota direta nem pelo endereço antigo. */
  const leitura=await nav.newPage();const errosLeitura=[];leitura.on('pageerror',e=>errosLeitura.push(e.message));
  await leitura.route('**/*supabase*.js',r=>r.fulfill({contentType:'application/javascript',
-  body:readFileSync(new URL('./stub-supabase.js',import.meta.url),'utf8').replace("papel:'admin'","papel:'leitura'")}));
- for(const hash of ['#/servicos/reporte','#/equipe/reporte/config']){
+  body:readFileSync(new URL('./stub-supabase.js',import.meta.url),'utf8').replace("papel:'admin'","papel:'leitura'").replaceAll('gestor_registro:4','gestor_registro:null')}));
+ for(const hash of ['#/servicos/reporte','#/equipe/reporte']){
   await leitura.goto('http://localhost:8765/'+hash);
   await leitura.waitForSelector('#topo:not([hidden])');
   await leitura.waitForFunction(()=>location.hash==='#/');

@@ -3,7 +3,7 @@
    O que a equipe responde de tempos em tempos, com o prazo e o resultado.
 
      #/acompanhamento                          as ferramentas              aqui
-     #/acompanhamento/pcm[/<parte>[/<reg>]]    a pesquisa sobre a gestão   aqui
+     #/acompanhamento/pcm[/<parte>[/<reg>]]    a pesquisa do mês           aqui
      #/acompanhamento/perma[/<parte>]          a pesquisa de bem-estar     aqui
      #/acompanhamento/link/<id>                o prazo próprio de alguém   aqui
      #/acompanhamento/gestao/<ferramenta>      o painel do Pessoal         mod-acompanhamento-gestao.js
@@ -11,6 +11,7 @@
      #/acompanhamento/ocorrencias, processo/<id>                           mod-acompanhamento-casos.js
 
    O reporte, o recadastro e o inventário são respondidos nas telas deles.
+   A gestão de cada ferramenta é uma aba dela, só para o Depto. de Pessoal.
    Quem respondeu e o que foi respondido são gravados em lugares separados:
    a tela nunca recebe os dois juntos. As peças da gente (pesRpc, pesFazer,
    pesForma, pesPessoa) vêm de mod-pessoas.js.
@@ -19,12 +20,11 @@ const acp = { vez:0, inicio:null, resp:{}, mes:0, periodo:0 };
 const ACP_PARTES = { pcm:[[], 'acpPesquisa', 'PCM'], perma:[[], 'acpPesquisa', 'PERMA'], link:[[], 'acpLink', 'Prazo'],
   gestao:[['acompanhamento-gestao'], 'pageAcpGestao', 'Gestão'], reunioes:[['acompanhamento-casos'], 'pageAcpReunioes', 'Reuniões gerais'],
   ocorrencias:[['acompanhamento-casos'], 'pageAcpOcorrencias', 'Ocorrências'], processo:[['acompanhamento-casos'], 'pageAcpProcesso', 'Processo disciplinar'] };
-const ACP_FERR = { reporte:['documento', 'Semanal, de quem lidera'], pcm:['conversa', 'Mensal, sobre a gestão'], perma:['sol', 'Semestral, sobre bem-estar'], recadastro:['cracha', 'Dados da ficha'], inventario:['patrimonio', 'Bens sob a sua guarda'] };
+const ACP_FERR = { reporte:['documento', 'Semanal, de quem lidera'], pcm:['conversa', 'Mensal: equipe, gestão e reunião geral'], perma:['sol', 'Semestral, sobre bem-estar'], recadastro:['cracha', 'Dados da ficha'], inventario:['patrimonio', 'Bens sob a sua guarda'] };
 const ACP_SIT = { enviado:['aprovado', 'Enviado'], atrasado:['aprovado', 'Enviado com atraso'], dispensado:['cancelado', 'Dispensado'], ausente:['cancelado', 'Ausente'], agendada:['rascunho', 'Agendado'], pendente:['espera', 'Pendente'],
   vencido:['vencido', 'Atrasado'], nao_enviou:['recusado', 'Não enviado'], em_dia:['aprovado', 'Em dia'], suspensa:['cancelado', 'Suspenso'] };
 const acpSit = (s, texto) => ACP_SIT[s] ? UI.estado(ACP_SIT[s][0], texto || ACP_SIT[s][1]) : '';
 const ACP_COR = { conversa:'cortex', sol:'dendrito', cracha:'neuron' };
-const acpIcone = f => UI.quadro(ACP_FERR[f]?.[0] || 'formulario', { tom:ACP_COR[ACP_FERR[f]?.[0]] });
 const acpDia = v => UI.data(v)?.toLocaleDateString('pt-BR', { day:'numeric', month:'long' }) || '';
 const acpQuando = v => v ? `${acpDia(v)}, ${UI.hora(v)}` : '';
 Object.assign(PES_MOTIVO, { ja_enviado:'Resposta já enviada.', duplicado:'Já existe uma rodada neste período.', outra_pessoa:'Este link é de outra pessoa.', vencido:'O prazo deste link terminou.', dispensado:'Você foi dispensado desta rodada.' });
@@ -52,21 +52,33 @@ function acpSemLeitura(r, oque){
   return UI.nota('atencao', `<b>${esc(pesMotivo(r))}</b>`);
 }
 
-/* ---------- as ferramentas ---------- */
+/* ---------- as ferramentas ----------
+   Uma casa por ferramenta. Quem é do Pessoal vê todas, também as inativas,
+   e entra pela gestão nas que têm a tela de resposta em outro lugar. */
+const acpFalta = f => ['pendente', 'vencido'].includes(f.situacao);
 async function acpInicio(){
   const vez = acp.vez, cab = guia => UI.cab({ titulo:'Ferramentas de acompanhamento', guia }) + acpAbas('');
   acpEspera(cab() + UI.esqueleto(5));
   const r = await pesRpc('acomp_inicio'); if (!acpAqui(vez)) return;
   if (!r.ok){ $('#main').innerHTML = cab() + acpSemLeitura(r, 'as ferramentas'); return; }
   acp.inicio = r;
-  const minhas = r.ferramentas.filter(f => f.ativa && f.minha), faltam = minhas.filter(f => ['pendente', 'vencido'].includes(f.situacao));
-  const linha = f => { const falta = faltam.includes(f), quando = f.chave === 'inventario' && falta ? `${f.faltam} ${f.faltam === 1 ? 'bem para conferir' : 'bens para conferir'}` : falta || f.situacao === 'enviado' || f.situacao === 'atrasado' ? f.titulo : null;
-    return UI.item({ href:f.href, iconeHtml:acpIcone(f.chave), titulo:f.nome, detalhe:[quando || ACP_FERR[f.chave][1], falta && f.prazo ? UI.prazo(f.prazo) : f.proxima && !falta ? `abre em ${acpDia(f.proxima)}` : f.situacao === 'agendada' && f.abre_em ? `abre ${UI.quando(f.abre_em).replace(/^hoje, /, 'hoje às ')}` : ''].filter(Boolean).join(', '), quebra:true, fimHtml:acpSit(f.situacao) + UI.ic('ir', 'n-seta') }); };
-  $('#main').innerHTML = cab(faltam.length ? `${faltam.length} para responder.` : 'Nenhuma pendência.')
-    + UI.secao({ id:'acp-minhas', solta:true, corpoHtml:UI.lista(minhas.map(linha), UI.vazio({ titulo:'Nenhuma ferramenta ativa.' })) })
-    + (r.gere ? UI.secao({ id:'acp-gere', titulo:'Gestão das ferramentas', info:'Visível só para o Depto. de Pessoal.', corpoHtml:UI.lista(r.ferramentas.map(f => UI.item({ href:'#/acompanhamento/gestao/' + f.chave, iconeHtml:acpIcone(f.chave), titulo:f.nome,
-        fimHtml:UI.estado(f.ativa ? 'aprovado' : 'cancelado', f.ativa ? 'Ativa' : 'Inativa') + UI.ic('ir', 'n-seta') }))) }) : '');
+  const lista = r.ferramentas.filter(f => r.gere || f.ativa && f.minha), faltam = lista.filter(f => f.ativa && f.minha && acpFalta(f)).length;
+  const detalhe = f => { if (!f.ativa || !f.minha) return ACP_FERR[f.chave][1];
+    const falta = acpFalta(f), oque = f.chave === 'inventario' && falta ? `${f.faltam} ${f.faltam === 1 ? 'bem para conferir' : 'bens para conferir'}` : falta || f.situacao === 'enviado' || f.situacao === 'atrasado' ? f.titulo : null;
+    return [oque || ACP_FERR[f.chave][1], falta && f.prazo ? UI.prazo(f.prazo) : f.proxima && !falta ? `próxima em ${acpDia(f.proxima)}` : f.situacao === 'agendada' && f.abre_em ? `abre ${UI.quando(f.abre_em).replace(/^hoje, /, 'hoje às ')}` : ''].filter(Boolean).join(', '); };
+  $('#main').innerHTML = cab(faltam ? `${faltam} para responder.` : 'Nenhuma pendência.')
+    + `<div id="acp-ferramentas">${lista.length ? UI.galeria(lista.map(f => ({ href:r.gere && !['pcm', 'perma'].includes(f.chave) ? '#/acompanhamento/gestao/' + f.chave : f.href, icone:ACP_FERR[f.chave][0], tom:ACP_COR[ACP_FERR[f.chave][0]], titulo:f.nome, detalhe:detalhe(f), apagado:!f.ativa,
+        fimHtml:!f.ativa ? UI.estado('cancelado', 'Inativa') : f.minha ? acpSit(f.situacao) : '' })), { rotulo:'Ferramentas de acompanhamento' }) : UI.vazio({ titulo:'Nenhuma ferramenta ativa.' })}</div>`;
 }
+/* as abas de uma ferramenta: o que a pessoa tem nela e, para o Pessoal, a gestão */
+function acpFerrAbas(f, atual, aberta = null){
+  const i = acp.inicio, eu = i?.ferramentas.find(x => x.chave === f); if (!eu) return [];
+  const pesq = f === 'pcm' || f === 'perma', abre = aberta ?? ['pendente', 'vencido', 'ausente'].includes(eu.situacao);
+  return (pesq ? [abre && ['responder', 'Responder'], (f === 'perma' || i.sou_gestor || i.gere) && ['resultados', 'Resultados'], ['envios', 'Meus envios', eu.envios?.length]]
+    : [eu.minha && ['minha', { reporte:'Meu reporte', recadastro:'Meus dados', inventario:'Meus bens' }[f], eu.href]]).filter(Boolean).map(a => pesq ? [a[0], a[1], `#/acompanhamento/${f}/${a[0]}`, a[2]] : a)
+    .concat(i.gere ? [['gestao', 'Gestão', '#/acompanhamento/gestao/' + f]] : []);
+}
+const acpFerrTopo = (f, atual, aberta) => { const l = acpFerrAbas(f, atual, aberta); return l.length > 1 ? UI.secoes(l, atual, acp.inicio.ferramentas.find(x => x.chave === f).nome).replace(/^<\w+/, x => `${x} data-aba="${esc(l.find(a => a[0] === atual)?.[1] || '')}"`) : ''; };
 /* o prazo próprio de alguém: leva direto ao que a pessoa tem a responder */
 async function acpLink(id){
   const vez = acp.vez; acpEspera(UI.cab({ titulo:'Prazo' }) + UI.esqueleto(2));
@@ -78,20 +90,17 @@ async function acpLink(id){
 /* ============================================================
    PCM E PERMA: responder, resultados e os próprios envios
    ============================================================ */
-const ACP_TXT = { pcm:{ nome:'PCM', info:'Pesquisa mensal: cada pessoa avalia a gestão que recebe.', guarda:'Resposta guardada sem o seu nome. O resultado aparece com três respostas ou mais, e os comentários saem fora de ordem.' },
+const ACP_TXT = { pcm:{ nome:'PCM', info:'Pesquisa mensal, curta: como a pessoa se sente na equipe, a gestão que recebe e a última reunião geral.', guarda:'Resposta guardada sem o seu nome. O resultado só aparece com três respostas ou mais.' },
   perma:{ nome:'PERMA', info:'Pesquisa semestral de bem-estar: emoções positivas, engajamento, relacionamentos, sentido e realização.', guarda:'Resposta guardada sem o seu nome. A equipe vê só a média geral, com dez respostas ou mais.' } };
 async function acpPesquisa(f, parte, reg){
-  const vez = acp.vez, T = ACP_TXT[f];
-  acpEspera(UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:T.nome, info:T.info }) + UI.esqueleto(6));
+  const vez = acp.vez, T = ACP_TXT[f], cab = UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:T.nome, info:T.info });
+  acpEspera(cab + UI.esqueleto(6));
   const [i, q] = await Promise.all([pesRpc('acomp_inicio'), pesRpc('acomp_formulario', { p_ferramenta:f })]); if (!acpAqui(vez)) return;
-  if (!i.ok){ $('#main').innerHTML = UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:T.nome }) + acpSemLeitura(i, `a ${T.nome}`); return; }
+  if (!i.ok){ $('#main').innerHTML = cab + acpSemLeitura(i, `a ${T.nome}`); return; }
   acp.inicio = i;
-  const eu = i.ferramentas.find(x => x.chave === f), aberta = q.ok && !!q.perguntas, ve = f === 'perma' || i.sou_gestor, envios = eu?.envios || [];
-  const abas = [aberta && ['responder', 'Responder'], ve && ['resultados', 'Resultados'], ['envios', 'Meus envios', envios.length]].filter(Boolean);
+  const eu = i.ferramentas.find(x => x.chave === f), aberta = q.ok && !!q.perguntas, abas = acpFerrAbas(f, null, aberta).filter(a => a[0] !== 'gestao');
   const tab = abas.some(a => a[0] === parte) ? parte : abas[0][0];
-  $('#main').innerHTML = UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:T.nome, info:T.info,
-      acoes:i.gere ? [`<a class="btn ghost" href="#/acompanhamento/gestao/${f}">${UI.ic('ajustes')}Gerir</a>`] : null })
-    + (abas.length > 1 ? UI.secoes(abas.map(([k, t, n]) => [k, t, `#/acompanhamento/${f}/${k}`, n]), tab, T.nome) : '') + `<div id="acp-corpo">${UI.esqueleto(5)}</div>`;
+  $('#main').innerHTML = cab + acpFerrTopo(f, tab, aberta) + `<div id="acp-corpo">${UI.esqueleto(5)}</div>`;
   if (tab === 'responder') return acpFormulario(f, q);
   if (tab === 'envios'){ $('#acp-corpo').innerHTML = acpEnvios(eu, q); return; }
   return f === 'pcm' ? acpPcmResultados(vez, reg) : acpPermaResultados(vez);
@@ -102,26 +111,37 @@ function acpEnvios(eu, q){
 }
 
 /* ---------- o formulário ----------
-   As respostas ficam só na memória da página até o envio: nada delas vai
-   para o aparelho, que pode ser de uso comum. */
-function acpFormulario(f, q){
-  const R = acp.resp[q.rodada.id] ||= {}, T = ACP_TXT[f], esc1 = q.perguntas.filter(p => p.tipo === 'escala'), abertas = q.perguntas.filter(p => p.tipo === 'aberta'); acp.q = q; acp.f = f;
-  const pergunta = p => { const n = p.maximo - p.minimo + 1, v = R[p.chave];
-    return `<fieldset class="acp-q" id="q-${esc(p.chave)}"><legend>${esc(p.texto)}</legend><div class="acp-linha"><div class="acp-reg" style="--n:${n}"><div class="acp-escala">${Array.from({ length:n }, (_, k) => k + p.minimo).map(k => `<label class="n-escolha"><input type="radio" name="${esc(p.chave)}" value="${k}"${String(v) === String(k) ? ' checked' : ''}>${k}</label>`).join('')}</div>
-      <div class="acp-pontas"><span>${esc(p.rotulo_min)}</span><span>${esc(p.rotulo_max)}</span></div></div>${p.opcional ? `<label class="n-escolha acp-na"><input type="radio" name="${esc(p.chave)}" value="na"${v === 'na' ? ' checked' : ''}>${f === 'pcm' ? 'Não sei avaliar' : 'Prefiro não responder'}</label>` : ''}</div><p class="n-erro" role="alert"></p></fieldset>`; };
-  const passo = f === 'pcm' ? esc1.length : 8, blocos = []; for (let k = 0; k < esc1.length; k += passo) blocos.push(esc1.slice(k, k + passo));
+   Um assunto por passo, para responder com calma: na PCM, a equipe, a gestão
+   e a última reunião geral; na PERMA, oito perguntas de cada vez. As
+   respostas ficam só na memória da página até o envio: nada delas vai para
+   o aparelho, que pode ser de uso comum. */
+const ACP_BLOCO = { equipe:['Equipe', 'Só o Depto. de Pessoal lê, sem o seu nome.'], gestao:['Gestão', 'O seu gestor e quem está acima dele leem, sem o seu nome.'], reuniao:['Reunião geral', 'As lideranças e o Depto. de Pessoal leem, sem o seu nome.'] };
+function acpPassos(f, q){
+  if (f === 'pcm') return ['equipe', 'gestao', 'reuniao'].map(b => ({ b, nome:ACP_BLOCO[b][0], l:q.perguntas.filter(p => p.bloco === b) })).filter(x => x.l.length);
+  const passo = 8, l = q.perguntas; return Array.from({ length:Math.ceil(l.length / passo) }, (_, k) => ({ curto:`${k * passo + 1} a ${Math.min(l.length, (k + 1) * passo)}`, nome:`Perguntas ${k * passo + 1} a ${Math.min(l.length, (k + 1) * passo)}`, l:l.slice(k * passo, (k + 1) * passo) }));
+}
+function acpFormulario(f, q){ Object.assign(acp, { f, q, passos:acpPassos(f, q), passo:0 }); acp.resp[q.rodada.id] ||= {}; acpPasso(0, false); }
+function acpPasso(n, foco = true){
+  const { f, q, passos } = acp, R = acp.resp[q.rodada.id], T = ACP_TXT[f], x = passos[n], fim = n === passos.length - 1; acp.passo = n;
+  const pergunta = p => { if (p.tipo === 'aberta') return `<div class="acp-q">${UI.campo({ id:'q-' + p.chave, rotulo:p.texto, linhas:4, opcional:true, valor:R[p.chave] || '', ajuda:ACP_BLOCO[p.bloco]?.[1], extra:{ maxlength:2000 } })}</div>`;
+    const c = p.maximo - p.minimo + 1, v = R[p.chave];
+    return `<fieldset class="acp-q" id="q-${esc(p.chave)}"><legend>${esc(p.texto)}</legend><div class="acp-linha"><div class="acp-reg" style="--n:${c}"><div class="acp-escala">${Array.from({ length:c }, (_, k) => k + p.minimo).map(k => `<label class="n-escolha"><input type="radio" name="${esc(p.chave)}" value="${k}"${String(v) === String(k) ? ' checked' : ''}>${k}</label>`).join('')}</div>
+      <div class="acp-pontas"><span>${esc(p.rotulo_min)}</span><span>${esc(p.rotulo_max)}</span></div></div>${p.opcional ? `<label class="acp-na"><input type="radio" name="${esc(p.chave)}" value="na"${v === 'na' ? ' checked' : ''}><span>Prefiro não responder</span></label>` : ''}</div><p class="n-erro" role="alert"></p></fieldset>`; };
+  const de = x.b === 'gestao' && q.sobre ? `<div class="acp-sobre">${pesPessoa(q.sobre)}${q.poucos ? `<p class="n-ajuda">Menos de três pessoas respondem sobre esta gestão: o resultado dela não aparece.</p>` : ''}</div>` : x.b === 'reuniao' && q.reuniao ? `<div class="acp-sobre"><b>${esc(q.reuniao.titulo)}</b><p class="n-ajuda">${esc(acpDia(q.reuniao.data))}</p></div>` : '';
   $('#acp-corpo').innerHTML = `<form class="n-coluna acp-form" id="acp-form" novalidate>
-    ${UI.nota(q.situacao === 'vencido' ? 'atencao' : 'neutra', `<b>${esc(q.rodada.titulo)}: ${esc(q.situacao === 'vencido' ? `prazo encerrado em ${acpQuando(q.rodada.prazo)}` : `responda até ${acpQuando(q.rodada.prazo)}`)}</b><p>${esc(T.guarda)}${q.poucos ? ' A sua equipe tem menos de três pessoas: o resultado dela não aparece.' : ''}</p>`)}
-    ${blocos.map((b, k) => UI.secao({ titulo:f === 'pcm' ? 'Gestão' : `Perguntas ${k * passo + 1} a ${k * passo + b.length}`, corpoHtml:(f === 'pcm' && q.sobre ? `<div class="acp-sobre">${pesPessoa(q.sobre)}</div>` : '') + b.map(pergunta).join('') })).join('')}
-    ${abertas.length ? UI.secao({ titulo:'Comentários', corpoHtml:abertas.map(p => UI.campo({ id:'q-' + p.chave, rotulo:p.texto, linhas:3, opcional:true, valor:R[p.chave] || '', extra:{ maxlength:2000 } })).join('') }) : ''}
-    <div class="n-decisao"><p id="acp-conta" aria-live="polite"></p><button class="btn solid dir">Enviar respostas</button></div></form>`;
-  const form = $('#acp-form'), conta = () => { const n = esc1.filter(p => R[p.chave] != null).length; $('#acp-conta').textContent = `${n} de ${esc1.length} respondidas`; };
+    ${n ? '' : UI.nota(q.situacao === 'vencido' ? 'atencao' : 'neutra', `<b>${esc(q.rodada.titulo)}: ${esc(q.situacao === 'vencido' ? `prazo encerrado em ${acpQuando(q.rodada.prazo)}` : `responda até ${acpQuando(q.rodada.prazo)}`)}</b><p>${esc(T.guarda)}</p>`)}
+    ${passos.length > 1 ? UI.caminho(passos.map((p, k) => ({ nome:p.curto || p.nome, situacao:k < n ? 'feito' : k === n ? 'agora' : 'falta' })), 'Partes da pesquisa') : ''}
+    <section class="n-secao"><div class="n-secao-topo"><h2 id="acp-parte" tabindex="-1">${esc(x.nome)}</h2></div>${de}${x.l.map(pergunta).join('')}</section>
+    <div class="n-decisao"><p id="acp-conta" aria-live="polite"></p>${n ? `<button type="button" class="btn ghost" onclick="acpPasso(${n - 1})">Voltar</button>` : ''}<button class="btn solid dir">${fim ? 'Enviar respostas' : 'Continuar'}</button></div></form>`;
+  const form = $('#acp-form'), esc1 = q.perguntas.filter(p => p.tipo === 'escala'), conta = () => { $('#acp-conta').textContent = `${esc1.filter(p => R[p.chave] != null).length} de ${esc1.length} respondidas`; };
   form.oninput = ev => { const c = ev.target, k = c.name.replace(/^q-/, ''); if (c.type === 'radio'){ R[c.name] = c.value; const e = c.closest('.acp-q'); e.classList.remove('falta'); e.querySelector('.n-erro').textContent = ''; } else R[k] = c.value; conta(); };
-  form.onsubmit = ev => { ev.preventDefault(); acpEnviar(form.querySelector('.n-decisao .btn')); };
-  conta();
+  form.onsubmit = ev => { ev.preventDefault(); const faltam = x.l.filter(p => p.tipo === 'escala' && R[p.chave] == null).map(p => p.chave); if (faltam.length) return acpFaltam(faltam); return fim ? acpEnviar(form.querySelector('.n-decisao .btn.solid')) : acpPasso(n + 1); };
+  conta(); if (foco){ window.scrollTo({ top:0, behavior:'instant' }); $('#acp-parte').focus({ preventScroll:true }); }
 }
 function acpFaltam(faltam){
-  faltam.forEach((k, i) => { const e = document.getElementById('q-' + k); if (!e) return; e.classList.add('falta'); e.querySelector('.n-erro').textContent = 'Escolha uma resposta.'; if (!i){ e.scrollIntoView({ block:'center' }); e.querySelector('input')?.focus({ preventScroll:true }); } });
+  /* a primeira que falta pode estar num passo anterior */
+  const n = acp.passos.findIndex(x => x.l.some(p => faltam.includes(p.chave))); if (n !== acp.passo) acpPasso(n);
+  faltam.forEach((k, i) => { const e = document.getElementById('q-' + k); if (!e?.matches('fieldset')) return; e.classList.add('falta'); e.querySelector('.n-erro').textContent = 'Escolha uma resposta.'; if (!i){ e.scrollIntoView({ block:'center' }); e.querySelector('input')?.focus({ preventScroll:true }); } });
   toast(faltam.length === 1 ? 'Falta uma resposta.' : `Faltam ${faltam.length} respostas.`, true);
 }
 async function acpEnviar(bt){
@@ -132,39 +152,62 @@ async function acpEnviar(bt){
   if (r.status === 'incompleto') return acpFaltam(r.faltam);
   if (!r.ok) return toast(pesMotivo(r), true);
   delete acp.resp[q.rodada.id]; await carregarObrigacoes();
-  const perfil = r.perfil ? UI.secao({ titulo:'O seu perfil', info:'De 0 a 10. Em solidão e emoções negativas, menor é melhor.', corpoHtml:UI.barras(ACP_DIM.filter(d => r.perfil[d[0]] != null).map(d => ({ nome:d[1], v:r.perfil[d[0]] })), { max:10, rotulo:'O seu perfil' }) + '<p class="n-ajuda">Aparece só agora. O portal não guarda o perfil de cada pessoa.</p>' }) : '';
-  $('#main').innerHTML = UI.feito({ titulo:'Respostas enviadas', texto:r.atrasado ? 'Registradas fora do prazo.' : '', acaoHtml:`<a class="btn solid" href="#/acompanhamento">Ver ferramentas</a>${f === 'perma' || acp.inicio?.sou_gestor ? `<a class="btn ghost" href="#/acompanhamento/${f}/resultados">Ver resultados</a>` : ''}` }) + perfil;
+  const perfil = r.perfil ? UI.secao({ titulo:'Perfil individual', info:'De 0 a 10. Em solidão e emoções negativas, menor é melhor.', corpoHtml:UI.medidas.barras(ACP_DIM.filter(d => r.perfil[d[0]] != null).map(d => ({ rotulo:d[1], valor:r.perfil[d[0]], tom:'N Lon'.includes(d[0]) ? 'me-fraco' : 'me-forte' })), { titulo:'Perfil individual', ate:10, casas:1, tabela:false }) + '<p class="n-ajuda">Aparece só agora. O portal não guarda o perfil de cada pessoa.</p>' }) : '';
+  $('#main').innerHTML = UI.feito({ titulo:'Respostas enviadas', texto:r.atrasado ? 'Registradas fora do prazo.' : '', acaoHtml:`<a class="btn solid" href="#/acompanhamento">Ver ferramentas</a>${f === 'perma' || acp.inicio?.sou_gestor || acp.inicio?.gere ? `<a class="btn ghost" href="#/acompanhamento/${f}/resultados">Ver resultados</a>` : ''}` }) + perfil;
   document.querySelector('#main h1').focus(); window.scrollTo({ top:0, behavior:'instant' });
 }
 
-/* ---------- os resultados da PCM: os meus e os de quem está abaixo ---------- */
+/* ---------- um número da rodada contra a meta ----------
+   l: a mesma medida em cada rodada, da mais recente à mais antiga (null
+   quando não houve respostas que bastassem). A meta é a marca dos melhores
+   10% dos gestores, quando há com quem comparar, ou a mediana das rodadas
+   anteriores da mesma medida. */
 const acpNum = (v, c = 1) => v == null ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits:c, maximumFractionDigits:c });
 const acpMes = t => String(t || '').replace(/^(\S{3})\S*( de )?(\d{2})?(\d{2})?$/, (_, m, _d, _s, a) => m.toLowerCase() + (a ? ' ' + a : ''));
+const acpMediana = v => { const o = v.slice().sort((a, b) => a - b), k = o.length >> 1; return o.length % 2 ? o[k] : (o[k - 1] + o[k]) / 2; };
+function acpIndicador(id, nome, l, i, rodadas, op = {}){
+  const c = op.casas || 0, passadas = l.slice(i + 1).filter(v => v != null), antes = l.slice(i + 1).findIndex(v => v != null), r1 = v => +v.toFixed(c);
+  return { id:'acp-' + id, nome, valor:l[i], casas:c, un:op.un || '', ate:op.ate, sentido:op.sentido || 'mais', info:op.info, folga:op.folga ?? .1, periodo:rodadas[i],
+    antes:passadas[0] ?? null, quando:antes < 0 ? '' : `em ${op.curto ? op.curto(rodadas[i + 1 + antes]) : rodadas[i + 1 + antes]}`,
+    metas:[op.topo != null && { chave:'gestores', nome:'Melhores 10% dos gestores', nota:op.topoNota, valor:op.topo }, passadas.length > 1 && { chave:'historico', nome:'Histórico', nota:'Mediana das rodadas anteriores', valor:r1(acpMediana(passadas)) }, passadas.length && { chave:'antes', nome:'Rodada anterior', valor:passadas[0] }].filter(Boolean),
+    serie:l.slice(i + 1, i + 9).map((v, k) => ({ rotulo:op.curto ? op.curto(rodadas[i + 1 + k]) : rodadas[i + 1 + k], longo:rodadas[i + 1 + k], valor:v })).reverse() };
+}
+
+/* ---------- os resultados da PCM ----------
+   A gestão: a pessoa vê a própria, e quem está acima, a de cada gestor. A
+   equipe e a reunião geral: quem lidera e o Depto. de Pessoal. O que se
+   escreve sobre a equipe chega só ao Pessoal. */
+const ACP_PCM = { gestao:['Gestão', 'Gestão, por pergunta', 'Comentários sobre a gestão'], equipe:['Equipe', 'Equipe, por pergunta', 'Comentários sobre a equipe'], reuniao:['Reunião geral', 'Reunião geral, por pergunta', 'Comentários sobre a reunião geral'] };
 async function acpPcmResultados(vez, reg){
-  const alvo = reg ? +reg : pesEu(), [lista, meu] = await Promise.all([reg ? null : pesRpc('pcm_resultados'), pesRpc('pcm_resultados', { p_registro:alvo })]); if (!acpAqui(vez)) return;
-  if (!meu.ok){ $('#acp-corpo').innerHTML = acpSemLeitura(meu, 'os resultados'); return; }
-  acp.pcm = meu.rodadas; acp.pcmDe = meu.pessoa; acp.mes = 0; const abaixo = lista?.gestores || [];
-  $('#acp-corpo').innerHTML = (reg ? `<div class="acp-de"><a class="n-voltar" href="#/acompanhamento/pcm/resultados">${UI.ic('voltar', 'p')}Resultados</a>${pesPessoa(meu.pessoa)}</div>` : '') + '<div id="acp-pcm"></div>'
-    + (abaixo.length ? UI.secao({ solta:true, id:'acp-abaixo', titulo:'Gestores da sua equipe', corpoHtml:`<div class="acp-cartoes">${abaixo.map(acpCartao).join('')}</div>` }) : '');
+  const r = await pesRpc('pcm_resultados', reg ? { p_registro:+reg } : undefined); if (!acpAqui(vez)) return;
+  if (!r.ok){ $('#acp-corpo').innerHTML = acpSemLeitura(r, 'os resultados'); return; }
+  /* os comentários sobre a própria gestão vêm na leitura da pessoa */
+  const meu = !reg && r.sou_gestor ? await pesRpc('pcm_resultados', { p_registro:pesEu() }) : null; if (!acpAqui(vez)) return;
+  acp.pcm = reg ? { meta:r.meta, blocos:{ gestao:r.rodadas } } : { meta:r.meta, blocos:{ gestao:meu?.ok ? meu.rodadas : r.eu, equipe:r.equipe, reuniao:r.reuniao } };
+  acp.pcm.rodadas = [...new Map(Object.values(acp.pcm.blocos).flatMap(l => l || []).map(x => [x.referencia, x.rodada])).entries()].sort((a, b) => a[0] < b[0] ? 1 : -1); acp.mes = 0; const abaixo = r.gestores || [];
+  $('#acp-corpo').innerHTML = (reg ? `<div class="acp-de"><a class="n-voltar" href="#/acompanhamento/pcm/resultados">${UI.ic('voltar', 'p')}Resultados</a>${pesPessoa(r.pessoa)}</div>` : '') + '<div id="acp-pcm"></div>'
+    + (abaixo.length ? UI.secao({ solta:true, id:'acp-abaixo', titulo:'Gestores da sua equipe', corpoHtml:`<div class="acp-cartoes">${abaixo.map(g => acpCartao(g, r.meta)).join('')}</div>` }) : '');
   acpPcmMes(0);
 }
-function acpCartao(g){
-  const t = g.rodadas.filter(r => r.suficiente), a = t[0], b = t[1], serie = t.slice(0, 6).reverse(), dif = a && b ? a.favoravel - b.favoravel : null;
-  return `<a class="acp-cartao" href="#/acompanhamento/pcm/resultados/${g.pessoa.registro}">${pesPessoa(g.pessoa)}${a ? `<div class="acp-cartao-n"><b>${a.favoravel}%</b><span>favorável em ${esc(acpMes(a.rodada))}</span></div>${serie.length > 1 ? UI.riscos(serie.map(r => r.favoravel), { rotulo:serie.map(r => `${acpMes(r.rodada)}: ${r.favoravel}%`).join(', ') }) : ''}<small>${dif == null ? `${a.n} respostas` : `${acpDif(dif, 'ponto', 'pontos')} desde ${esc(acpMes(b.rodada))}`}</small>`
-    : `<p class="n-ajuda">Sem resultado: menos de três respostas por rodada.</p>`}</a>`;
+function acpCartao(g, meta){
+  const l = g.rodadas, i = acpIndicador(`g${g.pessoa.registro}`, 'Respostas favoráveis', l.map(x => x.suficiente ? x.favoravel : null), 0, l.map(x => x.rodada), { un:'%', ate:100, curto:acpMes, topo:meta?.favoravel });
+  return `<a class="acp-cartao" href="#/acompanhamento/pcm/resultados/${g.pessoa.registro}">${pesPessoa(g.pessoa)}${i.valor == null ? `<p class="n-ajuda">Menos de três respostas${l[0] ? ` em ${esc(acpMes(l[0].rodada))}` : ''}: sem resultado.</p>` : UI.meta.numero(i, { sub:'favoráveis', solto:true })}</a>`;
 }
-const acpDif = (d, um, varios) => d === 0 ? 'Igual' : `${d > 0 ? 'Subiu' : 'Caiu'} ${Math.abs(d)} ${Math.abs(d) === 1 ? um : varios}`;
 function acpPcmMes(i){
-  acp.mes = +i; const l = acp.pcm, r = l[acp.mes], el = $('#acp-pcm'); if (!el) return;
-  if (!l.length){ el.innerHTML = UI.vazio({ titulo:'Nenhuma rodada encerrada.' }); return; }
-  const antes = l.slice(acp.mes + 1).find(x => x.suficiente), serie = l.slice().reverse(), dif = r.suficiente && antes ? r.favoravel - antes.favoravel : null;
-  const de = k => antes?.perguntas.find(p => p.chave === k)?.media, fala = (t, x) => UI.widget({ tam:'w6', titulo:t, corpoHtml:x?.length ? `<ul class="acp-falas">${x.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p class="pes-nada">Nenhum comentário.</p>' });
-  el.innerHTML = `<div class="acp-barra">${UI.campo({ id:'acp-mes', rotulo:'Rodada', opcoes:l.map((x, k) => [k, x.rodada]), valor:acp.mes, extra:{ onchange:'acpPcmMes(this.value)' } })}</div>`
-    + (r.suficiente ? `<div class="n-widgets acp-w">
-      ${UI.widget({ titulo:'Respostas favoráveis', luz:true, corpoHtml:`<div class="acp-num"><b>${r.favoravel}%</b><span>${[`Média ${acpNum(r.media, 2)} de 5`, `${r.n} respostas`].join(', ')}</span></div><p class="fim">${dif == null ? '' : `${acpDif(dif, 'ponto', 'pontos')} desde ${esc(acpMes(antes.rodada))}`}</p>` })}
-      ${UI.widget({ tam:'w8', titulo:'Evolução', corpoHtml:UI.linhas({ rotulo:'Respostas favoráveis por rodada', un:'%', pontos:serie.map(x => acpMes(x.rodada)), series:[{ nome:'Favoráveis', valores:serie.map(x => x.suficiente ? x.favoravel : null) }], area:true }) })}
-      ${UI.widget({ tam:'w12', titulo:'Por pergunta', acaoHtml:antes ? UI.info(`Média de 1 a 5. Entre parênteses, a diferença para ${antes.rodada}.`, 'Sobre a média') : '', corpoHtml:UI.barras(r.perguntas.filter(p => p.media != null).sort((a, b) => a.media - b.media).map(p => { const x = de(p.chave), d = x == null ? null : Math.round((p.media - x) * 100) / 100; return { nome:p.nome, sub:p.texto, v:p.media, texto:acpNum(p.media, 2) + (d == null ? '' : ` (${d > 0 ? '+' : ''}${acpNum(d, 2)})`) }; }), { max:5, rotulo:'Média de cada pergunta, de 1 a 5' }) })}
-      ${fala('Continuar', r.continuar)}${fala('Mudar', r.mudar)}</div>` : UI.vazio({ titulo:'Menos de três respostas: sem resultado nesta rodada.' }));
+  acp.mes = +i; const { rodadas, blocos, meta } = acp.pcm, el = $('#acp-pcm'); if (!el) return;
+  if (!rodadas.length){ el.innerHTML = UI.vazio({ titulo:'Nenhuma rodada encerrada.' }); return; }
+  const nomes = rodadas.map(x => x[1]); let luz = true;
+  const bloco = b => { const l = blocos[b]; if (!l) return '';
+    const por = rodadas.map(([ref]) => l.find(x => x.referencia === ref)), r = por[acp.mes], bom = por.map(x => x?.suficiente ? x : null); if (!r && b === 'reuniao') return '';
+    const op = { curto:acpMes, ...(b === 'gestao' && !acp.mes && meta ? { topo:meta.favoravel, topoNota:`Entre ${meta.gestores} gestores` } : {}) };
+    if (!r?.suficiente) return UI.widget({ tam:'w12', titulo:ACP_PCM[b][0], corpoHtml:'<p class="pes-nada">Menos de três respostas: sem resultado nesta rodada.</p>' });
+    const primeira = luz; luz = false;
+    const geral = acpIndicador(b, `${ACP_PCM[b][0]}: respostas favoráveis`, bom.map(x => x?.favoravel ?? null), acp.mes, nomes, { ...op, un:'%', ate:100, info:'Parte das notas que foi 4 ou 5.' });
+    const perguntas = r.perguntas.filter(p => p.media != null).map(p => acpIndicador(`${b}-${p.chave}`, p.nome, bom.map(x => x?.perguntas.find(y => y.chave === p.chave)?.media ?? null), acp.mes, nomes, { curto:acpMes, casas:1, ate:5, info:`${p.texto}. Média de 1 a 5.`, folga:.05 }));
+    return UI.widget({ titulo:ACP_PCM[b][0], luz:primeira, id:'acp-b-' + b, corpoHtml:UI.meta.numero(geral, { sub:'favoráveis' }) + `<p class="n-ajuda fim">${[b === 'reuniao' && r.reuniao ? `${r.reuniao.titulo}, ${acpDia(r.reuniao.data)}` : '', `${r.n} respostas`, `Média ${acpNum(r.media)} de 5`].filter(Boolean).map(esc).join('. ')}.</p>` })
+      + UI.widget({ tam:'w8', titulo:ACP_PCM[b][1], corpoHtml:`<ul class="n-metas acp-metas">${perguntas.map(UI.meta.linha).join('')}</ul>` })
+      + (r.comentarios ? UI.widget({ tam:'w12', titulo:ACP_PCM[b][2], acaoHtml:r.comentario_de ? UI.info(`Pergunta: "${r.comentario_de}" Aparecem fora de ordem e sem nome.`, 'Sobre os comentários') : '', corpoHtml:r.comentarios.length ? `<ul class="acp-falas">${r.comentarios.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p class="pes-nada">Nenhum comentário.</p>' }) : ''); };
+  el.innerHTML = `<div class="acp-barra">${UI.campo({ id:'acp-mes', rotulo:'Rodada', opcoes:nomes.map((x, k) => [k, x]), valor:acp.mes, extra:{ onchange:'acpPcmMes(this.value)' } })}</div><div class="n-widgets acp-w">${['gestao', 'equipe', 'reuniao'].map(bloco).join('')}</div>`;
 }
 
 /* ---------- os resultados da PERMA: a equipe inteira ---------- */
@@ -177,10 +220,26 @@ async function acpPermaResultados(vez){
 function acpPermaPeriodo(i){
   acp.periodo = +i; const l = acp.perma, r = l[acp.periodo], el = $('#acp-corpo'); if (!el) return;
   if (!r){ el.innerHTML = UI.vazio({ titulo:'Nenhum resultado publicado.' }); return; }
-  const antes = l[acp.periodo + 1], cinco = ACP_DIM.slice(0, 5), series = [antes && { nome:antes.titulo, tom:'tinta-3', valores:cinco.map(d => antes.dimensoes[d[0]]) }, { nome:r.titulo, cor:1, valores:cinco.map(d => r.dimensoes[d[0]]) }].filter(Boolean), hist = l.slice().reverse();
+  const nomes = l.map(x => x.titulo), ind = ACP_DIM.filter(d => r.dimensoes[d[0]] != null).map(d => acpIndicador('perma-' + d[0], d[1], l.map(x => x.dimensoes[d[0]] ?? null), acp.periodo, nomes, { casas:1, ate:10, folga:.05, sentido:'N Lon'.split(' ').includes(d[0]) ? 'menos' : 'mais', info:`Média da equipe, de 0 a 10.${'N Lon'.split(' ').includes(d[0]) ? ' Menor é melhor.' : ''}` }));
+  const cinco = ind.slice(0, 5), TOM = { bom:'ok', perto:'atencao', ruim:'erro', sem:'me-forte' };
   el.innerHTML = `<div class="acp-barra">${UI.campo({ id:'acp-periodo', rotulo:'Período', opcoes:l.map((x, k) => [k, x.titulo]), valor:acp.periodo, extra:{ onchange:'acpPermaPeriodo(this.value)' } })}</div>
-    <div class="n-widgets acp-w">${UI.widget({ tam:'w8', titulo:'Média da equipe, de 0 a 10', corpoHtml:UI.colunas({ rotulo:`PERMA da equipe, ${r.titulo}`, pontos:cinco.map(d => d[1]), series, altura:220 }) })}
-      ${UI.widget({ titulo:'Complementares', acaoHtml:UI.info('Em emoções negativas e solidão, menor é melhor.', 'Sobre as complementares'), corpoHtml:UI.barras(ACP_DIM.slice(5).map(d => ({ nome:d[1], v:r.dimensoes[d[0]], texto:acpNum(r.dimensoes[d[0]]), sub:antes?.dimensoes[d[0]] != null ? `${acpNum(antes.dimensoes[d[0]])} em ${antes.titulo}` : '' })), { max:10, rotulo:'Complementares' }) + `<p class="n-ajuda fim">${r.n} respostas</p>` })}
-      ${hist.length > 2 ? UI.widget({ tam:'w12', titulo:'Evolução', corpoHtml:UI.linhas({ rotulo:'PERMA por período', pontos:hist.map(x => x.titulo), series:cinco.map((d, k) => ({ nome:d[1], cor:k + 1, valores:hist.map(x => x.dimensoes[d[0]]) })) }) }) : ''}</div>
+    <div class="n-widgets acp-w">${UI.widget({ titulo:'Metas', luz:true, acaoHtml:UI.info('A meta de cada dimensão é a mediana dos períodos anteriores. Com um só, é ele.', 'Sobre as metas'), corpoHtml:(UI.meta.placar(ind) || '<p class="pes-nada">Primeiro período: sem com o que comparar.</p>') + UI.meta.mudancas(ind) + `<p class="n-ajuda fim">${r.n} respostas</p>` })}
+      ${UI.widget({ tam:'w8', titulo:'Média da equipe, de 0 a 10', corpoHtml:UI.medidas.colunas(cinco.map(x => ({ rotulo:x.nome, valor:x.valor, tom:TOM[UI.meta.situacao(x)] })), { titulo:`PERMA da equipe, ${r.titulo}`, ate:10, casas:1, altura:190 }) })}
+      ${UI.widget({ tam:'w12', titulo:'Por dimensão', corpoHtml:`<ul class="n-metas">${ind.map(UI.meta.linha).join('')}</ul>` })}</div>
     <p class="n-ajuda acp-fonte">Instrumento: PERMA-Profiler. Butler, J., e Kern, M. L. (2016). International Journal of Wellbeing, 6(3), 1-48. <a href="https://doi.org/10.5502/ijw.v6i3.1" target="_blank" rel="noopener">doi:10.5502/ijw.v6i3.1</a></p>`;
+}
+
+/* ---------- uma medida rodada a rodada ----------
+   l: [{ rotulo, longo, valor, aberta }], da mais antiga à mais recente. A
+   meta é a mediana das encerradas; a que ainda corre fica apagada, sem
+   julgamento. Serve à gestão, ao reporte e às reuniões gerais. */
+function acpEvolucao(l, op = {}){
+  const v = l.filter(x => !x.aberta && x.valor != null).map(x => x.valor), meta = v.length > 1 ? Math.round(acpMediana(v)) : null, folga = .1;
+  return UI.medidas.colunas(l.map(x => ({ ...x, tom:x.aberta || meta == null ? 'me-fraco' : x.valor >= meta ? 'ok' : x.valor >= meta * (1 - folga) ? 'atencao' : 'erro' })),
+    { altura:120, ...op, meta:meta ? { valor:meta, nome:`Meta, mediana das encerradas: ${op.escreve ? op.escreve(meta) : `${meta}${op.un || ''}`}` } : null });
+}
+/* os envios de cada semana do reporte; quem não consolida não recebe nada */
+async function acpReporteSemanas(){
+  const r = await pesRpc('reporte_historico'); if (!r.ok || !(r.semanas?.length > 1)) return '';
+  return UI.widget({ tam:'w12', id:'acp-semanas', titulo:'Reportes no prazo, por semana', corpoHtml:acpEvolucao(r.semanas.map(s => ({ rotulo:UI.data(s.semana).toLocaleDateString('pt-BR', { day:'numeric', month:'short' }).replace('.', '').replace(' de ', ' '), longo:`Semana de ${acpDia(s.semana)}`, valor:s.no_prazo, aberta:s.aberta, dica:`${s.no_prazo} no prazo${s.enviados > s.no_prazo ? `, ${s.enviados - s.no_prazo} com atraso` : ''}` })), { titulo:'Reportes no prazo', escreve:n => `${n} ${n === 1 ? 'reporte' : 'reportes'}` }) });
 }

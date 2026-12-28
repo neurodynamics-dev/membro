@@ -28,6 +28,18 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.1.0', data:'2026-12-28', titulo:'Ferramentas de acompanhamento, reuniões gerais e Progresso', itens:[
+    ['novo', '**Acompanhamento**: o reporte de liderança, a PCM, a PERMA, o recadastro e o inventário num lugar só, em galeria. O Depto. de Pessoal agenda, reagenda, envia link separado, dispensa e desativa dentro de cada ferramenta.'],
+    ['novo', '**PCM**: pesquisa mensal curta sobre a equipe, a gestão e a última reunião geral, em três partes. Quem lidera vê o próprio resultado e o dos gestores abaixo, sem nomes e só com três respostas ou mais.'],
+    ['novo', '**PERMA**: pesquisa semestral de bem-estar, com o resultado da equipe aberto a todos.'],
+    ['novo', '**Progresso**, na página de cada pessoa: presença, agenda, atividades, documentos, GitHub e uso do SOMA, com metas. Cada dia do calendário mostra os check-ins e se o horário estava reservado. Veem a própria pessoa, a gestão dela e o Depto. de Pessoal.'],
+    ['novo', '**Reuniões gerais**: data prevista, confirmação até duas semanas antes, presença pelo QR da reunião e justificativa de falta pelo portal.'],
+    ['novo', '**Ocorrências**: cada uma com motivo, validade e contestação. Duas em 60 dias abrem um processo, com defesa, decisão e recurso.'],
+    ['novo', '**Inclusão automática em grupos**: toda a equipe, quem entrar, gestores, por cargo ou por departamento, com prévia de quem entra e quem sai.'],
+    ['melhoria', 'O reporte semanal passa a ser de toda pessoa com pelo menos um liderado. O prazo, o início e o fim se configuram, e cada semana pode ser desativada sozinha.'],
+    ['melhoria', 'O recadastro pode se repetir pelo tempo de equipe, além das campanhas com data marcada.'],
+    ['aviso', 'Precisa das migrações `db/3.1.0_*`, de 1 a 6, depois da 3.0.0. A PCM e a PERMA começam inativas.']
+  ]},
   { v:'3.0.0', data:'2026-12-27', titulo:'Portal com visual e organização novos', itens:[
     ['novo', '**Início** com avisos no alto e as suas pendências logo abaixo: aprovações, atividades, eventos e solicitações em blocos que mudam de tamanho conforme o que pede atenção.'],
     ['novo', '**Caixa**: tudo o que espera uma decisão ou uma ação sua num lugar só, com aprovação ali mesmo.'],

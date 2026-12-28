@@ -5,12 +5,12 @@ const stub=readFileSync(new URL('./stub-supabase.js',import.meta.url),'utf8');
 const nav=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
 let falhas=0,checks=0;
 function confere(nome,ok,detalhe){checks++;console.log(`${ok?'  ok ':'FALHA'}  ${nome}${ok||detalhe===undefined?'':' → '+JSON.stringify(detalhe)}`);if(!ok)falhas++;}
-async function abrir(cobranca='nenhuma',hash='#/agenda',rec=null,papel='lideranca'){
+async function abrir(cobranca='nenhuma',hash='#/agenda',rec=null,papel='lideranca',liderados=true){
  const ctx=await nav.newContext({viewport:{width:1440,height:960}});ctx.setDefaultTimeout(10000);
  const p=await ctx.newPage(),erros=[];p.on('pageerror',e=>erros.push(e.message));
  // A data está antes do prazo: inclusive o bloqueio deve obedecer à RPC, não ao relógio local.
  await p.clock.setFixedTime(new Date('2026-10-09T15:00:00Z'));
- await p.route('**/*supabase*.js',r=>r.fulfill({contentType:'application/javascript',body:stub.replace("papel:'admin'",`papel:'${papel}'`)}));
+ await p.route('**/*supabase*.js',r=>r.fulfill({contentType:'application/javascript',body:stub.replace("papel:'admin'",`papel:'${papel}'`).replaceAll('gestor_registro:4',`gestor_registro:${liderados?4:null}`)}));
  await p.route('**/fonts.googleapis.com/**',r=>r.abort());await p.route('**/raw.githubusercontent.com/**',r=>r.abort());
  await p.addInitScript(({cobranca,rec})=>{
   window.__teste={reporteLider:{cobranca},rec};
@@ -30,7 +30,7 @@ try{
  }
  {
   const t=await abrir('aviso'),{p}=t;await p.locator('#modal.open').waitFor();
-  confere('aviso explica a reunião',await p.locator('#modal').innerText().then(s=>s.includes('A reunião da gerência é hoje, às 16h.')));
+  confere('aviso diz o prazo configurado',await p.locator('#modal').innerText().then(s=>/Reporte desta semana não enviado\. Prazo hoje, às \d\d:00\./.test(s)));
   await p.getByRole('button',{name:'Agora não',exact:true}).click();
   confere('adiar mantém a agenda e grava a dispensa da sessão',await p.evaluate(()=>location.hash==='#/agenda'&&sessionStorage.getItem('nd.reporte.aviso.cl1')==='1'&&!document.querySelector('#modal.open')));
   await ir(p,'#/atividades');await ir(p,'#/agenda');
@@ -89,9 +89,14 @@ try{
   confere('falha de conexão não apaga a cobrança',await u.p.evaluate(()=>state.obrigacao.reporte.status==='obrigatoria'));await fechar(u);
  }
  {
-  const t=await abrir('obrigatoria','#/agenda',null,'membro'),{p}=t;
+  const t=await abrir('obrigatoria','#/agenda',null,'membro',false),{p}=t;
   await p.evaluate(()=>window.__consultarCobranca());
-  confere('perfil sem liderança não consulta a cobrança',await p.evaluate(()=>!window.__rpcs.some(x=>x.nome==='reporte_cobranca_estado')));await fechar(t);
+  confere('quem não tem liderado não consulta a cobrança',await p.evaluate(()=>!window.__rpcs.some(x=>x.nome==='reporte_cobranca_estado')));await fechar(t);
+ }
+ {
+  /* 3.1.0: quem tem pelo menos um liderado responde, mesmo sem o papel de liderança */
+  const t=await abrir('obrigatoria','#/agenda',null,'membro'),{p}=t;
+  confere('quem tem liderado é cobrado, com qualquer papel',await p.evaluate(()=>location.hash.startsWith('#/servicos/reporte')));await fechar(t);
  }
  if(process.env.REPORTE_CAPTURAS){
   mkdirSync(process.env.REPORTE_CAPTURAS,{recursive:true});

@@ -12,6 +12,7 @@ begin
   foreach x in array array['acomp_painel(''pcm'')', 'acomp_configurar(''{"ferramenta":"pcm","ativa":true}'')', 'acomp_rodada_salvar(''{"ferramenta":"pcm"}'')', 'acomp_rodada_acao(''{}'')', 'acomp_excecao_salvar(''{}'')', 'acomp_excecao_excluir(gen_random_uuid())',
       'acomp_lembrar_agora(''{}'')', 'inventario_acao(''{}'')', 'reporte_semana_salvar(''{}'')', 'reporte_configurar(''{}'')', 'recadastro_campanha_salvar(''{}'')', 'recadastro_campanha_ativar(''a'',''b'',null,true)'] loop
     perform ok(st(como(541, x)) = 'sem_permissao' and st(como(511, x)) = 'sem_permissao', 'fechado a admin e a membro: ' || split_part(x, '(', 1)); end loop;
+  perform ok(st(como(511, 'reporte_historico()')) = 'sem_permissao' and st(como(541, 'reporte_historico()')) = 'ok', 'os envios de cada semana: quem consolida, e não a equipe toda');
   perform ok(como(null, 'acomp_inicio()', null, null, 'anon') ->> 'codigo' = '42501', 'sem login, nada');
   foreach x in array array['acomp_respostas', 'acomp_envios', 'acomp_rodadas', 'acomp_excecoes', 'acomp_ferramentas', 'reporte_semanas'] loop
     perform ok(escreve(17, 'select * from ' || x) like 'permission denied%', x || ' não se lê direto'); end loop;
@@ -30,18 +31,20 @@ begin
   perform ok(st(como(17, 'acomp_configurar(''{"ferramenta":"pcm","ativa":true,"cfg":{"dias_fecha":5}}'')')) = 'ok', 'Carla liga a PCM');
   perform acomp_rodadas_rotina(); q := rodada('pcm');
   perform ok(q.estado = 'aberta' and q.titulo ~ '^[A-ZÇ][a-zç]+ de \d{4}$', 'a rotina abre: ' || q.titulo);
-  perform ok(exists (select 1 from acomp_envios where rodada_id = q.id and registro = 511 and sobre = 501) and not exists (select 1 from acomp_envios e join membros m on m.registro = e.registro where e.rodada_id = q.id and (m.gestor_registro is null or not membro_na_equipe(m.status))), 'entra quem está na equipe e tem gestor');
+  perform ok(exists (select 1 from acomp_envios where rodada_id = q.id and registro = 511 and sobre = 501) and not exists (select 1 from acomp_envios e join membros m on m.registro = e.registro where e.rodada_id = q.id and not membro_na_equipe(m.status)) and exists (select 1 from acomp_envios e join membros m on m.registro = e.registro where e.rodada_id = q.id and m.gestor_registro is null and e.sobre is null), 'entra toda a equipe, com ou sem gestor');
   perform ok(exists (select 1 from notificacoes where registro = 511 and tipo = 'acomp_prazo'), 'e recebe o aviso');
 
   raise notice 'PCM: a resposta';
   r := como(511, 'acomp_formulario(''pcm'')');
-  perform ok(st(r) = 'ok' and r ->> 'situacao' = 'pendente' and (r -> 'sobre' ->> 'registro')::integer = 501 and jsonb_array_length(r -> 'perguntas') = 12, 'Célia recebe as 12 perguntas sobre o Gil');
-  r := como(511, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', '{"retorno":5}'::jsonb)));
-  perform ok(st(r) = 'incompleto' and jsonb_array_length(r -> 'faltam') = 9, 'falta resposta: diz quais');
+  perform ok(st(r) = 'ok' and r ->> 'situacao' = 'pendente' and (r -> 'sobre' ->> 'registro')::integer = 501 and jsonb_array_length(r -> 'perguntas') = 9 and r -> 'reuniao' = 'null', 'Célia recebe os blocos da equipe e da gestão, sem o da reunião');
+  perform ok(not exists (select 1 from jsonb_array_elements(como((select e.registro from acomp_envios e where e.rodada_id = q.id and e.sobre is null order by 1 limit 1), 'acomp_formulario(''pcm'')') -> 'perguntas') p where p ->> 'bloco' <> 'equipe'), 'quem não tem gestor responde só sobre a equipe');
+  r := como(511, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', '{"cuidado":5}'::jsonb)));
+  perform ok(st(r) = 'incompleto' and jsonb_array_length(r -> 'faltam') = 6, 'falta resposta: diz quais');
   perform ok(st(como(511, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '9'))))) = 'incompleto', 'nota fora da escala não passa');
-  perform ok(st(como(511, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '5', '{"continuar":"As conversas de sexta"}'))))) = 'ok', 'Célia envia');
+  perform ok(st(como(511, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '5', '{"gestao_ajuda":"As conversas de sexta","equipe_melhor":"Um café por semana","reuniao":"5"}'))))) = 'ok', 'Célia envia');
   perform ok(st(como(511, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '1'))))) = 'ja_enviado', 'uma vez só');
-  perform ok(st(como(512, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '4', '{"tecnica":"na"}'))))) = 'ok', 'Nilo envia, com um "não sei avaliar"');
+  perform ok(st(como(512, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '4', '{"escuta":"na"}'))))) = 'ok', 'Nilo envia, com um "prefiro não responder"');
+  perform ok(not exists (select 1 from acomp_respostas where rodada_id = q.id and respostas ? 'reuniao'), 'a nota de um bloco que não é dela não entra');
   perform ok(st(como(23, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '4'))))) <> 'ok', 'quem não está na rodada não responde');
 
   raise notice 'PCM: a exceção';
@@ -70,14 +73,33 @@ begin
   perform ok(not exists (select 1 from information_schema.columns where table_name = 'acomp_respostas' and column_name not in ('id', 'rodada_id', 'sobre', 'respostas')), 'e não guardam autor nem hora');
   perform ok(not exists (select 1 from pg_trigger where tgrelid = 'acomp_respostas'::regclass and not tgisinternal), 'nem há gatilho que guarde');
   r := como(501, 'pcm_resultados(501)');
-  perform ok((r -> 'rodadas' -> 0 ->> 'suficiente')::boolean and r -> 'rodadas' -> 0 -> 'continuar' ->> 0 = 'As conversas de sexta', 'três respostas: o Gil vê o resultado e os comentários');
-  perform ok(exists (select 1 from jsonb_array_elements(r -> 'rodadas' -> 0 -> 'perguntas') p where p ->> 'chave' = 'tecnica' and p -> 'media' = 'null') and exists (select 1 from jsonb_array_elements(r -> 'rodadas' -> 0 -> 'perguntas') p where p ->> 'chave' = 'retorno' and (p ->> 'media')::numeric = 4), 'a pergunta com duas respostas fica sem média');
+  perform ok((r -> 'rodadas' -> 0 ->> 'suficiente')::boolean and r -> 'rodadas' -> 0 -> 'comentarios' ->> 0 = 'As conversas de sexta' and r::text not like '%café por semana%', 'três respostas: o Gil vê o resultado e os comentários');
+  perform ok(exists (select 1 from jsonb_array_elements(r -> 'rodadas' -> 0 -> 'perguntas') p where p ->> 'chave' = 'escuta' and p -> 'media' = 'null') and exists (select 1 from jsonb_array_elements(r -> 'rodadas' -> 0 -> 'perguntas') p where p ->> 'chave' = 'cuidado' and (p ->> 'media')::numeric = 4), 'a pergunta com duas respostas fica sem média');
   perform ok(exists (select 1 from jsonb_array_elements(como(4, 'pcm_resultados()') -> 'gestores') g where g -> 'pessoa' ->> 'registro' = '501'), 'Ana, acima dele, vê o cartão do Gil');
   perform ok(st(como(4, 'pcm_resultados(501)')) = 'ok' and st(como(511, 'pcm_resultados(501)')) = 'sem_permissao' and st(como(17, 'pcm_resultados(501)')) = 'sem_permissao', 'Célia e o Pessoal, não');
-  r := como(511, 'pcm_resultados()'); perform ok(r -> 'eu' = 'null' and r -> 'gestores' = '[]', 'quem não tem liderados não vê resultado nenhum');
+  r := como(511, 'pcm_resultados()'); perform ok(r -> 'eu' = 'null' and r -> 'gestores' = '[]' and r -> 'equipe' = 'null' and r -> 'reuniao' = 'null', 'quem não tem liderados não vê resultado nenhum');
+  r := como(501, 'pcm_resultados()'); perform ok((r -> 'equipe' -> 0 ->> 'n')::integer = 3 and not (r -> 'equipe' -> 0) ? 'comentarios', 'quem lidera vê o resultado da equipe, sem os comentários');
+  r := como(17, 'pcm_resultados()'); perform ok(r -> 'equipe' -> 0 -> 'comentarios' ->> 0 = 'Um café por semana' and r -> 'eu' = 'null' and r -> 'gestores' = '[]', 'o Pessoal lê os comentários sobre a equipe, e nada sobre um gestor');
   r := como(521, 'pcm_resultados()'); perform ok(r -> 'eu' -> 0 ->> 'suficiente' = 'false' and not (r -> 'eu' -> 0) ? 'n', 'com um liderado só, o resultado não aparece, nem a contagem');
   perform ok((select j2 ->> 'situacao' from jsonb_array_elements(como(511, 'acomp_inicio()') -> 'ferramentas') j2 where j2 ->> 'chave' = 'pcm') = 'enviado', 'Célia vê que enviou');
   perform ok(st(como(17, format('acomp_excecao_salvar(%L)', jsonb_build_object('ferramenta', 'pcm', 'referencia', q.id, 'registros', '[562]'::jsonb, 'prazo', now() + interval '5 days')))) = 'encerrado', 'encerrada, não se reabre para uma pessoa');
+
+  raise notice 'PCM: a reunião geral e a marca dos gestores';
+  delete from acomp_rodadas; insert into reunioes_gerais (data, hora_inicio, hora_fim, estado) values (acomp_hoje() - 3, '14:00', '16:00', 'realizada') returning id into v;
+  insert into acomp_rodadas (ferramenta, titulo, referencia, abre_em, prazo, fecha_em, estado, reuniao_id) values ('pcm', 'Com reunião', acomp_hoje(), now() - interval '1 hour', now() + interval '2 days', now() + interval '5 days', 'aberta', v) returning * into q;
+  insert into acomp_envios (rodada_id, registro, sobre) select q.id, e.registro, e.sobre from acomp_elegiveis('pcm') e;
+  r := como(512, 'acomp_formulario(''pcm'')'); perform ok(jsonb_array_length(r -> 'perguntas') = 12 and r -> 'reuniao' ->> 'data' = (acomp_hoje() - 3)::text, 'sem presença registrada, a reunião é perguntada a todos');
+  insert into reuniao_presencas (reuniao_id, registro, como) select v, x, 'qr' from unnest(array[511, 561, 562]) x;
+  perform ok(jsonb_array_length(como(511, 'acomp_formulario(''pcm'')') -> 'perguntas') = 12 and jsonb_array_length(como(512, 'acomp_formulario(''pcm'')') -> 'perguntas') = 9, 'com presença registrada, só a quem esteve nela');
+  foreach n in array array[511, 561, 562, 512] loop perform como(n, format('acomp_responder(%L)', jsonb_build_object('rodada_id', q.id, 'respostas', resposta('pcm', '4')))); end loop;
+  perform como(17, format('acomp_rodada_acao(%L)', jsonb_build_object('id', q.id, 'acao', 'encerrar'))); r := como(501, 'pcm_resultados()');
+  perform ok((r -> 'reuniao' -> 0 ->> 'n')::integer = 3 and (r -> 'reuniao' -> 0 ->> 'media')::numeric = 4 and (r -> 'equipe' -> 0 ->> 'n')::integer = 4 and r -> 'reuniao' -> 0 -> 'reuniao' ->> 'data' is not null, 'o resultado da reunião conta só quem esteve nela');
+  perform ok(r -> 'meta' = 'null', 'com um gestor com resultado, não há marca dos melhores');
+  delete from acomp_respostas; for n in 1..5 loop
+    with g as (select registro from membros where membro_na_equipe(status) and registro <> 501 order by registro offset n - 1 limit 1), x as (insert into membros (registro, nome, status, gestor_registro) select 900 + n, 'Pessoa ' || n, 'Ativo', registro from g returning gestor_registro)
+    insert into acomp_respostas (rodada_id, sobre, respostas) select q.id, x.gestor_registro, jsonb_build_object('cuidado', (case when n = 5 then '5' else '3' end), 'orientacao', '4', 'escuta', (case when n > 2 then '4' else '2' end)) from x, generate_series(1, 3); end loop;
+  r := como(501, 'pcm_resultados()'); perform ok((r -> 'meta' ->> 'gestores')::integer = 5 and (r -> 'meta' ->> 'favoravel')::numeric between 67 and 100, 'com cinco, a marca dos melhores 10% aparece: ' || (r -> 'meta')::text);
+  perform ok(como(511, 'pcm_resultados()') -> 'meta' = 'null', 'e quem não lidera não a recebe');
 end $$;
 
 do $$
@@ -133,6 +155,7 @@ begin
   r := como(501, 'reporte_meu(null)'); perform ok(r -> 'reporte' <> 'null' and como(521, 'reporte_meu(null)') -> 'reporte' = 'null', 'fechada a semana, só o link separado abre o reporte');
   perform ok(como(501, format('acomp_link(%L)', v)) ->> 'href' = '#/servicos/reporte/' || (select id from reporte_ciclos where semana = d), 'e o link leva a ele');
   r := como(17, 'acomp_painel(''reporte'')');
+  perform ok((select bool_and((w ->> 'no_prazo')::integer <= (w ->> 'enviados')::integer) and count(*) >= 1 from jsonb_array_elements(como(17, 'reporte_historico()') -> 'semanas') w), 'o Pessoal lê os envios de cada semana');
   perform ok(jsonb_array_length(r -> 'semanas') >= 13 and exists (select 1 from jsonb_array_elements(r -> 'pessoas') p where p ->> 'registro' = '501'), 'o painel lista os líderes e as próximas semanas');
   update reporte_ciclos set abre_em = now() - interval '1 day', prazo = now() + interval '1 minute', fecha_em = now() + interval '2 days', fechado = false, avisado_em = null, lembrete_em = null where semana = d;
   delete from notificacoes; perform reporte_rotina(); perform ok(exists (select 1 from notificacoes where registro = 521 and tipo = 'reporte_aberto'), 'a rotina avisa quem lidera');

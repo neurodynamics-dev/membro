@@ -441,7 +441,10 @@ async function repTelaPainel(){
      {chave:'nome',nome:'Liderança',valor:x=>x.nome,html:x=>UI.pessoa({...repMembro(x.registro),nome:x.nome},false,'p')},
      {chave:'sit',nome:'Situação',cel:'fim',valor:x=>repSituacao(x)[1],html:x=>UI.estado(...repSituacao(x))},
      {chave:'env',nome:'Enviado em',valor:x=>x.enviado_em||'',html:x=>esc(repMomento(x.enviado_em))}]})
-   :repVazio('Nenhuma liderança com reporte nesta semana.'));
+   :repVazio('Nenhuma liderança com reporte nesta semana.'))
+  +'<div class="n-widgets acp-w" id="rep-semanas"></div>';
+ /* as semanas anteriores entram depois: sem elas, o painel continua inteiro */
+ try{await Promise.all(['pessoas','acompanhamento'].map(carregarModulo));const h=await acpReporteSemanas(),el=$('#rep-semanas');if(el)h?el.innerHTML=h:el.remove();}catch(e){$('#rep-semanas')?.remove();}
 }
 async function repPDF(){
  try{const d=await repRPC('reporte_unificado',{p_ciclo:(reporte.liderPainel||reporte.painel).ciclo.id});

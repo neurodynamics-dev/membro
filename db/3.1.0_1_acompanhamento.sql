@@ -55,6 +55,7 @@ create table if not exists public.acomp_perguntas (
   ferramenta text not null check (ferramenta in ('pcm', 'perma')),
   chave      text not null,
   ordem      integer not null,
+  bloco      text not null default 'geral',    -- na PCM: equipe, gestao ou reuniao
   dimensao   text not null,
   texto      text not null,
   tipo       text not null check (tipo in ('escala', 'aberta')),
@@ -65,19 +66,24 @@ create table if not exists public.acomp_perguntas (
   opcional   boolean not null default false,   -- aceita "não sei avaliar" ou "prefiro não responder"
   primary key (ferramenta, chave)
 );
+-- A PCM é curta: a equipe, a gestão e a última reunião geral. O bloco da
+-- gestão só vai a quem tem gestor; o da reunião, a quem esteve nela.
+delete from public.acomp_perguntas where ferramenta = 'pcm' and chave not in ('pertencimento', 'acolhimento', 'abertura', 'animo', 'equipe_melhor', 'cuidado', 'orientacao', 'escuta', 'gestao_ajuda', 'reuniao', 'reuniao_tempo', 'reuniao_mudar');
+insert into public.acomp_perguntas (ferramenta, chave, ordem, bloco, dimensao, texto, tipo, minimo, maximo, rotulo_min, rotulo_max, opcional) values
+  ('pcm', 'pertencimento', 1, 'equipe', 'Pertencimento', 'Sinto que faço parte da equipe', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'acolhimento', 2, 'equipe', 'Acolhimento', 'Recebo respeito e acolhimento', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'abertura', 3, 'equipe', 'Abertura', 'Posso perguntar, errar e discordar sem receio', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'animo', 4, 'equipe', 'Ânimo', 'Sinto ânimo com o que faço aqui', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'equipe_melhor', 5, 'equipe', 'Comentário', 'O que faria você se sentir melhor na equipe?', 'aberta', 0, 0, null, null, true),
+  ('pcm', 'cuidado', 6, 'gestao', 'Cuidado', 'Meu gestor se importa comigo como pessoa', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'orientacao', 7, 'gestao', 'Orientação', 'Recebo a orientação de que preciso', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'escuta', 8, 'gestao', 'Escuta', 'Minha opinião é considerada', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'gestao_ajuda', 9, 'gestao', 'Comentário', 'O que ajudaria no seu dia a dia?', 'aberta', 0, 0, null, null, true),
+  ('pcm', 'reuniao', 10, 'reuniao', 'Satisfação', 'Satisfação com a reunião', 'escala', 1, 5, 'Péssima', 'Ótima', true),
+  ('pcm', 'reuniao_tempo', 11, 'reuniao', 'Proveito', 'O tempo da reunião foi bem usado', 'escala', 1, 5, 'Discordo', 'Concordo', true),
+  ('pcm', 'reuniao_mudar', 12, 'reuniao', 'Comentário', 'O que mudar na próxima?', 'aberta', 0, 0, null, null, true)
+on conflict (ferramenta, chave) do update set ordem = excluded.ordem, bloco = excluded.bloco, dimensao = excluded.dimensao, texto = excluded.texto, tipo = excluded.tipo, minimo = excluded.minimo, maximo = excluded.maximo, rotulo_min = excluded.rotulo_min, rotulo_max = excluded.rotulo_max, opcional = excluded.opcional;
 insert into public.acomp_perguntas (ferramenta, chave, ordem, dimensao, texto, tipo, minimo, maximo, rotulo_min, rotulo_max, opcional) values
-  ('pcm', 'retorno', 1, 'Retorno', 'Recebo retornos que me ajudam a melhorar', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'autonomia', 2, 'Autonomia', 'Tenho autonomia, sem controle de cada detalhe', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'cuidado', 3, 'Cuidado', 'Meu gestor se importa comigo como pessoa', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'opiniao', 4, 'Opinião', 'Minha opinião é considerada, mesmo quando há discordância', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'foco', 5, 'Foco', 'A equipe trabalha nas prioridades', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'informacao', 6, 'Informação', 'Recebo as informações de que preciso', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'metas', 7, 'Metas', 'As metas da equipe são claras', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'tecnica', 8, 'Conhecimento', 'Meu gestor tem conhecimento técnico para me orientar', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'desenvolvimento', 9, 'Desenvolvimento', 'Conversamos sobre o meu desenvolvimento', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'recomendo', 10, 'Recomendação', 'Eu recomendaria o meu gestor', 'escala', 1, 5, 'Discordo', 'Concordo', true),
-  ('pcm', 'continuar', 11, 'Comentário', 'O que deve continuar?', 'aberta', 0, 0, null, null, true),
-  ('pcm', 'mudar', 12, 'Comentário', 'O que deve mudar?', 'aberta', 0, 0, null, null, true),
   -- PERMA-Profiler. Butler, J., & Kern, M. L. (2016). International Journal of
   -- Wellbeing, 6(3), 1-48. Tradução publicada de H. Nisembaum e J. L. Farrapeira.
   ('perma', 'A1', 1, 'A', 'Em que medida você sente que está progredindo na direção de atingir seus objetivos?', 'escala', 0, 10, 'Nunca', 'Sempre', false),
@@ -282,8 +288,9 @@ returns timestamptz language sql immutable as $$
 -- ============================================================
 create or replace function public.acomp_elegiveis(p_ferramenta text)
 returns table (registro integer, sobre integer) language sql stable security definer set search_path = public as $$
-  select m.registro, case when p_ferramenta = 'pcm' then m.gestor_registro end from membros m
-   where public.membro_na_equipe(m.status) and (p_ferramenta <> 'pcm' or exists (select 1 from membros g where g.registro = m.gestor_registro and g.registro <> m.registro and public.membro_na_equipe(g.status))) $$;
+  -- toda a equipe responde; na PCM, o bloco da gestão vai a quem tem gestor na equipe
+  select m.registro, case when p_ferramenta = 'pcm' then (select g.registro from membros g where g.registro = m.gestor_registro and g.registro <> m.registro and public.membro_na_equipe(g.status)) end
+    from membros m where public.membro_na_equipe(m.status) $$;
 
 create or replace function public.acomp_rodada_criar(p_ferramenta text, p_titulo text, p_ref date, p_abre date, p_automatica boolean default false, p_reuniao uuid default null)
 returns public.acomp_rodadas language plpgsql volatile security definer set search_path = public as $$
@@ -374,9 +381,18 @@ returns text language sql stable security definer set search_path = public as $$
               when now() > public.acomp_prazo_de(r.ferramenta, r.id::text, e.registro, r.prazo) then 'vencido'
               else 'pendente' end $$;
 
+-- os blocos da PCM que valem para uma pessoa. A presença só tira o bloco da reunião quando alguém foi registrado nela
+create or replace function public.pcm_blocos(r public.acomp_rodadas, p_reg integer, p_sobre integer)
+returns text[] language plpgsql stable security definer set search_path = public as $$
+begin
+  return array['equipe'] || case when p_sobre is not null then array['gestao'] else '{}'::text[] end
+    || case when r.reuniao_id is not null and exists (select 1 from reunioes_gerais q where q.id = r.reuniao_id and q.estado = 'realizada')
+             and (exists (select 1 from reuniao_presencas k where k.reuniao_id = r.reuniao_id and k.registro = p_reg) or not exists (select 1 from reuniao_presencas k where k.reuniao_id = r.reuniao_id)) then array['reuniao'] else '{}'::text[] end;
+end $$;
+
 create or replace function public.acomp_formulario(p_ferramenta text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_b text := public.acomp_barrado(); v_reg integer := public.portal_registro_atual(); r acomp_rodadas; e acomp_envios; v_sit text;
+declare v_b text := public.acomp_barrado(); v_reg integer := public.portal_registro_atual(); r acomp_rodadas; e acomp_envios; v_sit text; v_bl text[] := '{geral}'; v_reu jsonb;
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   if coalesce(p_ferramenta, '') not in ('pcm', 'perma') then return jsonb_build_object('status', 'nao_encontrado'); end if;
@@ -385,10 +401,14 @@ begin
     return jsonb_build_object('status', 'sem_rodada', 'proxima', (select min(abre_em) from acomp_rodadas q join acomp_ferramentas t on t.chave = q.ferramenta and t.ativa where q.ferramenta = p_ferramenta and q.estado = 'agendada')); end if;
   select * into e from acomp_envios where rodada_id = r.id and registro = v_reg;
   v_sit := public.acomp_situacao(r, e);
-  return jsonb_build_object('status', 'ok', 'rodada', jsonb_build_object('id', r.id, 'titulo', r.titulo, 'prazo', public.acomp_prazo_de(r.ferramenta, r.id::text, v_reg, r.prazo), 'fecha_em', r.fecha_em, 'minimo', r.minimo),
+  if p_ferramenta = 'pcm' then
+    v_bl := public.pcm_blocos(r, v_reg, e.sobre);
+    if 'reuniao' = any(v_bl) then select jsonb_build_object('titulo', q.titulo, 'data', q.data) into v_reu from reunioes_gerais q where q.id = r.reuniao_id; end if;
+  end if;
+  return jsonb_build_object('status', 'ok', 'reuniao', v_reu, 'rodada', jsonb_build_object('id', r.id, 'titulo', r.titulo, 'prazo', public.acomp_prazo_de(r.ferramenta, r.id::text, v_reg, r.prazo), 'fecha_em', r.fecha_em, 'minimo', r.minimo),
     'situacao', v_sit, 'sobre', public.pessoa_json(e.sobre),
     'poucos', case when p_ferramenta = 'pcm' then (select count(*) from acomp_envios where rodada_id = r.id and sobre = e.sobre) < r.minimo end,
-    'perguntas', case when v_sit in ('pendente', 'vencido', 'ausente') then (select jsonb_agg(to_jsonb(p) - 'ferramenta' order by p.ordem) from acomp_perguntas p where p.ferramenta = p_ferramenta) end);
+    'perguntas', case when v_sit in ('pendente', 'vencido', 'ausente') then (select jsonb_agg(to_jsonb(p) - 'ferramenta' order by p.ordem) from acomp_perguntas p where p.ferramenta = p_ferramenta and p.bloco = any(v_bl)) end);
 end $$;
 
 -- O perfil da PERMA de uma resposta: média de três itens, com pelo menos dois.
@@ -401,7 +421,7 @@ returns jsonb language sql stable security definer set search_path = public as $
 
 create or replace function public.acomp_responder(p jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare v_b text := public.acomp_barrado(); v_reg integer := public.portal_registro_atual(); r acomp_rodadas; e acomp_envios; q acomp_perguntas; v text; v_r jsonb := '{}'::jsonb; v_falta text[] := '{}';
+declare v_b text := public.acomp_barrado(); v_reg integer := public.portal_registro_atual(); r acomp_rodadas; e acomp_envios; q acomp_perguntas; v text; v_r jsonb := '{}'::jsonb; v_falta text[] := '{}'; v_bl text[] := '{geral}';
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   select * into r from acomp_rodadas where id::text = p ->> 'rodada_id';
@@ -411,7 +431,8 @@ begin
   if e.enviado_em is not null then return jsonb_build_object('status', 'ja_enviado'); end if;
   if r.estado <> 'aberta' then return jsonb_build_object('status', 'encerrado'); end if;
   if public.acomp_dispensado(r.ferramenta, r.id::text, v_reg) then return jsonb_build_object('status', 'dispensado'); end if;
-  for q in select * from acomp_perguntas where ferramenta = r.ferramenta order by ordem loop
+  if r.ferramenta = 'pcm' then v_bl := public.pcm_blocos(r, v_reg, e.sobre); end if;
+  for q in select * from acomp_perguntas where ferramenta = r.ferramenta and bloco = any(v_bl) order by ordem loop
     v := p -> 'respostas' ->> q.chave;
     if q.tipo = 'aberta' then
       if nullif(btrim(coalesce(v, '')), '') is not null then v_r := v_r || jsonb_build_object(q.chave, left(btrim(v), 2000)); end if;
@@ -427,43 +448,58 @@ begin
 end $$;
 
 -- ---------- resultados ----------
-create or replace function public.pcm_resultado(p_gestor integer, r public.acomp_rodadas, p_tudo boolean)
+-- um bloco da PCM numa rodada: o da gestão é de um gestor; o da equipe e o da reunião, de todos.
+-- O recorte por gestor existe só no bloco da gestão: nos outros, a diferença entre o todo e as partes revelaria grupos pequenos
+create or replace function public.pcm_bloco(p_bloco text, p_gestor integer, r public.acomp_rodadas, p_tudo boolean)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v_n integer; v jsonb;
 begin
-  select count(*) into v_n from acomp_respostas where rodada_id = r.id and sobre = p_gestor;
+  -- responde ao bloco quem deu ao menos uma nota nele
+  select count(*) into v_n from acomp_respostas y where y.rodada_id = r.id and (p_bloco <> 'gestao' or y.sobre = p_gestor)
+     and exists (select 1 from acomp_perguntas p where p.ferramenta = 'pcm' and p.bloco = p_bloco and p.tipo = 'escala' and y.respostas ? p.chave);
   if v_n < r.minimo then return jsonb_build_object('rodada', r.titulo, 'referencia', r.referencia, 'suficiente', false); end if;
   with q as (
     select p.chave, p.ordem, p.dimensao, p.texto, count(x.v) as n, avg(x.v) as m, count(*) filter (where x.v >= 4) as f from acomp_perguntas p
-      left join lateral (select (y.respostas ->> p.chave)::numeric as v from acomp_respostas y where y.rodada_id = r.id and y.sobre = p_gestor and y.respostas ->> p.chave ~ '^\d$') x on true
-     where p.ferramenta = 'pcm' and p.tipo = 'escala' group by p.chave, p.ordem, p.dimensao, p.texto)
+      left join lateral (select (y.respostas ->> p.chave)::numeric as v from acomp_respostas y where y.rodada_id = r.id and (p_bloco <> 'gestao' or y.sobre = p_gestor) and y.respostas ->> p.chave ~ '^\d$') x on true
+     where p.ferramenta = 'pcm' and p.bloco = p_bloco and p.tipo = 'escala' group by p.chave, p.ordem, p.dimensao, p.texto)
   select jsonb_build_object('rodada', r.titulo, 'referencia', r.referencia, 'suficiente', true, 'n', v_n, 'media', round(avg(m) filter (where q.n >= r.minimo), 2),
-           'favoravel', round(100.0 * sum(f) filter (where q.n >= r.minimo) / nullif(sum(q.n) filter (where q.n >= r.minimo), 0)))
-      || case when p_tudo then jsonb_build_object('perguntas', jsonb_agg(jsonb_build_object('chave', chave, 'nome', dimensao, 'texto', texto, 'media', case when q.n >= r.minimo then round(m, 2) end) order by ordem)) else '{}'::jsonb end
+           'favoravel', round(100.0 * sum(f) filter (where q.n >= r.minimo) / nullif(sum(q.n) filter (where q.n >= r.minimo), 0)),
+           'perguntas', jsonb_agg(jsonb_build_object('chave', chave, 'nome', dimensao, 'texto', texto, 'media', case when q.n >= r.minimo then round(m, 2) end) order by ordem))
     into v from q;
+  -- as respostas abertas chegam embaralhadas, sem nada que as ligue às notas
   if p_tudo then
-    v := v || (select jsonb_object_agg(c.chave, coalesce((select jsonb_agg(y.respostas ->> c.chave order by md5(y.id::text || c.chave)) from acomp_respostas y where y.rodada_id = r.id and y.sobre = p_gestor and y.respostas ? c.chave), '[]'::jsonb))
-                 from acomp_perguntas c where c.ferramenta = 'pcm' and c.tipo = 'aberta'); end if;
+    v := v || jsonb_build_object('comentarios', coalesce((select jsonb_agg(y.respostas ->> c.chave order by md5(y.id::text || c.chave)) from acomp_respostas y join acomp_perguntas c on c.ferramenta = 'pcm' and c.bloco = p_bloco and c.tipo = 'aberta'
+                                                where y.rodada_id = r.id and (p_bloco <> 'gestao' or y.sobre = p_gestor) and y.respostas ? c.chave), '[]'::jsonb),
+      'comentario_de', (select c.texto from acomp_perguntas c where c.ferramenta = 'pcm' and c.bloco = p_bloco and c.tipo = 'aberta')); end if;
   return v;
 end $$;
 
--- A pessoa vê o próprio resultado; quem está acima, o de todos os gestores
--- abaixo. Quem não tem liderados não recebe nenhum resultado.
+-- Gestão: a pessoa vê o próprio resultado; quem está acima, o de todos os
+-- gestores abaixo. Equipe e reunião: quem lidera alguém e o Depto. de
+-- Pessoal. O que se escreve sobre a equipe, só o Depto. de Pessoal lê. Quem
+-- não tem liderados não recebe nenhum resultado.
 create or replace function public.pcm_resultados(p_registro integer default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_b text := public.acomp_barrado(); v_eu integer := public.portal_registro_atual(); v_ids uuid[]; v_abaixo integer[];
+declare v_b text := public.acomp_barrado(); v_eu integer := public.portal_registro_atual(); v_ids uuid[]; v_abaixo integer[]; v_lid boolean; v_gere boolean; v_meta jsonb;
 begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
-  v_ids := array(select id from acomp_rodadas where ferramenta = 'pcm' and estado = 'encerrada' order by referencia desc limit 12);
+  v_ids := array(select id from acomp_rodadas where ferramenta = 'pcm' and estado = 'encerrada' order by referencia desc limit 12); v_lid := public.eh_gestor(v_eu); v_gere := public.acomp_gere();
   v_abaixo := array(select x from public.pessoas_abaixo(v_eu) x join membros m on m.registro = x where public.membro_na_equipe(m.status) and public.eh_gestor(x));
+  -- a marca dos melhores 10% entre os gestores, na última rodada: precisa de cinco com resultado, para não apontar ninguém
+  if v_lid then
+    select jsonb_build_object('favoravel', round(percentile_cont(0.9) within group (order by (x.j ->> 'favoravel')::numeric)), 'media', round((percentile_cont(0.9) within group (order by (x.j ->> 'media')::numeric))::numeric, 2), 'gestores', count(*)) into v_meta
+      from (select public.pcm_bloco('gestao', m.registro, r, false) as j from acomp_rodadas r cross join membros m where r.id = v_ids[1] and public.membro_na_equipe(m.status) and public.eh_gestor(m.registro) offset 0) x where (x.j ->> 'suficiente')::boolean having count(*) >= 5;
+  end if;
   if p_registro is not null then
     if p_registro <> v_eu and not p_registro = any(v_abaixo) then return jsonb_build_object('status', 'sem_permissao'); end if;
-    return jsonb_build_object('status', 'ok', 'pessoa', public.pessoa_json(p_registro), 'rodadas', coalesce((select jsonb_agg(public.pcm_resultado(p_registro, r, true) order by r.referencia desc) from acomp_rodadas r where r.id = any(v_ids)), '[]'::jsonb));
+    return jsonb_build_object('status', 'ok', 'pessoa', public.pessoa_json(p_registro), 'meta', v_meta, 'rodadas', coalesce((select jsonb_agg(public.pcm_bloco('gestao', p_registro, r, true) order by r.referencia desc) from acomp_rodadas r where r.id = any(v_ids)), '[]'::jsonb));
   end if;
-  return jsonb_build_object('status', 'ok', 'sou_gestor', public.eh_gestor(v_eu),
-    'eu', case when public.eh_gestor(v_eu) then (select coalesce(jsonb_agg(public.pcm_resultado(v_eu, r, false) order by r.referencia desc), '[]'::jsonb) from acomp_rodadas r where r.id = any(v_ids)) end,
+  return jsonb_build_object('status', 'ok', 'sou_gestor', v_lid, 'gere', v_gere, 'meta', v_meta,
+    'eu', case when v_lid then (select coalesce(jsonb_agg(public.pcm_bloco('gestao', v_eu, r, false) order by r.referencia desc), '[]'::jsonb) from acomp_rodadas r where r.id = any(v_ids)) end,
+    'equipe', case when v_lid or v_gere then (select coalesce(jsonb_agg(public.pcm_bloco('equipe', null, r, v_gere) order by r.referencia desc), '[]'::jsonb) from acomp_rodadas r where r.id = any(v_ids)) end,
+    'reuniao', case when v_lid or v_gere then (select coalesce(jsonb_agg(public.pcm_bloco('reuniao', null, r, true) || jsonb_build_object('reuniao', (select jsonb_build_object('titulo', q.titulo, 'data', q.data) from reunioes_gerais q where q.id = r.reuniao_id)) order by r.referencia desc), '[]'::jsonb) from acomp_rodadas r where r.id = any(v_ids) and r.reuniao_id is not null) end,
     'gestores', coalesce((select jsonb_agg(jsonb_build_object('pessoa', public.pessoa_json(g), 'liderados', (select count(*) from membros l where l.gestor_registro = g and public.membro_na_equipe(l.status)),
-        'rodadas', (select coalesce(jsonb_agg(public.pcm_resultado(g, r, false) order by r.referencia desc), '[]'::jsonb) from acomp_rodadas r where r.id = any(v_ids))) order by public.membro_nome(g)) from unnest(v_abaixo) g), '[]'::jsonb));
+        'rodadas', (select coalesce(jsonb_agg(public.pcm_bloco('gestao', g, r, false) order by r.referencia desc), '[]'::jsonb) from acomp_rodadas r where r.id = any(v_ids))) order by public.membro_nome(g)) from unnest(v_abaixo) g), '[]'::jsonb));
 end $$;
 
 create or replace function public.perma_resultados()
@@ -889,6 +925,17 @@ begin
   return jsonb_build_object('abertas', n);
 end $$;
 
+-- os envios de cada semana, para o gráfico de quem vê a semana inteira e do Depto. de Pessoal
+create or replace function public.reporte_historico()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.reporte_consolidado_pode() or public.acomp_gere()) then return jsonb_build_object('status', 'sem_permissao'); end if;
+  return jsonb_build_object('status', 'ok', 'semanas', coalesce((select jsonb_agg(to_jsonb(x) order by x.semana) from (
+    select c.semana, now() <= c.prazo as aberta, count(r.id) as enviados, count(r.id) filter (where not r.atrasado) as no_prazo
+      from reporte_ciclos c left join reportes r on r.ciclo_id = c.id and r.modelo = 'lider' and r.enviado_em is not null
+     where now() >= c.abre_em and not public.reporte_suspenso(c.semana) group by c.id, c.semana, c.prazo order by c.semana desc limit 12) x), '[]'::jsonb));
+end $$;
+
 -- ============================================================
 -- 7. O PAINEL DO DEPTO. DE PESSOAL
 -- ============================================================
@@ -1183,7 +1230,7 @@ begin
   for n in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'acomp\_%' or p.proname like 'pcm\_%' or p.proname like 'perma\_%' or p.proname like 'inventario\_%'
              or p.proname in ('gestores_acima', 'pessoas_abaixo', 'eh_gestor', 'reporte_lideres', 'reporte_datas', 'reporte_fecha_para', 'reporte_semana_ajustar', 'reporte_rotina', 'reporte_pendentes', 'recadastro_devido', 'recadastro_ligar', 'recadastro_rotina')) loop
     execute format('revoke all on function %s from public, anon, authenticated', n); end loop;
-  foreach f in array array['acomp_inicio()', 'acomp_estado()', 'acomp_formulario(text)', 'acomp_responder(jsonb)', 'pcm_resultados(integer)', 'perma_resultados()', 'acomp_painel(text,text)', 'acomp_configurar(jsonb)', 'acomp_rodada_salvar(jsonb)',
+  foreach f in array array['acomp_inicio()', 'acomp_estado()', 'acomp_formulario(text)', 'acomp_responder(jsonb)', 'pcm_resultados(integer)', 'perma_resultados()', 'reporte_historico()', 'acomp_painel(text,text)', 'acomp_configurar(jsonb)', 'acomp_rodada_salvar(jsonb)',
     'acomp_rodada_acao(jsonb)', 'acomp_excecao_salvar(jsonb)', 'acomp_excecao_excluir(uuid)', 'acomp_link(text)', 'acomp_lembrar_agora(jsonb)', 'inventario_acao(jsonb)', 'reporte_semana_salvar(jsonb)', 'reporte_configurar(jsonb)', 'recadastro_campanha_salvar(jsonb)', 'acomp_gere()'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);

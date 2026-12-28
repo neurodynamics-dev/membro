@@ -93,7 +93,7 @@ console.log('\nAberto (admin, 1440 px)');
   confere('cada botão da barra tem nome', await p.evaluate(() => [...document.querySelectorAll('#topo button, #topo a')].every(b => (b.getAttribute('aria-label') || b.textContent).trim().length > 2)));
   const arv = await arvore(p);
   confere('três blocos, com os lugares na ordem', JSON.stringify(arv.map(b => [b.nome, b.itens.map(i => i.rot).join('|')])) === JSON.stringify([
-    ['Meu dia', 'Início|Caixa|Agenda|Atividades'], ['Equipe', 'Solicitações|Pessoas|Acessos|Diretório Ativo|Recursos|Projetos'], ['Gestão', 'Gestão']]), arv);
+    ['Meu dia', 'Início|Caixa|Agenda|Atividades|Acompanhamento'], ['Equipe', 'Solicitações|Pessoas|Acessos|Diretório Ativo|Recursos|Projetos'], ['Gestão', 'Gestão']]), arv);
   confere('todo lugar tem ícone', arv.flatMap(b => b.itens).every(i => i.icone > 20), arv);
   confere('Atividades lista as da pessoa, os quadros dos grupos dela e a carga', filhosDe(arv, 'Atividades').join('|') === 'Minhas|Órtese|Carga da equipe', filhosDe(arv, 'Atividades'));
   confere('no Início, nenhum lugar aberto', (await abertos(p)).length === 0, await abertos(p));
@@ -267,10 +267,12 @@ console.log('\nTema');
 /* ---------- 6: por papel ---------- */
 console.log('\nPor papel');
 const DE_GESTOR = { 'Solicitações':['Atendimento', 'Fluxos de aprovação'], Pessoas:['Entradas e saídas'], Acessos:['Contas', 'Agentes', 'Revisões', 'Registro'] };
-for (const [papel, gestao, gere] of [['leitura', null, false], /* 3.0.0: o Painel com os números é de quem administra; os ajustes viraram Configurações */ ['selecao', 'Seleção|Configurações', false], ['pessoal', 'Painel|Seleção|Relatórios|Configurações', true], ['lideranca', 'Seleção|Comunicação|Reporte semanal|Relatórios|Configurações', true]]){
+for (const [papel, gestao, gere] of [['leitura', null, false], /* 3.0.0: o Painel com os números é de quem administra; os ajustes viraram Configurações */ ['selecao', 'Seleção|Configurações', false], ['pessoal', 'Painel|Seleção|Relatórios|Configurações', true], ['lideranca', 'Seleção|Comunicação|Relatórios|Configurações', true]]){
   const { ctx, p } = await abrir({ stub:stubDe(papel) });
   const arv = await arvore(p), g = filhosDe(arv, 'Gestão');
   confere(`${papel}: Gestão ${gestao ? 'mostra só o que o papel abre' : 'não aparece'}`, gestao ? g?.join('|') === gestao : g === null && arv.length === 2, g);
+  /* 3.1.0: o reporte é de toda pessoa com liderado, junto das ferramentas; a gestão não vai ao menu */
+  confere(`${papel}: Acompanhamento traz as ferramentas, as reuniões e as ocorrências`, filhosDe(arv, 'Acompanhamento').join('|') === 'Ferramentas|Reporte semanal|Reuniões gerais|Ocorrências', filhosDe(arv, 'Acompanhamento'));
   const vistos = Object.entries(DE_GESTOR).flatMap(([l, fs]) => fs.filter(f => filhosDe(arv, l).includes(f)));
   /* contas_lista() só responde a admin e Depto. de Pessoal: a liderança não vê a porta que o banco fecha */
   const espera = Object.values(DE_GESTOR).flat().filter(f => gere && (f !== 'Contas' || papel === 'pessoal'));

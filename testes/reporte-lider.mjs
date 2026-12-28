@@ -136,16 +136,11 @@ try{
   await p.locator('dialog[open]').getByRole('button',{name:'Cancelar',exact:true}).click();await fechar(t);
  }
  {
+  /* 3.1.0: prazo, reunião e semanas se configuram na gestão da ferramenta (acompanhamento.mjs, parte reporte) */
   const t=await abrir({},'#/servicos/reporte/1','admin'),{p}=t;
-  await p.evaluate(()=>{const rpc=sb.rpc.bind(sb);sb.rpc=async(nome,args)=>{
-   if(nome==='reporte_painel')return {data:{status:'ok',config:{dia_prazo:4,hora_prazo:'16:00',dia_reuniao:4,hora_reuniao:'16:00',modelo_lider_desde:'2026-10-05'}},error:null};
-   if(nome==='reporte_configurar'){window.__configSalva=args.p;return {data:{status:'ok'},error:null};}
-   return rpc(nome,args);
-  };});
-  await p.getByRole('link',{name:'Configurar ciclo',exact:true}).click();await p.locator('#rep-modelo-desde').waitFor();
-  confere('configuração mostra cobrança, gerência e data de ativação',await p.getByRole('heading',{name:'Prazo',exact:true}).count()===1&&await p.getByText('Reunião da gerência',{exact:true}).count()===1&&await p.getByText('Frentes e responsáveis',{exact:true}).count()===0);
-  await p.fill('#rep-modelo-desde','2026-10-12');await p.getByRole('button',{name:'Salvar',exact:true}).click();await p.waitForFunction(()=>!!window.__configSalva);
-  confere('salva data e dias de segunda a domingo no contrato',await p.evaluate(()=>window.__configSalva.modelo_lider_desde==='2026-10-12'&&window.__configSalva.dia_prazo===4&&window.__configSalva.dia_reuniao===4));await fechar(t);
+  confere('administrar o portal não basta para gerir o reporte',await p.locator('#main a[href="#/acompanhamento/gestao/reporte"]').count()===0);
+  await p.evaluate(()=>{state.obrigacao.acomp={gere:true,pendencias:[]};render(route());});await p.locator('#main a[href="#/acompanhamento/gestao/reporte"]').waitFor();
+  confere('o Depto. de Pessoal tem a entrada para a gestão',await p.getByRole('link',{name:'Gerir',exact:true}).count()===1);await fechar(t);
  }
  if(process.env.REPORTE_CAPTURAS){
   mkdirSync(process.env.REPORTE_CAPTURAS,{recursive:true});

@@ -55,9 +55,8 @@ function espacosDoMenu(){
       { k:'atividades', rot:'Atividades', ic:'atividades', href:'#/atividades', casa:'^atividades', filhos:[
         f('Minhas', '#/atividades', '^atividades$'), ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] },
       ...(state.restrito || state.perfil?.registro == null ? [] : [{ k:'acompanhamento', rot:'Acompanhamento', ic:'checklist', href:'#/acompanhamento', casa:'^(acompanhamento|servicos/reporte)', filhos:[
-        f('Ferramentas', '#/acompanhamento', '^acompanhamento/(pcm|perma|link)'), ...(lidero() ? [f('Reporte semanal', '#/servicos/reporte', '^servicos/reporte')] : []),
-        f('Reuniões gerais', '#/acompanhamento/reunioes', '^acompanhamento/reunioes'), f('Ocorrências', '#/acompanhamento/ocorrencias', '^acompanhamento/(ocorrencias|processo)'),
-        ...(state.obrigacao?.acomp?.gere ? [f('Gestão das ferramentas', '#/acompanhamento/gestao/reporte', '^acompanhamento/gestao')] : [])] }])] },
+        f('Ferramentas', '#/acompanhamento', '^acompanhamento/(pcm|perma|link|gestao)'), ...(lidero() ? [f('Reporte semanal', '#/servicos/reporte', '^servicos/reporte')] : []),
+        f('Reuniões gerais', '#/acompanhamento/reunioes', '^acompanhamento/reunioes'), f('Ocorrências', '#/acompanhamento/ocorrencias', '^acompanhamento/(ocorrencias|processo)')] }])] },
     { nome:'Equipe', itens:[
       { k:'pedidos', rot:'Solicitações', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
         f('Nova solicitação', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),

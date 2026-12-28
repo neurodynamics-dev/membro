@@ -197,15 +197,13 @@ console.log('\nO termo como serviço à parte');
   await ctx.close();
 }
 
+/* 3.1.0: a campanha mora nas Ferramentas de acompanhamento; a lista de quem falta,
+   o encerramento e a repetição estão em acompanhamento.mjs, parte recadastro */
 console.log('\nPainel do Pessoal: recadastro');
 {
   const { ctx, p, erros } = await abrir({ termo:true, dispensa:false, confirmado:'2026-10-10', enviado:'2026-10-10' }, '#/admin/recadastro');
-  await p.waitForSelector('#sec-recadastro table');
-  confere('mostra a campanha, quem concluiu e quem falta', await p.locator('#sec-recadastro tbody tr').count() === 2
-    && /1 de 2 concluíram/.test(await p.locator('#sec-recadastro').textContent()) && /termo de sigilo do LABBIO/.test(await p.locator('#sec-recadastro').textContent()));
-  await p.click('#sec-recadastro button:has-text("Encerrar")'); await p.waitForTimeout(400);
-  const enc = await p.evaluate(() => window.__rpcs.filter(r => r.nome === 'recadastro_campanha_ativar').pop()?.p);
-  confere('encerrar manda a campanha', enc && enc.p_id === '2026-2' && enc.p_ativa === false, enc);
+  await p.waitForFunction(() => location.hash === '#/acompanhamento/gestao/recadastro');
+  confere('o endereço antigo leva à gestão do recadastro', await p.evaluate(() => /Recadastro/.test(document.querySelector('#main h1')?.textContent || '')), await p.locator('#main h1').first().textContent());
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }
