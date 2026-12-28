@@ -10,6 +10,23 @@ async function carregarItens(de, ate){
   if (error) throw error;
   return data || [];
 }
+/* Dias em que a equipe não está inteira (3.1.1): marcos do calendário da
+   equipe, na ordem em que valem. Quem marca um compromisso num deles é
+   avisado; nas sequências de check-in, a falta neles não quebra. */
+const FOLGAS_AGENDA = { feriado:'feriado', facultativo:'ponto facultativo', emenda:'perto de feriado' };
+async function folgaNoPeriodo(de, ate){
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(de || '')) return null;
+  const itens = await carregarItens(de, ate || de).catch(() => []), tipos = Object.keys(FOLGAS_AGENDA);
+  return itens.filter(i => i.origem === 'marco' && i.registro == null && tipos.includes(i.tipo) && i.data_inicio <= (ate || de) && (i.data_fim || i.data_inicio) >= de)
+    .sort((a, b) => tipos.indexOf(a.tipo) - tipos.indexOf(b.tipo))[0] || null;
+}
+/* escreve o aviso em #id; a resposta de uma data que já mudou não entra */
+async function avisarFolga(id, de, ate){
+  const el = document.getElementById(id); if (!el) return;
+  const pedido = el.dataset.folga = `${de}|${ate || ''}`, f = await folgaNoPeriodo(de, ate);
+  if (!el.isConnected || el.dataset.folga !== pedido) return;
+  el.textContent = f ? `Data não recomendada (${FOLGAS_AGENDA[f.tipo]}): ${f.titulo}.` : ''; el.hidden = !f;
+}
 const corDoItem = it => it.cor || '#8E8E93'; // auditar: ok, cor de dado ou de canvas, precisa ser literal
 function horaDoItem(it){
   if (it.dia_inteiro || !it.hora_inicio) return 'dia inteiro';
@@ -82,7 +99,7 @@ async function carregarAgendaPessoal(de, ate, espera){
     out.push({ k: it.id, camada, titulo: pessoa + (it.titulo || '(sem título)'), cor: corDoItem(it),
       de: it.data_inicio, ate: it.data_fim || it.data_inicio, hi: it.dia_inteiro ? null : hm(it.hora_inicio),
       hf: it.dia_inteiro ? null : (hm(it.hora_fim) ?? (hm(it.hora_inicio) + 60)), dia: !!it.dia_inteiro || !it.hora_inicio,
-      ref: it.ref, origem: it.origem, href: it.origem === 'evento' ? '#/agenda/evento/' + it.ref : null,
+      ref: it.ref, origem: it.origem, href: it.origem === 'evento' ? '#/agenda/evento/' + it.ref : it.origem === 'marco' && it.tipo === 'reuniao_geral' ? '#/acompanhamento/reunioes/' + it.data_inicio.slice(0, 4) : null,
       editavel: it.origem === 'evento' ? (it.sou_dono || podeGerir()) : it.origem === 'marco' ? (podeGerir() || it.sou_dono) : (it.registro === eu || can()),
       serie: it.serie_id && it.recorrencia !== 'Única', resposta: it.minha_resposta, convidado: it.sou_convidado, bruto: it });
   }

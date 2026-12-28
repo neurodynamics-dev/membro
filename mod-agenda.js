@@ -50,7 +50,7 @@ const AG_LEMBRETES = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
 const AG_VIS = { equipe:'Toda a equipe', convidados:'Só convidados', privado:'Privado' };
 const AG_RESP = { vou:['Vou', 'aprovado'], talvez:['Talvez', 'espera'], nao:['Não vou', 'recusado'], pendente:['Sem resposta', 'aberto'] };
 const AG_AUSENCIAS = AUSENCIAS_AGENDA;
-const AG_MARCOS = { equipe:'Marco da equipe', ufmg:'Calendário da UFMG', prazo:'Prazo', feriado:'Feriado', evento:'Evento externo' };
+const AG_MARCOS = { equipe:'Marco da equipe', ufmg:'Calendário da UFMG', prazo:'Prazo', feriado:'Feriado', facultativo:'Ponto facultativo', emenda:'Perto de feriado', evento:'Evento externo' };
 const FEED_BASE = CONFIG.SUPABASE_URL + '/functions/v1/agenda-ics?t=';
 
 const agEu = () => state.perfil?.registro ?? null;
@@ -432,7 +432,7 @@ function agModalMarco(it){
   const b = it?.bruto, pode = !it || it.editavel, d0 = b?.data_inicio || (agenda.ref ? isoDia(agenda.ref) : hojeISO());
   abreModal(`<h3>${it ? esc(it.titulo) : 'Marco da equipe'}</h3>
     <div class="fld"><label for="mk-tit">Título</label><input id="mk-tit" maxlength="160" value="${esc(b?.titulo || '')}" ${pode ? '' : 'disabled'}></div>
-    <div class="fld"><label for="mk-tipo">Tipo</label><select id="mk-tipo" ${pode ? '' : 'disabled'}>${Object.entries(AG_MARCOS).map(([k, l]) =>
+    <div class="fld"><div class="n-tit"><label for="mk-tipo">Tipo</label>${UI.info('Feriado, ponto facultativo e perto de feriado: a agenda avisa ao marcar um evento no dia, e a falta não quebra a sequência de check-in.', 'Sobre Tipo')}</div><select id="mk-tipo" ${pode ? '' : 'disabled'}>${Object.entries(AG_MARCOS).map(([k, l]) =>
       `<option value="${k}" ${b?.tipo === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="dupla"><div class="fld"><label for="mk-d1">De</label><input id="mk-d1" type="date" value="${esc(d0)}" ${pode ? '' : 'disabled'}></div>
       <div class="fld"><label for="mk-d2">Até</label><input id="mk-d2" type="date" value="${esc(b?.data_fim || d0)}" ${pode ? '' : 'disabled'}></div></div>
@@ -537,13 +537,14 @@ function agEventoDesenhar(){
       <span id="ev-horas" ${f.dia_inteiro ? 'hidden' : ''}><input type="time" id="ev-hi" step="900" value="${esc(f.hi)}" onchange="agEvHora('hi',this.value)" aria-label="Início">
         <span class="ate">até</span><input type="time" id="ev-hf" step="900" value="${esc(f.hf)}" onchange="agEvHora('hf',this.value)" aria-label="Fim"></span>
       <span class="ate" id="ev-ate-d" ${f.data_fim || f.dia_inteiro ? '' : 'hidden'}>até</span>
-      <input type="date" id="ev-data-fim" value="${esc(f.data_fim || f.data)}" ${f.data_fim || f.dia_inteiro ? '' : 'hidden'} onchange="agenda.ev.f.data_fim=this.value" aria-label="Último dia">
+      <input type="date" id="ev-data-fim" value="${esc(f.data_fim || f.data)}" ${f.data_fim || f.dia_inteiro ? '' : 'hidden'} onchange="agenda.ev.f.data_fim=this.value;agEvFolga()" aria-label="Último dia">
       <label class="check"><input type="checkbox" id="ev-dia" ${f.dia_inteiro ? 'checked' : ''} onchange="agEvDiaInteiro(this.checked)"> <span>Dia inteiro</span></label>
       <select id="ev-rep" onchange="agenda.ev.f.recorrencia=this.value;document.getElementById('ev-rep-ate').hidden=this.value==='Única'" aria-label="Repetição">
         ${AG_REPETE.map(([k, l]) => `<option value="${k}" ${f.recorrencia === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span id="ev-rep-ate" ${f.recorrencia === 'Única' ? 'hidden' : ''}><span class="ate">até</span><input type="date" value="${esc(f.repetir_ate)}"
         onchange="agenda.ev.f.repetir_ate=this.value" aria-label="Repetir até"></span>
     </div>
+    <p class="n-nota atencao evp-folga" id="ev-folga" role="status" hidden></p>
         ${pd.length ? `<div class="evp-lin">${ic('agenda')}<select id="ev-pd" onchange="agAplicarPredefinido(this.value)" aria-label="Evento predefinido">
           <option value="">Sem evento predefinido</option>${pd.map(p => `<option value="${esc(p.id)}" ${f.predefinido_id === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>
           ${dica('Preenche duração, local, convidados e notificações.', 'Sobre o evento predefinido')}</div>` : ''}
@@ -576,7 +577,7 @@ function agEventoDesenhar(){
       </aside>
     </div></div>`;
   agConvDesenhar();
-  agDispCarregar();
+  agEvFolga(); agDispCarregar();
 }
 
 /* ---------- a leitura, para quem foi convidado ---------- */
@@ -637,8 +638,10 @@ function agEvData(v){
   const f = agenda.ev.f, dur = f.data_fim ? (dataHora(f.data_fim, 0) - dataHora(f.data, 0)) / 864e5 : 0;
   f.data = v;
   if (dur > 0){ const d = dataHora(v, 720); d.setDate(d.getDate() + dur); f.data_fim = isoDia(d); const x = $('#ev-data-fim'); if (x) x.value = f.data_fim; }
-  agDispCarregar();
+  agEvFolga(); agDispCarregar();
 }
+/* só no que ainda vai acontecer: na data passada não há o que mudar */
+function agEvFolga(){ const f = agenda.ev.f, ate = f.data_fim > f.data ? f.data_fim : f.data; if (ate >= hojeISO()) avisarFolga('ev-folga', f.data, ate); else $('#ev-folga').hidden = true; }
 function agEvHora(k, v){
   const f = agenda.ev.f;
   if (k === 'hi'){ const dur = hhmmMin(f.hf) - hhmmMin(f.hi); f.hi = v; f.hf = minHHMM(Math.min(hhmmMin(v) + Math.max(dur, 15), 24*60 - 1)); $('#ev-hf').value = f.hf; }

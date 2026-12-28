@@ -19,6 +19,9 @@ export const RETINA: Paleta = { light: "#E0E6FC", medium: "#A9B9F6", primary: "#
     no branco: links e botão no escuro, como no Comunicado Lúmen do brand. */
 export const LUMEN: Paleta = { light: "#FFF9D6", medium: "#FFEE8A", primary: "#FFD91A", dark: "#594A00",
   logo: "https://brand.neurodynamics.dev/assets/logo-imagotipo-lumen-dark.png", link: "#594A00" };
+/** O Depto. de Pessoal fala em Lúmen, a mesma cor com que assina no Mailer
+    do portal (REMETENTES_MAILER, em mod-mailer.js), e com o próprio nome. */
+export const PESSOAL = { paleta: LUMEN, assina: "Departamento de Pessoal", de: "Depto. de Pessoal | NeuroDynamics" };
 const SANS = "'Instrument Sans',Helvetica,Arial,sans-serif";
 const SERIF = "Archivo,Arial,Helvetica,sans-serif";
 export const MONO = "'IBM Plex Mono','Courier New',monospace";
@@ -56,6 +59,8 @@ export interface Moldura {
   /** o link de descadastro, quando há */
   descadastro?: string;
   preheader?: string;
+  /** a área que assina, acima do endereço */
+  assina?: string;
   /** a família do brand; Cortex quando omitida */
   paleta?: Paleta;
   /** o instante da data no cabeçalho; agora quando omitido */
@@ -70,6 +75,6 @@ export function moldura(m: Moldura): string {
 <tr><td bgcolor="${pal.light}" style="background:${pal.light};border-radius:16px;padding:30px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate"><tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td width="50%" valign="middle"><img src="${pal.logo}" width="152" height="26" alt="NeuroDynamics" style="display:block;width:152px;height:26px;border:0"></td><td width="50%" align="right" valign="middle" style="font-family:${SANS};font-size:13px;line-height:18px;color:${pal.dark}">${esc(dataHoje(m.agora))}</td></tr></table></td></tr>${esp(32)}${fio(pal.dark)}${esp(14)}<tr><td style="font-family:${SANS};font-weight:400;font-size:19px;line-height:24px;mso-line-height-rule:exactly;color:${pal.dark}">${esc(m.categoria)}</td></tr></table></td></tr>
 ${esp(30)}${m.miolo}${esp(46)}${fio("#2E3533")}${esp(14)}
 <tr><td style="font-family:${SANS};font-size:13px;line-height:20px;color:#2E3533"><a href="https://neurodynamics.dev" style="color:#2E3533;text-decoration:none">neurodynamics.dev</a></td></tr>${esp(14)}${fio("#2E3533")}${esp(18)}
-<tr><td style="font-family:${SANS};font-size:13px;line-height:20px;color:#2E3533">NeuroDynamics, Laboratório de Neuroengenharia<br>Av. Antônio Carlos, 6627, Pampulha, Belo Horizonte, MG, 31270-901<br><a href="mailto:contato@neurodynamics.dev" style="color:#2E3533">contato@neurodynamics.dev</a></td></tr>${esp(18)}${fio("#2E3533")}${esp(14)}
+<tr><td style="font-family:${SANS};font-size:13px;line-height:20px;color:#2E3533">${m.assina ? `<b style="font-weight:500">${esc(m.assina)}</b><br>` : ""}NeuroDynamics, Laboratório de Neuroengenharia<br>Av. Antônio Carlos, 6627, Pampulha, Belo Horizonte, MG, 31270-901<br><a href="mailto:contato@neurodynamics.dev" style="color:#2E3533">contato@neurodynamics.dev</a></td></tr>${esp(18)}${fio("#2E3533")}${esp(14)}
 <tr><td style="font-family:${SANS};font-size:11px;line-height:16px;color:#616C68">${m.rodape ?? ""}${desc}</td></tr></table></td></tr></table></td></tr></table></body></html>`;
 }

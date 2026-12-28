@@ -10,7 +10,7 @@
    banco respondeu depois de salvar. */
 (function(){
   const N = window.__acessosInterno; if (!N) return;
-  const MINHA = /^(acomp_|pcm_|perma_|disciplina_|reuniao_|reunioes_|grupo_regra|progresso_|soma_batida|doc_aberto|inventario_acao|recadastro_campanha_salvar|reporte_semana_salvar|reporte_configurar|reporte_historico)/;
+  const MINHA = /^(acomp_|pcm_|perma_|disciplina_|reuniao_|reunioes_|agenda_responder$|grupo_regra|progresso_|soma_batida|doc_aberto|inventario_acao|recadastro_campanha_salvar|reporte_semana_salvar|reporte_configurar|reporte_historico)/;
   const LE = /^(acomp_(estado|inicio|painel|formulario|link)|pcm_resultados|perma_resultados|disciplina_(painel|processo)|reunioes_inicio|reuniao_(ver|qr)|grupo_regra|progresso_(ver|dia)|reporte_historico|caixa_minha)$/, SOLTA = /^(soma_batida|doc_aberto)$/;
   const base = window.supabase.createClient, G = window.__gravadas = { l:{}, a:[] }; let atos = 0;
   const leitura = (nome, args) => LE.test(nome) || (nome === 'grupo_regra_salvar' && !args?.p?.salvar && !args?.p?.incluir_de_novo);

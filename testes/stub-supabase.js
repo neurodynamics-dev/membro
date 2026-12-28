@@ -2768,8 +2768,8 @@
                 sou_convidado:!!meu, minha_resposta:meu?.resposta || null, convidados:ps.length, confirmados:ps.filter(p => p.resposta === 'vou').length,
                 visibilidade:e.visibilidade };
             });
-            const mks = DADOS.calendario_itens.filter(c => c.data_inicio <= ate && (c.data_fim || c.data_inicio) >= de).map(c => ({
-              id:'mk:' + c.id, origem:'marco', ref:c.id, tipo:c.tipo, titulo:c.titulo, cor:'#F5C36A', data_inicio:c.data_inicio,
+            const mks = [...DADOS.calendario_itens, ...((window.__teste || {}).calendario || [])].filter(c => c.data_inicio <= ate && (c.data_fim || c.data_inicio) >= de).map(c => ({
+              id:'mk:' + c.id, origem:'marco', ref:c.id, tipo:c.tipo, titulo:c.titulo, cor:{ feriado:'#F1806F', facultativo:'#F1806F', emenda:'#8E8E93', equipe:'#CEDC00', reuniao_geral:'#CEDC00', ufmg:'#7FA7F2', evento:'#A78BFA' }[c.tipo] || '#F5C36A', data_inicio:c.data_inicio,
               data_fim:c.data_fim || c.data_inicio, hora_inicio:null, hora_fim:null, dia_inteiro:true, pauta:c.observacao, registro:c.registro,
               sou_dono:c.registro === eu, recorrencia:'Única', visibilidade:'equipe' }));
             const aus = DADOS.agenda_ausencias.filter(a => a.inicio.slice(0, 10) <= ate && a.fim.slice(0, 10) >= de).map(a => ({

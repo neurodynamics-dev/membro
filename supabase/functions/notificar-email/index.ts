@@ -51,7 +51,7 @@ const CHAVE_SERVICO = env("SUPABASE_SERVICE_ROLE_KEY");
 /* O endereço do portal nos links do e-mail. Sai daqui na
    renomeação para soma.neurodynamics.dev — e é só isto, porque o
    e-mail não tem nada de congelado como o UID do iCal. */
-import { esc, moldura, esp, titulo, texto, botao, MONO } from "./marca.ts";
+import { esc, moldura, esp, titulo, texto, botao, MONO, CORTEX, PESSOAL } from "./marca.ts";
 import { patrimonioEmail, type EnvioPatrimonio } from "./patrimonio.ts";
 import { acompanhamentoEmail, type EnvioAcompanhamento } from "./acompanhamento.ts";
 import { nroDocsEmail, DOCS_PADRAO, REMETENTE_NRODOCS, type EnvioNroDocs } from "./nrodocs.ts";
@@ -291,11 +291,11 @@ export function porCategoria(itens: ItemNotificacao[]): Array<{ chave: string; n
 
 
 /* Peças comuns dos e-mails automáticos (Comunicado do brand, em Cortex). */
-const caixa = (linhas: string) => `<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate"><tr><td bgcolor="#E3EFEC" style="background:#E3EFEC;border-radius:12px;padding:20px 22px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${linhas}</table></td></tr></table></td></tr>`;
+const caixa = (linhas: string, fundo = CORTEX.light) => `<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate"><tr><td bgcolor="${fundo}" style="background:${fundo};border-radius:12px;padding:20px 22px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${linhas}</table></td></tr></table></td></tr>`;
 const par = (rot: string, val: string, larg = 104) => val ? `<tr><td style="padding:4px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
 <td width="${larg}" valign="top" style="width:${larg}px;font-family:'Instrument Sans',Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#616C68">${rot}</td>
 <td valign="top" style="font-family:'Instrument Sans',Helvetica,Arial,sans-serif;font-weight:500;font-size:14px;line-height:20px;color:#2E3533">${val}</td></tr></table></td></tr>` : "";
-const lnk = (href: string, rot: string) => `<a href="${esc(href)}" style="color:#00594F;text-decoration:none">${rot}</a>`;
+const lnk = (href: string, rot: string, cor = CORTEX.primary) => `<a href="${esc(href)}" style="color:${cor};text-decoration:none">${rot}</a>`;
 const links = (...ls: string[]) => ls.filter(Boolean).join("<br>");
 
 /** O primeiro nome, que é como as pessoas se chamam por aqui. */
@@ -327,6 +327,19 @@ export function aberturaDe(d: Destinatario): string {
   return n === 1 ? "Há um aviso esperando por você no portal." : `Há ${n} avisos esperando por você no portal.`;
 }
 
+/* Falta à reunião geral e ocorrência são do Depto. de Pessoal: saem num
+   e-mail à parte, com o nome e a cor dele, e nunca junto dos outros avisos.
+   O cabeçalho é o departamento; o assunto de cada um vira o título. */
+const DO_PESSOAL: Record<string, string> = { acomp_falta: "reunião geral", acomp_ocorrencia: "ocorrência" };
+export const ehDoPessoal = (d: Destinatario): boolean => d.itens.length > 0 && d.itens.every((i) => i.tipo in DO_PESSOAL);
+/** O destinatário em até dois envelopes: o que é do Pessoal e o resto. */
+export function separarPessoal(d: Destinatario): Destinatario[] {
+  const dele = d.itens.filter((i) => i.tipo in DO_PESSOAL), resto = d.itens.filter((i) => !(i.tipo in DO_PESSOAL));
+  return [{ ...d, modo: "instantaneo" as const, itens: dele }, { ...d, itens: resto }].filter((x) => x.itens.length);
+}
+const tituloPessoal = (d: Destinatario): string => [...new Set(d.itens.map((i) => DO_PESSOAL[i.tipo]))].join(" e ").replace(/^./, (c) => c.toUpperCase());
+const RODAPE_PESSOAL = "E-mail automático do SOMA, enviado pelo Depto. de Pessoal. Sai na hora, seja qual for a sua preferência de avisos.";
+
 const RODAPE_PREF = "Para escolher o que chega por e-mail, e com que frequência, abra o sino no topo do portal e clique em";
 
 /* O e-mail é claro, e não escuro como a tela: ele vai ser lido no
@@ -334,19 +347,21 @@ const RODAPE_PREF = "Para escolher o que chega por e-mail, e com que frequência
    O resumo (diário ou semanal) agrupa os avisos por categoria, cada
    grupo com o seu título; o envio na hora vai sem grupo. */
 export function corpoHTML(d: Destinatario): string {
+  const pes = ehDoPessoal(d), P = pes ? PESSOAL.paleta : CORTEX, cor = P.link ?? P.primary, ola = `Olá, ${esc(primeiroNome(d.nome))}.`;
   const cartao = (it: ItemNotificacao) => caixa(
     texto(`<b style="font-weight:500">${esc(it.titulo.replace(/ — /g, ": "))}</b>`) +
     (it.corpo ? esp(6) + texto(esc(it.corpo), "#2E3533", 14) : "") + esp(10) +
-    texto(lnk(linkDe(it.href), "Abrir no portal"), "#00594F", 13)) + esp(14);
+    texto(lnk(linkDe(it.href), "Abrir no portal", cor), cor, 13), P.light) + esp(14);
   const grupo = (nome: string, n: number) =>
     `<tr><td style="font-family:'Instrument Sans',Helvetica,Arial,sans-serif;font-weight:500;font-size:13px;line-height:18px;color:#00352F;letter-spacing:1.5px;text-transform:uppercase">${esc(nome)} (${n})</td></tr>${esp(8)}`;
   const linhas = ehResumo(d)
     ? porCategoria(d.itens).map((g) => grupo(g.nome, g.itens.length) + g.itens.map(cartao).join("")).join("")
     : d.itens.map(cartao).join("");
   return moldura({
-    assunto: assuntoDe(d), categoria: ehResumo(d) ? "Resumo de avisos" : "Avisos",
-    miolo: titulo(`Olá, ${esc(primeiroNome(d.nome))}.`) + esp(14) + texto(esc(aberturaDe(d))) + esp(24) + linhas,
-    rodape: `Você recebe este e-mail porque tem avisos no ${lnk(PORTAL, "portal")}. ${RODAPE_PREF} <b>Preferências de avisos</b>.`,
+    assunto: assuntoDe(d), paleta: P, assina: pes ? PESSOAL.assina : undefined,
+    categoria: pes ? PESSOAL.assina : ehResumo(d) ? "Resumo de avisos" : "Avisos",
+    miolo: titulo(pes ? tituloPessoal(d) : ola) + esp(14) + (pes ? texto(ola) + esp(8) : "") + texto(esc(aberturaDe(d))) + esp(24) + linhas,
+    rodape: pes ? RODAPE_PESSOAL : `Você recebe este e-mail porque tem avisos no ${lnk(PORTAL, "portal")}. ${RODAPE_PREF} <b>Preferências de avisos</b>.`,
   });
 }
 
@@ -357,8 +372,8 @@ export function corpoTexto(d: Destinatario): string {
   const linhas = ehResumo(d)
     ? porCategoria(d.itens).map((g) => `${g.nome.toUpperCase()} (${g.itens.length})\n\n` + g.itens.map(item).join("\n\n")).join("\n\n")
     : d.itens.map(item).join("\n\n");
-  return `Olá, ${primeiroNome(d.nome)}.\n\n${aberturaDe(d)}\n\n` + linhas +
-    `\n\n${RODAPE_PREF} Preferências de avisos.\n\nPortal do Membro, NeuroDynamics\n${PORTAL}\n`;
+  return `${ehDoPessoal(d) ? `${tituloPessoal(d)}\n\n` : ""}Olá, ${primeiroNome(d.nome)}.\n\n${aberturaDe(d)}\n\n` + linhas +
+    (ehDoPessoal(d) ? `\n\n${RODAPE_PESSOAL}\n\n${PESSOAL.assina}\nNeuroDynamics, Laboratório de Neuroengenharia\n${PORTAL}\n` : `\n\n${RODAPE_PREF} Preferências de avisos.\n\nPortal do Membro, NeuroDynamics\n${PORTAL}\n`);
 }
 
 /* ============================================================
@@ -1263,7 +1278,7 @@ async function enviarAcompanhamento(): Promise<Record<string, unknown>> {
   for (const e of lote) {
     try {
       const m = acompanhamentoEmail(e, PORTAL);
-      const motivo = await enviarUm(e.para_email || "", e.para_nome || "", m.assunto, m.html, m.texto);
+      const motivo = await enviarUm(e.para_email || "", e.para_nome || "", m.assunto, m.html, m.texto, PESSOAL.de);
       if (motivo) falhas.push({ id: e.id!, erro: motivo }); else enviados.push(e.id!);
     } catch (x) { falhas.push({ id: e.id!, erro: String(x) }); }
   }
@@ -1637,11 +1652,11 @@ async function passada(): Promise<[Record<string, unknown>, number]> {
   const falhas: number[] = [];
   let ultimoErro = "";
 
-  for (const d of destinos) {
+  for (const d of destinos.flatMap(separarPessoal)) {
     const ids = d.itens.map((i) => i.id);
     try {
       const motivo = await enviarUm(
-        d.email, d.nome, assuntoDe(d), corpoHTML(d), corpoTexto(d));
+        d.email, d.nome, assuntoDe(d), corpoHTML(d), corpoTexto(d), ehDoPessoal(d) ? PESSOAL.de : DE_NOME);
       if (motivo) { falhas.push(...ids); ultimoErro = motivo; }
       else        { enviadas.push(...ids); }
     } catch (e) {

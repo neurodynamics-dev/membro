@@ -1,17 +1,14 @@
 /* Os e-mails das ferramentas de acompanhamento (SOMA 3.1.0): reporte de
    liderança, PCM, PERMA e recadastro. O banco põe na fila acomp_emails a
-   ferramenta, o momento e os dados; aqui só se escreve. A fila só anda com a
-   chave da ferramenta ligada na gestão dela (#/acompanhamento/gestao/<ferramenta>).
+   ferramenta, o momento e os dados; aqui só se escreve. O cabeçalho e a
+   assinatura são do Departamento de Pessoal, seja qual for a ferramenta; o
+   título é o nome dela, e a frase diz o momento. A fila só anda com a chave
+   da ferramenta ligada na gestão dela (#/acompanhamento/gestao/<ferramenta>).
    Sem dependência do Deno: gera as amostras de mailer/acompanhamento/ no Node
    (node --experimental-strip-types amostras-acompanhamento.ts). */
-import { esc, moldura, esp, titulo, texto, botao, CORTEX, type Paleta } from "./marca.ts";
+import { esc, moldura, esp, titulo, texto, botao, PESSOAL } from "./marca.ts";
 
-const logo = (f: string) => `https://brand.neurodynamics.dev/assets/logo-imagotipo-${f}-dark.png`;
-/* a cor de cada ferramenta na galeria. O primário destas não lê no branco: link no escuro */
-const GLIA: Paleta = { light: "#E9EFEA", medium: "#C3D3C7", primary: "#8AA894", dark: "#2E4636", logo: logo("glia"), link: "#2E4636" };
-const DENDRITO: Paleta = { light: "#EEE8FE", medium: "#CDBEFC", primary: "#A78BFA", dark: "#3B2378", logo: logo("dendrito"), link: "#3B2378" };
-const NEURON: Paleta = { light: "#E4F2E3", medium: "#B3D9B0", primary: "#5AA65E", dark: "#1F4A22", logo: logo("neuron"), link: "#1F4A22" };
-
+const P = PESSOAL.paleta;
 export const FERRAMENTAS = ["reporte", "pcm", "perma", "recadastro"] as const;
 export const MOMENTOS = ["abertura", "lembrete", "ultimo_dia", "atraso", "prazo", "resultado"] as const;
 export type Ferramenta = (typeof FERRAMENTAS)[number];
@@ -26,8 +23,8 @@ export type EnvioAcompanhamento = {
 /** Os momentos de cada ferramenta: só PCM e PERMA publicam resultado. */
 export const momentosDe = (f: Ferramenta): Momento[] => MOMENTOS.filter((m) => m !== "resultado" || f === "pcm" || f === "perma");
 
-const COR: Record<Ferramenta, Paleta> = { reporte: GLIA, pcm: CORTEX, perma: DENDRITO, recadastro: NEURON };
-const CATEGORIA: Record<Ferramenta, string> = { reporte: "Reporte de liderança", pcm: "PCM", perma: "PERMA", recadastro: "Recadastro" };
+/** O título do e-mail, abaixo do cabeçalho. */
+const NOME: Record<Ferramenta, string> = { reporte: "Reporte da liderança", pcm: "PCM", perma: "PERMA", recadastro: "Recadastro" };
 const SANS = "'Instrument Sans',Helvetica,Arial,sans-serif";
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
@@ -46,12 +43,12 @@ function semana(v: unknown): string {
 }
 
 type Par = [string, string];
-type Escrito = { assunto: string; h1: string; frase: string; pares: Par[]; acao: string; nota: string; rodape: string };
+type Escrito = { assunto: string; frase: string; pares: Par[]; acao: string; nota: string; rodape: string };
 
 function escrever(e: EnvioAcompanhamento): Escrito {
   const d = e.dados || {}, t = e.tipo, f = e.ferramenta, prazo = s(d.prazo), ate = quando(prazo);
   const mes = /^[A-ZÇ][a-zç]+ de \d{4}$/.test(s(d.titulo));
-  const nome = f === "reporte" ? "Reporte de liderança" : f === "recadastro" ? s(d.titulo) || "Recadastro"
+  const nome = f === "reporte" ? NOME.reporte : f === "recadastro" ? s(d.titulo) || "Recadastro"
     : `${f === "pcm" ? "PCM" : "PERMA"}${s(d.titulo) ? (mes ? ` de ${s(d.titulo).toLowerCase()}` : ` ${s(d.titulo)}`) : ""}`;
   const verbo = { reporte: "Envie", pcm: "Responda", perma: "Responda", recadastro: "Confirme" }[f];
   const falta = { reporte: "Falta o envio do seu reporte.", pcm: "Falta a sua resposta.", perma: "Falta a sua resposta.", recadastro: "Falta a confirmação dos seus dados." }[f];
@@ -61,7 +58,7 @@ function escrever(e: EnvioAcompanhamento): Escrito {
   if (t === "resultado") {
     const n = Number(d.respostas) || 0, pcm = f === "pcm";
     return {
-      assunto: `${nome}: resultado da ${pcm ? "sua equipe" : "equipe"}`, h1: pcm ? "Resultado da sua equipe" : "Resultado da equipe",
+      assunto: `${nome}: resultado da ${pcm ? "sua equipe" : "equipe"}`,
       frase: pcm ? "As respostas dos seus liderados sobre a gestão, a equipe e a última reunião geral estão disponíveis." : "O resultado da pesquisa de bem-estar está disponível para toda a equipe.",
       pares: [["Rodada", s(d.titulo)], ["Respostas", n ? String(n) : ""]], acao: "Ver resultado",
       nota: "O resultado reúne as respostas, sem identificar quem respondeu.",
@@ -85,34 +82,33 @@ function escrever(e: EnvioAcompanhamento): Escrito {
   switch (t) {
     case "abertura":
       return { ...comum, assunto: f === "reporte" ? `${nome}: semana de ${semana(d.semana)}` : `${nome}${prazo ? `: ${verbo.toLowerCase()} até ${dia(prazo)}` : ""}`,
-        h1: { reporte: "Reporte da semana", pcm: "Pesquisa do mês", perma: "Pesquisa do semestre", recadastro: "Recadastro" }[f],
         frase: { reporte: "O reporte da semana está aberto.", pcm: "A pesquisa deste mês está aberta. São poucas perguntas, para responder com calma.", perma: "A pesquisa de bem-estar do semestre está aberta.", recadastro: "Confira os dados da sua ficha, corrija o que mudou e confirme." }[f],
         pares: [linhaPrazo, ...conteudo], nota };
     case "ultimo_dia":
-      return { ...comum, assunto: `${nome}: último dia, até ${hora(prazo)}`, h1: "Último dia", frase: `${falta} O prazo termina hoje, às ${hora(prazo)}.`, pares: [linhaPrazo, ...conteudo], nota };
+      return { ...comum, assunto: `${nome}: último dia, até ${hora(prazo)}`, frase: `${falta} O prazo termina hoje, às ${hora(prazo)}.`, pares: [linhaPrazo, ...conteudo], nota };
     case "atraso":
-      return { ...comum, assunto: `${nome}: prazo encerrado`, h1: "Prazo encerrado", frase: falta,
+      return { ...comum, assunto: `${nome}: prazo encerrado`, frase: `O prazo terminou. ${falta}`,
         pares: [["Prazo", ate], ["Aceito até", Date.parse(s(d.fecha_em)) > Date.parse(prazo) ? quando(d.fecha_em) : ""], ...conteudo.filter(([r]) => r === "Semana" || r === "Liderados")],
         nota: [d.bloqueia ? `O portal exige ${oque} antes de abrir as outras telas.` : "", sigilo].filter(Boolean).join(" ") };
     case "prazo":
-      return { ...comum, assunto: `${nome}: novo prazo, ${dia(prazo)}`, h1: "Novo prazo", frase: `O Depto. de Pessoal definiu um prazo só para você: ${ate}. O link abaixo abre apenas na sua conta.`, pares: [linhaPrazo, ...conteudo], nota };
+      return { ...comum, assunto: `${nome}: novo prazo, ${dia(prazo)}`, frase: `O Depto. de Pessoal definiu um prazo só para você: ${ate}. O link abaixo abre apenas na sua conta.`, pares: [linhaPrazo, ...conteudo], nota };
     default:
-      return { ...comum, assunto: `${nome}${prazo ? `: ${verbo.toLowerCase()} até ${dia(prazo)}` : ""}`, h1: "Lembrete", frase: falta, pares: [linhaPrazo, ...conteudo], nota };
+      return { ...comum, assunto: `${nome}${prazo ? `: ${verbo.toLowerCase()} até ${dia(prazo)}` : ""}`, frase: falta, pares: [linhaPrazo, ...conteudo], nota };
   }
 }
 
 /** O e-mail pronto: assunto, HTML e texto. `portal` é o endereço do SOMA. */
 export function acompanhamentoEmail(e: EnvioAcompanhamento, portal: string, agora?: number): { assunto: string; html: string; texto: string; link: string } {
-  const P = COR[e.ferramenta] ?? CORTEX, x = escrever(e), pares = x.pares.filter(([, v]) => v);
+  const x = escrever(e), pares = x.pares.filter(([, v]) => v);
   const link = `${portal}/${s(e.dados?.href) || "#/acompanhamento"}`, primeiro = s(e.para_nome).split(/\s+/)[0], ola = primeiro ? `Olá, ${primeiro}.` : "Olá.";
   const assunto = `${e.teste ? "[Teste] " : ""}${x.assunto}`;
   const caixa = `<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate"><tr><td bgcolor="${P.light}" style="background:${P.light};border-radius:12px;padding:16px 20px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${
     pares.map(([r, v]) => `<tr><td width="96" valign="top" style="width:96px;padding:5px 12px 5px 0;font-family:${SANS};font-size:14px;line-height:20px;color:#616C68">${esc(r)}</td><td valign="top" style="padding:5px 0;font-family:${SANS};font-weight:500;font-size:14px;line-height:20px;color:#2E3533">${esc(v)}</td></tr>`).join("")}</table></td></tr></table></td></tr>`;
   const html = moldura({
-    assunto, categoria: CATEGORIA[e.ferramenta], paleta: P, agora, preheader: x.frase, rodape: esc(x.rodape),
-    miolo: titulo(esc(x.h1)) + esp(14) + texto(esc(ola)) + esp(8) + texto(esc(x.frase)) + esp(22) + caixa + esp(24) + botao(link, x.acao, P) + (x.nota ? esp(22) + texto(esc(x.nota), "#616C68", 13) : ""),
+    assunto, categoria: PESSOAL.assina, paleta: P, assina: PESSOAL.assina, agora, preheader: x.frase, rodape: esc(x.rodape),
+    miolo: titulo(esc(NOME[e.ferramenta])) + esp(14) + texto(esc(ola)) + esp(8) + texto(esc(x.frase)) + esp(22) + caixa + esp(24) + botao(link, x.acao, P) + (x.nota ? esp(22) + texto(esc(x.nota), "#616C68", 13) : ""),
   });
-  const txt = [x.h1, "", ola, x.frase, "", ...pares.map(([r, v]) => `${r}: ${v}`), "", `${x.acao}: ${link}`, ...(x.nota ? ["", x.nota] : []), "", x.rodape, "SOMA, NeuroDynamics", portal, ""].join("\n");
+  const txt = [NOME[e.ferramenta], "", ola, x.frase, "", ...pares.map(([r, v]) => `${r}: ${v}`), "", `${x.acao}: ${link}`, ...(x.nota ? ["", x.nota] : []), "", x.rodape, "", PESSOAL.assina, "NeuroDynamics, Laboratório de Neuroengenharia", portal, ""].join("\n");
   return { assunto, html, texto: txt, link };
 }
 

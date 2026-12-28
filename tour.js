@@ -840,7 +840,7 @@ function etPlacar(){
       ${vivo('v-placar', `Seu placar em ${mesAtual()}`)}
       ${bloco({ titulo:'Contagem', corpoHtml:ladrilhos([
         { icone:'trofeu', titulo:'Ranking do mês', texto:'Dias com check-in. Cada dia conta um, com qualquer número de entradas' },
-        { icone:'fogo', titulo:'Sequência', texto:'Dias úteis seguidos. Fim de semana e feriado não contam nem quebram, e o dia de hoje só entra depois do check-in. O recorde é a maior' },
+        { icone:'fogo', titulo:'Sequência', texto:'Dias úteis seguidos. Fim de semana e feriado não contam nem quebram; perto de feriado e no ponto facultativo, a falta não quebra. O dia de hoje só entra depois do check-in. O recorde é a maior' },
         { icone:'local', titulo:'No LABBIO agora', texto:'Check-in nas últimas quatro horas' }]) + `<p class="n-ajuda">O placar também fica no Início, em No LABBIO.</p>` })}
       ${bloco({ titulo:'Check-in', corpoHtml:`<div class="tr-lado"><div class="mk mk-ck" aria-hidden="true">
           <div class="mk-quiosque"><b>Check-in</b><div class="qr">${qrFalso()}</div><span class="barra"><i></i></span><small>Tela da entrada</small></div>
