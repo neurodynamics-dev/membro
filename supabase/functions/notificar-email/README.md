@@ -644,7 +644,9 @@ aplicar a 2.38.0, **publique a função de novo**.
 Reporte de liderança, PCM, PERMA e recadastro. O banco põe cada e-mail na fila
 `acomp_emails` com a ferramenta, o momento (`abertura`, `lembrete`,
 `ultimo_dia`, `atraso`, `prazo` ou `resultado`) e os dados; o texto está em
-`acompanhamento.ts`. A função lê a fila por `acomp_emails_lote()`, que só
+`acompanhamento.ts`. O cabeçalho é sempre "Departamento de Pessoal"
+e o título, abaixo dele, só o nome da ferramenta: o momento fica no assunto e
+na frase. A função lê a fila por `acomp_emails_lote()`, que só
 entrega o que é de ferramenta **ativa e com os e-mails ligados**, mais os
 exemplos que alguém do Depto. de Pessoal pediu para si, e dá baixa por
 `acomp_emails_baixa()`.

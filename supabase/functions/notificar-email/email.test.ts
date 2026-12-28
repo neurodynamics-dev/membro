@@ -227,7 +227,7 @@ ok("o envio na hora não agrupa por categoria", !html.includes("ATIVIDADES") && 
   const d = pessoa([{ id: 1, tipo: "acomp_falta", titulo: "Falta à reunião geral de 13 de fevereiro de 2027" }, { id: 2, tipo: "atividade_atribuida" }, { id: 3, tipo: "acomp_ocorrencia", titulo: "Ocorrência mantida" }]);
   const [p, o] = separarPessoal(d), h = corpoHTML(p);
   ok("falta e ocorrência saem separadas dos outros avisos", ehDoPessoal(p) && !ehDoPessoal(o) && p.itens.map((i) => i.id).join() === "1,3" && o.itens.map((i) => i.id).join() === "2");
-  ok("cabeçalho amarelo e assinatura do Pessoal", h.includes("logo-imagotipo-lumen-dark") && h.includes("Reuniões gerais e Ocorrências") && h.includes(">Departamento de Pessoal</b>") && !/#00594F|#00352F|#E3EFEC/.test(h));
+  ok("cabeçalho amarelo e assinatura do Pessoal", h.includes("logo-imagotipo-lumen-dark") && h.includes(">Departamento de Pessoal</td>") && h.includes(">Reunião geral e ocorrência</td>") && h.includes(">Departamento de Pessoal</b>") && !/#00594F|#00352F|#E3EFEC/.test(h));
   ok("sem oferecer preferência que não vale para eles", !h.includes("Preferências de avisos") && corpoTexto(p).includes("\nDepartamento de Pessoal\n"));
   ok("os outros avisos seguem como estavam", corpoHTML(o).includes("logo-imagotipo-cortex-dark") && !corpoHTML(o).includes("Departamento de Pessoal"));
   ok("sem aviso do Pessoal, um envelope só", separarPessoal(pessoa([{}, {}])).length === 1 && !ehDoPessoal(pessoa([])));
