@@ -111,8 +111,14 @@ painel:() => parte('painel', { como:21, hash:'#/acompanhamento/gestao/pcm' }, as
   await clica('Cancelar', extra); await envia(); confere('e cancelada, sem mexer na outra', !/Rodada extra/.test(await ag()) && /Janeiro de 2027/.test(await ag()), await ag());
   await clica('Configurar'); await p.selectOption('#cf-prazo', '2'); await p.fill('#cf-prazo-h', '20:00'); await envia();
   confere('a configuração fica gravada', (await ato('acomp_configurar'))?.p.cfg.dia_prazo === 2); await clica('Configurar'); confere('e volta no formulário', await p.inputValue('#cf-prazo') === '2' && await p.inputValue('#cf-prazo-h') === '20:00'); await p.keyboard.press('Escape');
+  const em = () => t('#acg-emails'), q = () => p.frameLocator(`${J} iframe`).locator('body').innerText();
+  confere('os e-mails vêm desligados, com os seis modelos', /Desligados/.test(await em()) && /E-mails desligados/.test(await t('#main .n-cab')) && await n('#acg-emails .n-item') === 6, await em());
+  await p.getByRole('button', { name:'Ver o e-mail Abertura' }).click(); await p.locator(`${J} iframe`).waitFor(); confere('ver mostra o assunto e o e-mail pronto', /PCM de dezembro de 2026: responda até/.test(await t(J)) && /guardada sem o seu nome/.test(await q()), await t(J));
+  await clica('Enviar exemplo para mim', J); await p.waitForTimeout(400); confere('o exemplo vai só para quem pede', JSON.stringify(await ato('acomp_email_teste')) === '{"p_ferramenta":"pcm","p_tipo":"abertura"}'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await clica('Ligar e-mails'); await envia(); confere('ligar os e-mails é um ato à parte', JSON.stringify((await ato('acomp_configurar'))?.p) === '{"ferramenta":"pcm","emails":true}' && /Ligados/.test(await em()) && /Desligar e-mails/.test(await em()), await em());
   await clica('Encerrar'); await envia(); confere('encerrar fecha a rodada', /Encerrada/.test(await t()), (await t()).slice(200, 700));
   await clica('Desativar'); await envia(); confere('desativar muda o estado da ferramenta', /Inativa/i.test(await t()) && await n('#main button:has-text("Ativar")') > 0, (await t()).slice(0, 300));
+  confere('e desliga os e-mails junto', /Desligados/.test(await em()) && await p.locator('#acg-emails button:has-text("Ligar e-mails")').isDisabled(), await em());
   await como(4, '#/acompanhamento/gestao/pcm'); confere('quem dirige a equipe, fora do Pessoal, não abre o painel', !/Fábio Lins/.test(await t()) && /Pessoal|permissão|acesso/i.test(await t()), await t());
 }),
 

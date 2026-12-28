@@ -294,5 +294,24 @@ const chamou = (nome: string) => rpcs.filter((r) => r.nome === nome);
   ok("um erro do lote do Docs não se passa por migração faltando", c.nrodocs === "erro" && /500/.test(String(c.nrodocs_detalhe)) && c.enviadas === 1, JSON.stringify(c));
 }
 
+/* ---------- 7. as ferramentas de acompanhamento (3.1.0) ---------- */
+{
+  bancoNormal();
+  banco.acomp_emails_lote = () => [
+    { id: 31, ferramenta: "pcm", tipo: "abertura", para_email: "celia@nro.dev", para_nome: "Célia Prado", dados: { titulo: "Janeiro de 2027", prazo: "2027-02-06T02:59:00Z", perguntas: 12, minimo: 3, bloqueia: true, href: "#/acompanhamento/pcm" } },
+    { id: 32, ferramenta: "pcm", tipo: "abertura", para_email: "sem-arroba", para_nome: "Ficha Errada", dados: {} },
+  ];
+  banco.acomp_emails_baixa = () => ({ status: "ok" });
+  const b = await (await pedir({ "x-soma-fila": "a".repeat(64) })).json();
+  ok("PCM: um saiu, o outro falhou", b.acompanhamento === 1 && b.acompanhamento_falhas === 1 && b.enviadas === 1, JSON.stringify(b));
+  const m = emails.map((e) => e.corpo as { subject?: string; html?: string; to?: { address: string }[] }).find((e) => e.to?.[0]?.address === "celia@nro.dev");
+  ok("com o assunto e o link do modelo", m?.subject === "PCM de janeiro de 2027: responda até sexta-feira, 5 de fevereiro" && String(m?.html).includes("/#/acompanhamento/pcm"), JSON.stringify(m?.subject));
+  const baixa = chamou("acomp_emails_baixa")[0]?.corpo.p as { enviados: number[]; falhas: { id: number }[] };
+  ok("a baixa separa os dois", JSON.stringify(baixa?.enviados) === "[31]" && baixa?.falhas?.[0]?.id === 32);
+  bancoNormal(); delete banco.acomp_emails_lote;
+  const c = await (await pedir({ "x-soma-fila": "a".repeat(64) })).json();
+  ok("sem a 3.1.0, diz que falta a migração e o resto sai", c.acompanhamento === "sem_migracao_3_1" && c.enviadas === 1, JSON.stringify(c));
+}
+
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo verde.");
 if (falhas) (globalThis as { process?: { exitCode: number } }).process!.exitCode = 1;

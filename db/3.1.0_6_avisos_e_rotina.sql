@@ -1,8 +1,11 @@
 -- ============================================================
 -- SOMA 3.1.0 (6 de 6): AVISOS, CAIXA DE ENTRADA E ROTINA
 --
---   . Aviso com prazo (acomp_*) sai na hora, no e-mail e no aparelho, seja
---     qual for a preferência: perder o prazo bloqueia ou vira ocorrência.
+--   . Aviso com prazo de reunião geral e de processo (acomp_*) sai na hora,
+--     no e-mail e no aparelho, seja qual for a preferência: perder o prazo
+--     vira ocorrência. O das ferramentas (ferramenta_*) sai no portal e no
+--     aparelho; o e-mail delas depende da chave de cada uma, desligada até
+--     o Depto. de Pessoal ligar.
 --   . A caixa de entrada ganha a fonte "acompanhamento".
 --   . A rotina que já roda a cada 15 minutos chama as partes novas. DAQUI EM
 --     DIANTE os avisos saem sozinhos: é a última a aplicar.
@@ -18,7 +21,7 @@ set check_function_bodies = off;
 create or replace function public.notificacao_categoria(p_tipo text)
 returns text language sql immutable as $$
   select case
-    when p_tipo in ('teste_email','teste_push') or p_tipo like 'acomp\_%' then null   -- sem categoria: sai sempre, na hora
+    when p_tipo in ('teste_email','teste_push') or p_tipo like 'acomp\_%' or p_tipo like 'ferramenta\_%' then null   -- sem categoria: sai sempre, na hora
     when p_tipo like 'atividade\_%' or p_tipo in ('quadro_liberado','projeto_equipe') then 'atividades'
     when p_tipo like 'feedback\_%' then 'bugs_melhorias'
     when p_tipo like 'doc\_%' then 'documentos'

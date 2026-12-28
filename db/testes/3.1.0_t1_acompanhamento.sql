@@ -14,7 +14,7 @@ begin
     perform ok(st(como(541, x)) = 'sem_permissao' and st(como(511, x)) = 'sem_permissao', 'fechado a admin e a membro: ' || split_part(x, '(', 1)); end loop;
   perform ok(st(como(511, 'reporte_historico()')) = 'sem_permissao' and st(como(541, 'reporte_historico()')) = 'ok', 'os envios de cada semana: quem consolida, e não a equipe toda');
   perform ok(como(null, 'acomp_inicio()', null, null, 'anon') ->> 'codigo' = '42501', 'sem login, nada');
-  foreach x in array array['acomp_respostas', 'acomp_envios', 'acomp_rodadas', 'acomp_excecoes', 'acomp_ferramentas', 'reporte_semanas'] loop
+  foreach x in array array['acomp_respostas', 'acomp_envios', 'acomp_emails', 'acomp_rodadas', 'acomp_excecoes', 'acomp_ferramentas', 'reporte_semanas'] loop
     perform ok(escreve(17, 'select * from ' || x) like 'permission denied%', x || ' não se lê direto'); end loop;
   perform ok(como(511, 'acomp_abrir_rodada(gen_random_uuid())') ->> 'codigo' = '42501' and como(511, 'reporte_lideres()') ->> 'codigo' = '42501', 'as funções de dentro não se chamam de fora');
 end $$;
@@ -32,7 +32,8 @@ begin
   perform acomp_rodadas_rotina(); q := rodada('pcm');
   perform ok(q.estado = 'aberta' and q.titulo ~ '^[A-ZÇ][a-zç]+ de \d{4}$', 'a rotina abre: ' || q.titulo);
   perform ok(exists (select 1 from acomp_envios where rodada_id = q.id and registro = 511 and sobre = 501) and not exists (select 1 from acomp_envios e join membros m on m.registro = e.registro where e.rodada_id = q.id and not membro_na_equipe(m.status)) and exists (select 1 from acomp_envios e join membros m on m.registro = e.registro where e.rodada_id = q.id and m.gestor_registro is null and e.sobre is null), 'entra toda a equipe, com ou sem gestor');
-  perform ok(exists (select 1 from notificacoes where registro = 511 and tipo = 'acomp_prazo'), 'e recebe o aviso');
+  perform ok(exists (select 1 from notificacoes where registro = 511 and tipo = 'ferramenta_pcm'), 'e recebe o aviso');
+  perform ok(not exists (select 1 from acomp_emails) and jsonb_array_length(acomp_emails_lote()) = 0, 'com a chave desligada, nenhum e-mail');
 
   raise notice 'PCM: a resposta';
   r := como(511, 'acomp_formulario(''pcm'')');
@@ -153,13 +154,13 @@ begin
   perform ok(st(r) = 'ok' and st(como(501, 'reporte_cobranca_estado()')) <> 'obrigatoria', 'com outro prazo, não');
   update reporte_ciclos set fecha_em = now() - interval '1 minute', fechado = true where semana = d;
   r := como(501, 'reporte_meu(null)'); perform ok(r -> 'reporte' <> 'null' and como(521, 'reporte_meu(null)') -> 'reporte' = 'null', 'fechada a semana, só o link separado abre o reporte');
-  perform ok(como(501, format('acomp_link(%L)', v)) ->> 'href' = '#/servicos/reporte/' || (select id from reporte_ciclos where semana = d), 'e o link leva a ele');
+  perform ok(como(501, format('acomp_link(%L)', v)) ->> 'href' = '#/acompanhamento/reporte', 'e o link leva a ele');
   r := como(17, 'acomp_painel(''reporte'')');
   perform ok((select bool_and((w ->> 'no_prazo')::integer <= (w ->> 'enviados')::integer) and count(*) >= 1 from jsonb_array_elements(como(17, 'reporte_historico()') -> 'semanas') w), 'o Pessoal lê os envios de cada semana');
   perform ok(jsonb_array_length(r -> 'semanas') >= 13 and exists (select 1 from jsonb_array_elements(r -> 'pessoas') p where p ->> 'registro' = '501'), 'o painel lista os líderes e as próximas semanas');
   update reporte_ciclos set abre_em = now() - interval '1 day', prazo = now() + interval '1 minute', fecha_em = now() + interval '2 days', fechado = false, avisado_em = null, lembrete_em = null where semana = d;
-  delete from notificacoes; perform reporte_rotina(); perform ok(exists (select 1 from notificacoes where registro = 521 and tipo = 'reporte_aberto'), 'a rotina avisa quem lidera');
-  perform reporte_rotina(); perform ok((select count(*) from notificacoes where registro = 521 and tipo = 'reporte_aberto') = 1, 'uma vez só');
+  delete from notificacoes; perform reporte_rotina(); perform ok(exists (select 1 from notificacoes where registro = 521 and tipo = 'ferramenta_reporte'), 'a rotina avisa quem lidera');
+  perform reporte_rotina(); perform ok((select count(*) from notificacoes where registro = 521 and tipo = 'ferramenta_reporte') = 1, 'uma vez só');
   perform liga('reporte', false); perform ok(reporte_suspenso(), 'a ferramenta desligada para tudo'); perform liga('reporte');
 end $$;
 
@@ -174,7 +175,7 @@ begin
   perform ok(st(como(561, 'recadastro_estado()')) = 'nenhum', 'a volta de antes de ligar não se cobra');
   r := como(562, 'recadastro_estado()'); perform ok(st(r) = 'pendente' and not (r ->> 'bloqueia')::boolean and (r ->> 'dispensa_disponivel')::boolean, 'Davi faz 12 meses hoje: pendente, com prazo');
   perform ok(st(como(511, 'recadastro_estado()')) = 'nenhum', 'Célia, com 3 meses, ainda não');
-  delete from notificacoes; perform recadastro_rotina(); perform recadastro_rotina(); perform ok((select count(*) from notificacoes where registro = 562 and tipo = 'acomp_prazo') <= 1, 'a rotina avisa uma vez');
+  delete from notificacoes; perform recadastro_rotina(); perform recadastro_rotina(); perform ok((select count(*) from notificacoes where registro = 562 and tipo = 'ferramenta_recadastro') <= 1, 'a rotina avisa uma vez');
   update membros set data_ingresso = acomp_hoje() - interval '12 months' - interval '11 days' where registro = 562; update acomp_ferramentas set cfg = cfg || jsonb_build_object('desde', acomp_hoje() - 30) where chave = 'recadastro';
   perform ok((como(562, 'recadastro_estado()') ->> 'bloqueia')::boolean, 'passados os dez dias, bloqueia');
   insert into cadastro_confirmacoes (registro, confirmado_em, dados) values (562, now(), '{}'); perform ok(st(como(562, 'recadastro_estado()')) = 'concluido', 'confirmou os dados: concluído');
@@ -200,4 +201,49 @@ begin
   update patrimonio_campanhas set inicia_em = acomp_hoje() where id = v; perform inventario_rotina(); perform ok((select estado from patrimonio_campanhas where id = v) = 'aberta', 'a rotina abre no dia');
   perform ok(jsonb_array_length(como(17, 'acomp_painel(''inventario'')') -> 'campanhas') >= 1, 'aparece no painel');
   perform ok(st(como(17, format('inventario_acao(%L)', jsonb_build_object('id', v, 'acao', 'encerrar')))) = 'ok' and st(como(17, format('inventario_acao(%L)', jsonb_build_object('id', v, 'acao', 'lembrar')))) = 'encerrado', 'encerrada, não se mexe mais');
+end $$;
+
+do $$
+declare r jsonb; q acomp_rodadas; n integer; d date := acomp_segunda(acomp_hoje()); c reporte_ciclos;
+  lote text := 'select count(*) from jsonb_array_elements(acomp_emails_lote(200)) x where x ->> ''ferramenta'' = $1 and ($2 is null or x ->> ''tipo'' = $2)';
+begin
+  raise notice 'Os e-mails de cada ferramenta';
+  delete from notificacoes; delete from acomp_emails; delete from acomp_rodadas;
+  update acomp_ferramentas set emails = false; update acomp_ferramentas set ativa = false where chave = 'pcm';
+  perform ok(st(como(17, 'acomp_configurar(''{"ferramenta":"pcm","emails":true}'')')) = 'inativa', 'com a ferramenta desligada, os e-mails não ligam');
+  perform ok(st(como(17, 'acomp_configurar(''{"ferramenta":"inventario","emails":true}'')')) = 'inativa', 'o inventário usa os do patrimônio');
+  r := como(17, 'acomp_configurar(''{"ferramenta":"pcm","ativa":true}'')'); perform ok(st(r) = 'ok' and (select ativa from acomp_ferramentas where chave = 'pcm') and not (select emails from acomp_ferramentas where chave = 'pcm'), 'ligar a ferramenta não liga os e-mails');
+
+  -- desligados: o aviso fica no portal, e nada entra na fila nem no e-mail do sino
+  perform como(17, format('acomp_rodada_salvar(%L)', jsonb_build_object('ferramenta', 'pcm', 'referencia', acomp_hoje(), 'abre_em', now() - interval '1 minute'))); q := rodada('pcm');
+  perform ok(q.estado = 'aberta' and exists (select 1 from notificacoes where registro = 511 and tipo = 'ferramenta_pcm') and not exists (select 1 from acomp_emails), 'desligados: só o aviso no portal');
+  perform ok(notificacao_canal_email(511, 'ferramenta_pcm') = 'nunca' and notificacao_canal_push(511, 'ferramenta_pcm') and not notificacoes_email_lote(200)::text like '%PCM%', 'e o aviso do portal não vira e-mail');
+
+  perform ok(st(como(17, 'acomp_configurar(''{"ferramenta":"pcm","emails":true}'')')) = 'ok' and (como(17, 'acomp_painel(''pcm'')') -> 'ferramenta' ->> 'emails')::boolean, 'Carla liga os e-mails da PCM');
+  execute lote into n using 'pcm', null::text; perform ok(n = 0, 'o que já passou não sai');
+  perform como(17, format('acomp_rodada_acao(%L)', jsonb_build_object('id', q.id, 'acao', 'lembrar'))); execute lote into n using 'pcm', 'lembrete';
+  perform ok(n > 0 and n = (select count(*) from acomp_emails) and exists (select 1 from acomp_emails where registro = 511 and dados ->> 'titulo' = q.titulo and dados ? 'prazo' and (dados ->> 'perguntas')::integer = 12 and dados ? 'bloqueia'), 'o lembrete entra na fila, com o que o e-mail precisa');
+  perform ok(not exists (select 1 from acomp_emails e join membros m using (registro) where not membro_na_equipe(m.status)), 'só para quem está na equipe');
+  r := acomp_emails_lote(1); r := acomp_emails_baixa(jsonb_build_object('enviados', jsonb_build_array(r -> 0 -> 'id'), 'falhas', '[]'::jsonb)); perform ok((r ->> 'enviados')::integer = 1 and (select count(*) from acomp_emails where enviado_em is not null) = 1, 'a baixa marca o que saiu');
+  r := acomp_emails_baixa(jsonb_build_object('falhas', (select jsonb_agg(jsonb_build_object('id', id, 'erro', 'recusado')) from acomp_emails where enviado_em is null))); perform ok((select bool_and(tentativas = 1 and erro = 'recusado') from acomp_emails where enviado_em is null), 'e conta a tentativa que falhou');
+  r := como(17, format('acomp_excecao_salvar(%L)', jsonb_build_object('ferramenta', 'pcm', 'referencia', q.id, 'registros', '[511]'::jsonb, 'prazo', now() + interval '9 days')));
+  perform ok(exists (select 1 from acomp_emails where registro = 511 and tipo = 'prazo' and dados ->> 'href' like '#/acompanhamento/link/%'), 'o prazo próprio leva o link separado');
+  delete from acomp_emails; update acomp_rodadas set prazo = now() - interval '1 hour', abre_em = now() - interval '4 days' where id = q.id; perform acomp_lembrar(q.id);
+  perform ok(exists (select 1 from acomp_emails where tipo = 'atraso') and not exists (select 1 from acomp_emails where registro = 511 and tipo = 'atraso'), 'passado o prazo, é o e-mail de atraso, menos para quem tem outro prazo');
+  r := como(17, 'acomp_configurar(''{"ferramenta":"pcm","ativa":false}'')'); perform ok(st(r) = 'ok' and not (select emails from acomp_ferramentas where chave = 'pcm') and not exists (select 1 from acomp_emails where enviado_em is null), 'desligar a ferramenta desliga os e-mails e esvazia a fila');
+
+  -- o reporte: um e-mail por momento, com o número de liderados
+  perform liga('reporte'); update acomp_ferramentas set emails = true where chave = 'reporte'; delete from acomp_emails; delete from acomp_excecoes where ferramenta = 'reporte'; delete from reporte_semanas; update reporte_config set suspenso_desde = null, suspenso_ate = null; delete from reporte_cobrancas;
+  update reportes set enviado_em = null;
+  update reporte_ciclos set abre_em = now() - interval '4 days', prazo = now() - interval '26 hours', fecha_em = now() + interval '2 days', fechado = false, avisado_em = now(), lembrete_em = now(), atraso_em = null where semana = d returning * into c;
+  update reporte_semanas set ativa = true; insert into reporte_semanas (semana, abre_em, prazo, fecha_em) values (d, c.abre_em, c.prazo, c.fecha_em) on conflict (semana) do update set abre_em = excluded.abre_em, prazo = excluded.prazo, fecha_em = excluded.fecha_em;
+  perform reporte_rotina(); perform reporte_rotina(); select count(*) into n from acomp_emails where ferramenta = 'reporte' and tipo = 'atraso' and registro = 521;
+  perform ok(n = 1 and (select (dados ->> 'liderados')::integer >= 1 and dados ? 'semana' from acomp_emails where registro = 521 limit 1), 'reporte atrasado: um e-mail na manhã seguinte');
+  perform ok(jsonb_array_length(acomp_emails_lote(200)) = (select count(*) from acomp_emails), 'e o lote o entrega');
+  update acomp_ferramentas set emails = false where chave = 'reporte'; perform ok(acomp_emails_lote(200) = '[]', 'a chave vale também para o que está na fila');
+
+  -- o exemplo: só para quem pede, com qualquer chave
+  delete from acomp_emails; r := como(17, 'acomp_email_teste(''perma'', ''resultado'')'); perform ok(st(r) = 'ok' and (select count(*) = 1 and bool_and(registro = 17 and teste) from acomp_emails) and jsonb_array_length(acomp_emails_lote()) = 1, 'Carla recebe um exemplo, e só ela');
+  perform ok(st(como(17, 'acomp_email_teste(''inventario'', ''abertura'')')) = 'invalido' and st(como(541, 'acomp_email_teste(''pcm'', ''abertura'')')) = 'sem_permissao', 'só dos modelos que existem, e só o grupo');
+  perform ok(como(511, 'acomp_emails_lote()') ->> 'codigo' = '42501' and como(511, 'acomp_email_por(''pcm'', ''abertura'', array[511], ''{}'')') ->> 'codigo' = '42501' and como(17, 'acomp_emails_baixa(''{}'')') ->> 'codigo' = '42501', 'a fila não se chama de fora');
 end $$;

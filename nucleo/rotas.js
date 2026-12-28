@@ -80,11 +80,11 @@ const LEVA = [
   [/^(admin|pessoas)\/grupos(\/|$)/, 'diretorio/grupos$2'], [/^pedidos\/novo\/grupo(\/|$)/, 'diretorio/solicitar$1'], [/^admin\/onboarding$/, 'pessoas/entrada/trilha'],
   [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1'], [/^admin\/acessos(\/|$)/, 'acessos/sistemas$1'], [/^admin\/contas$/, 'acessos/contas'],
   [/^(admin\/)?auditoria$/, 'acessos/registro'],
-  [/^servicos\/reporte\/config$/, 'acompanhamento/gestao/reporte'], [/^admin\/recadastro$/, 'acompanhamento/gestao/recadastro']
+  [/^servicos\/reporte\/config$/, 'acompanhamento/gestao/reporte'], [/^(servicos\/)?reporte(\/|$)/, 'acompanhamento/reporte$2'], [/^admin\/recadastro$/, 'acompanhamento/gestao/recadastro']
 ];
 const ABRE = [
   [/^pessoas\/publicacoes$/, 'servicos/feed'], [/^conta\/(dados|recadastro|termo)(\/|$)/, 'servicos/$1$2'],
-  [/^projetos\/objetivos(\/|$)/, 'okrs$1']
+  [/^projetos\/objetivos(\/|$)/, 'okrs$1'], [/^acompanhamento\/reporte(\/|$)/, 'servicos/reporte$1']
 ];
 const trocar = (tabela, c) => { for (const [de, para] of tabela) if (de.test(c)) return c.replace(de, para).replace(/\/$/, ''); return null; };
 function route(){
@@ -127,7 +127,7 @@ async function render(rt){
   const forcar = obrigacaoBloqueia();
   if (forcar && !rotaLiberada(rt, forcar)){
     history.replaceState(null, '', location.pathname + forcar);
-    const [r, sub] = forcar.slice(2).split('/'); rt = { r, sub, sub2:null };
+    rt = route();
   }
   let def = ROTAS[rt.r];
   if (def.espera) await def.espera();

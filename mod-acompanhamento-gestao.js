@@ -3,7 +3,8 @@
    A aba do Depto. de Pessoal dentro de cada ferramenta: quem está em dia, o
    prazo de cada um e tudo que muda a aplicação. Reagendar para todos ou
    para alguns, enviar um link com prazo próprio, dispensar, lembrar,
-   agendar, encerrar, cancelar, ativar e desativar.
+   agendar, encerrar, cancelar, ativar e desativar. E os e-mails automáticos
+   da ferramenta: ver cada um, receber um exemplo e ligar ou desligar o envio.
 
    <ref> é a rodada (PCM, PERMA), a semana (reporte) ou a campanha
    (recadastro). Aqui só entra quem respondeu e quando: o conteúdo das
@@ -25,11 +26,12 @@ async function pageAcpGestao(f, ref){
   if (i.ok) acp.inicio = i;
   if (!d.ok){ $('#main').innerHTML = UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:ACG_NOME[f] }) + acpSemLeitura(d, 'o painel'); return; }
   Object.assign(acg, { d, f, ref }); acg.regs = null;
-  $('#main').innerHTML = acgCab(f, d) + (d.ferramenta.ativa ? '' : UI.nota('neutra', `<b>${esc(d.ferramenta.nome)} inativa</b><p>${f === 'pcm' || f === 'perma' ? 'Nenhuma rodada abre e ninguém recebe aviso.' : 'Sem aviso e sem cobrança.'}</p>`)) + ACG_TELA[f](d);
+  $('#main').innerHTML = acgCab(f, d) + (d.ferramenta.ativa ? '' : UI.nota('neutra', `<b>${esc(d.ferramenta.nome)} inativa</b><p>${f === 'pcm' || f === 'perma' ? 'Nenhuma rodada abre e ninguém recebe aviso.' : 'Sem aviso e sem cobrança.'}</p>`)) + ACG_TELA[f](d) + acgEmails(d);
 }
 function acgCab(f, d){
   return UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:d?.ferramenta.nome || ACG_NOME[f], info:'Esta aba é só do Depto. de Pessoal.', acoes:d ? [
       f !== 'inventario' ? `<button type="button" class="btn ghost" onclick="acgConfigurar()">${UI.ic('ajustes')}Configurar</button>` : `<button type="button" class="btn ghost" onclick="acgConfigurar()">${UI.ic('ajustes')}Repetição</button>`,
+      ACG_EMAILS[f] && `<button type="button" class="btn ghost" onclick="acgEmailsIr()">${UI.ic('email')}E-mails ${d.ferramenta.emails ? 'ligados' : 'desligados'}</button>`,
       `<button type="button" class="btn ghost" onclick="acgLigar(this)">${d.ferramenta.ativa ? 'Desativar' : 'Ativar'}</button>`,
       f === 'pcm' || f === 'perma' ? `<button type="button" class="btn solid" onclick="acgRodada()">Agendar rodada</button>` : f === 'recadastro' ? `<button type="button" class="btn solid" onclick="acgCampanha()">Nova campanha</button>` : f === 'inventario' ? `<a class="btn solid" href="#/patrimonio/inventario/nova">Nova campanha</a>` : ''].filter(Boolean) : null })
     + acpFerrTopo(f, 'gestao');
@@ -65,7 +67,7 @@ function acgPrazo(l, link){
   const um = l.length === 1 ? l[0] : null, amanha = new Date(Date.now() + 2 * 864e5); amanha.setHours(23, 59);
   pesForma({ titulo:link ? 'Enviar link separado' : 'Reagendar', guia:um ? um.nome : `${l.length} pessoas`, botao:link ? 'Criar link' : 'Reagendar',
     corpoHtml:acgPar('ac-prazo', 'Novo prazo', um?.excecao?.prazo || amanha) + UI.campo({ id:'ac-motivo', rotulo:'Motivo', opcional:true, exemplo:'Viagem de campo', valor:um?.excecao?.motivo || '', extra:{ maxlength:300 } })
-      + `<label class="check pes-check"><input type="checkbox" id="ac-avisar" checked><span>Avisar por e-mail e no portal</span></label>`,
+      + `<label class="check pes-check"><input type="checkbox" id="ac-avisar" checked><span>${acg.d.ferramenta.emails ? 'Avisar por e-mail e no portal' : 'Avisar no portal'}</span></label>`,
     enviar:async (f, bt) => {
       const r = await pesFazer(bt, 'acomp_excecao_salvar', { p:{ ferramenta:acg.f, referencia:acg.ref, registros:l.map(p => p.registro), tipo:'prazo', prazo:acgLer('ac-prazo'), motivo:$('#ac-motivo').value, avisar:$('#ac-avisar').checked } }, { certo:link ? null : l.length > 1 ? `${l.length} prazos reagendados.` : 'Prazo reagendado.', campos:{ prazo:'ac-prazo' } });
       if (!r.ok) return false; await acpDeNovo(); if (link || l.length === 1) acgLinks(r.links); return true; } });
@@ -78,7 +80,7 @@ async function acgDispensar(l){
   acgFeito(null, 'acomp_excecao_salvar', { p:{ ferramenta:acg.f, referencia:acg.ref, registros:l.map(p => p.registro), tipo:'dispensa', motivo:r.texto } }, { certo:l.length > 1 ? `${l.length} pessoas dispensadas.` : 'Pessoa dispensada.' });
 }
 async function acgLembrar(bt, reg){
-  if (!reg && !await NRO.perguntar({ titulo:'Enviar lembrete a todos os pendentes?', texto:'Vai por e-mail e no portal.', botao:'Enviar lembrete' })) return;
+  if (!reg && !await NRO.perguntar({ titulo:'Enviar lembrete a todos os pendentes?', texto:acg.d.ferramenta.emails ? 'Vai por e-mail e no portal.' : 'Vai só no portal: os e-mails desta ferramenta estão desligados.', botao:'Enviar lembrete' })) return;
   const f = acg.f, c = { certo:acgAvisados };
   if (f === 'pcm' || f === 'perma') return acgFeito(bt, 'acomp_rodada_acao', { p:{ id:acg.d.rodada.id, acao:'lembrar', registro:reg || null } }, c);
   return acgFeito(bt, 'acomp_lembrar_agora', { p:{ ferramenta:f, referencia:acg.ref, registro:reg || null } }, c);
@@ -97,7 +99,7 @@ function acgRodadas(d){
 
 /* ---------- ativar, desativar e configurar ---------- */
 async function acgLigar(bt){
-  const { f, d } = acg, a = d.ferramenta.ativa, T = { pcm:'A primeira rodada abre depois da próxima reunião geral realizada.', perma:'Agende a rodada depois de ativar.', reporte:'Volta a cobrar as lideranças nesta semana.', recadastro:'Volta a cobrar quem está pendente.', inventario:'Volta a repetir as campanhas no período definido.' };
+  const { f, d } = acg, a = d.ferramenta.ativa, T = { pcm:'A primeira rodada abre depois da próxima reunião geral realizada.', perma:'Agende a rodada depois de ativar.', reporte:'Volta a cobrar as lideranças nesta semana, com aviso no portal.', recadastro:'Volta a cobrar quem está pendente.', inventario:'Volta a repetir as campanhas no período definido.' };
   if (!await NRO.perguntar({ titulo:`${a ? 'Desativar' : 'Ativar'} ${d.ferramenta.nome}?`, texto:a ? 'Para os avisos, a cobrança e o bloqueio. O histórico continua.' : T[f], botao:a ? 'Desativar' : 'Ativar', perigo:a })) return;
   acgFeito(bt, 'acomp_configurar', { p:{ ferramenta:f, ativa:!a } }, { certo:`${d.ferramenta.nome} ${a ? 'inativa' : 'ativa'}.` });
 }
@@ -122,6 +124,45 @@ function acgConfigurar(){
         + (f === 'recadastro' ? UI.campo({ id:'cf-dias', rotulo:'Prazo, em dias', tipo:'number', valor:c.prazo_dias ?? 14, extra:{ min:1, max:90 } }) + acgBloqueia(d.ferramenta.bloqueia) : ''),
     enviar:async (_, bt) => (await acgFeito(bt, 'acomp_configurar', manda(pesq ? { bloqueia:$('#cf-bloqueia').checked, cfg:{ hora_abre:v('cf-abre'), dia_prazo:+v('cf-prazo'), hora_prazo:v('cf-prazo-h'), dias_fecha:+v('cf-fecha'), minimo:+v('cf-minimo'), ...(f === 'pcm' ? { sem_reuniao:v('cf-sem') } : {}) } }
       : { ...(f === 'recadastro' ? { bloqueia:$('#cf-bloqueia').checked } : {}), cfg:{ periodo_meses:v('cf-periodo') ? +v('cf-periodo') : null, ...(f === 'recadastro' ? { prazo_dias:+v('cf-dias') } : {}) } }), { certo:'Configuração salva.', campos:{ minimo:'cf-minimo', dias_fecha:'cf-fecha', prazo_dias:'cf-dias', periodo_meses:'cf-periodo', dia_prazo:'cf-prazo' } })).ok });
+}
+
+/* ---------- os e-mails automáticos ----------
+   Os modelos vivem em supabase/functions/notificar-email/acompanhamento.ts;
+   as amostras, em mailer/acompanhamento/, saem de lá. O envio nasce
+   desligado e só liga com a ferramenta ativa. O inventário usa os e-mails
+   do patrimônio. */
+const ACG_EMAIL = { abertura:'Abertura', lembrete:'Lembrete', ultimo_dia:'Último dia', atraso:'Prazo encerrado', prazo:'Prazo próprio', resultado:'Resultado' };
+const ACG_EMAILS = {
+  reporte:{ abertura:'No início do período, a quem tem liderados', ultimo_dia:'Às 8h do dia do prazo, a quem falta enviar', atraso:'Às 8h do dia seguinte ao prazo, a quem falta enviar', prazo:'Ao reagendar uma pessoa ou enviar o link separado', lembrete:'Ao lembrar os pendentes antes do dia do prazo' },
+  pcm:{ abertura:'Quando a rodada abre, a toda a equipe', ultimo_dia:'Às 8h do dia do prazo, a quem falta responder', atraso:'Às 8h do dia seguinte ao prazo, a quem falta responder', resultado:'Quando a rodada encerra, a quem lidera e tem respostas suficientes', prazo:'Ao reagendar uma pessoa ou enviar o link separado', lembrete:'Ao lembrar os pendentes antes do dia do prazo' },
+  perma:{ abertura:'Quando a rodada abre, a toda a equipe', ultimo_dia:'Às 8h do dia do prazo, a quem falta responder', atraso:'Às 8h do dia seguinte ao prazo, a quem falta responder', resultado:'Quando a rodada encerra, a toda a equipe', prazo:'Ao reagendar uma pessoa ou enviar o link separado', lembrete:'Ao lembrar os pendentes antes do dia do prazo' },
+  recadastro:{ abertura:'Quando a campanha começa ou chega a vez da pessoa', prazo:'Ao reagendar uma pessoa ou enviar o link separado', lembrete:'Ao lembrar os pendentes antes do dia do prazo', ultimo_dia:'Ao lembrar os pendentes no dia do prazo', atraso:'Ao lembrar os pendentes depois do prazo' } };
+function acgEmails(d){
+  const f = acg.f, m = ACG_EMAILS[f], on = d.ferramenta.emails, e = d.emails || {}; if (!m) return '';
+  const saiu = e.enviados ? `${e.enviados} ${e.enviados === 1 ? 'enviado' : 'enviados'} nos últimos 30 dias${e.falhas ? `, ${e.falhas} com falha` : ''}.` : '';
+  return UI.secao({ id:'acg-emails', titulo:'E-mails automáticos', info:'O aviso no portal e no celular sai com a ferramenta ativa. O e-mail depende também desta chave.',
+    acaoHtml:UI.estado(on ? 'aprovado' : 'cancelado', on ? 'Ligados' : 'Desligados'),
+    corpoHtml:`<div class="acg-emails-topo"><p class="n-ajuda">${on ? esc(saiu || 'Nenhum enviado ainda.') : d.ferramenta.ativa ? 'Só o aviso no portal e no celular.' : 'Ative a ferramenta para ligar o envio.'}</p><button type="button" class="btn ghost" onclick="acgEmailsLigar(this)"${!on && !d.ferramenta.ativa ? ' disabled' : ''}>${on ? 'Desligar e-mails' : 'Ligar e-mails'}</button></div>`
+      + UI.lista(Object.entries(m).map(([k, quando]) => UI.item({ iconeHtml:UI.quadro('email', { tom:ACP_COR[ACP_FERR[f][0]] || UI.tomDe(ACP_FERR[f][0]) }), titulo:ACG_EMAIL[k], detalhe:quando, fimHtml:`<button type="button" class="btn ghost mini" aria-label="Ver o e-mail ${esc(ACG_EMAIL[k])}" onclick="acgEmailVer('${k}')">Ver</button>` }))) });
+}
+function acgEmailsIr(){ const s = document.getElementById('acg-emails'); if (!s) return; s.scrollIntoView({ block:'start' }); s.querySelector('button.btn:not([disabled])')?.focus({ preventScroll:true }); }
+async function acgEmailsLigar(bt){
+  const { f, d } = acg, on = d.ferramenta.emails;
+  if (!await NRO.perguntar(on ? { titulo:`Desligar os e-mails de ${d.ferramenta.nome}?`, texto:'Os avisos continuam no portal e no celular.', botao:'Desligar e-mails' }
+    : { titulo:`Ligar os e-mails de ${d.ferramenta.nome}?`, texto:'Valem do próximo aviso em diante. O que já passou não é enviado.', botao:'Ligar e-mails' })) return;
+  acgFeito(bt, 'acomp_configurar', { p:{ ferramenta:f, emails:!on } }, { certo:on ? 'E-mails desligados.' : 'E-mails ligados.' });
+}
+/* a amostra vai por srcdoc e sem script: os links dela não saem da janela */
+async function acgEmailVer(k){
+  const f = acg.f, le = (n, como) => fetch(`mailer/acompanhamento/${n}?v=${CARIMBO}`).then(r => { if (!r.ok) throw new Error(r.status); return r[como](); });
+  let html, assuntos; try { [html, assuntos] = await Promise.all([le(`${f}-${k}.html`, 'text'), le('assuntos.json', 'json')]); } catch(e){ return toast('Não foi possível carregar a amostra. Confira a conexão.'); }
+  const j = NRO.janela(`<h3>${esc(ACG_EMAIL[k])}</h3><p>${esc(assuntos[f][k])}</p><div class="acg-email"><iframe title="Amostra do e-mail ${esc(ACG_EMAIL[k])}" sandbox="allow-same-origin" tabindex="-1"></iframe></div>
+    <div class="n-acoes"><button type="button" class="btn ghost" data-fecha="">Fechar</button><button type="button" class="btn solid" id="acg-email-teste">Enviar exemplo para mim</button></div>`, { tamanho:'grande' });
+  const q = document.querySelector('.acg-email iframe');
+  q.onload = () => { try { q.style.height = `${q.contentDocument.documentElement.scrollHeight}px`; } catch(e){} };
+  q.srcdoc = html;
+  document.getElementById('acg-email-teste').onclick = e => pesFazer(e.currentTarget, 'acomp_email_teste', { p_ferramenta:f, p_tipo:k }, { certo:'Exemplo enviado para o seu e-mail.' });
+  return j;
 }
 
 /* ============================================================

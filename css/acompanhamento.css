@@ -40,6 +40,10 @@
 .acg-topo .n-ajuda{flex:1 0 100%;margin:0}
 .acg-atos{display:flex;flex-wrap:wrap;gap:8px}
 .acg-topo+.n-lista{margin-top:var(--e4)}
+.acg-emails-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px var(--e4);margin-bottom:var(--e3)}
+.acg-emails-topo .n-ajuda{margin:0}
+.acg-email{max-height:60vh;overflow:auto;margin:var(--e3) 0;border-radius:var(--raio-m);background:#E7EBE9} /* auditar: ok, o fundo do próprio e-mail, claro nos dois temas */
+.acg-email iframe{display:block;width:100%;min-width:320px;height:900px;border:0;pointer-events:none}
 .acg-par{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0 12px}
 .acg-links{display:flex;flex-direction:column;gap:10px;max-height:50vh;overflow:auto;margin:var(--e3) 0;padding:0;list-style:none}
 .acg-links li{display:flex;align-items:center;justify-content:space-between;gap:12px}

@@ -121,7 +121,7 @@ console.log('\nAberto (admin, 1440 px)');
     ['arquivos', '#/arquivos', 'Arquivos'], ['informacoes', '#/arquivos', 'Arquivos'], ['patrimonio', '#/patrimonio', 'Patrimônio'], ['recursos', '#/biblioteca', 'Biblioteca'], ['brand', '#/marca', 'Marca'], ['assinatura', '#/marca/assinatura', 'Marca'],
     ['projetos', '#/projetos', 'Carteira'], ['projetos/NEBULA', '#/projetos/NEBULA', 'Carteira'], ['projetos/trabalhos', '#/projetos/trabalhos', 'Trabalhos'], ['okrs/OE1', '#/projetos/objetivos/OE1', 'Objetivos'],
     ['admin', '#/admin', 'Painel'], ['admin/contas', '#/acessos/contas', 'Contas'], ['auditoria', '#/acessos/registro', 'Registro'], ['admin/relatorios', '#/admin/relatorios', 'Relatórios'], ['selecao/candidatos', '#/selecao/candidatos', 'Seleção'],
-    ['servicos/newsletter', '#/servicos/newsletter', 'Comunicação'], ['servicos/reporte', '#/servicos/reporte', 'Reporte semanal']]){
+    ['servicos/newsletter', '#/servicos/newsletter', 'Comunicação'], ['servicos/reporte', '#/acompanhamento/reporte', 'Ferramentas'], ['acompanhamento/gestao/reporte', '#/acompanhamento/gestao/reporte', 'Ferramentas']]){
     await ir(p, '#/' + h);
     const a = await aceso(p), o = await onde(p), ab = await abertos(p);
     if (o !== firma || a.join() !== item || ab.length > 1) errados.push({ h, o, a, ab }); }
@@ -272,7 +272,7 @@ for (const [papel, gestao, gere] of [['leitura', null, false], /* 3.0.0: o Paine
   const arv = await arvore(p), g = filhosDe(arv, 'Gestão');
   confere(`${papel}: Gestão ${gestao ? 'mostra só o que o papel abre' : 'não aparece'}`, gestao ? g?.join('|') === gestao : g === null && arv.length === 2, g);
   /* 3.1.0: o reporte é de toda pessoa com liderado, junto das ferramentas; a gestão não vai ao menu */
-  confere(`${papel}: Acompanhamento traz as ferramentas, as reuniões e as ocorrências`, filhosDe(arv, 'Acompanhamento').join('|') === 'Ferramentas|Reporte semanal|Reuniões gerais|Ocorrências', filhosDe(arv, 'Acompanhamento'));
+  confere(`${papel}: Acompanhamento traz as ferramentas, as reuniões e as ocorrências`, filhosDe(arv, 'Acompanhamento').join('|') === 'Ferramentas|Reuniões gerais|Ocorrências', filhosDe(arv, 'Acompanhamento'));
   const vistos = Object.entries(DE_GESTOR).flatMap(([l, fs]) => fs.filter(f => filhosDe(arv, l).includes(f)));
   /* contas_lista() só responde a admin e Depto. de Pessoal: a liderança não vê a porta que o banco fecha */
   const espera = Object.values(DE_GESTOR).flat().filter(f => gere && (f !== 'Contas' || papel === 'pessoal'));

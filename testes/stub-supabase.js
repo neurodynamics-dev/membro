@@ -1084,6 +1084,7 @@
           }
           /* 3.1.0: a gestão das ferramentas é só do grupo do Depto. de Pessoal; as telas com dados usam stub-acompanhamento.js */
           if (nome === 'acomp_painel' || nome === 'reporte_historico') return { data:{ status:'sem_permissao' }, error:null };
+          if (nome === 'acomp_inicio') return { data:{ status:'ok', gere:false, sou_gestor:false, ferramentas:[] }, error:null };
           if (nome === 'push_chave_publica'){
             (window.__rpcs ||= []).push({ nome, p:args });
             /* uma chave P-256 de verdade, para o navegador aceitar a inscrição */

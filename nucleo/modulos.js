@@ -65,7 +65,7 @@ function acoesDaCasca(){
     ['PCM', 'Pesquisa mensal: equipe, gestão e reunião geral', '#/acompanhamento/pcm'], ['PERMA', 'Pesquisa semestral de bem-estar', '#/acompanhamento/perma'],
     ['Reuniões gerais', 'Datas, presença e justificativas', '#/acompanhamento/reunioes'], ['Ocorrências', 'Suas ocorrências e processos', '#/acompanhamento/ocorrencias'],
     ...(state.perfil?.registro != null ? [['Meu progresso', 'Presença, atividades, documentos e GitHub', `#/pessoas/${state.perfil.registro}/progresso`]] : []),
-    ...(lidero() ? [['Reporte semanal', 'Reporte da liderança na semana', '#/servicos/reporte']] : []),
+    ...(lidero() ? [['Reporte de liderança', 'Ferramenta semanal de quem lidera', '#/acompanhamento/reporte']] : []),
     ['Feed da equipe', 'Publicações da equipe', '#/servicos/feed'],
     ['Serviços', 'Solicitações ao Depto. de Pessoal', '#/servicos'],
     ['Solicitar acesso', 'Sistema, documento ou local', '#/pedidos/novo/acesso'],

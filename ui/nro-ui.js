@@ -990,15 +990,15 @@
    Para escolher entre poucos destinos (até umas 12 casas). Lista longa, ou
    com coluna para comparar, é UI.lista ou UI.tabela.
 
-     UI.galeria([{ href, icone, tom, titulo, detalhe, fimHtml, apagado }], { rotulo })
+     UI.galeria([{ href, icone, tom, titulo, detalhe, fimHtml, inativo }], { rotulo })
 
-   tom      o pigmento do ícone, o mesmo de UI.quadro; apagado: o que está inativo
+   tom      o pigmento do ícone, o mesmo de UI.quadro; inativo: sem cor no ícone e no título
    fimHtml  o estado, na segunda linha: um só por casa
    ============================================================ */
 (raiz => {
   const { UI } = raiz, esc = UI.esc;
-  const casa = i => { const miolo = `${UI.quadro(i.icone, { tom:i.apagado ? '' : i.tom, classe:'g' })}<span class="txt"><b>${esc(i.titulo)}</b>${i.detalhe ? `<small>${esc(i.detalhe)}</small>` : ''}${i.fimHtml || ''}</span>${UI.ic('ir', 'n-seta')}`;
-    return `<li><a class="n-galeria-casa${i.apagado ? ' apagado' : ''}" href="${esc(i.href)}">${miolo}</a></li>`; };
+  const casa = i => { const miolo = `${UI.quadro(i.icone, { tom:i.inativo ? '' : i.tom, classe:'g' })}<span class="txt"><b>${esc(i.titulo)}</b>${i.detalhe ? `<small>${esc(i.detalhe)}</small>` : ''}${i.fimHtml || ''}</span>${UI.ic('ir', 'n-seta')}`;
+    return `<li><a class="n-galeria-casa${i.inativo ? ' inativo' : ''}" href="${esc(i.href)}">${miolo}</a></li>`; };
   UI.galeria = (itens, { rotulo } = {}) => `<ul class="n-galeria"${rotulo ? ` aria-label="${esc(rotulo)}"` : ''}>${itens.map(casa).join('')}</ul>`;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1137,7 +1137,7 @@
      const i = { id:'prazo', nome:'No prazo', valor:82, un:'%', sentido:'mais', antes:75,
                  metas:[{ chave:'equipe', nome:'Melhores 10% da equipe', valor:95 }, …],   a primeira é a meta
                  serie:[{ rotulo:'set', longo, valor }], ate:100, info }
-     UI.meta.linha(i)     a linha inteira: rosto, nome, número, meta e série
+     UI.meta.linha(i)     a linha inteira: rosto, nome, número, meta e a barra
      UI.meta.numero(i)    o número grande, com a régua
      UI.meta.rosto(i)     só o rosto; o segundo argumento true tira o botão, para dentro de um link
      UI.meta.placar([i])  quantos na meta, um traço por indicador
@@ -1218,21 +1218,19 @@
     return i.sentido === 'menos' ? v <= b ? 'bom' : v <= Math.max(b * (1 + f), b + f) ? 'perto' : 'ruim' : v >= b ? 'bom' : v >= b * (1 - f) ? 'perto' : 'ruim'; };
   const rumo = i => { if (i.valor == null || i.antes == null) return null; const p = (i.valor - i.antes) / Math.max(Math.abs(i.antes), 1e-9); return p > .03 ? 'sobe' : p < -.03 ? 'desce' : 'igual'; };
   const melhorou = i => { const r = rumo(i); return !r || r === 'igual' ? '' : (r === 'sobe') === (i.sentido !== 'menos') ? ' melhor' : ' pior'; };
-  const cara = s => `<svg class="cara" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.8 8.6v1.8M15.2 8.6v1.8"/><path d="${BOCA[s]}"/></svg>`;
-  const seta = i => { const r = rumo(i); return r ? `<svg class="seta${melhorou(i)}" viewBox="0 0 14 14" aria-hidden="true"><path d="${SETA[r]}"/></svg>` : ''; };
+  const cara = s => `<svg class="cara" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.8 8.6v1.8M15.2 8.6v1.8"/><path d="${BOCA[s]}"/></svg>`;   /* auditar: ok, a boca é o dado: muda com a situação */
+  const seta = i => { const r = rumo(i); return r ? `<svg class="seta${melhorou(i)}" viewBox="0 0 14 14" aria-hidden="true"><path d="${SETA[r]}"/></svg>` : ''; };   /* auditar: ok, a direção é o dado: sobe, desce ou igual */
   const dizer = i => `${i.nome}: ${num(i.valor, i)}${i.valor == null ? '' : `, ${NOME[situacao(i)]}${base(i) ? `, que é ${num(base(i).valor, i)}` : ''}${rumo(i) ? `, ${PARA[rumo(i)]}` : ''}`}`;
   const guarda = i => { abertos.set(i.id, i); return i; };
   const rosto = (i, solto) => { const s = situacao(i); if (solto) return `<span class="n-rosto ${s}" role="img" aria-label="${esc(NOME[s])}">${cara(s)}${seta(i)}</span>`; guarda(i); return `<button type="button" class="n-rosto ${s}" data-meta="${esc(i.id)}" aria-haspopup="dialog" aria-label="${esc(dizer(i))}. Ver análise" title="${esc(base(i) ? `Meta: ${num(base(i).valor, i)}` : 'Sem meta')}">${cara(s)}${seta(i)}</button>`; };
-  /* a série curta: os períodos anteriores e, mais forte, o de agora. A meta atravessa as duas partes */
-  const serie = i => { const l = (i.serie || []).map(j => j.valor).slice(-12); if (!l.length) return '<span class="serie"></span>';
-    const larg = Math.max(2, Math.round(40 / (l.length + 1))), ate = Math.max(1e-9, ...l.map(v => v || 0), i.valor || 0, i.ate || 0, base(i)?.valor || 0), m = base(i);
-    const parte = (v, tom) => { const d = v.flatMap(x => Array.from({ length:larg }, (_, k) => k === larg - 1 ? null : x)).slice(0, -1); return `<span style="flex:${v.length}">${UI.barrinhas({ forma:'historico', dados:d, casas:Math.max(2, d.length), de:0, ate, tom, altura:28 })}</span>`; };
-    return `<span class="serie">${parte(l, 'me-fraco')}${i.valor != null ? parte([i.valor], TOM[situacao(i)]) : ''}${m?.valor > 0 ? `<i class="n-me-meta" style="--v:${Math.min(1, m.valor / ate).toFixed(4)}" aria-hidden="true"></i>` : ''}</span>`; };
+  /* a barra da linha: de 0 ao topo da escala, o aceso é o valor e o traço alto é a meta */
+  const topo = i => i.ate || Math.max(i.valor || 0, base(i)?.valor || 0, i.antes || 0) * 1.15 || 1;
+  const barraDaMeta = i => { const m = base(i); return `<span class="n-meta-regua">${i.valor == null ? '' : regua(i.valor, topo(i), { tom:TOM[situacao(i)], altura:14, ...(m ? { meta:m.valor } : {}) })}</span>`; };
   const linhaDeMeta = i => { guarda(i); const s = situacao(i), m = base(i);
-    return `<li><button type="button" class="n-meta-linha" data-meta="${esc(i.id)}" aria-haspopup="dialog"><span class="n-rosto ${s}">${cara(s)}${seta(i)}</span><span class="nome">${esc(i.nome)}</span><b>${esc(i.valor == null ? '' : num(i.valor, i))}</b><small>${esc(i.valor == null ? 'sem leitura' : m ? `meta ${num(m.valor, i)}` : 'sem meta')}</small>${serie(i)}<span class="sr">${i.valor == null || !m ? '' : `, ${NOME[s]}`}${rumo(i) ? `, ${PARA[rumo(i)]}` : ''}. Ver análise</span></button></li>`; };
+    return `<li><button type="button" class="n-meta-linha" data-meta="${esc(i.id)}" aria-haspopup="dialog"><span class="n-rosto ${s}">${cara(s)}${seta(i)}</span><span class="nome">${esc(i.nome)}</span><b>${esc(i.valor == null ? '' : num(i.valor, i))}</b><small>${esc(i.valor == null ? 'sem leitura' : m ? `meta ${num(m.valor, i)}` : 'sem meta')}</small>${barraDaMeta(i)}<span class="sr">${i.valor == null || !m ? '' : `, ${NOME[s]}`}${rumo(i) ? `, ${PARA[rumo(i)]}` : ''}. Ver análise</span></button></li>`; };
   /* o número grande, o rosto, a régua com a meta e o período anterior */
-  const numero = (i, { sub = '', gauge = true, solto } = {}) => { const s = situacao(i), m = base(i), topo = i.ate || Math.max(i.valor || 0, m?.valor || 0, i.antes || 0) * 1.15 || 1;
-    return `<div class="n-meta"><p><b>${esc(i.valor == null ? '0' : num(i.valor, { ...i, un:i.un === '%' ? '%' : '' }))}</b><span>${esc(sub || (i.un && i.un !== '%' ? i.un : i.nome))}</span>${rosto(i, solto)}</p>${gauge && i.valor != null ? regua(i.valor, topo, { ...(m ? { meta:m.valor } : {}), tom:TOM[s], rotulo:dizer(i) }) : ''}
+  const numero = (i, { sub = '', gauge = true, solto } = {}) => { const s = situacao(i), m = base(i);
+    return `<div class="n-meta"><p><b>${esc(i.valor == null ? '0' : num(i.valor, { ...i, un:i.un === '%' ? '%' : '' }))}</b><span>${esc(sub || (i.un && i.un !== '%' ? i.un : i.nome))}</span>${rosto(i, solto)}</p>${gauge && i.valor != null ? regua(i.valor, topo(i), { ...(m ? { meta:m.valor } : {}), tom:TOM[s], rotulo:dizer(i) }) : ''}
       <small>${[m ? `Meta ${esc(num(m.valor, i))}` : '', i.antes != null ? mudanca(i) : ''].filter(Boolean).join(', ')}</small></div>`; };
   /* um traço por indicador, do que está na meta ao que está longe */
   const placar = l => { const c = { bom:0, perto:0, ruim:0 }; l.forEach(i => { const s = situacao(i); if (c[s] != null) c[s]++; }); const t = c.bom + c.perto + c.ruim; if (!t) return '';

@@ -54,11 +54,11 @@ function espacosDoMenu(){
         f('Calendário', '#/agenda', '^agenda(?!/config)'), f('Configurações', '#/agenda/config', '^agenda/config')] },
       { k:'atividades', rot:'Atividades', ic:'atividades', href:'#/atividades', casa:'^atividades', filhos:[
         f('Minhas', '#/atividades', '^atividades$'), ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] },
-      ...(state.restrito || state.perfil?.registro == null ? [] : [{ k:'acompanhamento', rot:'Acompanhamento', ic:'checklist', href:'#/acompanhamento', casa:'^(acompanhamento|servicos/reporte)', filhos:[
-        f('Ferramentas', '#/acompanhamento', '^acompanhamento/(pcm|perma|link|gestao)'), ...(lidero() ? [f('Reporte semanal', '#/servicos/reporte', '^servicos/reporte')] : []),
+      ...(state.restrito || state.perfil?.registro == null ? [] : [{ k:'acompanhamento', rot:'Acompanhamento', ic:'checklist', href:'#/acompanhamento', casa:'^acompanhamento', filhos:[
+        f('Ferramentas', '#/acompanhamento', '^acompanhamento/(reporte|pcm|perma|link|gestao)'),
         f('Reuniões gerais', '#/acompanhamento/reunioes', '^acompanhamento/reunioes'), f('Ocorrências', '#/acompanhamento/ocorrencias', '^acompanhamento/(ocorrencias|processo)')] }])] },
     { nome:'Equipe', itens:[
-      { k:'pedidos', rot:'Solicitações', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
+      { k:'pedidos', rot:'Solicitações', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|feed|cofre)))', filhos:[
         f('Nova solicitação', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),
         f('Minhas solicitações', '#/pedidos/meus', '^(pedidos/(?!novo|atendimento|fluxos)|servicos/pedidos)'),
         ...(gere || adm || c.atender ? [f('Atendimento', '#/pedidos/atendimento', null, c.atender)] : []),

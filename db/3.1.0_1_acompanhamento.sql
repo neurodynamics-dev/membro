@@ -14,8 +14,14 @@
 --     desligadas uma a uma, com início e fim próprios.
 --   . O recadastro pode ser periódico, pelo tempo de equipe, ou campanha
 --     com data para começar. A campanha de inventário também se agenda.
+--   . Os e-mails do reporte, da PCM, da PERMA e do recadastro têm fila
+--     própria (acomp_emails) e uma chave por ferramenta. O aviso do portal
+--     e do aparelho não depende dela. O inventário já tem os e-mails do
+--     patrimônio.
 --
--- PCM e PERMA nascem DESLIGADAS: o Pessoal liga no painel.
+-- PCM e PERMA nascem DESLIGADAS, e os E-MAILS de todas também: o Pessoal
+-- liga na gestão de cada ferramenta. O reporte que estava suspenso sem
+-- data de volta passa a ferramenta desligada: é uma chave só.
 -- Pré-requisito: 3.0.0_9. Idempotente.
 -- COMO USAR: cole o arquivo INTEIRO no SQL Editor e Run.
 -- ============================================================
@@ -50,6 +56,24 @@ insert into public.acomp_ferramentas (chave, ativa, bloqueia, cfg) values
   ('recadastro', true, true, '{"periodo_meses":null,"prazo_dias":14,"desde":null}'),
   ('inventario', true, false, '{"periodo_meses":null}')
 on conflict (chave) do nothing;
+alter table public.acomp_ferramentas add column if not exists emails boolean not null default false;
+
+-- os e-mails de cada ferramenta, escritos por acompanhamento.ts, na função notificar-email
+create table if not exists public.acomp_emails (
+  id         bigint generated always as identity primary key,
+  ferramenta text not null references public.acomp_ferramentas(chave),
+  tipo       text not null check (tipo in ('abertura', 'lembrete', 'ultimo_dia', 'atraso', 'prazo', 'resultado')),
+  registro   integer not null references public.membros(registro) on delete cascade,
+  para_email text not null,
+  para_nome  text,
+  dados      jsonb not null default '{}'::jsonb,
+  teste      boolean not null default false,   -- pedido na gestão, só para quem pediu: sai com a chave desligada
+  enviado_em timestamptz,
+  tentativas integer not null default 0,
+  erro       text,
+  criado_em  timestamptz not null default now()
+);
+create index if not exists acomp_emails_pendentes on public.acomp_emails (criado_em, id) where enviado_em is null;
 
 create table if not exists public.acomp_perguntas (
   ferramenta text not null check (ferramenta in ('pcm', 'perma')),
@@ -190,7 +214,12 @@ alter table public.reporte_config
 alter table public.reporte_ciclos
   add column if not exists abre_em timestamptz,
   add column if not exists avisado_em timestamptz,
-  add column if not exists lembrete_em timestamptz;
+  add column if not exists lembrete_em timestamptz,
+  add column if not exists atraso_em timestamptz;
+update public.reporte_ciclos set atraso_em = now() where atraso_em is null and not exists (select 1 from public.migracoes where id = '3.1.0_1_acompanhamento');
+-- suspenso sem data de volta é a ferramenta desligada
+with c as (update public.reporte_config set suspenso_desde = null where id and suspenso_desde <= (now() at time zone 'America/Sao_Paulo')::date and suspenso_ate is null and not exists (select 1 from public.migracoes where id = '3.1.0_1_acompanhamento') returning id)
+update public.acomp_ferramentas set ativa = false where chave = 'reporte' and exists (select 1 from c);
 update public.reporte_ciclos set avisado_em = now() where avisado_em is null and not exists (select 1 from public.migracoes where id = '3.1.0_1_acompanhamento');
 -- o prazo combinado é sexta, 23h59; estava gravado como sábado
 update public.reporte_config set dia_prazo = 4 where id and dia_prazo = 5 and hora_prazo = '23:59' and not exists (select 1 from public.migracoes where id = '3.1.0_1_acompanhamento');
@@ -207,7 +236,7 @@ alter table public.patrimonio_campanhas drop constraint if exists patrimonio_cam
 alter table public.patrimonio_campanhas add constraint patrimonio_campanhas_estado_check check (estado in ('agendada', 'aberta', 'encerrada', 'cancelada'));
 
 do $$ declare t text; begin
-  foreach t in array array['acomp_ferramentas', 'acomp_perguntas', 'acomp_rodadas', 'acomp_envios', 'acomp_respostas', 'acomp_excecoes', 'reporte_semanas'] loop
+  foreach t in array array['acomp_ferramentas', 'acomp_emails', 'acomp_perguntas', 'acomp_rodadas', 'acomp_envios', 'acomp_respostas', 'acomp_excecoes', 'reporte_semanas'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
   end loop;
@@ -283,6 +312,81 @@ create or replace function public.acomp_prazo_semana(p_abre date, p_dia integer,
 returns timestamptz language sql immutable as $$
   select public.acomp_ts(d::date, p_hora) from generate_series(p_abre + 2, p_abre + 8, interval '1 day') d where extract(isodow from d)::integer - 1 = p_dia limit 1 $$;
 
+-- ------------------------------------------------------------
+-- Os avisos de uma ferramenta: no portal e no aparelho, sempre; por
+-- e-mail, só com a chave dela ligada. O tipo ferramenta_* nunca vira o
+-- e-mail genérico do sino.
+-- ------------------------------------------------------------
+create or replace function public.notificacao_canal_email(p_registro integer, p_tipo text)
+returns text language sql stable security definer set search_path = public as $$
+  select case when p_tipo like 'ferramenta\_%' then 'nunca'
+              when public.notificacao_categoria(p_tipo) is null then 'instantaneo'
+              else coalesce((select c.email from notificacao_canais c
+                              where c.registro = p_registro and c.categoria = public.notificacao_categoria(p_tipo)),
+                            'semanal') end $$;
+
+create or replace function public.acomp_email_por(p_ferramenta text, p_tipo text, p_regs integer[], p_dados jsonb, p_teste boolean default false)
+returns integer language sql volatile security definer set search_path = public as $$
+  with i as (
+    insert into acomp_emails (ferramenta, tipo, registro, para_email, para_nome, dados, teste)
+    select p_ferramenta, p_tipo, m.registro, coalesce(nullif(btrim(m.email_nro), ''), nullif(btrim(m.email_pessoal), '')), m.nome,
+           coalesce(p_dados, '{}'::jsonb) || jsonb_build_object('bloqueia', (select t.bloqueia from acomp_ferramentas t where t.chave = p_ferramenta))
+             || case when p_ferramenta = 'reporte' and not p_teste then jsonb_build_object('liderados', (select count(*) from public.reporte_liderados(m.registro))) else '{}'::jsonb end, p_teste
+      from membros m where m.registro = any(p_regs) and public.membro_na_equipe(m.status) and coalesce(nullif(btrim(m.email_nro), ''), nullif(btrim(m.email_pessoal), '')) is not null
+    returning 1)
+  select count(*)::integer from i $$;
+
+create or replace function public.acomp_avisar(p_ferramenta text, p_tipo text, p_regs integer[], p_titulo text, p_corpo text, p_href text, p_dados jsonb default '{}'::jsonb)
+returns void language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform public.notificar(p_regs, 'ferramenta_' || p_ferramenta, p_titulo, p_corpo, p_href);
+  if exists (select 1 from acomp_ferramentas where chave = p_ferramenta and ativa and emails) then
+    -- como no portal, quem agiu não recebe o próprio aviso
+    perform public.acomp_email_por(p_ferramenta, p_tipo, array(select x from unnest(p_regs) x where x is distinct from public.portal_registro_atual()), p_dados || jsonb_build_object('href', p_href)); end if;
+end $$;
+-- que aviso é, pelo prazo de quem recebe
+create or replace function public.acomp_momento(p_prazo timestamptz)
+returns text language sql stable as $$
+  select case when now() >= p_prazo then 'atraso' when (p_prazo at time zone 'America/Sao_Paulo')::date = public.acomp_hoje() then 'ultimo_dia' else 'lembrete' end $$;
+
+-- o lote da função notificar-email: só de ferramenta com a chave ligada, e os testes
+create or replace function public.acomp_emails_lote(p_limite integer default 50)
+returns jsonb language sql volatile security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'ferramenta', e.ferramenta, 'tipo', e.tipo, 'para_email', e.para_email, 'para_nome', e.para_nome, 'dados', e.dados, 'teste', e.teste) order by e.criado_em, e.id), '[]'::jsonb)
+    from (select x.* from acomp_emails x join acomp_ferramentas t on t.chave = x.ferramenta
+           where x.enviado_em is null and x.tentativas < 5 and x.criado_em > now() - interval '2 days' and (x.teste or t.ativa and t.emails)
+           order by x.criado_em, x.id limit greatest(1, least(coalesce(p_limite, 50), 200))) e $$;
+create or replace function public.acomp_emails_baixa(p jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare a integer; b integer;
+begin
+  update acomp_emails set enviado_em = now(), tentativas = tentativas + 1, erro = null where enviado_em is null and id in (select (x #>> '{}')::bigint from jsonb_array_elements(coalesce(p -> 'enviados', '[]'::jsonb)) x);
+  get diagnostics a = row_count;
+  update acomp_emails e set tentativas = e.tentativas + 1, erro = left(coalesce(x ->> 'erro', 'falha no envio'), 500) from jsonb_array_elements(coalesce(p -> 'falhas', '[]'::jsonb)) x where e.enviado_em is null and e.id = (x ->> 'id')::bigint;
+  get diagnostics b = row_count;
+  delete from acomp_emails where criado_em < now() - interval '180 days';
+  return jsonb_build_object('status', 'ok', 'enviados', a, 'falhas', b);
+end $$;
+do $$ begin
+  if to_regprocedure('public.fila_acordar()') is not null then
+    drop trigger if exists fila_acordar_acomp_emails on public.acomp_emails;
+    create trigger fila_acordar_acomp_emails after insert on public.acomp_emails for each statement execute function public.fila_acordar(); end if;
+end $$;
+
+-- um exemplo de cada e-mail, só para quem pediu
+create or replace function public.acomp_email_teste(p_ferramenta text, p_tipo text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare v_b text := public.acomp_barrado(true); v_eu integer := public.portal_registro_atual(); v_prazo timestamptz := public.acomp_ts(public.acomp_segunda(public.acomp_hoje()) + 4, '23:59'); n integer;
+begin
+  if v_b is not null then return jsonb_build_object('status', v_b); end if;
+  if coalesce(p_ferramenta, '') not in ('reporte', 'pcm', 'perma', 'recadastro') or coalesce(p_tipo, '') not in ('abertura', 'lembrete', 'ultimo_dia', 'atraso', 'prazo', 'resultado') then return jsonb_build_object('status', 'invalido', 'campo', 'tipo'); end if;
+  if (select count(*) from acomp_emails where registro = v_eu and teste and criado_em > now() - interval '10 minutes') >= 12 then return jsonb_build_object('status', 'muitos'); end if;
+  n := public.acomp_email_por(p_ferramenta, p_tipo, array[v_eu], jsonb_build_object('prazo', v_prazo, 'fecha_em', v_prazo + interval '9 days', 'href', '#/acompanhamento/' || case when p_ferramenta = 'recadastro' then '' else p_ferramenta end)
+    || case p_ferramenta when 'reporte' then jsonb_build_object('semana', public.acomp_segunda(public.acomp_hoje()), 'liderados', 4) when 'pcm' then jsonb_build_object('titulo', public.acomp_titulo('pcm', public.acomp_hoje()), 'perguntas', 12, 'respostas', 5, 'minimo', 3)
+         when 'perma' then jsonb_build_object('titulo', public.acomp_titulo('perma', public.acomp_hoje()), 'perguntas', 23, 'respostas', 31, 'minimo', 10) else jsonb_build_object('titulo', 'Recadastro') end, true);
+  return jsonb_build_object('status', case when n = 1 then 'ok' else 'sem_email' end);
+end $$;
+
 -- ============================================================
 -- 3. AS RODADAS DA PCM E DA PERMA
 -- ============================================================
@@ -304,6 +408,9 @@ begin
   return r;
 end $$;
 
+create or replace function public.acomp_email_dados(r public.acomp_rodadas)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('titulo', r.titulo, 'prazo', r.prazo, 'fecha_em', r.fecha_em, 'minimo', r.minimo, 'perguntas', (select count(*) from acomp_perguntas q where q.ferramenta = r.ferramenta)) $$;
 create or replace function public.acomp_abrir_rodada(p_id uuid)
 returns public.acomp_rodadas language plpgsql volatile security definer set search_path = public as $$
 declare r acomp_rodadas;
@@ -311,8 +418,8 @@ begin
   update acomp_rodadas set estado = 'aberta', aberta_em = now(), abre_em = least(abre_em, now()) where id = p_id and estado = 'agendada' returning * into r;
   if r.id is null then return r; end if;
   insert into acomp_envios (rodada_id, registro, sobre) select r.id, e.registro, e.sobre from public.acomp_elegiveis(r.ferramenta) e on conflict do nothing;
-  perform public.notificar(array(select v.registro from acomp_envios v where v.rodada_id = r.id and not public.ausencia_em(v.registro, now())), 'acomp_prazo',
-    public.acomp_nome(r.ferramenta) || ': ' || r.titulo, 'Responda até ' || public.acomp_quando(r.prazo) || '.', '#/acompanhamento/' || r.ferramenta);
+  perform public.acomp_avisar(r.ferramenta, 'abertura', array(select v.registro from acomp_envios v where v.rodada_id = r.id and not public.ausencia_em(v.registro, now())),
+    public.acomp_nome(r.ferramenta) || ': ' || r.titulo, 'Responda até ' || public.acomp_quando(r.prazo) || '.', '#/acompanhamento/' || r.ferramenta, public.acomp_email_dados(r));
   return r;
 end $$;
 
@@ -328,24 +435,25 @@ begin
   delete from acomp_respostas where rodada_id = r.id;
   insert into acomp_respostas (rodada_id, sobre, respostas) select r.id, (x ->> 's')::integer, x -> 'r' from jsonb_array_elements(v) x;
   if r.ferramenta = 'pcm' then
-    perform public.notificar(array(select sobre from acomp_respostas where rodada_id = r.id and sobre is not null group by sobre having count(*) >= r.minimo), 'pessoal_acompanhamento',
-      'PCM: resultado de ' || r.titulo, 'As respostas da sua equipe estão disponíveis.', '#/acompanhamento/pcm');
-  elsif (select count(*) from acomp_respostas where rodada_id = r.id) >= r.minimo then
-    perform public.notificar(array(select m.registro from membros m where public.membro_na_equipe(m.status)), 'pessoal_acompanhamento', 'PERMA: resultado de ' || r.titulo, 'O resultado da equipe está disponível.', '#/acompanhamento/perma');
+    perform public.acomp_avisar('pcm', 'resultado', array[q.sobre], 'PCM: resultado de ' || r.titulo, 'As respostas da sua equipe estão disponíveis.', '#/acompanhamento/pcm/resultados', jsonb_build_object('titulo', r.titulo, 'respostas', q.n))
+      from (select sobre, count(*) as n from acomp_respostas where rodada_id = r.id and sobre is not null group by sobre having count(*) >= r.minimo) q;
+  elsif jsonb_array_length(v) >= r.minimo then
+    perform public.acomp_avisar('perma', 'resultado', array(select m.registro from membros m where public.membro_na_equipe(m.status)), 'PERMA: resultado de ' || r.titulo, 'O resultado da equipe está disponível.', '#/acompanhamento/perma/resultados', jsonb_build_object('titulo', r.titulo, 'respostas', jsonb_array_length(v)));
   end if;
   return r;
 end $$;
 
 create or replace function public.acomp_lembrar(p_rodada uuid, p_so integer[] default null)
 returns integer language plpgsql volatile security definer set search_path = public as $$
-declare r acomp_rodadas; v integer[]; x integer;
+declare r acomp_rodadas; v integer[]; x integer; z timestamptz;
 begin
   select * into r from acomp_rodadas where id = p_rodada and estado = 'aberta';
   if not found then return 0; end if;
   v := array(select e.registro from acomp_envios e where e.rodada_id = r.id and e.enviado_em is null and (p_so is null or e.registro = any(p_so))
               and not public.acomp_dispensado(r.ferramenta, r.id::text, e.registro) and not public.ausencia_em(e.registro, now()));
   foreach x in array v loop
-    perform public.notificar(array[x], 'acomp_prazo', public.acomp_nome(r.ferramenta) || ': ' || r.titulo, 'Falta a sua resposta. Prazo: ' || public.acomp_quando(public.acomp_prazo_de(r.ferramenta, r.id::text, x, r.prazo)) || '.', '#/acompanhamento/' || r.ferramenta);
+    z := public.acomp_prazo_de(r.ferramenta, r.id::text, x, r.prazo);
+    perform public.acomp_avisar(r.ferramenta, public.acomp_momento(z), array[x], public.acomp_nome(r.ferramenta) || ': ' || r.titulo, 'Falta a sua resposta. Prazo: ' || public.acomp_quando(z) || '.', '#/acompanhamento/' || r.ferramenta, public.acomp_email_dados(r) || jsonb_build_object('prazo', z));
   end loop;
   update acomp_envios set lembretes = lembretes + 1, lembrete_em = now() where rodada_id = r.id and registro = any(v);
   return cardinality(v);
@@ -555,7 +663,7 @@ begin
   select * into v from reporte_ciclos where semana = d;
   if v.modelo = 'lider' and not v.fechado and v.avisado_em is null and now() >= coalesce(v.abre_em, '-infinity') and now() < v.prazo then
     update reporte_ciclos set avisado_em = now() where id = v.id and avisado_em is null;
-    if found then perform public.notificar(array(select l from public.reporte_lideres() l where not public.ausencia_em(l, now())), 'reporte_aberto', 'Reporte de liderança disponível', 'Envie até ' || public.acomp_quando(v.prazo) || '.', '#/servicos/reporte'); end if;
+    if found then perform public.acomp_avisar('reporte', 'abertura', array(select l from public.reporte_lideres() l where not public.ausencia_em(l, now())), 'Reporte de liderança disponível', 'Envie até ' || public.acomp_quando(v.prazo) || '.', '#/acompanhamento/reporte', jsonb_build_object('semana', v.semana, 'prazo', v.prazo, 'fecha_em', v.fecha_em)); end if;
   end if;
   return v.id;
 end $$;
@@ -692,14 +800,21 @@ end $$;
 
 create or replace function public.reporte_rotina()
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare c reporte_ciclos; v integer[];
+declare c reporte_ciclos; v integer[]; v_id uuid;
 begin
   if public.reporte_suspenso() then return jsonb_build_object('suspenso', true); end if;
-  select * into c from reporte_ciclos where id = public.reporte_ciclo_materializar();
-  if c.lembrete_em is null and not c.fechado and now() < c.prazo and now() >= public.acomp_ts((c.prazo at time zone 'America/Sao_Paulo')::date, '08:00') then
+  -- em dois passos: na mesma consulta, a linha viria como era antes de materializar
+  v_id := public.reporte_ciclo_materializar(); select * into c from reporte_ciclos where id = v_id;
+  -- aberto no próprio dia do prazo, o aviso de abertura já basta: o segundo espera meio dia
+  if c.lembrete_em is null and not c.fechado and now() < c.prazo and now() >= public.acomp_ts((c.prazo at time zone 'America/Sao_Paulo')::date, '08:00') and coalesce(c.avisado_em, '-infinity') < now() - interval '12 hours' then
     update reporte_ciclos set lembrete_em = now() where id = c.id;
     v := public.reporte_pendentes(c.id);
-    perform public.notificar(v, 'acomp_prazo', 'Reporte de liderança: último dia', 'Envie até ' || public.acomp_quando(c.prazo) || '.', '#/servicos/reporte');
+    perform public.acomp_avisar('reporte', 'ultimo_dia', v, 'Reporte de liderança: último dia', 'Envie até ' || public.acomp_quando(c.prazo) || '.', '#/acompanhamento/reporte', jsonb_build_object('semana', c.semana, 'prazo', c.prazo, 'fecha_em', c.fecha_em));
+  -- na manhã seguinte ao prazo, enquanto o envio com atraso ainda é aceito
+  elsif c.atraso_em is null and not c.fechado and now() >= public.acomp_ts((c.prazo at time zone 'America/Sao_Paulo')::date + 1, '08:00') and now() < c.fecha_em then
+    update reporte_ciclos set atraso_em = now() where id = c.id;
+    v := array(select x from unnest(public.reporte_pendentes(c.id)) x where public.acomp_prazo_de('reporte', c.semana::text, x, c.prazo) <= now());
+    perform public.acomp_avisar('reporte', 'atraso', v, 'Reporte de liderança atrasado', 'O prazo terminou em ' || public.acomp_quando(c.prazo) || '.', '#/acompanhamento/reporte', jsonb_build_object('semana', c.semana, 'prazo', c.prazo, 'fecha_em', c.fecha_em));
   end if;
   return jsonb_build_object('lembrados', coalesce(cardinality(v), 0));
 end $$;
@@ -794,8 +909,8 @@ begin
   update recadastro_campanhas set ativa = (id = p_id), ativada_em = case when id = p_id then coalesce(ativada_em, clock_timestamp()) else ativada_em end where ativa or id = p_id;
   select * into c from recadastro_campanhas where id = p_id;
   regs := array(select m.registro from membros m where public.membro_na_equipe(m.status) and not public.ausencia_vigente(m.registro));
-  perform public.notificar(regs, 'recadastro', c.titulo, case when c.termo is null then 'Confira e atualize seus dados no SOMA.' else 'Confira seus dados e envie o termo de sigilo do LABBIO assinado no gov.br.' end
-    || case when c.prazo is not null then ' Prazo: ' || public.acomp_quando(c.prazo) || '.' else '' end, '#/conta/recadastro');
+  perform public.acomp_avisar('recadastro', 'abertura', regs, c.titulo, case when c.termo is null then 'Confira e atualize seus dados no SOMA.' else 'Confira seus dados e envie o termo de sigilo do LABBIO assinado no gov.br.' end
+    || case when c.prazo is not null then ' Prazo: ' || public.acomp_quando(c.prazo) || '.' else '' end, '#/conta/recadastro', jsonb_build_object('titulo', c.titulo, 'prazo', c.prazo));
   return cardinality(regs);
 end $$;
 
@@ -846,7 +961,7 @@ begin
     -- o periódico avisa uma vez, no dia em que a volta chega
     for r in select m.registro, d.* from membros m cross join lateral public.recadastro_devido(m.registro) d where public.membro_na_equipe(m.status) and d.campanha = 'periodico'
               and not exists (select 1 from recadastro_pendencias p where p.campanha = 'periodico' and p.registro = m.registro and p.desde = d.ciclo) loop
-      if not public.recadastro_concluir(r.registro) then perform public.notificar(array[r.registro], 'acomp_prazo', 'Recadastro', 'Confira e atualize seus dados até ' || public.acomp_quando(r.prazo) || '.', '#/conta/recadastro'); end if;
+      if not public.recadastro_concluir(r.registro) then perform public.acomp_avisar('recadastro', 'abertura', array[r.registro], 'Recadastro', 'Confira e atualize seus dados até ' || public.acomp_quando(r.prazo) || '.', '#/conta/recadastro', jsonb_build_object('titulo', r.titulo, 'prazo', r.prazo)); end if;
       n := n + 1;
     end loop;
   end if;
@@ -955,7 +1070,8 @@ begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   f := public.acomp_ferramenta(p_ferramenta);
   if f.chave is null then return jsonb_build_object('status', 'nao_encontrado'); end if;
-  v := jsonb_build_object('status', 'ok', 'ferramenta', jsonb_build_object('chave', f.chave, 'nome', public.acomp_nome(f.chave), 'ativa', f.ativa, 'bloqueia', f.bloqueia, 'cfg', f.cfg, 'atualizada_em', f.atualizada_em, 'atualizada_por', public.membro_nome(f.atualizada_por)));
+  v := jsonb_build_object('status', 'ok', 'ferramenta', jsonb_build_object('chave', f.chave, 'nome', public.acomp_nome(f.chave), 'ativa', f.ativa, 'bloqueia', f.bloqueia, 'cfg', f.cfg, 'emails', f.emails, 'atualizada_em', f.atualizada_em, 'atualizada_por', public.membro_nome(f.atualizada_por)),
+    'emails', (select jsonb_build_object('enviados', count(*) filter (where e.enviado_em is not null), 'falhas', count(*) filter (where e.enviado_em is null and e.tentativas >= 5), 'ultimo', max(e.enviado_em)) from acomp_emails e where e.ferramenta = f.chave and not e.teste and e.criado_em > now() - interval '30 days'));
   if p_ferramenta in ('pcm', 'perma') then
     select * into r from acomp_rodadas where ferramenta = p_ferramenta and (id::text = p_ref or (p_ref is null and estado in ('aberta', 'encerrada'))) order by estado = 'aberta' desc, referencia desc limit 1;
     v := v || jsonb_build_object('rodada', case when r.id is not null then public.acomp_rodada_json(r) end,
@@ -1007,6 +1123,8 @@ begin
   select * into f from acomp_ferramentas where chave = p ->> 'ferramenta' for update;
   if not found then return jsonb_build_object('status', 'nao_encontrado'); end if;
   v_cfg := f.cfg;
+  -- os e-mails só ligam com a ferramenta ativa, e desligam junto com ela
+  if (p ->> 'emails')::boolean and (f.chave = 'inventario' or not coalesce((p ->> 'ativa')::boolean, f.ativa)) then return jsonb_build_object('status', 'inativa'); end if;
   if f.chave in ('pcm', 'perma') then
     if v ? 'hora_abre' then if v ->> 'hora_abre' !~ '^([01]\d|2[0-3]):[0-5]\d$' then return jsonb_build_object('status', 'invalido', 'campo', 'hora_abre'); end if; v_cfg := v_cfg || jsonb_build_object('hora_abre', v ->> 'hora_abre'); end if;
     if v ? 'hora_prazo' then if v ->> 'hora_prazo' !~ '^([01]\d|2[0-3]):[0-5]\d$' then return jsonb_build_object('status', 'invalido', 'campo', 'hora_prazo'); end if; v_cfg := v_cfg || jsonb_build_object('hora_prazo', v ->> 'hora_prazo'); end if;
@@ -1022,7 +1140,14 @@ begin
       v_cfg := v_cfg || jsonb_build_object('periodo_meses', n, 'desde', case when n is null then null when f.cfg ->> 'periodo_meses' is null then public.acomp_hoje()::text else coalesce(f.cfg ->> 'desde', public.acomp_hoje()::text) end); end if;
     if f.chave = 'recadastro' and v ? 'prazo_dias' then n := (v ->> 'prazo_dias')::integer; if n is null or n not between 1 and 90 then return jsonb_build_object('status', 'invalido', 'campo', 'prazo_dias'); end if; v_cfg := v_cfg || jsonb_build_object('prazo_dias', n); end if;
   end if;
-  update acomp_ferramentas set cfg = v_cfg, ativa = coalesce((p ->> 'ativa')::boolean, ativa), bloqueia = coalesce((p ->> 'bloqueia')::boolean, bloqueia), atualizada_em = now(), atualizada_por = public.portal_registro_atual() where chave = f.chave;
+  update acomp_ferramentas set cfg = v_cfg, ativa = coalesce((p ->> 'ativa')::boolean, ativa), bloqueia = coalesce((p ->> 'bloqueia')::boolean, bloqueia),
+    emails = coalesce((p ->> 'ativa')::boolean, ativa) and coalesce((p ->> 'emails')::boolean, emails), atualizada_em = now(), atualizada_por = public.portal_registro_atual() where chave = f.chave;
+  -- o que estava na fila não sai depois, quando a chave voltar
+  delete from acomp_emails e using acomp_ferramentas t where e.ferramenta = f.chave and t.chave = f.chave and not t.emails and e.enviado_em is null and not e.teste;
+  if p ? 'emails' and (p ->> 'emails')::boolean is distinct from f.emails then
+    perform public.registrar_ato('acompanhamento', case when (p ->> 'emails')::boolean then 'ligou' else 'desligou' end, public.acomp_nome(f.chave) || case when (p ->> 'emails')::boolean then ': e-mails ligados' else ': e-mails desligados' end, null, null, null, '{}'::jsonb);
+    if p - 'ferramenta' - 'emails' = '{}'::jsonb then return jsonb_build_object('status', 'ok'); end if;
+  end if;
   if f.chave = 'reporte' then perform public.reporte_semana_ajustar(public.acomp_segunda(public.acomp_hoje())); end if;
   perform public.registrar_ato('acompanhamento', case when (p ->> 'ativa')::boolean is distinct from f.ativa and p ? 'ativa' then case when (p ->> 'ativa')::boolean then 'ligou' else 'desligou' end else 'mudou' end,
     public.acomp_nome(f.chave) || case when p ? 'ativa' and (p ->> 'ativa')::boolean <> f.ativa then case when (p ->> 'ativa')::boolean then ': ligada' else ': desligada' end else ': configuração' end, null, null, null, p - 'ferramenta');
@@ -1118,7 +1243,8 @@ begin
     insert into acomp_excecoes (ferramenta, referencia, registro, tipo, prazo, motivo, criada_por) values (v_f, v_ref, v_reg, v_tipo, case when v_tipo = 'prazo' then v_prazo end, nullif(left(btrim(p ->> 'motivo'), 300), ''), public.portal_registro_atual())
     on conflict (ferramenta, referencia, registro) do update set tipo = excluded.tipo, prazo = excluded.prazo, motivo = excluded.motivo, criada_por = excluded.criada_por, criada_em = now() returning id into v_id;
     v := v || jsonb_build_object('registro', v_reg, 'nome', public.membro_nome(v_reg), 'id', v_id, 'href', '#/acompanhamento/link/' || v_id);
-    if v_avisar and v_tipo = 'prazo' then perform public.notificar(array[v_reg], 'acomp_prazo', v_nome, 'Seu prazo é ' || public.acomp_quando(v_prazo) || '.', '#/acompanhamento/link/' || v_id); end if;
+    if v_avisar and v_tipo = 'prazo' then perform public.acomp_avisar(v_f, 'prazo', array[v_reg], v_nome, 'Seu prazo é ' || public.acomp_quando(v_prazo) || '.', '#/acompanhamento/link/' || v_id,
+      case v_f when 'reporte' then jsonb_build_object('semana', v_ref) when 'recadastro' then jsonb_build_object('titulo', v_nome) else public.acomp_email_dados(r) end || jsonb_build_object('prazo', v_prazo)); end if;
     perform public.registrar_ato('acompanhamento', case v_tipo when 'prazo' then 'prorrogou' else 'dispensou' end, format('%s, %s: %s', public.membro_nome(v_reg), v_nome, case v_tipo when 'prazo' then 'prazo ' || public.acomp_quando(v_prazo) else 'dispensa' end), v_reg);
   end loop;
   return jsonb_build_object('status', 'ok', 'links', v);
@@ -1143,7 +1269,7 @@ begin
   if not found then return jsonb_build_object('status', 'nao_encontrado'); end if;
   if x.registro <> public.portal_registro_atual() then return jsonb_build_object('status', 'outra_pessoa'); end if;
   if x.tipo = 'prazo' and x.prazo <= now() then return jsonb_build_object('status', 'vencido', 'prazo', x.prazo); end if;
-  return jsonb_build_object('status', 'ok', 'ferramenta', x.ferramenta, 'prazo', x.prazo, 'href', case x.ferramenta when 'reporte' then '#/servicos/reporte/' || coalesce((select id::text from reporte_ciclos where semana::text = x.referencia), '') when 'recadastro' then '#/conta/recadastro' else '#/acompanhamento/' || x.ferramenta end);
+  return jsonb_build_object('status', 'ok', 'ferramenta', x.ferramenta, 'prazo', x.prazo, 'href', case x.ferramenta when 'reporte' then '#/acompanhamento/reporte' || coalesce((select '/semana/' || id::text from reporte_ciclos where semana::text = x.referencia and semana <> public.acomp_segunda(public.acomp_hoje())), '') when 'recadastro' then '#/conta/recadastro' else '#/acompanhamento/' || x.ferramenta end);
 end $$;
 
 -- lembrar quem falta no reporte e no recadastro
@@ -1156,11 +1282,13 @@ begin
     select * into c from reporte_ciclos where semana = public.acomp_segunda(coalesce(nullif(p ->> 'referencia', '')::date, public.acomp_hoje()));
     if c.id is null or public.reporte_suspenso(c.semana) then return jsonb_build_object('status', 'encerrado'); end if;
     v := public.reporte_pendentes(c.id); if v_um is not null then v := array(select x from unnest(v) x where x = v_um); end if;
-    perform public.notificar(v, 'acomp_prazo', 'Reporte de liderança', 'Falta o reporte da semana. Prazo: ' || public.acomp_quando(c.prazo) || '.', '#/servicos/reporte');
+    perform public.acomp_avisar('reporte', public.acomp_momento(z.p), array[x], 'Reporte de liderança', 'Falta o reporte da semana. Prazo: ' || public.acomp_quando(z.p) || '.', '#/acompanhamento/reporte', jsonb_build_object('semana', c.semana, 'prazo', z.p, 'fecha_em', c.fecha_em))
+      from unnest(v) x cross join lateral (select public.acomp_prazo_de('reporte', c.semana::text, x, c.prazo) as p) z;
   elsif p ->> 'ferramenta' = 'recadastro' then
     v := array(select m.registro from membros m cross join lateral public.recadastro_devido(m.registro) d left join recadastro_pendencias q on q.campanha = d.campanha and q.registro = m.registro and q.desde is not distinct from d.ciclo
                 where public.membro_na_equipe(m.status) and q.concluido_em is null and not public.acomp_dispensado('recadastro', d.campanha, m.registro) and not public.ausencia_vigente(m.registro) and (v_um is null or m.registro = v_um));
-    perform public.notificar(v, 'acomp_prazo', 'Recadastro', 'Confira e atualize seus dados no SOMA.', '#/conta/recadastro');
+    perform public.acomp_avisar('recadastro', coalesce(public.acomp_momento(z.p), 'lembrete'), array[x], 'Recadastro', 'Confira e atualize seus dados no SOMA.', '#/conta/recadastro', jsonb_build_object('titulo', d.titulo, 'prazo', z.p))
+      from unnest(v) x cross join lateral public.recadastro_devido(x) d cross join lateral (select public.acomp_prazo_de('recadastro', d.campanha, x, d.prazo) as p) z;
   else return jsonb_build_object('status', 'invalido', 'campo', 'ferramenta'); end if;
   return jsonb_build_object('status', 'ok', 'avisados', cardinality(v));
 end $$;
@@ -1192,10 +1320,11 @@ begin
   for f in select * from acomp_ferramentas order by array_position(array['reporte', 'pcm', 'perma', 'recadastro', 'inventario'], chave) loop
     j := jsonb_build_object('chave', f.chave, 'nome', public.acomp_nome(f.chave), 'ativa', f.ativa, 'situacao', 'nenhuma');
     if f.chave = 'reporte' then
-      j := j || jsonb_build_object('minha', v_lid, 'href', '#/servicos/reporte');
+      j := j || jsonb_build_object('minha', v_lid, 'href', '#/acompanhamento/reporte', 'painel', v_lid and public.reporte_consolidado_pode());
       if v_lid and f.ativa and not public.reporte_suspenso(v_seg) then
+        perform public.reporte_ciclo_materializar();
         j := j || coalesce((select jsonb_build_object('situacao', case when q.enviado_em is not null then 'enviado' when b.registro is not null then 'ausente' when now() < c.abre_em then 'agendada' when now() > c.prazo then 'vencido' else 'pendente' end, 'prazo', c.prazo, 'abre_em', c.abre_em)
-             from reporte_ciclos c left join reportes q on q.ciclo_id = c.id and q.autor = v_reg and q.modelo = 'lider' left join reporte_cobrancas b on b.ciclo_id = c.id and b.registro = v_reg and b.como = 'ausente' where c.id = public.reporte_ciclo_materializar()), '{}'::jsonb);
+             from reporte_ciclos c left join reportes q on q.ciclo_id = c.id and q.autor = v_reg and q.modelo = 'lider' left join reporte_cobrancas b on b.ciclo_id = c.id and b.registro = v_reg and b.como = 'ausente' where c.semana = v_seg), '{}'::jsonb);
       elsif v_lid then j := j || '{"situacao":"suspensa"}'::jsonb; end if;
     elsif f.chave in ('pcm', 'perma') then
       j := j || jsonb_build_object('minha', true, 'href', '#/acompanhamento/' || f.chave);
@@ -1231,10 +1360,12 @@ begin
              or p.proname in ('gestores_acima', 'pessoas_abaixo', 'eh_gestor', 'reporte_lideres', 'reporte_datas', 'reporte_fecha_para', 'reporte_semana_ajustar', 'reporte_rotina', 'reporte_pendentes', 'recadastro_devido', 'recadastro_ligar', 'recadastro_rotina')) loop
     execute format('revoke all on function %s from public, anon, authenticated', n); end loop;
   foreach f in array array['acomp_inicio()', 'acomp_estado()', 'acomp_formulario(text)', 'acomp_responder(jsonb)', 'pcm_resultados(integer)', 'perma_resultados()', 'reporte_historico()', 'acomp_painel(text,text)', 'acomp_configurar(jsonb)', 'acomp_rodada_salvar(jsonb)',
-    'acomp_rodada_acao(jsonb)', 'acomp_excecao_salvar(jsonb)', 'acomp_excecao_excluir(uuid)', 'acomp_link(text)', 'acomp_lembrar_agora(jsonb)', 'inventario_acao(jsonb)', 'reporte_semana_salvar(jsonb)', 'reporte_configurar(jsonb)', 'recadastro_campanha_salvar(jsonb)', 'acomp_gere()'] loop
+    'acomp_rodada_acao(jsonb)', 'acomp_excecao_salvar(jsonb)', 'acomp_excecao_excluir(uuid)', 'acomp_link(text)', 'acomp_lembrar_agora(jsonb)', 'acomp_email_teste(text,text)', 'inventario_acao(jsonb)', 'reporte_semana_salvar(jsonb)', 'reporte_configurar(jsonb)', 'recadastro_campanha_salvar(jsonb)', 'acomp_gere()'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
+  -- a fila é da função notificar-email
+  if exists (select 1 from pg_roles where rolname = 'service_role') then grant execute on function public.acomp_emails_lote(integer), public.acomp_emails_baixa(jsonb) to service_role; end if;
 end $$;
 select public.conta_ativa_travar();
 

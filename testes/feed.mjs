@@ -179,7 +179,7 @@ try{
     await fechar(t);
   }
   {
-    const t = await abrir('#/servicos/reporte/1', { papel:'lideranca' }), { p } = t;
+    const t = await abrir('#/acompanhamento/reporte/1', { papel:'lideranca' }), { p } = t;
     await p.waitForTimeout(300);
     await p.evaluate(() => carregarModulo('reporte'));
     confere('o texto do reporte diz "mesa editorial"', await p.evaluate(() => typeof REP_ENVIO_LIDER === 'string' && REP_ENVIO_LIDER.includes('mesa editorial')));

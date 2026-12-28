@@ -41,15 +41,15 @@ try{
  {
   const t=await abrir('aviso'),{p}=t;
   await p.getByRole('button',{name:'Abrir o reporte',exact:true}).click();await p.locator('#main .n-passos').waitFor();
-  confere('abrir pelo aviso leva ao reporte e fecha o modal',await p.evaluate(()=>location.hash==='#/servicos/reporte/1'&&!document.querySelector('#modal.open')));await fechar(t);
+  confere('abrir pelo aviso leva ao reporte e fecha o modal',await p.evaluate(()=>location.hash==='#/acompanhamento/reporte/1'&&!document.querySelector('#modal.open')));await fechar(t);
  }
  {
   const t=await abrir('obrigatoria'),{p}=t;
-  confere('cobrança obrigatória desvia a agenda',await p.evaluate(()=>location.hash.startsWith('#/servicos/reporte')));
+  confere('cobrança obrigatória desvia a agenda',await p.evaluate(()=>location.hash.startsWith('#/acompanhamento/reporte')));
   confere('a faixa vem antes do cabeçalho',await p.locator('#main > :first-child').innerText().then(s=>s.includes('Reporte não enviado até sexta, 16h.')));
-  await ir(p,'#/atividades');confere('também desvia atividades',await p.evaluate(()=>location.hash.startsWith('#/servicos/reporte')));
+  await ir(p,'#/atividades');confere('também desvia atividades',await p.evaluate(()=>location.hash.startsWith('#/acompanhamento/reporte')));
   await ir(p,'#/versoes');confere('libera as notas de versão',await p.evaluate(()=>location.hash==='#/versoes'));
-  await ir(p,'#/servicos/reporte/2');confere('permite os passos do reporte',await p.evaluate(()=>location.hash==='#/servicos/reporte/2'));
+  await ir(p,'#/acompanhamento/reporte/2');confere('permite os passos do reporte',await p.evaluate(()=>location.hash==='#/acompanhamento/reporte/2'));
   await p.getByRole('button',{name:'Registrar ausência',exact:true}).click();
   confere('ausência exige a confirmação sem avaliações',await p.locator('dialog[open]').innerText().then(s=>s.includes('O reporte fica dispensado e ninguém é avaliado.')));
   await p.locator('dialog[open]').getByRole('button',{name:'Registrar ausência',exact:true}).click();
@@ -58,7 +58,7 @@ try{
   await ir(p,'#/agenda');confere('ausência libera a agenda',await p.evaluate(()=>location.hash==='#/agenda'));await fechar(t);
  }
  {
-  const t=await abrir('obrigatoria','#/servicos/reporte/4'),{p}=t;
+  const t=await abrir('obrigatoria','#/acompanhamento/reporte/4'),{p}=t;
   await p.click('#rep-enviar');await p.locator('dialog[open]').getByRole('button',{name:'Enviar reporte',exact:true}).click();
   await p.waitForFunction(()=>state.obrigacao.reporte.status==='nenhuma'&&!reporte.mutando);
   await p.locator('#main [role="status"]').filter({hasText:'Reporte enviado em'}).waitFor();
@@ -76,7 +76,7 @@ try{
  {
   const t=await abrir(),{p}=t;
   await p.evaluate(()=>{window.__teste.reporteLider.cobranca='obrigatoria';document.dispatchEvent(new Event('visibilitychange'));});
-  await p.waitForFunction(()=>location.hash.startsWith('#/servicos/reporte'));
+  await p.waitForFunction(()=>location.hash.startsWith('#/acompanhamento/reporte'));
   confere('voltar à aba consulta o servidor e aplica o bloqueio',await p.evaluate(()=>state.obrigacao.reporte.status==='obrigatoria'));await fechar(t);
   const u=await abrir();
   await u.p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});window.__teste.reporteLider.cobranca='obrigatoria';});
@@ -84,7 +84,7 @@ try{
   await u.p.evaluate(()=>window.__consultarCobranca());
   confere('o intervalo de cinco minutos não consulta com aba oculta',await u.p.evaluate(()=>window.__rpcs.filter(x=>x.nome==='reporte_cobranca_estado').length)===antes);
   await u.p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});return window.__consultarCobranca();});
-  confere('o intervalo aplica a cobrança com aba visível',await u.p.evaluate(()=>location.hash.startsWith('#/servicos/reporte')));
+  confere('o intervalo aplica a cobrança com aba visível',await u.p.evaluate(()=>location.hash.startsWith('#/acompanhamento/reporte')));
   await u.p.evaluate(()=>{const rpc=sb.rpc.bind(sb);sb.rpc=(nome,p)=>nome==='reporte_cobranca_estado'?Promise.reject(new Error('offline')):rpc(nome,p);return window.__consultarCobranca();});
   confere('falha de conexão não apaga a cobrança',await u.p.evaluate(()=>state.obrigacao.reporte.status==='obrigatoria'));await fechar(u);
  }
@@ -96,7 +96,7 @@ try{
  {
   /* 3.1.0: quem tem pelo menos um liderado responde, mesmo sem o papel de liderança */
   const t=await abrir('obrigatoria','#/agenda',null,'membro'),{p}=t;
-  confere('quem tem liderado é cobrado, com qualquer papel',await p.evaluate(()=>location.hash.startsWith('#/servicos/reporte')));await fechar(t);
+  confere('quem tem liderado é cobrado, com qualquer papel',await p.evaluate(()=>location.hash.startsWith('#/acompanhamento/reporte')));await fechar(t);
  }
  if(process.env.REPORTE_CAPTURAS){
   mkdirSync(process.env.REPORTE_CAPTURAS,{recursive:true});

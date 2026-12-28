@@ -164,7 +164,7 @@ function obrigacaoBloqueia(){
   let dispensado = false;
   try { dispensado = !!sessionStorage.getItem('nd.recadastro.depois.' + r?.campanha); } catch (e){}
   if (r?.bloqueia && !dispensado) return '#/servicos/recadastro';
-  if (state.obrigacao?.reporte?.status === 'obrigatoria') return '#/servicos/reporte';
+  if (state.obrigacao?.reporte?.status === 'obrigatoria') return '#/acompanhamento/reporte';
   return state.obrigacao?.acomp?.pendencias.find(p => p.bloqueia)?.href || null;
 }
 /* o que continua aberto com uma pendência fora do prazo: resolver a pendência,
@@ -174,7 +174,7 @@ function rotaLiberada(rt, forcar){
   if (rt.r === 'acompanhamento') return !!rt.sub && rt.sub !== 'gestao';
   if (rt.r === 'pedidos') return rt.sub === 'novo' && ['ouvidoria', 'afastamento'].includes(rt.sub2);
   if (rt.r === 'conta') return ['seguranca', 'sair'].includes(rt.sub);
-  return rt.r === 'servicos' && (forcar === '#/servicos/recadastro' ? ['recadastro', 'dados', 'termo'] : forcar === '#/servicos/reporte' ? ['reporte'] : ['recadastro', 'dados', 'termo', 'reporte']).includes(rt.sub);
+  return rt.r === 'servicos' && (forcar === '#/servicos/recadastro' ? ['recadastro', 'dados', 'termo'] : forcar === '#/acompanhamento/reporte' ? ['reporte'] : ['recadastro', 'dados', 'termo', 'reporte']).includes(rt.sub);
 }
 
 
@@ -183,8 +183,8 @@ function reporteAvisarEntrada(){
   const r = state.obrigacao?.reporte;
   if (r?.status !== 'aviso' || document.querySelector('.rec-painel, #modal.open')) return;
   try { if (sessionStorage.getItem('nd.reporte.aviso.' + r.ciclo_id)) return; } catch (e){}
-  abreModal(`<h3>Reporte semanal</h3><p>Reporte desta semana não enviado. Prazo ${r.prazo ? esc(UI.quando(r.prazo).replace(', ', ', às ')) : 'hoje'}.</p>
-    <div class="acts"><button class="btn ghost" onclick="reporteAdiarAviso()">Agora não</button><button class="btn solid" onclick="fechaModal(); location.hash='#/servicos/reporte'">Abrir o reporte</button></div>`);
+  abreModal(`<h3>Reporte de liderança</h3><p>Reporte desta semana não enviado. Prazo ${r.prazo ? esc(UI.quando(r.prazo).replace(', ', ', às ')) : 'hoje'}.</p>
+    <div class="acts"><button class="btn ghost" onclick="reporteAdiarAviso()">Agora não</button><button class="btn solid" onclick="fechaModal(); location.hash='#/acompanhamento/reporte'">Abrir o reporte</button></div>`);
 }
 function reporteAdiarAviso(){
   const r = state.obrigacao?.reporte;

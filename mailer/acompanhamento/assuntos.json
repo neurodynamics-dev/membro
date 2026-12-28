@@ -1,0 +1,32 @@
+{
+ "reporte": {
+  "abertura": "Reporte de liderança: semana de 11 a 17 de janeiro",
+  "lembrete": "Reporte de liderança: envie até sexta-feira, 15 de janeiro",
+  "ultimo_dia": "Reporte de liderança: último dia, até 23h59",
+  "atraso": "Reporte de liderança: prazo encerrado",
+  "prazo": "Reporte de liderança: novo prazo, quarta-feira, 20 de janeiro"
+ },
+ "pcm": {
+  "abertura": "PCM de dezembro de 2026: responda até sexta-feira, 8 de janeiro",
+  "lembrete": "PCM de dezembro de 2026: responda até sexta-feira, 8 de janeiro",
+  "ultimo_dia": "PCM de dezembro de 2026: último dia, até 23h59",
+  "atraso": "PCM de dezembro de 2026: prazo encerrado",
+  "prazo": "PCM de dezembro de 2026: novo prazo, quarta-feira, 20 de janeiro",
+  "resultado": "PCM de dezembro de 2026: resultado da sua equipe"
+ },
+ "perma": {
+  "abertura": "PERMA 2026/2: responda até quinta-feira, 14 de janeiro",
+  "lembrete": "PERMA 2026/2: responda até quinta-feira, 14 de janeiro",
+  "ultimo_dia": "PERMA 2026/2: último dia, até 23h59",
+  "atraso": "PERMA 2026/2: prazo encerrado",
+  "prazo": "PERMA 2026/2: novo prazo, quarta-feira, 20 de janeiro",
+  "resultado": "PERMA 2026/2: resultado da equipe"
+ },
+ "recadastro": {
+  "abertura": "Recadastro 2027/1: confirme até sexta-feira, 26 de fevereiro",
+  "lembrete": "Recadastro 2027/1: confirme até sexta-feira, 26 de fevereiro",
+  "ultimo_dia": "Recadastro 2027/1: último dia, até 23h59",
+  "atraso": "Recadastro 2027/1: prazo encerrado",
+  "prazo": "Recadastro 2027/1: novo prazo, quarta-feira, 20 de janeiro"
+ }
+}

@@ -9,8 +9,9 @@
      #/acompanhamento/gestao/<ferramenta>      o painel do Pessoal         mod-acompanhamento-gestao.js
      #/acompanhamento/reunioes[/<id>]          reuniões gerais             mod-acompanhamento-casos.js
      #/acompanhamento/ocorrencias, processo/<id>                           mod-acompanhamento-casos.js
+     #/acompanhamento/reporte[/<passo>]        o reporte de liderança      mod-reporte.js
 
-   O reporte, o recadastro e o inventário são respondidos nas telas deles.
+   O recadastro e o inventário são respondidos nas telas deles.
    A gestão de cada ferramenta é uma aba dela, só para o Depto. de Pessoal.
    Quem respondeu e o que foi respondido são gravados em lugares separados:
    a tela nunca recebe os dois juntos. As peças da gente (pesRpc, pesFazer,
@@ -27,7 +28,7 @@ const acpSit = (s, texto) => ACP_SIT[s] ? UI.estado(ACP_SIT[s][0], texto || ACP_
 const ACP_COR = { conversa:'cortex', sol:'dendrito', cracha:'neuron' };
 const acpDia = v => UI.data(v)?.toLocaleDateString('pt-BR', { day:'numeric', month:'long' }) || '';
 const acpQuando = v => v ? `${acpDia(v)}, ${UI.hora(v)}` : '';
-Object.assign(PES_MOTIVO, { ja_enviado:'Resposta já enviada.', duplicado:'Já existe uma rodada neste período.', outra_pessoa:'Este link é de outra pessoa.', vencido:'O prazo deste link terminou.', dispensado:'Você foi dispensado desta rodada.' });
+Object.assign(PES_MOTIVO, { ja_enviado:'Resposta já enviada.', duplicado:'Já existe uma rodada neste período.', outra_pessoa:'Este link é de outra pessoa.', vencido:'O prazo deste link terminou.', dispensado:'Você foi dispensado desta rodada.', inativa:'Ative a ferramenta antes de ligar os e-mails.', muitos:'Limite de exemplos atingido. Tente de novo em dez minutos.', sem_email:'A sua ficha não tem e-mail.' });
 
 async function pageAcompanhamento(sub, sub2, ...mais){
   const vez = ++acp.vez, parte = sub ? ACP_PARTES[sub] : [[], 'acpInicio', 'Ferramentas de acompanhamento'];
@@ -66,7 +67,7 @@ async function acpInicio(){
     const falta = acpFalta(f), oque = f.chave === 'inventario' && falta ? `${f.faltam} ${f.faltam === 1 ? 'bem para conferir' : 'bens para conferir'}` : falta || f.situacao === 'enviado' || f.situacao === 'atrasado' ? f.titulo : null;
     return [oque || ACP_FERR[f.chave][1], falta && f.prazo ? UI.prazo(f.prazo) : f.proxima && !falta ? `próxima em ${acpDia(f.proxima)}` : f.situacao === 'agendada' && f.abre_em ? `abre ${UI.quando(f.abre_em).replace(/^hoje, /, 'hoje às ')}` : ''].filter(Boolean).join(', '); };
   $('#main').innerHTML = cab(faltam ? `${faltam} para responder.` : 'Nenhuma pendência.')
-    + `<div id="acp-ferramentas">${lista.length ? UI.galeria(lista.map(f => ({ href:r.gere && !['pcm', 'perma'].includes(f.chave) ? '#/acompanhamento/gestao/' + f.chave : f.href, icone:ACP_FERR[f.chave][0], tom:ACP_COR[ACP_FERR[f.chave][0]], titulo:f.nome, detalhe:detalhe(f), apagado:!f.ativa,
+    + `<div id="acp-ferramentas">${lista.length ? UI.galeria(lista.map(f => ({ href:r.gere && !['pcm', 'perma'].includes(f.chave) ? '#/acompanhamento/gestao/' + f.chave : f.href, icone:ACP_FERR[f.chave][0], tom:ACP_COR[ACP_FERR[f.chave][0]], titulo:f.nome, detalhe:detalhe(f), inativo:!f.ativa,
         fimHtml:!f.ativa ? UI.estado('cancelado', 'Inativa') : f.minha ? acpSit(f.situacao) : '' })), { rotulo:'Ferramentas de acompanhamento' }) : UI.vazio({ titulo:'Nenhuma ferramenta ativa.' })}</div>`;
 }
 /* as abas de uma ferramenta: o que a pessoa tem nela e, para o Pessoal, a gestão */
@@ -74,7 +75,7 @@ function acpFerrAbas(f, atual, aberta = null){
   const i = acp.inicio, eu = i?.ferramentas.find(x => x.chave === f); if (!eu) return [];
   const pesq = f === 'pcm' || f === 'perma', abre = aberta ?? ['pendente', 'vencido', 'ausente'].includes(eu.situacao);
   return (pesq ? [abre && ['responder', 'Responder'], (f === 'perma' || i.sou_gestor || i.gere) && ['resultados', 'Resultados'], ['envios', 'Meus envios', eu.envios?.length]]
-    : [eu.minha && ['minha', { reporte:'Meu reporte', recadastro:'Meus dados', inventario:'Meus bens' }[f], eu.href]]).filter(Boolean).map(a => pesq ? [a[0], a[1], `#/acompanhamento/${f}/${a[0]}`, a[2]] : a)
+    : [eu.minha && ['minha', { reporte:'Meu reporte', recadastro:'Meus dados', inventario:'Meus bens' }[f], eu.href], eu.painel && ['painel', 'Painel da semana', eu.href + '/painel']]).filter(Boolean).map(a => pesq ? [a[0], a[1], `#/acompanhamento/${f}/${a[0]}`, a[2]] : a)
     .concat(i.gere ? [['gestao', 'Gestão', '#/acompanhamento/gestao/' + f]] : []);
 }
 const acpFerrTopo = (f, atual, aberta) => { const l = acpFerrAbas(f, atual, aberta); return l.length > 1 ? UI.secoes(l, atual, acp.inicio.ferramentas.find(x => x.chave === f).nome).replace(/^<\w+/, x => `${x} data-aba="${esc(l.find(a => a[0] === atual)?.[1] || '')}"`) : ''; };
