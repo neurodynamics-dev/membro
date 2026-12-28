@@ -142,18 +142,20 @@ dialog .acr-texto{margin-bottom:var(--e3)}
 }
 /* a pergunta de um lado e a escala do outro, quando as duas cabem na linha; na de 0 a 10, as pontas vão para os lados da escala */
 @container acp-perg (min-width:660px){
-  .acp-q{padding:var(--e4) 0}
+  .acp-q{padding:28px 0}
   fieldset.acp-q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--e5)}
-  .acp-q legend{margin:0;padding-top:10px}
+  .acp-q legend{margin:0;padding-top:12px}
   .acp-reg{flex:none;width:272px}
   .acp-q .n-erro{grid-column:1/-1}
-  .acp-q:has(.longa) legend{padding:0 0 10px;align-self:center}.acp-q:has(.longa) .acp-linha{display:contents}.acp-q:has(.longa) .acp-na{grid-column:2;grid-row:1;min-height:32px;margin-bottom:8px}
+  .acp-q:has(.longa) legend{padding:0 0 18px;align-self:center}.acp-q:has(.longa) .acp-linha{display:contents}.acp-q:has(.longa) .acp-na{grid-column:2;grid-row:1;min-height:32px;margin-bottom:14px}
   .acp-reg.longa{grid-column:1/-1;width:auto;display:grid;grid-template-columns:98px minmax(0,1fr) 98px;align-items:center;gap:0 10px}
-  .longa .acp-escala{grid-column:2;grid-row:1;gap:4px}
+  .longa .acp-escala{grid-column:2;grid-row:1;gap:6px}
+  .acp-escala>label{min-height:48px}
+  .acp-pontas{margin-top:8px}
   .longa .acp-pontas{display:contents}.longa .acp-pontas span{grid-row:1;grid-column:1;text-align:right;line-height:1.3}.longa .acp-pontas span+span{grid-column:3;text-align:left}
 }
 @container acp-perg (min-width:1060px){
-  .acp-q:has(.longa) legend{padding:10px 0 0;align-self:start}.acp-q:has(.longa) .acp-na{grid-column:1;grid-row:2;margin:4px 0 0}
+  .acp-q:has(.longa) legend{padding:12px 0 0;align-self:start}.acp-q:has(.longa) .acp-na{grid-column:1;grid-row:2;margin:4px 0 0}
   .acp-reg.longa{grid-column:2;grid-row:1/3;width:700px;align-self:start}
 }
 @media (max-width:640px){
