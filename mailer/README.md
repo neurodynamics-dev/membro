@@ -24,6 +24,10 @@ da Leadership. Os departamentos ficam em tons claros e distintos entre si.
 
 `<cor>` é o hex minúsculo sem `#`.
 
+`acompanhamento/` não é imagem: são as amostras dos e-mails das ferramentas de
+acompanhamento, geradas por
+`supabase/functions/notificar-email/amostras-acompanhamento.ts`. Não edite à mão.
+
 ## Ao criar um tema novo
 
 Se o tema usar uma cor `logo` ou `bodyAccent` que ainda não tem arquivo aqui,

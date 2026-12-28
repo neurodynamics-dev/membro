@@ -47,10 +47,6 @@
   .rec-pe .btn{width:100%;justify-content:center}
 }
 /* no painel do Pessoal */
-.rec-camp p{margin-bottom:var(--e3)}
-.rec-nova{margin-top:var(--e4);display:flex;align-items:flex-end;gap:var(--e3) var(--e4);flex-wrap:wrap}
-.rec-nova .fld{margin:0}
-.rec-camp+.tabela-rolar{margin-top:var(--vao)}
 
 /* ---------- meus dados ---------- */
 .cad-form{display:flex;flex-direction:column;gap:var(--vao)}

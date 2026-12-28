@@ -41,7 +41,6 @@ function espacosDoMenu(){
     ...(podeSelecao() ? [f('Seleção', '#/selecao', '^selecao')] : []),
     ...(podeRI() ? [f('Relações institucionais', '#/ri', '^ri')] : []),
     ...(tenhoPapel('lideranca') || state.feedEditor ? [f('Comunicação', '#/servicos/newsletter', '^servicos/newsletter')] : []),
-    ...(tenhoPapel('lideranca') ? [f('Reporte semanal', '#/servicos/reporte', '^servicos/reporte')] : []),
     ...(podeQuadro() ? [f('Relatórios', '#/admin/relatorios', '^admin/relatorios')] : []),
     /* os ajustes do portal, por último: mexe-se pouco. O Comitê de Seleção também tem os seus */
     ...(adm || podeSelecao() ? [f('Configurações', '#/admin/config', '^admin/(?!relatorios)')] : [])];
@@ -54,9 +53,12 @@ function espacosDoMenu(){
       { k:'agenda', rot:'Agenda', ic:'agenda', href:'#/agenda', casa:'^agenda', filhos:[
         f('Calendário', '#/agenda', '^agenda(?!/config)'), f('Configurações', '#/agenda/config', '^agenda/config')] },
       { k:'atividades', rot:'Atividades', ic:'atividades', href:'#/atividades', casa:'^atividades', filhos:[
-        f('Minhas', '#/atividades', '^atividades$'), ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] }] },
+        f('Minhas', '#/atividades', '^atividades$'), ...quadrosDoMenu().map(g => f(g.nome, '#/atividades/' + g.prefixo)), f('Carga da equipe', '#/atividades/carga')] },
+      ...(state.restrito || state.perfil?.registro == null ? [] : [{ k:'acompanhamento', rot:'Acompanhamento', ic:'checklist', href:'#/acompanhamento', casa:'^acompanhamento', filhos:[
+        f('Ferramentas', '#/acompanhamento', '^acompanhamento/(reporte|pcm|perma|link|gestao)'),
+        f('Reuniões gerais', '#/acompanhamento/reunioes', '^acompanhamento/reunioes'), f('Ocorrências', '#/acompanhamento/ocorrencias', '^acompanhamento/(ocorrencias|processo)')] }])] },
     { nome:'Equipe', itens:[
-      { k:'pedidos', rot:'Solicitações', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|reporte|feed|cofre)))', filhos:[
+      { k:'pedidos', rot:'Solicitações', ic:'pedido', href:'#/pedidos', casa:'^(pedidos|servicos(?!/(newsletter|feed|cofre)))', filhos:[
         f('Nova solicitação', '#/pedidos', `^(pedidos/novo|servicos$|servicos/(${PEDIDOS_ANTIGOS}|declaracao|eventos|biometria|aproveitamento|dados|recadastro|termo))`),
         f('Minhas solicitações', '#/pedidos/meus', '^(pedidos/(?!novo|atendimento|fluxos)|servicos/pedidos)'),
         ...(gere || adm || c.atender ? [f('Atendimento', '#/pedidos/atendimento', null, c.atender)] : []),
@@ -82,7 +84,7 @@ function espacosDoMenu(){
         f('Carteira', '#/projetos', '^projetos/(?!trabalhos|alocacao|objetivos|trb-)'), f('Trabalhos', '#/projetos/trabalhos', '^projetos/trb-'),
         f('Pessoas e trabalhos', '#/projetos/alocacao'), f('Objetivos', '#/projetos/objetivos', '^(okrs|projetos/objetivos)')] }] },
     ...(gestao.length ? [{ nome:'Gestão', itens:[
-      { k:'gestao', rot:'Gestão', ic:'gestao', href:gestao[0].href, casa:'^(admin|selecao|ri|servicos/(newsletter|reporte))', filhos:gestao }] }] : [])
+      { k:'gestao', rot:'Gestão', ic:'gestao', href:gestao[0].href, casa:'^(admin|selecao|ri|servicos/newsletter)', filhos:gestao }] }] : [])
   ];
 }
 /* Os outros sistemas do ecossistema: mesma conta, mesma linguagem. */

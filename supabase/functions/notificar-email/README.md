@@ -162,11 +162,12 @@ Tudo pelo navegador, sem instalar nada.
 3. no campo do nome, escreva exatamente `notificar-email` (com hífen, tudo
    minúsculo — é esse nome que vira o endereço);
 4. o editor abre com um código de exemplo. **Apague tudo** o que estiver lá;
-5. a função tem **quatro arquivos**, e os quatro precisam ir juntos, com
+5. a função tem **cinco arquivos**, e os cinco precisam ir juntos, com
    estes nomes, na mesma pasta: `index.ts` (a entrada), `marca.ts` (a
    moldura e as paletas do brand), `patrimonio.ts` (os e-mails do
-   patrimônio, desde a 2.32.0) e `nrodocs.ts` (os do NRO Docs, desde a
-   2.38.0). Para cada um, abra o arquivo nesta pasta do repositório
+   patrimônio, desde a 2.32.0), `nrodocs.ts` (os do NRO Docs, desde a
+   2.38.0) e `acompanhamento.ts` (os das ferramentas de acompanhamento,
+   desde a 3.1.0). Para cada um, abra o arquivo nesta pasta do repositório
    (`supabase/functions/notificar-email/`), clique em **Copy raw file** e
    cole no editor do Supabase, criando o arquivo com o mesmo nome (o botão
    de arquivo novo fica ao lado da lista de arquivos do editor). Os testes
@@ -622,6 +623,33 @@ aplicar a 2.38.0, **publique a função de novo**.
 
 ---
 
+## As ferramentas de acompanhamento (3.1.0)
+
+Reporte de liderança, PCM, PERMA e recadastro. O banco põe cada e-mail na fila
+`acomp_emails` com a ferramenta, o momento (`abertura`, `lembrete`,
+`ultimo_dia`, `atraso`, `prazo` ou `resultado`) e os dados; o texto está em
+`acompanhamento.ts`. A função lê a fila por `acomp_emails_lote()`, que só
+entrega o que é de ferramenta **ativa e com os e-mails ligados**, mais os
+exemplos que alguém do Depto. de Pessoal pediu para si, e dá baixa por
+`acomp_emails_baixa()`.
+
+A chave fica em `#/acompanhamento/gestao/<ferramenta>`, nasce **desligada** e
+desliga junto com a ferramenta. O aviso no portal e no celular não depende
+dela, e o e-mail genérico do sino nunca repete um aviso `ferramenta_*`.
+
+A gestão mostra as amostras de `mailer/acompanhamento/`. Mudou o texto ou a
+moldura? Regrave e rode o teste, que acusa amostra velha:
+
+```bash
+node --experimental-strip-types amostras-acompanhamento.ts
+node --experimental-strip-types acompanhamento.test.ts
+```
+
+A resposta da função traz `acompanhamento` e `acompanhamento_falhas`; sem a
+3.1.0, `acompanhamento: "sem_migracao_3_1"`.
+
+---
+
 ## Na renomeação para `soma.neurodynamics.dev`
 
 Troque só `PORTAL_URL` nos segredos (ou defina, se nunca definiu — o padrão é
@@ -641,6 +669,7 @@ Só as funções puras — enviar de verdade exige a conta do provedor.
 node --experimental-strip-types email.test.ts
 node --experimental-strip-types fila.test.ts
 node --experimental-strip-types nrodocs.test.ts
+node --experimental-strip-types acompanhamento.test.ts
 ```
 
 O `fila.test.ts` roda a função inteira (`servir`) com o banco e os serviços

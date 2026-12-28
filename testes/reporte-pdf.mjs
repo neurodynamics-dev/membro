@@ -23,7 +23,7 @@ async function fechar({ ctx, erros }){ confere('sem erro de página', erros.leng
 
 try{
   {
-    const t = await abrir({ consolidado:true }, '#/servicos/reporte/painel'), { p } = t;
+    const t = await abrir({ consolidado:true }, '#/acompanhamento/reporte/painel'), { p } = t;
     await p.waitForSelector('#n-tab-rep-painel');
     const m = await p.locator('.n-metricas .n-metrica').allInnerTexts();
     confere('os números: enviados de quantas lideranças, pendentes e ausentes', m.length === 3 && /^0 de 2\s+Enviados/.test(m[0]) && /^1\s+Pendentes/.test(m[1]) && /^1\s+Ausentes ou em férias/.test(m[2]), m);
@@ -40,14 +40,14 @@ try{
     await fechar(t);
   }
   {
-    const t = await abrir({}, '#/servicos/reporte/painel'), { p } = t;
-    await p.waitForFunction(() => location.hash === '#/servicos/reporte' || location.hash.startsWith('#/servicos/reporte/1'));
+    const t = await abrir({}, '#/acompanhamento/reporte/painel'), { p } = t;
+    await p.waitForFunction(() => location.hash === '#/acompanhamento/reporte' || location.hash.startsWith('#/acompanhamento/reporte/1'));
     confere('sem permissão, volta para o reporte', !(await p.evaluate(() => location.hash)).includes('painel'));
     await fechar(t);
   }
   {
-    const t = await abrir({ consolidado:true }, '#/servicos/reporte/1'), { p } = t;
-    await p.waitForSelector('a[href="#/servicos/reporte/painel"]');
+    const t = await abrir({ consolidado:true }, '#/acompanhamento/reporte/1'), { p } = t;
+    await p.waitForSelector('a[href="#/acompanhamento/reporte/painel"]');
     confere('o líder com permissão vê "Painel da semana"', true);
     await fechar(t);
   }

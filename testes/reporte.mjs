@@ -30,20 +30,21 @@ try{
   };
   function assertPayload(p){if(!Array.isArray(p.apontamentos)||!Array.isArray(p.escalonamentos)||!Array.isArray(p.feed))throw Error('Payload incompleto');window.saved=structuredClone(p);}
  });
- await p.goto('http://localhost:8765/#/servicos/reporte');
- /* R2 (2.19.1): o reporte saiu de Equipe e entrou em Serviços, sem as abas de Equipe. */
- await p.getByRole('heading',{name:'Reporte semanal'}).waitFor();
+ await p.goto('http://localhost:8765/#/acompanhamento/reporte');
+ /* 3.1.0: o reporte é uma das ferramentas de acompanhamento, e só se chega a ele por elas. */
+ await p.getByRole('heading',{name:'Reporte de liderança'}).waitFor();
  /* 3.0: o cabeçalho traz só o nome da tela e a semana; quem diz o lugar é o menu. */
  assert.match(await p.locator('#main .n-cab .n-guia').textContent(),/^Semana de 5 out/);checks++;
  assert.equal(await p.locator('#main .nav1, #main .n-secoes').count(),0);checks++;
- assert.deepEqual(await p.evaluate(()=>acoesDaCasca().find(a=>a.titulo==='Reporte semanal')),
-  {titulo:'Reporte semanal',sub:'Reporte da liderança na semana',href:'#/servicos/reporte'});checks++;
+ assert.deepEqual(await p.evaluate(()=>acoesDaCasca().find(a=>a.titulo==='Reporte de liderança')),
+  {titulo:'Reporte de liderança',sub:'Ferramenta semanal de quem lidera',href:'#/acompanhamento/reporte'});checks++;
  /* Os favoritos antigos mantêm os sufixos e chegam à tela nova. */
  for(const [antiga,nova,titulo] of [
-  ['#/equipe/reporte','#/servicos/reporte','Reporte semanal'],
-  ['#/equipe/reporte/config','#/servicos/reporte/config','Configurar ciclo'],
-  ['#/equipe/apontamento','#/servicos/reporte','Reporte semanal'],
-  ['#/equipe/reporte/f1/2','#/servicos/reporte/frente/f1/2','Órtese']
+  ['#/equipe/reporte','#/acompanhamento/reporte','Reporte de liderança'],
+  ['#/servicos/reporte','#/acompanhamento/reporte','Reporte de liderança'],
+  ['#/equipe/reporte/config','#/acompanhamento/gestao/reporte','Reporte de liderança'],
+  ['#/equipe/apontamento','#/acompanhamento/reporte','Reporte de liderança'],
+  ['#/equipe/reporte/f1/2','#/acompanhamento/reporte/frente/f1/2','Órtese']
  ]){
   await p.goto('http://localhost:8765/'+antiga);
   await p.waitForFunction(hash=>location.hash===hash,nova);
@@ -51,14 +52,14 @@ try{
   assert.equal(await p.evaluate(()=>location.hash),nova);checks++;
   assert.equal(await p.locator('#main h1').count(),1);checks++;
  }
- await p.goto('http://localhost:8765/#/servicos/reporte');
+ await p.goto('http://localhost:8765/#/acompanhamento/reporte');
  /* a linha inteira abre a frente, e diz que falta */
  const linhaFrente=p.locator('#n-tab-rep-frentes tbody tr');await linhaFrente.waitFor();
  assert.match(await linhaFrente.innerText(),/Pendente/);checks++;
  await p.getByRole('link',{name:'Órtese',exact:true}).click();
  /* tem endereço, etapas e o voltar */
  await p.getByRole('heading',{name:'Órtese'}).waitFor();
- assert.match(await p.evaluate(()=>location.hash),/#\/servicos\/reporte\/frente\/f1\/1$/);checks++;
+ assert.match(await p.evaluate(()=>location.hash),/#\/acompanhamento\/reporte\/frente\/f1\/1$/);checks++;
  assert.equal(await p.locator('#main .n-passos li').count(),4);checks++;
  assert.equal(await p.locator('#main .n-passos [aria-current=step]').innerText(),'Apontamentos');checks++;
  assert.ok(await p.locator('#main .n-voltar').count());checks++;
@@ -101,13 +102,13 @@ try{
  /* Leitura não ganha acesso pela rota direta nem pelo endereço antigo. */
  const leitura=await nav.newPage();const errosLeitura=[];leitura.on('pageerror',e=>errosLeitura.push(e.message));
  await leitura.route('**/*supabase*.js',r=>r.fulfill({contentType:'application/javascript',
-  body:readFileSync(new URL('./stub-supabase.js',import.meta.url),'utf8').replace("papel:'admin'","papel:'leitura'")}));
- for(const hash of ['#/servicos/reporte','#/equipe/reporte/config']){
+  body:readFileSync(new URL('./stub-supabase.js',import.meta.url),'utf8').replace("papel:'admin'","papel:'leitura'").replaceAll('gestor_registro:4','gestor_registro:null')}));
+ for(const hash of ['#/acompanhamento/reporte','#/equipe/reporte']){
   await leitura.goto('http://localhost:8765/'+hash);
   await leitura.waitForSelector('#topo:not([hidden])');
-  await leitura.waitForFunction(()=>location.hash==='#/');
-  assert.equal(await leitura.locator('#lt-nav a[href="#/servicos/reporte"]').count(),0);checks++;
-  assert.ok(!await leitura.evaluate(()=>acoesDaCasca().some(a=>a.titulo==='Reporte semanal')));checks++;
+  await leitura.waitForFunction(()=>location.hash==='#/acompanhamento');
+  assert.equal(await leitura.locator('#lt-nav a[href="#/acompanhamento/reporte"]').count(),0);checks++;
+  assert.ok(!await leitura.evaluate(()=>acoesDaCasca().some(a=>a.titulo==='Reporte de liderança')));checks++;
  }
  assert.deepEqual(errosLeitura,[]);checks++;await leitura.close();
  assert.deepEqual(errors,[]);checks++;

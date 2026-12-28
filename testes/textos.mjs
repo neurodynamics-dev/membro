@@ -35,7 +35,7 @@ const ROTAS = ['/', '/caixa', '/caixa/fazer', '/caixa/avisos', '/agenda', '/agen
   '/pedidos/novo/acesso/github', '/pedidos/novo/afastamento', '/pedidos/novo/ouvidoria', '/pedidos/meus', '/pedidos/atendimento', '/pedidos/fluxos', '/pessoas', '/pessoas/11', '/pessoas/organograma', '/pessoas/presenca',
   '/pessoas/entrada', '/pessoas/saida', '/diretorio', '/diretorio/solicitar', '/diretorio/solicitar/SIN', '/diretorio/grupos', '/diretorio/grupos/ORT/recursos', '/diretorio/grupos/ORT/config', '/diretorio/recursos', '/diretorio/conexoes', '/pessoas/publicacoes', '/acessos', '/acessos/contas', '/acessos/sistemas', '/acessos/pessoas', '/acessos/registro', '/acessos/revisoes', '/acessos/regras', '/acessos/agentes',
   '/acessos/cofre', '/recursos', '/arquivos', '/arquivos/config', '/patrimonio', '/biblioteca', '/marca', '/projetos', '/projetos/trabalhos', '/projetos/objetivos', '/treinamentos', '/treinamentos/config', '/servicos/feed', '/servicos/newsletter',
-  '/servicos/reporte', '/servicos/documentos', '/servicos/declaracao', '/servicos/eventos', '/servicos/formularios', '/servicos/biometria', '/conta', '/conta/seguranca', '/conta/aparencia', '/conta/notificacoes', '/admin', '/admin/config',
+  '/acompanhamento/reporte', '/servicos/documentos', '/servicos/declaracao', '/servicos/eventos', '/servicos/formularios', '/servicos/biometria', '/conta', '/conta/seguranca', '/conta/aparencia', '/conta/notificacoes', '/admin', '/admin/config',
   '/admin/relatorios', '/admin/avisos', '/admin/importar', '/selecao', '/selecao/config', '/ri', '/versoes'];
 const DE_MEMBRO = ['/', '/caixa', '/atividades', '/pedidos', '/pedidos/novo', '/acessos', '/pessoas', '/treinamentos', '/conta', '/projetos'];
 

@@ -5,7 +5,7 @@
      #/admin/config          Configurações: um lugar para cada ajuste
      #/admin/avisos          a barra de avisos do Início mod-admin-avisos.js
      #/admin/importar        a planilha da equipe        mod-admin-importar.js
-     #/admin/emails, site, recadastro, termo             cada um no seu módulo
+     #/admin/emails, site, termo                         cada um no seu módulo
      #/admin/links, ouvidoria, agendas, labbio, solicitacoes   aqui
 
    Contas, sistemas, grupos, a trilha de início e o registro mudaram de
@@ -29,7 +29,6 @@ const ADM_TEXTO = {
   emails:['E-mails', 'Modelos, envios programados e pílulas', 'email'],
   ouvidoria:['Ouvidoria', 'Mensagens anônimas', 'conversa', 'As mensagens chegam sem nome e sem conta, só com o dia. Não há como responder a quem escreveu.'],
   site:['Site institucional', 'Projetos em neurodynamics.dev', 'mundo'],
-  recadastro:['Recadastro', 'Conferência semestral dos dados', 'pessoa-visto'],
   termo:['Termo de sigilo', 'Envios e conferência, LABBIO', 'assinatura'],
   agendas:['Google Agenda da equipe', 'Conexões e última sincronização', 'agenda', 'Cada pessoa conecta a própria agenda, em Agenda, Configurações, Google Agenda.'],
   importar:['Importar planilha', 'NRO-PES-005 ou Excel do SOMA', 'subir', 'Só as colunas da planilha mudam, e importar de novo não duplica ninguém.'],
@@ -37,7 +36,7 @@ const ADM_TEXTO = {
   solicitacoes:['Solicitações', 'Anteriores à versão 3.0', 'pedidos'],
   relatorios:['Relatórios', '', 'relatorio']
 };
-const ADM_GRUPOS = [['No Início', ['avisos', 'links']], ['Mensagens e site', ['emails', 'ouvidoria', 'site']], ['Dados da equipe', ['recadastro', 'termo', 'agendas', 'importar', 'labbio']]];
+const ADM_GRUPOS = [['No Início', ['avisos', 'links']], ['Mensagens e site', ['emails', 'ouvidoria', 'site']], ['Dados da equipe', ['termo', 'agendas', 'importar', 'labbio']]];
 /* o que se ajusta em outro espaço: o nome antigo continua achando o lugar novo */
 const ADM_FORA = [['Contas', 'Papéis e vínculo com a ficha', '#/acessos/contas', 'conta'], ['Sistemas', 'Catálogo de acessos', '#/acessos/sistemas', 'sistema'],
   ['Grupos', 'Árvore da equipe e acessos', '#/diretorio/grupos', 'grupo'], ['Trilha de início', 'Passos dos primeiros dias', '#/pessoas/entrada/trilha', 'bandeira'],
@@ -59,7 +58,7 @@ async function pageAdmin(sub, sub2){
   if (!ADM_TEXTO[sub] || !admAbre(sub)) return admConfig();
   const [titulo, , , info] = ADM_TEXTO[sub];
   $('#main').innerHTML = (sub === 'relatorios' ? admCab('relatorios') : UI.cab({ voltar:['Configurações', '#/admin/config'], titulo, info })) + `<div id="sec-${sub}">${UI.esqueleto(4)}</div>`;
-  const no = () => $('#sec-' + sub), mod = { site:['site', () => siteAdmin(no(), sub2)], relatorios:['relatorios', () => pageRelatorios()], emails:['mailer', () => pageMailer(sub2)], recadastro:['cadastro', () => painelRecadastro(no())], termo:['termo', () => painelTermo(no())],
+  const no = () => $('#sec-' + sub), mod = { site:['site', () => siteAdmin(no(), sub2)], relatorios:['relatorios', () => pageRelatorios()], emails:['mailer', () => pageMailer(sub2)], termo:['termo', () => painelTermo(no())],
     avisos:['admin-avisos', () => admAvisos()], importar:['admin-importar', () => pageImportar()] }[sub];
   if (!mod) return { links:admCarregarLinks, solicitacoes:admSolicitacoes, ouvidoria:admCarregarOuvidoria, agendas:admCarregarAgendas, labbio:admCarregarLabbio }[sub]();
   try{ await carregarModulo(mod[0]); }catch(e){ if (no()) no().innerHTML = admErro(`Não foi possível abrir: ${e.message}.`); return; }

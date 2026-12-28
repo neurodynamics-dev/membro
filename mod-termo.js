@@ -214,7 +214,7 @@ async function painelTermo(el){
   if (error || data?.status !== 'ok'){ el.innerHTML = UI.nota('erro', '<b>O painel do termo não carregou.</b> O servidor não respondeu.'); return; }
   const ps = data.pessoas || [];
   const conta = k => ps.filter(p => p.situacao === k).length;
-  if (!data.campanha){ el.innerHTML = `<section class="n-superficie">${UI.vazio({ titulo: 'Nenhum termo pedido', texto: 'O termo entra num recadastro, no painel Recadastro.', acaoHtml: '<a class="btn ghost" href="#/admin/recadastro">Abrir o Recadastro</a>' })}</section>`; return; }
+  if (!data.campanha){ el.innerHTML = `<section class="n-superficie">${UI.vazio({ titulo: 'Nenhum termo pedido', texto: 'O termo entra num recadastro, no painel Recadastro.', acaoHtml: '<a class="btn ghost" href="#/acompanhamento/gestao/recadastro">Abrir o Recadastro</a>' })}</section>`; return; }
   el.innerHTML = UI.metricas([[conta('enviado'), 'a conferir'], [conta('conferido'), 'conferidos'], [conta('devolvido'), 'devolvidos'], [conta('pendente'), 'pendentes']]) + `
     <p class="n-ajuda termo-nota">O pedido do termo vai no <a href="#/admin/recadastro">Recadastro</a>.</p>
     <div class="tabela-rolar"><table class="tabela trabalho"><thead><tr><th>Membro</th><th>Situação</th><th>Enviado</th><th><span class="sr">Ações</span></th></tr></thead><tbody>

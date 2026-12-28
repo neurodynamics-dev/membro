@@ -82,7 +82,9 @@ await parte('Painel: a leitura falha', {}, async () => {
 await parte('Quem vê o quê', {}, async () => {
   const lista = async () => p.locator('.adm-config a.n-item b').allInnerTexts();
   await ir('#/admin/config'); const adm = await lista();
-  ok(['Quadro de avisos', 'Links úteis', 'E-mails', 'Ouvidoria', 'Site institucional', 'Recadastro', 'Termo de sigilo', 'Google Agenda da equipe', 'Importar planilha', 'Painel do LABBIO', 'Contas', 'Sistemas', 'Grupos', 'Trilha de início', 'Fluxos de aprovação', 'Registro'].every(x => adm.includes(x)), 'Configurações reúne cada ajuste, também os que moram em outro espaço', adm);
+  ok(['Quadro de avisos', 'Links úteis', 'E-mails', 'Ouvidoria', 'Site institucional', 'Termo de sigilo', 'Google Agenda da equipe', 'Importar planilha', 'Painel do LABBIO', 'Contas', 'Sistemas', 'Grupos', 'Trilha de início', 'Fluxos de aprovação', 'Registro'].every(x => adm.includes(x)), 'Configurações reúne cada ajuste, também os que moram em outro espaço', adm);
+  /* 3.1.0: o recadastro virou ferramenta de acompanhamento */
+  ok(!adm.includes('Recadastro') && await p.evaluate(() => acoesDaCasca().some(a => a.titulo === 'Ferramentas de acompanhamento' && /recadastro/.test(a.sub))), 'e o recadastro fica nas Ferramentas de acompanhamento', adm);
   const ruins = []; for (const [x, href] of await p.evaluate(() => [...document.querySelectorAll('.adm-config a.n-item')].map(a => [a.querySelector('b').textContent, a.getAttribute('href')]))){ await ir(href); if (await n('#main h1') !== 1 || /Sem permissão|não existe/i.test(await t()) || !await cabe()) ruins.push([x, href, await t('#main h1')]); }
   ok(!ruins.length, 'e cada linha abre uma tela', ruins);
   await p.evaluate(() => window.__demo.entrarComo(21)); await ir('#/admin/config'); const dp = await lista(); ok(dp.includes('Ouvidoria') && !dp.includes('Painel do LABBIO'), 'o Depto. de Pessoal não vê o Painel do LABBIO', dp);

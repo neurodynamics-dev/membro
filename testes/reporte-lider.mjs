@@ -9,7 +9,7 @@ function confere(nome,ok,detalhe){
  checks++;console.log(`${ok?'  ok ':'FALHA'}  ${nome}${ok||detalhe===undefined?'':' → '+JSON.stringify(detalhe)}`);
  if(!ok)falhas++;
 }
-async function abrir(op={},hash='#/servicos/reporte/1',papel='lideranca',quando='2026-10-09T15:00:00Z'){
+async function abrir(op={},hash='#/acompanhamento/reporte/1',papel='lideranca',quando='2026-10-09T15:00:00Z'){
  const ctx=await nav.newContext({viewport:{width:1440,height:960}});ctx.setDefaultTimeout(10000);
  const p=await ctx.newPage(),erros=[];p.on('pageerror',e=>erros.push(e.message));
  await p.clock.setFixedTime(new Date(quando));
@@ -23,7 +23,7 @@ async function abrir(op={},hash='#/servicos/reporte/1',papel='lideranca',quando=
  return {ctx,p,erros};
 }
 async function fechar({ctx,erros}){confere('sem erro de página',erros.length===0,erros);await ctx.close();}
-const ir=async(p,n)=>{await p.evaluate(n=>location.hash='#/servicos/reporte/'+n,n);await p.waitForFunction(n=>reporte.passo===n,n);};
+const ir=async(p,n)=>{await p.evaluate(n=>location.hash='#/acompanhamento/reporte/'+n,n);await p.waitForFunction(n=>reporte.passo===n,n);};
 const salvar=async p=>{const anterior=await p.evaluate(()=>window.__repL.versao);await p.click('#rep-salvar');await p.waitForFunction(v=>window.__repL.versao>v,anterior);};
 try{
  console.log('Apontamentos, teclado, sinalização e participantes');
@@ -90,8 +90,8 @@ try{
  }
  console.log('Sem liderados e sprint fechada');
  {
-  const t=await abrir({semLiderados:true},'#/servicos/reporte'),{p}=t;
-  confere('entrada sem passo abre o primeiro',await p.evaluate(()=>location.hash)==='#/servicos/reporte/1');
+  const t=await abrir({semLiderados:true},'#/acompanhamento/reporte'),{p}=t;
+  confere('entrada sem passo abre o primeiro',await p.evaluate(()=>location.hash)==='#/acompanhamento/reporte/1');
   confere('sem liderados explica o próximo passo e permite adicionar',await p.getByText('Nenhum liderado direto.').count()===1&&await p.getByRole('button',{name:'Adicionar participante',exact:true}).count()===1);
   await p.getByRole('link',{name:'Continuar',exact:true}).click();await p.getByRole('button',{name:'Adicionar tópico'}).waitFor();
   confere('sem liderados segue para escalonamentos',await p.evaluate(()=>reporte.passo)===2);await fechar(t);
@@ -101,14 +101,14 @@ try{
  }
  console.log('Prazo, fechamento e envio atrasado');
  {
-  const t=await abrir({cobranca:'obrigatoria'},'#/servicos/reporte/4','lideranca','2026-10-09T20:00:00Z'),{p}=t;
+  const t=await abrir({cobranca:'obrigatoria'},'#/acompanhamento/reporte/4','lideranca','2026-10-09T20:00:00Z'),{p}=t;
   confere('após sexta 16h informa atraso e ainda permite enviar',await p.getByText(/O envio fica aberto até a próxima sprint, marcado como atrasado/).count()===1&&await p.locator('#rep-enviar').isEnabled());
   await p.click('#rep-enviar');await p.locator('dialog[open]').getByRole('button',{name:'Enviar reporte',exact:true}).click();
   await p.locator('#main .n-nota').filter({hasText:'Reporte enviado em'}).waitFor();
   confere('envio atrasado fica identificado na consulta',await p.locator('#main .n-nota [role="status"]').innerText().then(s=>s.includes('Fora do prazo.')));await fechar(t);
  }
  {
-  const t=await abrir({},'#/servicos/reporte/1','lideranca','2026-10-12T03:00:01Z');
+  const t=await abrir({},'#/acompanhamento/reporte/1','lideranca','2026-10-12T03:00:01Z');
   confere('depois do fechamento o reporte existente fica somente para leitura',await t.p.getByText(/Semana encerrada\. Somente leitura/).count()===1&&await t.p.locator('#main [role=radio]:not([disabled])').count()===0&&await t.p.locator('#rep-salvar').count()===0);await fechar(t);
  }
  console.log('Conflito e correção sem perda silenciosa');
@@ -136,16 +136,11 @@ try{
   await p.locator('dialog[open]').getByRole('button',{name:'Cancelar',exact:true}).click();await fechar(t);
  }
  {
-  const t=await abrir({},'#/servicos/reporte/1','admin'),{p}=t;
-  await p.evaluate(()=>{const rpc=sb.rpc.bind(sb);sb.rpc=async(nome,args)=>{
-   if(nome==='reporte_painel')return {data:{status:'ok',config:{dia_prazo:4,hora_prazo:'16:00',dia_reuniao:4,hora_reuniao:'16:00',modelo_lider_desde:'2026-10-05'}},error:null};
-   if(nome==='reporte_configurar'){window.__configSalva=args.p;return {data:{status:'ok'},error:null};}
-   return rpc(nome,args);
-  };});
-  await p.getByRole('link',{name:'Configurar ciclo',exact:true}).click();await p.locator('#rep-modelo-desde').waitFor();
-  confere('configuração mostra cobrança, gerência e data de ativação',await p.getByRole('heading',{name:'Prazo',exact:true}).count()===1&&await p.getByText('Reunião da gerência',{exact:true}).count()===1&&await p.getByText('Frentes e responsáveis',{exact:true}).count()===0);
-  await p.fill('#rep-modelo-desde','2026-10-12');await p.getByRole('button',{name:'Salvar',exact:true}).click();await p.waitForFunction(()=>!!window.__configSalva);
-  confere('salva data e dias de segunda a domingo no contrato',await p.evaluate(()=>window.__configSalva.modelo_lider_desde==='2026-10-12'&&window.__configSalva.dia_prazo===4&&window.__configSalva.dia_reuniao===4));await fechar(t);
+  /* 3.1.0: prazo, reunião e semanas se configuram na gestão da ferramenta (acompanhamento.mjs, parte reporte) */
+  const t=await abrir({},'#/acompanhamento/reporte/1','admin'),{p}=t;
+  confere('administrar o portal não basta para gerir o reporte',await p.locator('#main a[href="#/acompanhamento/gestao/reporte"]').count()===0);
+  await p.evaluate(()=>{state.obrigacao.acomp={gere:true,pendencias:[]};render(route());});await p.locator('#main a[href="#/acompanhamento/gestao/reporte"]').waitFor();
+  confere('o Depto. de Pessoal tem a entrada para a gestão',await p.locator('#main .n-secoes').getByRole('link',{name:'Gestão',exact:true}).count()===1);await fechar(t);
  }
  if(process.env.REPORTE_CAPTURAS){
   mkdirSync(process.env.REPORTE_CAPTURAS,{recursive:true});

@@ -107,11 +107,11 @@ conforme quem entra é menu que ninguém aprende.
 #/marca/fotos              a galeria: o banco de fotos da marca (2.24.0)
 #/marca/linkedin           as capas do LinkedIn, lidas do manual (2.27.0)
 #/equipe/quadro|presenca|feed|newsletter
-#/equipe/reporte            o ciclo da semana
-#/equipe/reporte/<frente>/<1-4>  preencher ou consultar uma frente (apontamentos, escalonamentos, feed, revisão)
-#/equipe/reporte/config     prazo e reunião (admin)
+#/acompanhamento            as ferramentas de acompanhamento: reporte, PCM, PERMA, recadastro e inventário
+#/acompanhamento/reporte[/<1-4>|/painel]  o reporte de liderança; #/servicos/reporte e #/equipe/reporte levam aqui
+#/acompanhamento/gestao/<ferramenta>      prazos, e-mails e pendências (Depto. de Pessoal)
 #/admin/emails/comunidade
-# /equipe/apontamento é alias de /equipe/reporte; /feed e /marca/interfaces são endereços antigos
+# /equipe/apontamento também leva ao reporte; /feed e /marca/interfaces são endereços antigos
 #/okrs[/<codigo>]           a árvore de objetivos, com um em foco (OE1, OT1.2…)
 #/projetos[/novo]           os projetos
 #/projetos/<CÓDIGO>         um projeto (ex.: #/projetos/NEBULA)

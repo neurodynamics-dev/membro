@@ -53,6 +53,7 @@ const CHAVE_SERVICO = env("SUPABASE_SERVICE_ROLE_KEY");
    e-mail não tem nada de congelado como o UID do iCal. */
 import { esc, moldura, esp, titulo, texto, botao, MONO } from "./marca.ts";
 import { patrimonioEmail, type EnvioPatrimonio } from "./patrimonio.ts";
+import { acompanhamentoEmail, type EnvioAcompanhamento } from "./acompanhamento.ts";
 import { nroDocsEmail, DOCS_PADRAO, REMETENTE_NRODOCS, type EnvioNroDocs } from "./nrodocs.ts";
 const PORTAL = env("PORTAL_URL") || "https://membro.neurodynamics.dev";
 /* O endereço do NRO Docs nos links dos e-mails dele (2.38.0). */
@@ -1246,6 +1247,32 @@ async function enviarNroDocs(): Promise<Record<string, unknown>> {
   return { nrodocs: enviados.length, nrodocs_falhas: falhas.length, ...(erro ? { nrodocs_detalhe: erro } : {}) };
 }
 
+/* As ferramentas de acompanhamento (3.1.0): reporte, PCM, PERMA e
+   recadastro. O banco só entrega o que é de ferramenta com os e-mails
+   ligados na gestão dela, e os exemplos que alguém pediu para si. */
+async function enviarAcompanhamento(): Promise<Record<string, unknown>> {
+  let lote: EnvioAcompanhamento[];
+  try { lote = (await rpc("acomp_emails_lote", { p_limite: LOTE })) as EnvioAcompanhamento[]; }
+  catch (e) {
+    return /PGRST202|: 404\b/.test(String(e))
+      ? { acompanhamento: "sem_migracao_3_1" }
+      : { acompanhamento: "erro", acompanhamento_detalhe: String(e) };
+  }
+  if (!lote?.length) return { acompanhamento: 0 };
+  const enviados: number[] = [], falhas: { id: number; erro: string }[] = [];
+  for (const e of lote) {
+    try {
+      const m = acompanhamentoEmail(e, PORTAL);
+      const motivo = await enviarUm(e.para_email || "", e.para_nome || "", m.assunto, m.html, m.texto);
+      if (motivo) falhas.push({ id: e.id!, erro: motivo }); else enviados.push(e.id!);
+    } catch (x) { falhas.push({ id: e.id!, erro: String(x) }); }
+  }
+  const erro = falhas.length ? { acompanhamento_detalhe: falhas[falhas.length - 1].erro } : {};
+  try { await rpc("acomp_emails_baixa", { p: { enviados, falhas } }); }
+  catch (x) { return { acompanhamento: enviados.length, acompanhamento_falhas: falhas.length, acompanhamento_detalhe: `enviou, mas não deu baixa: ${String(x)}` }; }
+  return { acompanhamento: enviados.length, acompanhamento_falhas: falhas.length, ...erro };
+}
+
 async function rpc(nome: string, corpo: unknown): Promise<unknown> {
   const r = await fetch(`${URL_BASE}/rest/v1/rpc/${nome}`, {
     method: "POST",
@@ -1595,7 +1622,7 @@ async function passada(): Promise<[Record<string, unknown>, number]> {
      tenha aviso nenhum para ninguém, e o lembrete tem hora */
   const docs = { ...push, ...(await enviarDocumentos()), ...(await enviarAgenda()), ...(await enviarProgramados()),
                  ...(await enviarPS()), ...(await enviarNewsletters()), ...(await enviarLabbio()),
-                 ...(await enviarConfirmacoes()), ...(await enviarPatrimonio()), ...(await enviarNroDocs()) };
+                 ...(await enviarConfirmacoes()), ...(await enviarPatrimonio()), ...(await enviarNroDocs()), ...(await enviarAcompanhamento()) };
 
   let destinos: Destinatario[];
   try {

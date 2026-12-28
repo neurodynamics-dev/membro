@@ -155,6 +155,12 @@ psql -X -v ON_ERROR_STOP=1 -d t219 -f testes/2.19.0.sql
 | `3.0.0_8_fechar_portas.sql` | fecha a escrita direta em `acessos_concedidos` e `portal_solicitacoes`. **Só na mesma publicação das telas da 3.0.0**: com ela, as telas antigas param de gravar |
 | `3.0.0_9_diretorio.sql` | o Diretório Ativo: participação em grupos com solicitação, recursos de cada grupo e a sincronização com o Google e o GitHub (`_3.0/DIRETORIO.md`) |
 | `3.0.0_10_cofre.sql` | ver, copiar e mudar segredo do cofre só por pessoa, no portal. Depende só da 27.0 e da `3.0.0_1`: pode entrar logo depois dela, antes das telas |
+| `3.1.0_1_acompanhamento.sql` | as ferramentas de acompanhamento: rodadas da PCM e da PERMA com resposta sem autor, prazo próprio e link separado, semanas do reporte, recadastro periódico e campanhas agendadas. O painel é só do grupo do Depto. de Pessoal. Os e-mails de cada ferramenta têm fila própria (`acomp_emails`) e uma chave por ferramenta, desligada até alguém ligar na gestão dela; a função `notificar-email` lê a fila com `acomp_emails_lote()`. O reporte que estava suspenso sem data de volta passa a ferramenta inativa. Todas as `3.1.0_*` vêm depois das `3.0.0_*`, na ordem, e são idempotentes |
+| `3.1.0_2_processo_disciplinar.sql` | ocorrências com ponto e validade, contestação, processo, decisão e recurso. Nada aqui desliga nem tira acesso de ninguém |
+| `3.1.0_3_reunioes_gerais.sql` | datas, confirmação, convite, QR da reunião, falta e justificativa; agenda a PCM para a segunda-feira seguinte |
+| `3.1.0_4_grupos_regras.sql` | a inclusão automática em grupos, com prévia e exceção. Já liga `NRO_GERAL` (toda a equipe) e cria `NRO_GESTORES` |
+| `3.1.0_5_progresso.sql` | a aba Progresso, as metas, o check-in cruzado com a agenda, o uso do SOMA e os eventos do GitHub (função `soma-github`) |
+| `3.1.0_6_avisos_e_rotina.sql` | os avisos por e-mail e no celular e a rotina que abre, lembra e encerra. **Por último, e só com as telas da 3.1.0 no ar**: é ela que liga os avisos |
 
 A ordem é essa: primeiro o recadastro, depois o termo. Ligar o recadastro de
 2026/2 com o termo: Administração › Recadastro, marcar "Incluir o termo de
@@ -725,5 +731,13 @@ O patrimônio (2.33.0), sobre a 2.32.0: o código e o dígito, os lotes e a vinc
 Os e-mails do NRO Docs (2.38.0) rodam num banco copiado da `tbase`: o teste cria o papel `service_role`, se faltar, e um `fila_acordar()` de mentira, e aplica a migração duas vezes (`bash testes/preparar-base.sh teste t38 2.38.0_nrodocs_emails.sql`). Cobre as permissões, o enfileiramento pelo registro e pelo e-mail, a chave repetida, o que não entra (tipo fora da lista, endereço de fora do cadastro, membro desligado ou sem endereço, dados grandes), a lista de avisos, o lote, a baixa e a caixa de saída; termina com `2.38.0: tudo certo.`
 
 Os conectores (2.43.0) rodam num banco copiado da `tbase` com a agenda: `testes/esqueleto_agenda.sql`, `v28_agenda.sql`, `2.31.1_agenda_grupos.sql`, `2.17.0_notas_fotos_e_cartoes.sql` e `v30_emails.sql`, nessa ordem; depois `2.43.0_conectores.sql` e `testes/2.43.0_conectores.sql`. O teste finge um `auth.oauth_clients` com o Muse e alterna o `request.jwt.claims` entre o portal (sem `client_id`) e o conector. Cobre o rastro em cada tabela e a edição do portal que o limpa, as permissões que continuam valendo, os limites (cartões, eventos, e-mails, convidados por evento, por pessoa e na hora seguinte), o e-mail (membro comum e Depto. de Pessoal barrados, Liderança na fila) e as políticas do bucket das artes com `set role authenticated` (sem Studio barrado, com Studio só na própria pasta); termina reaplicando a migração.
+
+As ferramentas de acompanhamento (3.1.0) rodam numa cópia de um banco com as `3.0.0_*`: o roteiro aplica as seis partes duas vezes, cria as pessoas de `testes/3.1.0_gente.sql` e roda os cinco testes, 345 asserções. Com o nome de um arquivo, roda só ele. `testes/3.1.0_demo.sql` enche um banco com 200 dias de uso, para ver as telas; `testes/ponte-banco.mjs` liga o portal dos testes a esse banco.
+
+```sh
+bash db/testes/3.1.0_rodar.sh <modelo com a 3.0.0> [3.1.0_t1_acompanhamento.sql]
+createdb -T <modelo com a 3.1.0> demo && psql -d demo -f db/testes/3.1.0_demo.sql
+PGDATABASE=demo node db/testes/ponte-banco.mjs     # e, noutro terminal: GRAVAR=1 node testes/acompanhamento.mjs
+```
 
 Nos testes históricos de Agenda, use `PGOPTIONS='-c timezone=America/Sao_Paulo'`: os lembretes têm hora local. `v29_presenca.sql` valida o contrato da versão 29.0 (Pessoal ainda podia gerar a folha); `2.18.0_soma.sql` valida a restrição nova a admin. Os testes históricos não devem ser executados sobre um banco já migrado para a 2.18.0.

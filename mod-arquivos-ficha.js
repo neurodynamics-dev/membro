@@ -298,6 +298,7 @@ async function arqBaixar(id){
     if (error) throw error;
     const a = document.createElement('a'); a.href = data.signedUrl; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
+    sb.rpc('doc_aberto', { p_arquivo:t.r.id }).then(() => {}, () => {});   /* conta como aberto no Progresso (3.1.0) */
   }catch(e){
     toast(/not found|row-level|permission|policy/i.test(e?.message || '')
       ? 'Você não tem acesso a esta versão.' : 'Não foi possível baixar: ' + (e?.message || 'erro'), true);

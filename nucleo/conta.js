@@ -113,6 +113,7 @@ async function abrirPortal(){
     await carregarModulo('cadastro').then(() => recadastroPedir()).catch(() => {});
   reporteAvisarEntrada();
   state.reporteTimer ||= setInterval(reporteReavaliarCobranca, 5 * 60e3);
+  somaUso(); state.usoTimer ||= setInterval(somaUso, 60e3);
 }
 /* O nome e o papel no menu, a logo, o rodapé: o mesmo nos dois modos. */
 function montarCasca(papel){
@@ -150,9 +151,10 @@ async function abrirModoRestrito(d){
 async function carregarObrigacoes(){
   /* o termo é um serviço à parte: aparece no menu enquanto houver termo pedido */
   const ler = async f => { try { const { data, error } = await sb.rpc(f); return !error && data ? data : null; } catch (e){ return null; } };
-  const [recadastro, termo, reporte] = await Promise.all([ler('recadastro_estado'), ler('termo_estado'),
-    tenhoPapel('lideranca') ? ler('reporte_cobranca_estado') : null]);
-  state.obrigacao = { recadastro, termo, reporte };
+  const [recadastro, termo, reporte, acomp] = await Promise.all([ler('recadastro_estado'), ler('termo_estado'),
+    lidero() ? ler('reporte_cobranca_estado') : null, ler('acomp_estado')]);
+  /* acomp (3.1.0): PCM e PERMA pendentes, e se a pessoa é do Depto. de Pessoal */
+  state.obrigacao = { recadastro, termo, reporte, acomp: Array.isArray(acomp?.pendencias) ? acomp : null };
   desenharMenu();
 }
 /* Depois da dispensa única, a pendência leva direto ao recadastro — menos
@@ -162,7 +164,17 @@ function obrigacaoBloqueia(){
   let dispensado = false;
   try { dispensado = !!sessionStorage.getItem('nd.recadastro.depois.' + r?.campanha); } catch (e){}
   if (r?.bloqueia && !dispensado) return '#/servicos/recadastro';
-  return state.obrigacao?.reporte?.status === 'obrigatoria' ? '#/servicos/reporte' : null;
+  if (state.obrigacao?.reporte?.status === 'obrigatoria') return '#/acompanhamento/reporte';
+  return state.obrigacao?.acomp?.pendencias.find(p => p.bloqueia)?.href || null;
+}
+/* o que continua aberto com uma pendência fora do prazo: resolver a pendência,
+   e o que não pode esperar por ela (defesa, falta, ouvidoria, afastamento, conta) */
+function rotaLiberada(rt, forcar){
+  if (rt.r === 'versoes') return true;
+  if (rt.r === 'acompanhamento') return !!rt.sub && rt.sub !== 'gestao';
+  if (rt.r === 'pedidos') return rt.sub === 'novo' && ['ouvidoria', 'afastamento'].includes(rt.sub2);
+  if (rt.r === 'conta') return ['seguranca', 'sair'].includes(rt.sub);
+  return rt.r === 'servicos' && (forcar === '#/servicos/recadastro' ? ['recadastro', 'dados', 'termo'] : forcar === '#/acompanhamento/reporte' ? ['reporte'] : ['recadastro', 'dados', 'termo', 'reporte']).includes(rt.sub);
 }
 
 
@@ -171,8 +183,8 @@ function reporteAvisarEntrada(){
   const r = state.obrigacao?.reporte;
   if (r?.status !== 'aviso' || document.querySelector('.rec-painel, #modal.open')) return;
   try { if (sessionStorage.getItem('nd.reporte.aviso.' + r.ciclo_id)) return; } catch (e){}
-  abreModal(`<h3>Reporte semanal</h3><p>Reporte desta semana não enviado. A reunião da gerência é hoje, às 16h.</p>
-    <div class="acts"><button class="btn ghost" onclick="reporteAdiarAviso()">Agora não</button><button class="btn solid" onclick="fechaModal(); location.hash='#/servicos/reporte'">Abrir o reporte</button></div>`);
+  abreModal(`<h3>Reporte de liderança</h3><p>Reporte desta semana não enviado. Prazo ${r.prazo ? esc(UI.quando(r.prazo).replace(', ', ', às ')) : 'hoje'}.</p>
+    <div class="acts"><button class="btn ghost" onclick="reporteAdiarAviso()">Agora não</button><button class="btn solid" onclick="fechaModal(); location.hash='#/acompanhamento/reporte'">Abrir o reporte</button></div>`);
 }
 function reporteAdiarAviso(){
   const r = state.obrigacao?.reporte;
@@ -180,7 +192,7 @@ function reporteAdiarAviso(){
   fechaModal();
 }
 async function reporteReavaliarCobranca(){
-  if (document.hidden || !state.perfil || !tenhoPapel('lideranca') || state.reporteConsultando) return;
+  if (document.hidden || !state.perfil || !lidero() || state.reporteConsultando) return;
   const perfil = state.perfil, obrigacao = state.obrigacao;
   state.reporteConsultando = true;
   try {
@@ -196,4 +208,19 @@ async function reporteReavaliarCobranca(){
   finally { state.reporteConsultando = false; }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reporteReavaliarCobranca(); });
+
+/* O tempo de uso, para a aba Progresso (3.1.0): uma batida por minuto com a
+   tela à vista e alguém mexendo. Vai só um número de sessão e a contagem de
+   telas; quais telas, não. Sem a função no banco, para de tentar. */
+const uso = { em:Date.now(), telas:0, parou:false };
+['pointerdown', 'keydown', 'scroll'].forEach(t => document.addEventListener(t, () => { uso.em = Date.now(); }, { passive:true, capture:true }));
+window.addEventListener('hashchange', () => { uso.telas++; uso.em = Date.now(); });
+async function somaUso(nova){
+  if (uso.parou || document.hidden || state.restrito || state.perfil?.registro == null || Date.now() - uso.em > 5 * 60e3) return;
+  let id = null; try { id = sessionStorage.getItem('nd.uso'); } catch (e){}
+  if (!id || nova === true){ id = crypto.randomUUID?.(); if (!id) return; uso.telas = 1; try { sessionStorage.setItem('nd.uso', id); } catch (e){} }
+  const { data, error } = await sb.rpc('soma_batida', { p_sessao:id, p_telas:Math.max(1, uso.telas) }).then(r => r, e => ({ error:e }));
+  if (error) uso.parou = /PGRST202|42883/.test(error.code || '');
+  else if (data?.status === 'outra' && nova !== true) somaUso(true);
+}
 
