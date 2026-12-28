@@ -7,11 +7,11 @@ declare x text;
 begin
   raise notice 'Quem gere é o grupo do Depto. de Pessoal';
   perform ok(como(17, 'acomp_gere()') = 'true', 'Carla, do grupo, gere');
-  perform ok(como(541, 'acomp_gere()') = 'false' and como(4, 'acomp_gere()') = 'false', 'quem só é admin, não');
+  perform ok(como(541, 'acomp_gere()') = 'false' and como(4, 'acomp_gere()') = 'false', 'quem só é admin, não: o que fala de uma pessoa é só do grupo');
   perform ok(como(17, 'acomp_gere()', 'um-conector') <> 'true', 'um conector na conta dela, também não');
   foreach x in array array['acomp_painel(''pcm'')', 'acomp_configurar(''{"ferramenta":"pcm","ativa":true}'')', 'acomp_rodada_salvar(''{"ferramenta":"pcm"}'')', 'acomp_rodada_acao(''{}'')', 'acomp_excecao_salvar(''{}'')', 'acomp_excecao_excluir(gen_random_uuid())',
       'acomp_lembrar_agora(''{}'')', 'inventario_acao(''{}'')', 'reporte_semana_salvar(''{}'')', 'reporte_configurar(''{}'')', 'recadastro_campanha_salvar(''{}'')', 'recadastro_campanha_ativar(''a'',''b'',null,true)'] loop
-    perform ok(st(como(541, x)) = 'sem_permissao' and st(como(511, x)) = 'sem_permissao', 'fechado a admin e a membro: ' || split_part(x, '(', 1)); end loop;
+    perform ok(st(como(511, x)) = 'sem_permissao', 'fechado a membro: ' || split_part(x, '(', 1)); end loop;
   perform ok(st(como(511, 'reporte_historico()')) = 'sem_permissao' and st(como(541, 'reporte_historico()')) = 'ok', 'os envios de cada semana: quem consolida, e não a equipe toda');
   perform ok(como(null, 'acomp_inicio()', null, null, 'anon') ->> 'codigo' = '42501', 'sem login, nada');
   foreach x in array array['acomp_respostas', 'acomp_envios', 'acomp_emails', 'acomp_rodadas', 'acomp_excecoes', 'acomp_ferramentas', 'reporte_semanas'] loop
@@ -244,6 +244,6 @@ begin
 
   -- o exemplo: só para quem pede, com qualquer chave
   delete from acomp_emails; r := como(17, 'acomp_email_teste(''perma'', ''resultado'')'); perform ok(st(r) = 'ok' and (select count(*) = 1 and bool_and(registro = 17 and teste) from acomp_emails) and jsonb_array_length(acomp_emails_lote()) = 1, 'Carla recebe um exemplo, e só ela');
-  perform ok(st(como(17, 'acomp_email_teste(''inventario'', ''abertura'')')) = 'invalido' and st(como(541, 'acomp_email_teste(''pcm'', ''abertura'')')) = 'sem_permissao', 'só dos modelos que existem, e só o grupo');
+  perform ok(st(como(17, 'acomp_email_teste(''inventario'', ''abertura'')')) = 'invalido' and st(como(511, 'acomp_email_teste(''pcm'', ''abertura'')')) = 'sem_permissao', 'só dos modelos que existem, e só quem gere');
   perform ok(como(511, 'acomp_emails_lote()') ->> 'codigo' = '42501' and como(511, 'acomp_email_por(''pcm'', ''abertura'', array[511], ''{}'')') ->> 'codigo' = '42501' and como(17, 'acomp_emails_baixa(''{}'')') ->> 'codigo' = '42501', 'a fila não se chama de fora');
 end $$;

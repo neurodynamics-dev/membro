@@ -115,7 +115,7 @@ async function ficReler(){
 }
 const ficPosso = () => gestao.ficha.v?.posso || {};
 /* a aba Progresso: a própria pessoa, quem está acima dela na gestão e o Depto. de Pessoal. O banco confere de novo. */
-const ficVeProgresso = m => ficNaLinha(m) || !!state.obrigacao?.acomp?.gere && !ficSaiu(m);
+const ficVeProgresso = m => ficNaLinha(m) || !!state.obrigacao?.acomp?.pessoal && !ficSaiu(m);
 function ficNaLinha(m){ const eu = pesEu(), visto = new Set(); if (!eu || ficSaiu(m)) return false; for (let x = m; x && !visto.has(x.registro); x = pesMembro(x.gestor_registro)){ if (x.registro === eu) return true; visto.add(x.registro); } return false; }
 async function ficProgresso(){
   const f = gestao.ficha, el = $('#ficha-body'); if (typeof prgAba !== 'function') el.innerHTML = UI.esqueleto(6);
