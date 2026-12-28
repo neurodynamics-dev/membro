@@ -1,6 +1,6 @@
 /* ============================================================
    GESTÃO DE UMA FERRAMENTA · #/acompanhamento/gestao/<ferramenta>[/<ref>]
-   A aba do Depto. de Pessoal dentro de cada ferramenta: quem está em dia, o
+   A aba do Depto. de Pessoal e de quem administra, dentro de cada ferramenta: quem está em dia, o
    prazo de cada um e tudo que muda a aplicação. Reagendar para todos ou
    para alguns, enviar um link com prazo próprio, dispensar, lembrar,
    agendar, encerrar, cancelar, ativar e desativar. E os e-mails automáticos
@@ -8,7 +8,7 @@
 
    <ref> é a rodada (PCM, PERMA), a semana (reporte) ou a campanha
    (recadastro). Aqui só entra quem respondeu e quando: o conteúdo das
-   pesquisas não passa por esta tela. O banco confere o grupo a cada ato.
+   pesquisas não passa por esta tela. O banco confere a permissão a cada ato.
    ============================================================ */
 const acg = { d:null, f:null, ref:null };
 const ACG_ORDEM = ['reporte', 'pcm', 'perma', 'recadastro', 'inventario'];
@@ -18,6 +18,9 @@ const ACG_ESTADO = { agendada:['rascunho', 'Agendada'], aberta:['andamento', 'Ab
 /* o que falta responder: só estes aceitam prazo próprio, dispensa e lembrete */
 const ACG_FALTA = ['pendente', 'vencido', 'agendada', 'ausente', 'dispensado'];
 
+/* inativa não é fechada: o que continua valendo em cada uma */
+const ACG_INATIVA = { reporte:'Sem prazo, aviso ou cobrança. Quem lidera ainda pode enviar.', pcm:'Sem rodada, aviso ou cobrança. Cada pessoa ainda pode responder uma vez no mês.', perma:'Sem rodada, aviso ou cobrança. Cada pessoa ainda pode responder uma vez no semestre.',
+  recadastro:'Sem aviso e sem cobrança. Cada pessoa ainda pode atualizar os próprios dados.', inventario:'Sem nova campanha automática. As que já estão abertas continuam.' };
 async function pageAcpGestao(f, ref){
   const vez = acp.vez; f = ACG_ORDEM.includes(f) ? f : 'reporte'; ref = ref ? decodeURIComponent(ref) : null;
   acpEspera(acgCab(f) + UI.esqueleto(6));
@@ -26,10 +29,10 @@ async function pageAcpGestao(f, ref){
   if (i.ok) acp.inicio = i;
   if (!d.ok){ $('#main').innerHTML = UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:ACG_NOME[f] }) + acpSemLeitura(d, 'o painel'); return; }
   Object.assign(acg, { d, f, ref }); acg.regs = null;
-  $('#main').innerHTML = acgCab(f, d) + (d.ferramenta.ativa ? '' : UI.nota('neutra', `<b>${esc(d.ferramenta.nome)} inativa</b><p>${f === 'pcm' || f === 'perma' ? 'Nenhuma rodada abre e ninguém recebe aviso.' : 'Sem aviso e sem cobrança.'}</p>`)) + ACG_TELA[f](d) + acgEmails(d);
+  $('#main').innerHTML = acgCab(f, d) + (d.ferramenta.ativa ? '' : UI.nota('neutra', `<b>Ferramenta inativa</b><p>${ACG_INATIVA[f]}</p>`)) + ACG_TELA[f](d) + acgEmails(d);
 }
 function acgCab(f, d){
-  return UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:d?.ferramenta.nome || ACG_NOME[f], info:'Esta aba é só do Depto. de Pessoal.', acoes:d ? [
+  return UI.cab({ voltar:['Ferramentas', '#/acompanhamento'], titulo:d?.ferramenta.nome || ACG_NOME[f], info:'Aba do Depto. de Pessoal e de quem administra o portal.', acoes:d ? [
       f !== 'inventario' ? `<button type="button" class="btn ghost" onclick="acgConfigurar()">${UI.ic('ajustes')}Configurar</button>` : `<button type="button" class="btn ghost" onclick="acgConfigurar()">${UI.ic('ajustes')}Repetição</button>`,
       ACG_EMAILS[f] && `<button type="button" class="btn ghost" onclick="acgEmailsIr()">${UI.ic('email')}E-mails ${d.ferramenta.emails ? 'ligados' : 'desligados'}</button>`,
       `<button type="button" class="btn ghost" onclick="acgLigar(this)">${d.ferramenta.ativa ? 'Desativar' : 'Ativar'}</button>`,
@@ -93,15 +96,15 @@ function acgNumeros(l, enviadoComo = 'Enviados'){
 
 /* quantos responderam no prazo, rodada a rodada, contra a mediana das encerradas */
 function acgRodadas(d){
-  const l = [d.rodada, ...d.passadas].filter((x, i, a) => x && x.estado !== 'cancelada' && a.findIndex(y => y?.id === x.id) === i).sort((a, b) => a.referencia < b.referencia ? -1 : 1).slice(-12); if (l.length < 2) return '';
+  const l = [d.rodada, ...d.passadas].filter((x, i, a) => x && x.estado !== 'cancelada' && !x.espontanea && a.findIndex(y => y?.id === x.id) === i).sort((a, b) => a.referencia < b.referencia ? -1 : 1).slice(-12); if (l.length < 2) return '';
   return `<div class="n-widgets acp-w">${UI.widget({ tam:'w12', id:'acg-rodadas', titulo:'Respostas no prazo, por rodada', corpoHtml:acpEvolucao(l.map(x => { const t = x.total - x.dispensados, n = x.enviados - x.atrasados; return { rotulo:acpMes(x.titulo), longo:x.titulo, valor:t > 0 ? Math.round(n / t * 100) : null, aberta:x.estado === 'aberta', dica:`${t > 0 ? Math.round(n / t * 100) : 0}%, ${n} de ${t}${x.estado === 'aberta' ? ', em andamento' : ''}` }; }), { titulo:'Respostas no prazo', un:'%', ate:100 }) })}</div>`;
 }
 
 /* ---------- ativar, desativar e configurar ---------- */
 async function acgLigar(bt){
   const { f, d } = acg, a = d.ferramenta.ativa, T = { pcm:'A primeira rodada abre depois da próxima reunião geral realizada.', perma:'Agende a rodada depois de ativar.', reporte:'Volta a cobrar as lideranças nesta semana, com aviso no portal.', recadastro:'Volta a cobrar quem está pendente.', inventario:'Volta a repetir as campanhas no período definido.' };
-  if (!await NRO.perguntar({ titulo:`${a ? 'Desativar' : 'Ativar'} ${d.ferramenta.nome}?`, texto:a ? 'Para os avisos, a cobrança e o bloqueio. O histórico continua.' : T[f], botao:a ? 'Desativar' : 'Ativar', perigo:a })) return;
-  acgFeito(bt, 'acomp_configurar', { p:{ ferramenta:f, ativa:!a } }, { certo:`${d.ferramenta.nome} ${a ? 'inativa' : 'ativa'}.` });
+  if (!await NRO.perguntar({ titulo:`${a ? 'Desativar' : 'Ativar'} ${d.ferramenta.nome}?`, texto:a ? 'Para os avisos, a cobrança e o bloqueio. A ferramenta continua aberta à equipe.' : T[f], botao:a ? 'Desativar' : 'Ativar', perigo:a })) return;
+  acgFeito(bt, 'acomp_configurar', { p:{ ferramenta:f, ativa:!a } }, { certo:`Ferramenta ${a ? 'inativa' : 'ativa'}.` });
 }
 const acgDiaHora = (id, rotulo, dia, hora, op = {}) => `<div class="acg-par"><div>${UI.campo({ id, rotulo, opcoes:[...(op.vazio ? [['', op.vazio]] : []), ...ACG_DIAS.map((x, i) => [i, x])], valor:dia ?? '', info:op.info })}</div><div>${UI.campo({ id:id + '-h', rotulo:'Horário', tipo:'time', valor:String(hora || op.hora || '').slice(0, 5) })}</div></div>`;
 const acgBloqueia = v => `<label class="check pes-check"><input type="checkbox" id="cf-bloqueia"${v ? ' checked' : ''}><span>Exigir antes das outras telas quando o prazo terminar</span></label>`;
@@ -174,13 +177,15 @@ const acgSeletor = (l, atual) => l.length > 1 ? `<div class="acp-barra">${UI.cam
 const ACG_TELA = {
   pcm:d => acgTelaRodada(d), perma:d => acgTelaRodada(d),
   reporte(d){
+    /* inativa, a semana segue aberta a quem quiser enviar: a lista mostra só quem enviou */
+    const livre = !d.ferramenta.ativa && !d.ciclo?.fechado, vieram = d.pessoas?.filter(p => p.enviado_em) || [];
     const c = d.ciclo, sem = d.semanas.find(s => s.semana === c?.semana), passadas = d.semanas.filter(s => s.enviados != null || s.semana === d.semana), fut = d.semanas.filter(s => new Date(s.semana + 'T12:00') > Date.now() - 6 * 864e5);
     return acgSeletor(passadas.slice().reverse().map(s => [s.semana, acgSemana(s.semana)]), d.semana)
-      + (c ? `<section class="n-secao">${acgTopo(`Semana de ${acgSemana(c.semana)}`, d.suspensa ? acpSit('suspensa') : '', d.suspensa ? 'Sem cobrança nesta semana.' : `Início ${acpQuando(c.abre_em || sem?.abre_em)}. Prazo ${acpQuando(c.prazo)}.${c.fecha_em ? ` Fim ${acpQuando(c.fecha_em)}.` : ''}`, [!d.suspensa && d.pessoas.some(p => ['pendente', 'vencido'].includes(p.situacao)) && acgBt('Lembrar pendentes', 'acgLembrar(this)'), acgFutura(c.semana) && acgBt('Mudar a semana', `acgSemanaMudar('${c.semana}')`)])}</section>`
-        + (d.suspensa ? '' : acgNumeros(d.pessoas) + (d.semanasHtml ? `<div class="n-widgets acp-w">${d.semanasHtml}</div>` : '') + acgPessoas(d.pessoas, { ref:c.semana, id:'acg-reporte', conta:['liderança', 'lideranças'], colunas:[{ chave:'lid', nome:'Liderados', num:true, valor:p => p.liderados, cel:'nao' }] })) : '')
+      + (c ? `<section class="n-secao">${acgTopo(`Semana de ${acgSemana(c.semana)}`, d.suspensa && !livre ? acpSit('suspensa') : '', d.suspensa ? livre ? 'Envio livre.' : 'Sem cobrança nesta semana.' : `Início ${acpQuando(c.abre_em || sem?.abre_em)}. Prazo ${acpQuando(c.prazo)}.${c.fecha_em ? ` Fim ${acpQuando(c.fecha_em)}.` : ''}`, [!d.suspensa && d.pessoas.some(p => ['pendente', 'vencido'].includes(p.situacao)) && acgBt('Lembrar pendentes', 'acgLembrar(this)'), acgFutura(c.semana) && acgBt('Mudar a semana', `acgSemanaMudar('${c.semana}')`)])}</section>`
+        + (d.suspensa ? vieram.length ? acgPessoas(vieram, { ref:c.semana, id:'acg-reporte', atos:false, conta:['liderança', 'lideranças'] }) : '' : acgNumeros(d.pessoas) + (d.semanasHtml ? `<div class="n-widgets acp-w">${d.semanasHtml}</div>` : '') + acgPessoas(d.pessoas, { ref:c.semana, id:'acg-reporte', conta:['liderança', 'lideranças'], colunas:[{ chave:'lid', nome:'Liderados', num:true, valor:p => p.liderados, cel:'nao' }] })) : '')
       + UI.secao({ id:'acg-semanas', solta:true, titulo:'Semanas', corpoHtml:UI.tabela({ id:'acg-semanas', rotulo:'Semanas do reporte', linhas:fut, chave:s => s.semana, conta:['semana', 'semanas'], porVez:14, colunas:[
           { chave:'semana', nome:'Semana', valor:s => s.semana, html:s => `${esc(acgSemana(s.semana))}${s.propria ? ` <span class="n-tag">Alterada</span>` : ''}${s.motivo ? UI.info(s.motivo, 'Motivo') : ''}` },
-          { chave:'ativa', nome:'Reporte', cel:'fim', valor:s => s.ativa ? 'Ativo' : 'Inativo', html:s => UI.estado(s.ativa ? 'aprovado' : 'cancelado', s.ativa ? 'Ativo' : 'Inativo') },
+          { chave:'ativa', nome:'Reporte', cel:'fim', valor:s => acgSemEstado(s, d)[1], html:s => UI.estado(...acgSemEstado(s, d)) },
           { chave:'abre', nome:'Início', valor:s => s.abre_em, html:s => s.ativa ? esc(acpQuando(s.abre_em)) : '', cel:'nao' }, { chave:'prazo', nome:'Prazo', valor:s => s.prazo, html:s => s.ativa ? esc(acpQuando(s.prazo)) : '' }, { chave:'fecha', nome:'Fim', valor:s => s.fecha_em, html:s => s.ativa ? esc(s.fecha_em ? acpQuando(s.fecha_em) : 'Sem fim') : '', cel:'nao' }],
         acoes:s => [{ texto:s.ativa ? 'Desativar na semana' : 'Ativar na semana', icone:s.ativa ? 'pausar' : 'reproduzir', fazer:() => acgSemanaLigar(s) }, { texto:'Mudar horários', icone:'relogio', fazer:() => acgSemanaMudar(s.semana) },
           s.propria && { texto:'Voltar ao padrão', icone:'desfazer', fazer:() => acgFeito(null, 'reporte_semana_salvar', { p:{ semana:s.semana, padrao:true } }, { certo:'Semana de volta ao padrão.' }) }].filter(Boolean) }) });
@@ -201,14 +206,16 @@ const ACG_TELA = {
   }
 };
 const acgSemana = s => { const a = UI.data(s), b = new Date(a); b.setDate(b.getDate() + 6); return `${UI.dataCurta(a)} a ${UI.dataCurta(b)}`; };
+/* com a ferramenta inativa, a semana só passa a valer quando alguém ativar */
+const acgSemEstado = (s, d) => !s.ativa ? ['cancelado', 'Inativo'] : d.ferramenta.ativa ? ['aprovado', 'Ativo'] : ['rascunho', 'Ao ativar'];
 const acgFutura = s => { const f = UI.data(s); f.setDate(f.getDate() + 7); return f > Date.now(); };
 function acgTelaRodada(d){
-  const r = d.rodada, ag = d.agendadas, todas = [r?.estado === 'aberta' && r, ...d.passadas].filter(Boolean), viva = r?.estado === 'aberta';
+  const r = d.rodada, ag = d.agendadas, todas = [r?.estado === 'aberta' && r, ...d.passadas].filter(Boolean), viva = r?.estado === 'aberta', livre = !!r?.espontanea;
   return (ag.length ? UI.secao({ id:'acg-agendadas', titulo:'Agendadas', corpoHtml:UI.lista(ag.map(x => UI.item({ titulo:x.titulo, detalhe:`abre ${acpQuando(x.abre_em)}, prazo ${acpQuando(x.prazo)}`, quebra:true, fimHtml:acgBt('Reagendar', `acgRodada('${x.id}')`) + acgBt('Abrir agora', `acgRodadaAcao('${x.id}', 'abrir')`) + acgBt('Cancelar', `acgRodadaAcao('${x.id}', 'cancelar')`) }))) }) : '')
     + (r ? acgSeletor(todas.map(x => [x.id, `${x.titulo}${x.estado === 'aberta' ? ', aberta' : x.estado === 'cancelada' ? ', cancelada' : ''}`]), r.id)
       + `<section class="n-secao">${acgTopo(r.titulo, UI.estado(...ACG_ESTADO[r.estado]), `Aberta em ${acpQuando(r.aberta_em || r.abre_em)}. Prazo ${acpQuando(r.prazo)}. ${viva ? 'Aceita' : 'Aceitou'} respostas até ${acpQuando(r.estado === 'encerrada' ? r.encerrada_em || r.fecha_em : r.fecha_em)}.`,
-          viva ? [acgBt('Lembrar pendentes', 'acgLembrar(this)'), acgBt('Reagendar', `acgRodada('${r.id}')`), acgBt('Encerrar', `acgRodadaAcao('${r.id}', 'encerrar')`), acgBt('Cancelar', `acgRodadaAcao('${r.id}', 'cancelar')`)] : [])}</section>`
-      + (r.estado === 'cancelada' ? '' : acgNumeros(d.pessoas) + acgRodadas(d) + acgPessoas(d.pessoas, { ref:r.id, id:'acg-' + acg.f, atos:viva }))
+          viva ? [!livre && acgBt('Lembrar pendentes', 'acgLembrar(this)'), !livre && acgBt('Reagendar', `acgRodada('${r.id}')`), acgBt('Encerrar', `acgRodadaAcao('${r.id}', 'encerrar')`), acgBt('Cancelar', `acgRodadaAcao('${r.id}', 'cancelar')`)] : [])}</section>`
+      + (r.estado === 'cancelada' ? '' : (livre ? '' : acgNumeros(d.pessoas)) + acgRodadas(d) + acgPessoas(d.pessoas, { ref:r.id, id:'acg-' + acg.f, atos:viva && !livre }))
       : ag.length ? '' : UI.vazio({ titulo:'Nenhuma rodada.' }));
 }
 function acgRodada(id){

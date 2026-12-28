@@ -35,7 +35,7 @@ const NOTAS_VERSAO = [
     ['novo', '**Acessos**: o que cada pessoa alcança, de onde veio, quem aprovou e quando vence, com renovação, revisão periódica e registro de tudo.'],
     ['novo', '**Diretório Ativo**: solicitação de entrada em grupos, com aprovação dos gestores, e a ligação de cada grupo com pastas do Drive e repositórios do GitHub. A inclusão pode ser automática: toda a equipe, gestores, por cargo ou por departamento.'],
     ['novo', '**Entrada única**: um só endereço para entrar, criar a conta e trocar a senha, com volta para a mesma tela. *Sair* encerra só o aparelho em uso.'],
-    ['novo', '**Acompanhamento**: o reporte de liderança, a PCM, a PERMA, o recadastro e o inventário num lugar só, em galeria. O Depto. de Pessoal agenda, reagenda, envia link separado, dispensa e desativa dentro de cada ferramenta. O endereço antigo do reporte continua abrindo.'],
+    ['novo', '**Acompanhamento**: o reporte de liderança, a PCM, a PERMA, o recadastro e o inventário num lugar só, em galeria. Toda a equipe vê as cinco, ativas ou não; a que não é da pessoa fica clara e diz a quem serve. Inativa, a ferramenta não avisa nem cobra, mas abre e recebe resposta. O Depto. de Pessoal e quem administra o portal ativam, agendam, reagendam, enviam link separado e dispensam dentro de cada uma. O endereço antigo do reporte continua abrindo.'],
     ['novo', '**PCM**: pesquisa mensal curta sobre a equipe, a gestão e a última reunião geral, em três partes. Quem lidera vê o próprio resultado e o dos gestores abaixo, sem nomes e só com três respostas ou mais.'],
     ['novo', '**PERMA**: pesquisa semestral de bem-estar, com o resultado da equipe aberto a todos.'],
     ['novo', '**Reuniões gerais** por ano, com um bloco para cada uma das dez: data, situação, pauta, observações, respostas do convite e a apresentação no Canva. A confirmação vai até duas semanas antes, a presença é pelo QR da reunião e a falta se justifica pelo portal.'],
@@ -51,7 +51,7 @@ const NOTAS_VERSAO = [
     ['melhoria', 'Textos mais curtos e o mesmo nome em todas as telas: *solicitação*, *quadro de atividades*, *salvar*. A explicação que faz falta fica no (i) ao lado do título.'],
     ['melhoria', 'O zoom por pinça funciona em todas as telas do celular.'],
     ['correcao', 'Os PDF e as planilhas de **Relatórios** e a lista de e-mails de candidatos voltam a sair.'],
-    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das duas `db/3.1.1_*`, que são desta mesma versão. Exige ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
+    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das três `db/3.1.1_*`, que são desta mesma versão. Exige ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
   ]},
   { v:'2.42.0', data:'2026-12-16', titulo:'Boas festas no quadro de avisos', itens:[
     ['novo', 'Layout **Boas festas** no quadro de avisos: uma árvore feita de rede neural, com os nós piscando, sinais correndo pelas ligações e neve de pontos de sinal. A banda fica escura também no tema claro, e com movimento reduzido a arte fica parada. *palavra* no título sai em Synapse.'],

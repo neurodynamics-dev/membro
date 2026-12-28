@@ -1619,7 +1619,7 @@
             if (nome === 'reporte_meu'){
               if (L.fechado && !R.enviado_em) return ok({ ciclo, reporte:null, mudancas:null, feed:[] });
               const { feed, ...rep } = R;
-              return ok({ ciclo, reporte: structuredClone(rep), feed: structuredClone(feed),
+              return ok({ ciclo, livre:!!L.livre, reporte: structuredClone(rep), feed: structuredClone(feed),
                 mudancas: L.mudancas && !R.enviado_em ? { entram:[pessoa(23, 'Diego Prado')], saem:[] } : null });
             }
             if (R.enviado_em && /salvar|participante|cadeia/.test(nome)) return { data:{ status:'encerrado' }, error:null };
@@ -1675,7 +1675,7 @@
             if (nome === 'reporte_configurar') return ok({});
             if (nome === 'reporte_lider_painel'){
               if (!L.consolidado) return { data:{ status:'sem_permissao' }, error:null };
-              return ok({ ciclo, config:{ dia_prazo:4, hora_prazo:'16:00:00', dia_reuniao:4, hora_reuniao:'16:00:00', modelo_lider_desde:'2026-10-05' },
+              return ok({ ciclo, livre:!!L.livre, config:{ dia_prazo:4, hora_prazo:'16:00:00', dia_reuniao:4, hora_reuniao:'16:00:00', modelo_lider_desde:'2026-10-05' },
                 lideres:[{ registro:4, nome:'Ana Figueiredo', reporte_id:'rl1', enviado_em:R.enviado_em, atrasado:R.atrasado, situacao: R.enviado_em ? 'enviado' : 'pendente' },
                          { registro:23, nome:'Diego Prado', reporte_id:null, enviado_em:null, atrasado:false, situacao:'ausente' }] });
             }

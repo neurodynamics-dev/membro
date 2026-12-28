@@ -2,6 +2,7 @@
    verdade e as respostas das funções de verdade. Cada ato é feito com cliques
    e conferido na tela que volta do banco:
      pesquisa     responder a PCM, faltar resposta, envio único, quem vê resultado
+     todos        as cinco inativas: à vista, o aviso, a resposta livre, quem administra
      painel       reagendar, link separado, dispensar, lembrar, agendar, encerrar, ligar
      reporte      configurar o período, desativar e mudar uma semana
      recadastro   periodicidade e campanha; repetição do inventário
@@ -87,6 +88,25 @@ pesquisa:() => parte('pesquisa', { como:18 }, async ({ p, ir, como, confere, t, 
   await como(12, '#/acompanhamento/perma/resultados'); confere('a PERMA mostra a equipe a todos, com metas', /Engajamento/.test(await t()) && /Butler/.test(await t()) && /na meta/.test(await t()) && await n('#acp-corpo .n-meta-linha') === 8, await t());
 }),
 
+/* todas inativas: à vista, abertas a quem é o público delas, sem cobrança */
+todos:() => parte('todos', { como:12, antes:"update acomp_ferramentas set ativa = false; delete from acomp_rodadas where estado in ('aberta', 'agendada')" }, async ({ p, ir, como, confere, t, n, clica, envia, hash, ato, toast }) => {
+  const F = '#acp-ferramentas', nota = async () => { const l = p.locator('#acp-form fieldset'), q = await l.count(); for (let i = 0; i < q; i++) await l.nth(i).locator('.acp-escala label').nth(3).click(); await p.locator('#acp-form .n-decisao .btn.solid').click(); await p.waitForTimeout(350); };
+  confere('quem não lidera vê as cinco, com o estado', await n(`${F} a`) === 5 && await n(`${F} .n-estado:has-text("Inativa")`) === 5 && /Nenhuma pendência/.test(await t('#main .n-cab')), await t());
+  confere('só o reporte fica claro', await n(`${F} a.inativo`) === 1 && /Reporte de liderança/.test(await t(`${F} a.inativo`)) && +await p.locator(`${F} a.inativo .n-quadro`).evaluate(x => getComputedStyle(x).opacity) < .6);
+  await clica('Reporte de liderança', F); confere('o clique diz que não é para a pessoa, sem sair da tela', /não disponível para você/.test(await t(J)) && /ao menos um liderado/.test(await t(J)) && await hash() === '#/acompanhamento', await t(J));
+  await p.locator(`${J} button:has-text("Fechar")`).click(); await p.waitForTimeout(250); confere('fechar volta à galeria', await n(J) === 0);
+  await ir('#/acompanhamento/reporte'); confere('pelo endereço, a mesma resposta', /não disponível para você/.test(await t()) && await n('#rep-enviar') === 0, await t());
+  await ir('#/acompanhamento'); await clica('PCM', F); await p.waitForTimeout(600); confere('a PCM inativa abre com o formulário', /PCM inativa/.test(await t('#acp-form .n-nota')) && /A resposta é livre/.test(await t('#acp-form .n-nota')) && !/responda até/.test(await t()), await t('#acp-form'));
+  await nota(); await nota(); await envia(); confere('e recebe a resposta', /Respostas enviadas/.test(await t()) && (await ato('acomp_responder'))?.p.livre === true, await t());
+  await ir('#/acompanhamento/pcm'); confere('uma vez no mês: fica o envio', await n('#acp-form') === 0 && /espontânea.*Enviado/.test(await t()), await t());
+  await ir('#/acompanhamento/perma'); confere('a PERMA inativa também abre', /PERMA inativa/.test(await t('#acp-form .n-nota')), await t());
+  await como(11, '#/acompanhamento'); confere('quem lidera não tem nenhuma clara', await n(`${F} a.inativo`) === 0);
+  await clica('Reporte de liderança', F); await p.waitForTimeout(400); confere('e entra no reporte, sem aviso', /^#\/acompanhamento\/reporte/.test(await hash()) && await n(J) === 0, await hash());   /* o reporte inativo por dentro: testes/reporte-lider.mjs */
+  await como(4, '#/acompanhamento'); await clica('Reporte de liderança', F); await p.waitForTimeout(500); confere('quem administra entra pela gestão', await hash() === '#/acompanhamento/gestao/reporte' && /Ferramenta inativa/.test(await t()) && /Envio livre/.test(await t()) && /Ao ativar/.test(await t('#acg-semanas')), (await t()).slice(0, 500));
+  await ir('#/acompanhamento/gestao/pcm'); confere('a rodada espontânea mostra quem respondeu', /espontânea/.test(await t()) && /Fábio Lins/.test(await t()) && await n('#main button:has-text("Lembrar pendentes")') === 0, (await t()).slice(0, 600));
+  await clica('Ativar'); await envia(); confere('e ativa a ferramenta', JSON.stringify((await ato('acomp_configurar'))?.p) === '{"ferramenta":"pcm","ativa":true}' && await n('#main button:has-text("Desativar")') === 1 && !/Ferramenta inativa/.test(await t()), (await t()).slice(0, 300));
+}),
+
 painel:() => parte('painel', { como:21, hash:'#/acompanhamento/gestao/pcm' }, async ({ p, ir, como, confere, t, n, clica, envia, menu, linha, hash, ato, toast }) => {
   confere('a gestão é uma aba da ferramenta', /Responder.*Resultados.*Meus envios.*Gestão/.test(await t('#main .n-secoes')) && /PCM/.test(await t('#main h1')), await t('#main .n-secoes'));
   await ir('#/acompanhamento'); confere('a galeria do Pessoal tem as cinco, sem botão de gestão à vista', await n('#acp-ferramentas a') === 5 && !/Gestão|Configurar/.test(await t('#acp-ferramentas')), await t('#acp-ferramentas'));
@@ -119,7 +139,8 @@ painel:() => parte('painel', { como:21, hash:'#/acompanhamento/gestao/pcm' }, as
   await clica('Encerrar'); await envia(); confere('encerrar fecha a rodada', /Encerrada/.test(await t()), (await t()).slice(200, 700));
   await clica('Desativar'); await envia(); confere('desativar muda o estado da ferramenta', /Inativa/i.test(await t()) && await n('#main button:has-text("Ativar")') > 0, (await t()).slice(0, 300));
   confere('e desliga os e-mails junto', /Desligados/.test(await em()) && await p.locator('#acg-emails button:has-text("Ligar e-mails")').isDisabled(), await em());
-  await como(4, '#/acompanhamento/gestao/pcm'); confere('quem dirige a equipe, fora do Pessoal, não abre o painel', !/Fábio Lins/.test(await t()) && /Pessoal|permissão|acesso/i.test(await t()), await t());
+  await como(4, '#/acompanhamento/gestao/pcm'); confere('quem administra o portal também gere', await n('#main button:has-text("Configurar")') === 1, (await t()).slice(0, 300));
+  await como(12, '#/acompanhamento/gestao/pcm'); confere('membro da equipe não abre o painel', await n('#main button:has-text("Configurar")') === 0 && /Acesso restrito/.test(await t()), await t());
 }),
 
 link:() => parte('link', { antes:"update acomp_rodadas set prazo = now() - interval '1 day', abre_em = now() - interval '6 days' where estado = 'aberta'; update acomp_ferramentas set bloqueia = false", como:21, hash:'#/acompanhamento/gestao/pcm' }, async ({ p, como, confere, t, menu, envia, hash }) => {

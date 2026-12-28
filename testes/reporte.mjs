@@ -99,16 +99,19 @@ try{
  /* o endereço antigo redireciona para Serviços */
  assert.equal(await p.evaluate(()=>location.hash),'#/servicos/newsletter');checks++;
  assert.equal(await p.locator('#main .n-cab h1').count(),1);checks++;
- /* Leitura não ganha acesso pela rota direta nem pelo endereço antigo. */
+ /* Quem não lidera chega pela rota direta, pelo endereço antigo ou pela busca: a tela diz a quem o reporte serve, sem formulário e sem ler nada do banco. */
  const leitura=await nav.newPage();const errosLeitura=[];leitura.on('pageerror',e=>errosLeitura.push(e.message));
  await leitura.route('**/*supabase*.js',r=>r.fulfill({contentType:'application/javascript',
   body:readFileSync(new URL('./stub-supabase.js',import.meta.url),'utf8').replace("papel:'admin'","papel:'leitura'").replaceAll('gestor_registro:4','gestor_registro:null')}));
  for(const hash of ['#/acompanhamento/reporte','#/equipe/reporte']){
   await leitura.goto('http://localhost:8765/'+hash);
   await leitura.waitForSelector('#topo:not([hidden])');
-  await leitura.waitForFunction(()=>location.hash==='#/acompanhamento');
+  await leitura.getByText('Reporte de liderança não disponível para você').waitFor();
+  assert.equal(await leitura.evaluate(()=>location.hash),'#/acompanhamento/reporte');checks++;
+  assert.equal(await leitura.locator('#rep-salvar,#main [role=radiogroup],#main table').count(),0);checks++;
+  assert.deepEqual(await leitura.evaluate(()=>(window.__rpcs||[]).map(r=>r.nome).filter(n=>/^reporte_(meu|lider|historico|consolidado)/.test(n))),[]);checks++;
   assert.equal(await leitura.locator('#lt-nav a[href="#/acompanhamento/reporte"]').count(),0);checks++;
-  assert.ok(!await leitura.evaluate(()=>acoesDaCasca().some(a=>a.titulo==='Reporte de liderança')));checks++;
+  assert.ok(await leitura.evaluate(()=>acoesDaCasca().some(a=>a.titulo==='Reporte de liderança')));checks++;
  }
  assert.deepEqual(errosLeitura,[]);checks++;await leitura.close();
  assert.deepEqual(errors,[]);checks++;

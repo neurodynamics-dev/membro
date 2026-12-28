@@ -26,7 +26,7 @@ const repSemana=iso=>{const a=UI.data(String(iso||'').slice(0,10));if(!a)return 
 const repMomento=v=>v?`${UI.dataCurta(v)}, ${UI.hora(v)}`:'';
 /* o feed e as newsletters são outras telas; aqui só o reporte */
 const repCab=(op={})=>UI.cab({voltar:['Ferramentas','#/acompanhamento'],titulo:'Reporte de liderança',...op,acoes:(op.acoes||[]).filter(Boolean),meta:(op.meta||[]).filter(Boolean)})+repAbas(op.aba);
-/* as mesmas abas da gestão: o próprio reporte, a semana inteira e, para o Depto. de Pessoal, a gestão */
+/* as mesmas abas da gestão: o próprio reporte, a semana inteira e, para quem gere, a gestão */
 const repAbas=(atual='minha')=>{const l=[['minha','Meu reporte','#/acompanhamento/reporte'],reporte.consolidado&&['painel','Painel da semana','#/acompanhamento/reporte/painel'],state.obrigacao?.acomp?.gere&&['gestao','Gestão','#/acompanhamento/gestao/reporte']].filter(Boolean);return l.length>1?UI.secoes(l,atual,'Reporte de liderança').replace('<nav',`<nav data-aba="${l.find(x=>x[0]===atual)?.[1]||''}"`):'';};
 /* a semana aberta: a atual, ou a do prazo próprio */
 const repBase=()=>'#/acompanhamento/reporte'+(reporte.semana?'/semana/'+reporte.semana:'');
@@ -35,13 +35,14 @@ const repRota=()=>{const [,,,a,b,c]=location.hash.split('?')[0].split('/');retur
 const repLimite=ciclo=>(new Date(ciclo.prazo)-Date.now())/36e5;
 /* a guia da semana: qual é e até quando; perto do fim, o estado ao lado */
 const repPrazo=ciclo=>{const h=repLimite(ciclo);return h<=0?UI.estado('vencido','Prazo encerrado'):h<24?UI.estado('espera','Prazo em '+(h<1?'menos de 1 hora':Math.ceil(h)+' h')):'';};
-const repGuia=c=>`Semana de ${repSemana(c.semana)}, prazo em ${repMomento(c.prazo)}.`;
+const repGuia=(c,livre)=>`Semana de ${repSemana(c.semana)}${livre?'':`, prazo em ${repMomento(c.prazo)}`}.`;
 const repEhLider=(d=reporte.aberto)=>d?.reporte?.modelo==='lider';
 const repTravado=d=>!!d.reporte.enviado_em||d.ciclo.fechado||new Date(repEhLider(d)?d.ciclo.fecha_em:d.ciclo.prazo)<=new Date();
 
 /* ---------------- a rota ---------------- */
 async function pageReporte(){
- if(!lidero()){location.replace('#/acompanhamento');return;}
+ /* qualquer pessoa chega aqui, pela busca ou por um link: a tela diz a quem o reporte serve */
+ if(!lidero()){$('#main').innerHTML=repCab()+UI.nota('neutra',`<b>Reporte de liderança não disponível para você.</b><p>Preenche o reporte quem tem ao menos um liderado na equipe.</p>`);return;}
  const {a,b,c}=repRota();
  reporte.semana=a==='semana'?b:null;
  if(reporte.salvando)await reporte.salvando;
@@ -283,6 +284,7 @@ async function repAusente(){
 }
 function repAvisoLider(d){
  const r=d.reporte,c=d.ciclo;
+ if(d.livre&&!r.enviado_em&&!repTravado(d))return UI.nota('','<div role="status"><b>Reporte inativo.</b> O envio é livre, sem prazo e sem cobrança.</div>');
  if(d.suspensa&&!r.enviado_em)return UI.nota('',`<div role="status"><b>Reporte suspenso nesta semana.</b>${repTravado(d)?'':' O envio é opcional.'}</div>`);
  if(r.enviado_em)return UI.nota(r.atrasado?'atencao':'ok',`<div role="status"><b>Reporte enviado em ${esc(repMomento(r.enviado_em))}.</b>${r.atrasado?' Fora do prazo.':''}</div>`);
  if(repTravado(d))return UI.nota('atencao','<div role="status"><b>Semana encerrada.</b> Somente leitura.</div>');
@@ -295,9 +297,9 @@ function repAvisoLider(d){
 }
 function repRenderLider(){
  const d=reporte.lider,n=reporte.passo,travado=repTravado(d);
- const prazo=new Date(d.ciclo.prazo)<=new Date()&&!d.reporte.enviado_em?UI.estado('vencido','Fora do prazo'):d.reporte.enviado_em?'':repPrazo(d.ciclo);
+ const prazo=d.livre?'':new Date(d.ciclo.prazo)<=new Date()&&!d.reporte.enviado_em?UI.estado('vencido','Fora do prazo'):d.reporte.enviado_em?'':repPrazo(d.ciclo);
  const corpo=[repPassoLider,repPassoEscal,repPassoFeed,repRevisaoLider][n-1](d,travado);
- $('#main').innerHTML=repAvisoCobranca()+repCab({guia:repGuia(d.ciclo),meta:[prazo]})
+ $('#main').innerHTML=repAvisoCobranca()+repCab({guia:repGuia(d.ciclo,d.livre),meta:[prazo]})
   +repAvisoLider(d)+repFluxo(corpo,n,travado,k=>repBase()+'/'+k);
 }
 /* a escolha de um valor entre dois, com as setas do teclado */
@@ -435,18 +437,19 @@ async function repTelaPainel(){
  if(!reporte.consolidado){location.hash='#/acompanhamento/reporte';return;}
  const d=await repRPC('reporte_lider_painel');
  reporte.liderPainel=d;
- const c=d.ciclo,ls=d.lideres||[];
+ /* inativo, ninguém está devendo: só aparece quem enviou */
+ const c=d.ciclo,ls=(d.lideres||[]).filter(x=>!d.livre||x.enviado_em);
  const conta=s=>ls.filter(x=>x.situacao===s).length,atras=ls.filter(x=>x.atrasado).length,env=conta('enviado'),fora=conta('ausente')+conta('ferias');
- $('#main').innerHTML=repCab({aba:'painel',guia:repGuia(c),
+ $('#main').innerHTML=repCab({aba:'painel',guia:repGuia(c,d.livre),
    acoes:[`<button type="button" class="btn ghost" onclick="repPDF()">${UI.ic('baixar')}Baixar reporte unificado</button>`]})
-  +(ls.length?UI.metricas([[env,'Enviados',{un:`de ${ls.length}`,sub:atras?`${atras} fora do prazo`:'',peHtml:UI.partes([[env-atras,'ok','no prazo'],[atras,'atencao','fora do prazo'],[fora,'fraco','ausentes ou em férias'],[conta('pendente'),'falta','pendentes']])}],
-    [conta('pendente'),'Pendentes'],[fora,'Ausentes ou em férias']])
+  +(ls.length?(d.livre?'':UI.metricas([[env,'Enviados',{un:`de ${ls.length}`,sub:atras?`${atras} fora do prazo`:'',peHtml:UI.partes([[env-atras,'ok','no prazo'],[atras,'atencao','fora do prazo'],[fora,'fraco','ausentes ou em férias'],[conta('pendente'),'falta','pendentes']])}],
+    [conta('pendente'),'Pendentes'],[fora,'Ausentes ou em férias']]))
    +UI.tabela({id:'rep-painel',rotulo:'Lideranças da semana',linhas:ls,chave:x=>x.registro??x.nome,ordem:['nome',1],conta:['liderança','lideranças'],
      filtros:[{chave:'sit',nome:'Situação',opcoes:[...new Set(ls.map(x=>repSituacao(x)[1]))].map(t=>[t,t]),valor:x=>repSituacao(x)[1]}],colunas:[
      {chave:'nome',nome:'Liderança',valor:x=>x.nome,html:x=>UI.pessoa({...repMembro(x.registro),nome:x.nome},false,'p')},
      {chave:'sit',nome:'Situação',cel:'fim',valor:x=>repSituacao(x)[1],html:x=>UI.estado(...repSituacao(x))},
      {chave:'env',nome:'Enviado em',valor:x=>x.enviado_em||'',html:x=>esc(repMomento(x.enviado_em))}]})
-   :repVazio('Nenhuma liderança com reporte nesta semana.'))
+   :repVazio('Nenhum reporte nesta semana.'))
   +'<div class="n-widgets acp-w" id="rep-semanas"></div>';
  /* as semanas anteriores entram depois: sem elas, o painel continua inteiro */
  try{await Promise.all(['pessoas','acompanhamento'].map(carregarModulo));const h=await acpReporteSemanas(),el=$('#rep-semanas');if(el)h?el.innerHTML=h:el.remove();}catch(e){$('#rep-semanas')?.remove();}

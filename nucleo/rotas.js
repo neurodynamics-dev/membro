@@ -80,7 +80,8 @@ const LEVA = [
   [/^(admin|pessoas)\/grupos(\/|$)/, 'diretorio/grupos$2'], [/^pedidos\/novo\/grupo(\/|$)/, 'diretorio/solicitar$1'], [/^admin\/onboarding$/, 'pessoas/entrada/trilha'],
   [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1'], [/^admin\/acessos(\/|$)/, 'acessos/sistemas$1'], [/^admin\/contas$/, 'acessos/contas'],
   [/^(admin\/)?auditoria$/, 'acessos/registro'],
-  [/^servicos\/reporte\/config$/, 'acompanhamento/gestao/reporte'], [/^(servicos\/)?reporte(\/|$)/, 'acompanhamento/reporte$2'], [/^admin\/recadastro$/, 'acompanhamento/gestao/recadastro']
+  [/^servicos\/reporte\/config$/, 'acompanhamento/gestao/reporte'], [/^(servicos\/)?reporte(\/|$)/, 'acompanhamento/reporte$2'], [/^admin\/recadastro$/, 'acompanhamento/gestao/recadastro'],
+  [/^patrimonio\/campanhas$/, 'patrimonio/inventario']
 ];
 const ABRE = [
   [/^pessoas\/publicacoes$/, 'servicos/feed'], [/^conta\/(dados|recadastro|termo)(\/|$)/, 'servicos/$1$2'],

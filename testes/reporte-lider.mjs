@@ -142,6 +142,19 @@ try{
   await p.evaluate(()=>{state.obrigacao.acomp={gere:true,pendencias:[]};render(route());});await p.locator('#main a[href="#/acompanhamento/gestao/reporte"]').waitFor();
   confere('o Depto. de Pessoal tem a entrada para a gestão',await p.locator('#main .n-secoes').getByRole('link',{name:'Gestão',exact:true}).count()===1);await fechar(t);
  }
+ console.log('Ferramenta inativa');
+ {
+  /* passado o prazo, dentro da semana: inativa, não há atraso */
+  const t=await abrir({livre:true,consolidado:true},undefined,undefined,'2026-10-10T15:00:00Z'),{p}=t,tx=()=>p.locator('#main').innerText();
+  confere('abre, diz que o envio é livre e não fala em prazo',/Reporte inativo/.test(await tx())&&/O envio é livre/.test(await tx())&&!/prazo em|Fora do prazo|Prazo encerrado/i.test(await tx()),(await tx()).slice(0,400));
+  confere('aceita edição',await p.locator('#rep-salvar').count()===1&&await p.locator('#main [role=radio][disabled]').count()===0);
+  await p.evaluate(()=>location.hash='#/acompanhamento/reporte/painel');await p.getByText('Nenhum reporte nesta semana.').waitFor();
+  confere('no painel da semana, ninguém está devendo',!/Pendente/.test(await tx())&&!/prazo em/.test(await tx()),await tx());await fechar(t);
+ }
+ {
+  const t=await abrir({fechado:true},undefined,undefined,'2026-10-13T15:00:00Z'),{p}=t;
+  confere('ativa e encerrada, segue fechada',/Semana encerrada sem reporte/.test(await p.locator('#main').innerText()));await fechar(t);
+ }
  if(process.env.REPORTE_CAPTURAS){
   mkdirSync(process.env.REPORTE_CAPTURAS,{recursive:true});
   for(const tema of ['escuro','claro'])for(const width of [1440,390]){
