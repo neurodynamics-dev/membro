@@ -1,17 +1,13 @@
 /* Os e-mails das ferramentas de acompanhamento (SOMA 3.1.0): reporte de
    liderança, PCM, PERMA e recadastro. O banco põe na fila acomp_emails a
-   ferramenta, o momento e os dados; aqui só se escreve. A fila só anda com a
+   ferramenta, o momento e os dados; aqui só se escreve. Quem assina é o
+   Depto. de Pessoal, com o nome e a cor dele, seja qual for a ferramenta. A fila só anda com a
    chave da ferramenta ligada na gestão dela (#/acompanhamento/gestao/<ferramenta>).
    Sem dependência do Deno: gera as amostras de mailer/acompanhamento/ no Node
    (node --experimental-strip-types amostras-acompanhamento.ts). */
-import { esc, moldura, esp, titulo, texto, botao, CORTEX, type Paleta } from "./marca.ts";
+import { esc, moldura, esp, titulo, texto, botao, PESSOAL } from "./marca.ts";
 
-const logo = (f: string) => `https://brand.neurodynamics.dev/assets/logo-imagotipo-${f}-dark.png`;
-/* a cor de cada ferramenta na galeria. O primário destas não lê no branco: link no escuro */
-const GLIA: Paleta = { light: "#E9EFEA", medium: "#C3D3C7", primary: "#8AA894", dark: "#2E4636", logo: logo("glia"), link: "#2E4636" };
-const DENDRITO: Paleta = { light: "#EEE8FE", medium: "#CDBEFC", primary: "#A78BFA", dark: "#3B2378", logo: logo("dendrito"), link: "#3B2378" };
-const NEURON: Paleta = { light: "#E4F2E3", medium: "#B3D9B0", primary: "#5AA65E", dark: "#1F4A22", logo: logo("neuron"), link: "#1F4A22" };
-
+const P = PESSOAL.paleta;
 export const FERRAMENTAS = ["reporte", "pcm", "perma", "recadastro"] as const;
 export const MOMENTOS = ["abertura", "lembrete", "ultimo_dia", "atraso", "prazo", "resultado"] as const;
 export type Ferramenta = (typeof FERRAMENTAS)[number];
@@ -26,7 +22,6 @@ export type EnvioAcompanhamento = {
 /** Os momentos de cada ferramenta: só PCM e PERMA publicam resultado. */
 export const momentosDe = (f: Ferramenta): Momento[] => MOMENTOS.filter((m) => m !== "resultado" || f === "pcm" || f === "perma");
 
-const COR: Record<Ferramenta, Paleta> = { reporte: GLIA, pcm: CORTEX, perma: DENDRITO, recadastro: NEURON };
 const CATEGORIA: Record<Ferramenta, string> = { reporte: "Reporte de liderança", pcm: "PCM", perma: "PERMA", recadastro: "Recadastro" };
 const SANS = "'Instrument Sans',Helvetica,Arial,sans-serif";
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -103,16 +98,16 @@ function escrever(e: EnvioAcompanhamento): Escrito {
 
 /** O e-mail pronto: assunto, HTML e texto. `portal` é o endereço do SOMA. */
 export function acompanhamentoEmail(e: EnvioAcompanhamento, portal: string, agora?: number): { assunto: string; html: string; texto: string; link: string } {
-  const P = COR[e.ferramenta] ?? CORTEX, x = escrever(e), pares = x.pares.filter(([, v]) => v);
+  const x = escrever(e), pares = x.pares.filter(([, v]) => v);
   const link = `${portal}/${s(e.dados?.href) || "#/acompanhamento"}`, primeiro = s(e.para_nome).split(/\s+/)[0], ola = primeiro ? `Olá, ${primeiro}.` : "Olá.";
   const assunto = `${e.teste ? "[Teste] " : ""}${x.assunto}`;
   const caixa = `<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:separate"><tr><td bgcolor="${P.light}" style="background:${P.light};border-radius:12px;padding:16px 20px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${
     pares.map(([r, v]) => `<tr><td width="96" valign="top" style="width:96px;padding:5px 12px 5px 0;font-family:${SANS};font-size:14px;line-height:20px;color:#616C68">${esc(r)}</td><td valign="top" style="padding:5px 0;font-family:${SANS};font-weight:500;font-size:14px;line-height:20px;color:#2E3533">${esc(v)}</td></tr>`).join("")}</table></td></tr></table></td></tr>`;
   const html = moldura({
-    assunto, categoria: CATEGORIA[e.ferramenta], paleta: P, agora, preheader: x.frase, rodape: esc(x.rodape),
+    assunto, categoria: CATEGORIA[e.ferramenta], paleta: P, assina: PESSOAL.assina, agora, preheader: x.frase, rodape: esc(x.rodape),
     miolo: titulo(esc(x.h1)) + esp(14) + texto(esc(ola)) + esp(8) + texto(esc(x.frase)) + esp(22) + caixa + esp(24) + botao(link, x.acao, P) + (x.nota ? esp(22) + texto(esc(x.nota), "#616C68", 13) : ""),
   });
-  const txt = [x.h1, "", ola, x.frase, "", ...pares.map(([r, v]) => `${r}: ${v}`), "", `${x.acao}: ${link}`, ...(x.nota ? ["", x.nota] : []), "", x.rodape, "SOMA, NeuroDynamics", portal, ""].join("\n");
+  const txt = [x.h1, "", ola, x.frase, "", ...pares.map(([r, v]) => `${r}: ${v}`), "", `${x.acao}: ${link}`, ...(x.nota ? ["", x.nota] : []), "", x.rodape, "", PESSOAL.assina, "NeuroDynamics, Laboratório de Neuroengenharia", portal, ""].join("\n");
   return { assunto, html, texto: txt, link };
 }
 

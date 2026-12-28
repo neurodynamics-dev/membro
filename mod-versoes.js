@@ -32,6 +32,7 @@ const NOTAS_VERSAO = [
     ['melhoria', '**Reuniões gerais** abre por ano, com um bloco para cada uma das dez reuniões, de fevereiro (abertura) a dezembro (fechamento). Cada bloco diz se ela aconteceu, está confirmada, prevista ou cancelada.'],
     ['melhoria', 'A reunião escolhida mostra data, local, pauta, respostas do convite e o link da apresentação no Canva, que todos editam. Depois dela, ficam também a ata e a gravação. O convite se responde ali mesmo.'],
     ['melhoria', 'Quem marca as reuniões define as datas do ano todo de uma vez.'],
+    ['melhoria', 'Os e-mails das ferramentas de acompanhamento, das faltas e das ocorrências são assinados pelo **Depto. de Pessoal**, com o cabeçalho amarelo dele.'],
     ['aviso', 'Precisa da migração `db/3.1.1_reunioes_do_ano.sql`, depois da `3.1.0_3`.']
   ]},
   { v:'3.1.0', data:'2026-12-28', titulo:'Ferramentas de acompanhamento, reuniões gerais e Progresso', itens:[

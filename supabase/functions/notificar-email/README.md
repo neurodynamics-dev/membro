@@ -128,6 +128,11 @@ Opcional: `EMAIL_DE_NOME` é o nome que aparece antes do endereço na caixa de
 entrada — *Portal do Membro* se você não definir. Como o endereço é
 `soma@`, vale pôr **SOMA** ali, que é como a equipe chama o sistema.
 
+O que é do Depto. de Pessoal sai com o nome e a cor dele (`PESSOAL`, em
+`marca.ts`), sem segredo a configurar: os e-mails das ferramentas de
+acompanhamento e os avisos de falta à reunião geral e de ocorrência. Estes
+dois vão num e-mail à parte dos outros avisos da pessoa.
+
 `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já existem nesse ambiente — não
 crie.
 

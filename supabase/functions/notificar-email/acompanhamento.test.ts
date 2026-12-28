@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import { acompanhamentoEmail, exemploAcompanhamento, FERRAMENTAS, MOMENTOS, momentosDe, type EnvioAcompanhamento } from "./acompanhamento.ts";
 import { amostras, pastaAmostras, AGORA_AMOSTRA, PORTAL_AMOSTRA } from "./amostras-acompanhamento.ts";
 
+import { PESSOAL } from "./marca.ts";
+
 let falhas = 0;
 const ok = (n: string, c: boolean, extra = "") => { console.log((c ? "  ok  " : " FAIL ") + n + (c ? "" : "  << " + extra)); if (!c) falhas++; };
 const email = (e: EnvioAcompanhamento) => acompanhamentoEmail(e, PORTAL_AMOSTRA, AGORA_AMOSTRA);
@@ -21,6 +23,7 @@ for (const f of FERRAMENTAS) for (const t of momentosDe(f)) {
   ok(`${n}: sem travessão, ponto médio nem exclamação`, !/[—–·→!]/.test(tudo), (tudo.match(/.{0,20}[—–·→!].{0,20}/) || [""])[0]);
   ok(`${n}: vocabulário do portal`, !/\b(dá para|é só|por enquanto|a gente|pedir|pedido|usuário)\b/i.test(tudo));
   ok(`${n}: sem undefined, null nem NaN`, !/undefined|null|NaN|\[object/.test(tudo), (tudo.match(/.{30}(undefined|null|NaN).{10}/) || [""])[0]);
+  ok(`${n}: cabeçalho amarelo e assinatura do Depto. de Pessoal`, m.html.includes(`background:${PESSOAL.paleta.light};border-radius:16px`) && m.html.includes("logo-imagotipo-lumen-dark") && m.html.includes(">Departamento de Pessoal</b>") && m.texto.includes("\nDepartamento de Pessoal\n") && !/#00352F|#00594F/.test(m.html));
   ok(`${n}: texto puro sem HTML`, !/<[a-z]/i.test(m.texto));
   if (t !== "resultado") ok(`${n}: o prazo por extenso, em Brasília`, /Prazo: [a-zç-]+(-feira)?, \d{1,2} de [a-zç]+, às 23h59/.test(m.texto), m.texto);
 }
