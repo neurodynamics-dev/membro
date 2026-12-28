@@ -27,7 +27,7 @@ function acrEvolucao(r, idas){
 }
 async function pageAcpReunioes(id){
   if (id) return acrReuniao(id);
-  const vez = acp.vez, cab = (acoes) => UI.cab({ titulo:'Reuniões gerais', acoes }) + acpAbas('reunioes');
+  const vez = acp.vez, cab = (acoes) => UI.cab({ titulo:'Reuniões gerais', acoes });
   acpEspera(cab() + UI.esqueleto(5));
   const r = await pesRpc('reunioes_inicio'); if (!acpAqui(vez)) return;
   if (!r.ok){ $('#main').innerHTML = cab() + acpSemLeitura(r, 'as reuniões'); return; }
@@ -133,7 +133,7 @@ const ACR_PROC = { defesa:['espera', 'Defesa'], decisao:['andamento2', 'Em decis
 const ACR_CAT = { assedio:'Assédio ou discriminação', violencia:'Violência ou ameaça', sigilo:'Quebra de sigilo', fraude:'Fraude ou falsificação', dano:'Dano intencional a pessoa ou bem' };
 const ACR_INFO = 'Falta não justificada à reunião geral, sinalização do gestor no reporte ou advertência do Depto. de Pessoal. Duas em 60 dias abrem um processo, com direito a defesa.';
 async function pageAcpOcorrencias(){
-  const vez = acp.vez, cab = acoes => UI.cab({ titulo:'Ocorrências', info:ACR_INFO, acoes }) + acpAbas('ocorrencias');
+  const vez = acp.vez, cab = acoes => UI.cab({ titulo:'Ocorrências', info:ACR_INFO, acoes });
   acpEspera(cab() + UI.esqueleto(5));
   const d = await pesRpc('disciplina_painel'); if (!acpAqui(vez)) return;
   if (!d.ok){ $('#main').innerHTML = cab() + acpSemLeitura(d, 'as ocorrências'); return; }

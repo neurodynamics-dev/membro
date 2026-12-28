@@ -2,7 +2,7 @@
 
 Só lê. Conta commits, pull requests, revisões e issues dos repositórios da equipe, de duas formas: o GitHub avisa na hora (webhook) e, às 3h, o banco pede uma conferência dos últimos três dias. Guarda conta, tipo, repositório e hora. Não guarda mensagem, título, comentário, código nem e-mail.
 
-O número só aparece na ficha de quem informou a conta do GitHub, e só para a pessoa e a gestão dela.
+O número só aparece na ficha de quem informou a conta do GitHub, e só para a pessoa, a gestão dela e o Depto. de Pessoal.
 
 ## Testar
 

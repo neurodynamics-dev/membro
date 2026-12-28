@@ -44,7 +44,6 @@ async function pageAcompanhamento(sub, sub2, ...mais){
 const acpAqui = vez => vez === acp.vez && /^#\/acompanhamento(\/|$|\?)/.test(location.hash);
 const acpDeNovo = () => { const r = route(); acp.calmo = true; const fim = pageAcompanhamento(r.sub, r.sub2, ...(r.mais || [])); acp.calmo = false; return fim; };
 const acpEspera = html => { if (!acp.calmo) $('#main').innerHTML = html; };
-const acpAbas = atual => UI.secoes([['', 'Ferramentas', '#/acompanhamento'], ['reunioes', 'Reuniões gerais', '#/acompanhamento/reunioes'], ['ocorrencias', 'Ocorrências', '#/acompanhamento/ocorrencias']], atual, 'Acompanhamento');
 function acpSemLeitura(r, oque){
   if (r.status === 'nao_encontrado') return UI.vazio({ titulo:'Endereço não encontrado.', acaoHtml:'<a class="btn solid" href="#/acompanhamento">Ver ferramentas</a>' });
   if (r.status === 'sem_permissao') return UI.nota('neutra', '<b>Acesso restrito ao Depto. de Pessoal.</b>');
@@ -57,7 +56,7 @@ function acpSemLeitura(r, oque){
    e entra pela gestão nas que têm a tela de resposta em outro lugar. */
 const acpFalta = f => ['pendente', 'vencido'].includes(f.situacao);
 async function acpInicio(){
-  const vez = acp.vez, cab = guia => UI.cab({ titulo:'Ferramentas de acompanhamento', guia }) + acpAbas('');
+  const vez = acp.vez, cab = guia => UI.cab({ titulo:'Ferramentas de acompanhamento', guia });
   acpEspera(cab() + UI.esqueleto(5));
   const r = await pesRpc('acomp_inicio'); if (!acpAqui(vez)) return;
   if (!r.ok){ $('#main').innerHTML = cab() + acpSemLeitura(r, 'as ferramentas'); return; }

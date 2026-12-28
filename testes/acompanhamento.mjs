@@ -36,7 +36,8 @@ async function parte(nome, { antes, como, hash = '#/acompanhamento', w = 1440, h
   const pronta = async () => { await p.waitForTimeout(250); await p.waitForFunction(() => document.querySelector('#main h1') && !document.querySelector('#main [aria-busy=true],#main .n-esq') && !window.__emVoo, null, { timeout:9000 }).catch(() => {}); await p.waitForTimeout(250); await p.waitForFunction(() => !window.__emVoo, null, { timeout:9000 }).catch(() => {}); await p.waitForTimeout(100); };
   const c = { p, sql, confere, pronta,
     ir:async x => { await p.evaluate(v => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (location.hash === v) render(route()); else location.hash = v; }, x); await pronta(); },
-    como:async (r, x) => { await p.evaluate(() => { location.hash = '#/ajuda'; }); await p.evaluate(v => window.__demo.entrarComo(v), r); await p.waitForTimeout(300); if (x) await c.ir(x); },
+    como:async (r, x) => { await p.evaluate(() => { location.hash = '#/ajuda'; }); await p.evaluate(v => window.__demo.entrarComo(v), r); await p.waitForTimeout(300); if (GRAVAR) await p.evaluate(async () => { await sb.rpc('caixa_minha'); });   /* o contador da Caixa relê quando quer: a gravação tem sempre a leitura de cada conta */
+      if (x) await c.ir(x); },
     t:async (s = '#main') => ((await p.locator(s).first().innerText({ timeout:4000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim(), n:s => p.locator(s).count(),
     clica:async (texto, onde = '#main') => { await p.locator(`${onde} :is(button,a):has-text("${texto}")`).first().click(); await p.waitForTimeout(350); },
     envia:async () => { await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(600); await pronta(); },
