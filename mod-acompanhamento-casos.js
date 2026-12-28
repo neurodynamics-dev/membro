@@ -119,15 +119,18 @@ function acrReuniaoForma(id, mes){
   const r = id ? acr.d.reuniao : null, conf = r?.estado === 'confirmada', mm = mes && `${acr.d.ano}-${String(mes).padStart(2, '0')}`, dentro = mm ? { min:mm + '-01' < acr.d.hoje ? acr.d.hoje : mm + '-01', max:acrUltimo(acr.d.ano, mes) } : {};
   pesForma({ titulo:r ? 'Editar reunião' : 'Nova reunião', botao:r ? 'Salvar' : 'Criar reunião', guia:conf ? 'O convite muda na agenda de todos.' : '',
     corpoHtml:UI.campo({ id:'ru-tit', rotulo:'Título', valor:r?.titulo || (mes ? acrMesTitulo(mes) : ''), exemplo:'Reunião geral extraordinária', extra:{ maxlength:120 } })
-      + UI.campo({ id:'ru-data', rotulo:'Data', tipo:'date', valor:r?.data || '', info:conf ? 'Remarcada com menos de 14 dias, a falta não conta.' : 'Fica prevista até a confirmação, com pelo menos 14 dias de antecedência.', extra:dentro }) + acrOnde(r),
+      + UI.campo({ id:'ru-data', rotulo:'Data', tipo:'date', valor:r?.data || '', info:conf ? 'Remarcada com menos de 14 dias, a falta não conta.' : 'Fica prevista até a confirmação, com pelo menos 14 dias de antecedência.', extra:{ ...dentro, onchange:"avisarFolga('ru-folga', this.value)" } }) + acrFolga('ru-folga') + acrOnde(r),
     enviar:async (f, bt) => { const data = $('#ru-data').value, x = await pesFazer(bt, 'reuniao_salvar', { p:{ ...(r ? { id:r.id } : {}), titulo:$('#ru-tit').value, data, ...acrOndeLer(f) } }, { certo:r ? 'Reunião salva.' : 'Reunião criada.', campos:ACR_CAMPOS, calado:true });
       if (x.status === 'duplicado') UI.erroNoCampo('ru-data', 'Já existe uma reunião nesta data.'); else if (!x.ok && !ACR_CAMPOS[x.campo]) toast(pesMotivo(x), true);
       if (!x.ok) return false; if (acr.d.todas) acrIr(data); else await acpDeNovo(); return true; } });
+  if (r) avisarFolga('ru-folga', r.data);
 }
+/* o aviso de feriado e de dia perto de feriado, abaixo da data */
+const acrFolga = id => `<p class="n-ajuda acr-folga" id="${id}" role="status" hidden></p>`;
 /* as datas que faltam no ano, todas de uma vez */
 function acrDatas(){
   const r = acr.d, livres = r.meses.filter(v => !v.x && !v.passou);
-  pesForma({ titulo:`Datas de ${r.ano}`, info:'Cada reunião fica prevista até você confirmar. O mês em branco continua sem data.', botao:'Marcar datas', corpoHtml:acrOnde() + `<div class="acr-datas">${livres.map(v => { const mm = `${r.ano}-${String(v.m).padStart(2, '0')}-01`, n = acrMaiuscula(acrMesNome(v.m)); return `<div>${UI.campo({ id:'rd-' + v.m, rotulo:n + (ACR_NOME[v.m] ? `, ${ACR_NOME[v.m].toLowerCase()}` : ''), tipo:'date', extra:{ min:mm < r.hoje ? r.hoje : mm, max:acrUltimo(r.ano, v.m) } })}</div>`; }).join('')}</div>`,
+  pesForma({ titulo:`Datas de ${r.ano}`, info:'Cada reunião fica prevista até você confirmar. O mês em branco continua sem data.', botao:'Marcar datas', corpoHtml:acrOnde() + `<div class="acr-datas">${livres.map(v => { const mm = `${r.ano}-${String(v.m).padStart(2, '0')}-01`, n = acrMaiuscula(acrMesNome(v.m)); return `<div>${UI.campo({ id:'rd-' + v.m, rotulo:n + (ACR_NOME[v.m] ? `, ${ACR_NOME[v.m].toLowerCase()}` : ''), tipo:'date', extra:{ min:mm < r.hoje ? r.hoje : mm, max:acrUltimo(r.ano, v.m), onchange:`avisarFolga('rd-${v.m}-folga', this.value)` } }) + acrFolga(`rd-${v.m}-folga`)}</div>`; }).join('')}</div>`,
     enviar:async (f, bt) => { livres.forEach(v => UI.erroNoCampo('rd-' + v.m, '', false)); const itens = livres.map(v => ({ m:v.m, data:$('#rd-' + v.m).value })).filter(i => i.data), fora = itens.find(i => +i.data.slice(5, 7) !== i.m || +i.data.slice(0, 4) !== r.ano);
       if (!itens.length) return UI.erroNoCampo('rd-' + livres[0].m, 'Preencha pelo menos uma data.'); if (fora) return UI.erroNoCampo('rd-' + fora.m, `Escolha um dia de ${acrMesNome(fora.m)}.`);
       const x = await pesFazer(bt, 'reunioes_marcar', { p:{ itens:itens.map(i => ({ data:i.data, titulo:acrMesTitulo(i.m) })), ...acrOndeLer(f) } }, { certo:z => z.criadas === 1 ? 'Uma reunião marcada.' : `${z.criadas} reuniões marcadas.`, campos:{ hora_inicio:'ru-ini', hora_fim:'ru-fim', local:'ru-local' }, calado:true });

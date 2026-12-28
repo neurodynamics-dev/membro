@@ -28,12 +28,15 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
-  { v:'3.1.1', data:'2026-12-28', titulo:'Reuniões gerais por ano', itens:[
+  { v:'3.1.1', data:'2026-12-28', titulo:'Reuniões gerais e calendário', itens:[
     ['melhoria', '**Reuniões gerais** abre por ano, com um bloco para cada uma das dez reuniões, de fevereiro (abertura) a dezembro (fechamento). Cada bloco diz se ela aconteceu, está confirmada, prevista ou cancelada.'],
     ['melhoria', 'A reunião escolhida mostra data, local, pauta, respostas do convite e o link da apresentação no Canva, que todos editam. Depois dela, ficam também a ata e a gravação. O convite se responde ali mesmo.'],
     ['melhoria', 'Quem marca as reuniões define as datas do ano todo de uma vez.'],
-    ['melhoria', 'Os e-mails das ferramentas de acompanhamento, das faltas e das ocorrências são assinados pelo **Depto. de Pessoal**, com o cabeçalho amarelo dele.'],
-    ['aviso', 'Precisa da migração `db/3.1.1_reunioes_do_ano.sql`, depois da `3.1.0_3`.']
+    ['melhoria', 'A reunião prevista aparece no calendário da equipe e dá lugar ao convite quando é confirmada.'],
+    ['novo', 'O calendário da equipe marca **ponto facultativo** e dia **perto de feriado**. A agenda avisa ao marcar um evento ou uma reunião geral nesses dias.'],
+    ['melhoria', 'Nas sequências de check-in, o ponto facultativo e o dia perto de feriado são de tolerância: o check-in conta, a falta não quebra. A semana com um desses dias também não quebra. O Progresso passa a contar como o placar.'],
+    ['melhoria', 'Os e-mails das ferramentas de acompanhamento, das faltas e das ocorrências são assinados pelo **Depto. de Pessoal**, com o nome dele no cabeçalho amarelo e o nome da ferramenta no título.'],
+    ['aviso', 'Precisa das migrações `db/3.1.1_reunioes_do_ano.sql` e `db/3.1.1_2_dias_perto_de_feriado.sql`, depois da `3.1.0_5`.']
   ]},
   { v:'3.1.0', data:'2026-12-28', titulo:'Ferramentas de acompanhamento, reuniões gerais e Progresso', itens:[
     ['novo', '**Acompanhamento**: o reporte de liderança, a PCM, a PERMA, o recadastro e o inventário num lugar só, em galeria. O Depto. de Pessoal agenda, reagenda, envia link separado, dispensa e desativa dentro de cada ferramenta. O endereço antigo do reporte continua abrindo.'],

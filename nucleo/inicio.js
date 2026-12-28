@@ -724,7 +724,7 @@ async function carregarPlacarInicio(){
   const el = $('#card-placar'); if (!el) return;
   const agora = [...new Set((rec.data || []).map(r => r.registro))];
   const pessoas = agora.map(r => (state.membros || []).find(m => m.registro === r) || { registro:r, nome:'Registro ' + r });
-  el.innerHTML = `<header><h2>No LABBIO ${dica('Ranking: dias com check-in no mês. Sequência: dias úteis seguidos com check-in; fim de semana e feriado não contam nem quebram, e o dia de hoje sem check-in ainda não quebra.')}</h3></h2>
+  el.innerHTML = `<header><h2>No LABBIO ${dica('Ranking: dias com check-in no mês. Sequência: dias úteis seguidos com check-in; fim de semana e feriado não contam nem quebram. No ponto facultativo e perto de feriado, o check-in conta e a falta não quebra. O dia de hoje sem check-in ainda não quebra.')}</h3></h2>
       <a href="#/pessoas/presenca">Presença</a></header>
     <a class="plc-agora" href="#/pessoas/presenca"><span class="av">${pessoas.slice(0, 5).map(m => avatarFoto(m, 24, 9)).join('')}</span>
       <span><b>${agora.length}</b> no LABBIO agora</span></a>

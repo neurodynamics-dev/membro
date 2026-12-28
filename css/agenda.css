@@ -72,6 +72,7 @@
 .evp-acoes{display:flex;gap:8px;align-items:center}
 .evp-cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:var(--vao);align-items:start}
 .evp-cols>*{margin:0;min-width:0}
+.evp-folga{margin-top:calc(-1*var(--e2))}
 .evp-quando{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:var(--e4);padding:12px;border-radius:var(--raio-m);background:var(--miolo)}
 .evp-quando :is(input:not([type=checkbox]),select){width:auto;min-height:38px;font-size:var(--t-base)}
 #ev-horas,#ev-rep-ate{display:inline-flex;align-items:center;gap:8px}:is(#ev-horas,#ev-rep-ate,#ev-ate-d)[hidden]{display:none}

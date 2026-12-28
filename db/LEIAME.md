@@ -162,6 +162,7 @@ psql -X -v ON_ERROR_STOP=1 -d t219 -f testes/2.19.0.sql
 | `3.1.0_5_progresso.sql` | a aba Progresso, as metas, o check-in cruzado com a agenda, o uso do SOMA e os eventos do GitHub (função `soma-github`) |
 | `3.1.0_6_avisos_e_rotina.sql` | os avisos por e-mail e no celular e a rotina que abre, lembra e encerra. **Por último, e só com as telas da 3.1.0 no ar**: é ela que liga os avisos |
 | `3.1.1_reunioes_do_ano.sql` | o ano das reuniões gerais: leitura por ano, respostas do convite, apresentação, pauta, ata e gravação, e as datas do ano marcadas de uma vez. Depende só da `3.1.0_3`; rodar a `3.1.0_3` de novo pede rodar esta também |
+| `3.1.1_2_dias_perto_de_feriado.sql` | ponto facultativo e dias perto de feriado no calendário da equipe, a tolerância deles nas sequências de check-in (placar e Progresso, pela mesma função) e a reunião geral prevista no calendário. Depende da `3.1.0_3` e da `3.1.0_5`; rodar a `3.1.0_5` ou a `v29` de novo pede rodar esta também |
 
 A ordem é essa: primeiro o recadastro, depois o termo. Ligar o recadastro de
 2026/2 com o termo: Administração › Recadastro, marcar "Incluir o termo de

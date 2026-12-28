@@ -53,6 +53,29 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
 /* ================= Agenda ================= */
+/* os dias perto de feriado (3.1.1): o aviso ao marcar, os tipos do marco e a reunião prevista */
+{
+  console.log('\nDias perto de feriado');
+  const m = (id, tipo, titulo, d, x = {}) => ({ id, tipo, titulo, data_inicio:dia(d), data_fim:dia(d), observacao:null, registro:null, ...x });
+  const { ctx, p, erros } = await abrir({ hash:'#/agenda', teste:{ calendario:[m('f1', 'emenda', 'Véspera de teste', 40), m('f2', 'feriado', 'Feriado de teste', 41), m('f3', 'emenda', 'Emenda junto', 41), m('f4', 'facultativo', 'Carnaval de teste', 43), m('f5', 'ufmg', 'Semana de provas', 44), m('f6', 'feriado', 'Folga de uma pessoa', 45, { registro:999 }), m('f7', 'reuniao_geral', 'Reunião geral de teste (prevista)', 46)] } });
+  const aviso = async d => { await p.fill('#ev-data', dia(d)); await p.waitForTimeout(250); return await p.locator('#ev-folga').isVisible() ? texto(p, '#ev-folga') : ''; };
+  await ir(p, `#/agenda/novo/${dia(40)}T14:00~15:00`, 1200);
+  confere('evento novo perto de feriado: a data não recomendada, com o motivo', await texto(p, '#ev-folga') === 'Data não recomendada (perto de feriado): Véspera de teste.', await texto(p, '#ev-folga'));
+  confere('feriado e emenda no mesmo dia: vale o feriado', await aviso(41) === 'Data não recomendada (feriado): Feriado de teste.');
+  confere('dia comum: sem aviso', await aviso(42) === '');
+  confere('ponto facultativo também avisa', await aviso(43) === 'Data não recomendada (ponto facultativo): Carnaval de teste.');
+  confere('marco de outro tipo e folga de uma pessoa não avisam', await aviso(44) === '' && await aviso(45) === '');
+  await p.fill('#ev-data', dia(42)); await p.check('#ev-dia'); await p.fill('#ev-data-fim', dia(43)); await p.waitForTimeout(250);
+  confere('vários dias: basta um deles', /Carnaval de teste/.test(await texto(p, '#ev-folga')) && await p.locator('#ev-folga').isVisible());
+  await p.uncheck('#ev-dia'); await p.fill('#ev-tit', 'Teste perto de feriado'); await aviso(40); const antes = (await rpcs(p, 'agenda_evento_salvar')).length;
+  await p.click('#ev-salvar'); await p.waitForTimeout(900); confere('o aviso não impede salvar', (await rpcs(p, 'agenda_evento_salvar')).length === antes + 1);
+  /* a tela de Reuniões gerais é de testes/acompanhamento.mjs: aqui, só para onde o item leva */
+  confere('a reunião prevista leva a Reuniões gerais, no ano dela', await p.evaluate(async d => (await carregarAgendaPessoal(d, d)).itens.find(i => i.bruto?.tipo === 'reuniao_geral')?.href, dia(46)) === '#/acompanhamento/reunioes/' + dia(46).slice(0, 4));
+  await ir(p, '#/agenda'); await p.evaluate(() => agModalMarco()); await p.waitForTimeout(300);
+  confere('o marco tem os dois tipos novos', (await p.locator('#mk-tipo option').allTextContents()).filter(x => ['Ponto facultativo', 'Perto de feriado'].includes(x)).length === 2);
+  confere('sem erro de página', !erros.length, erros);
+  await ctx.close();
+}
 {
   console.log('\nAgenda');
   const { ctx, p, erros } = await abrir({ hash:'#/agenda/semana/' + dia(0) });

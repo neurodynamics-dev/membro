@@ -71,6 +71,7 @@
 .acr-resp+.n-ajuda{margin:var(--e3) 0 0}
 .acr-rsvp{display:grid;justify-items:start;gap:var(--e3);margin-top:var(--e5)}.acr-rsvp .n-tit{align-items:center}.acr-rsvp .acr-h{margin:0}
 .acr-atos{margin-top:var(--e4)}
+.acr-folga{margin:-12px 0 16px;color:var(--atencao)}
 .acr-datas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 /* reuniões, ocorrências e processo */
 .acg-par.iguais{grid-template-columns:repeat(2,minmax(0,1fr))}
