@@ -1,7 +1,7 @@
 -- Teste da 3.1.1: o ano, as datas de uma vez, a apresentação e as respostas.
 \ir 3.1.0_gente.sql
 do $$
-declare r jsonb; v uuid; y integer := extract(year from acomp_hoje())::integer + 1; e uuid; h date := acomp_hoje();
+declare r jsonb; n bigint; v uuid; y integer := extract(year from acomp_hoje())::integer + 1; e uuid; h date := acomp_hoje();
   itens jsonb := (select jsonb_agg(jsonb_build_object('data', make_date(y, m, 13), 'titulo', 'Reunião geral ' || m)) from unnest(array[2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) m);
 begin
   raise notice 'As datas do ano';
@@ -33,6 +33,9 @@ begin
   perform ok((select (apresentacao_url, pauta, ata_url) = ('https://www.canva.com/design/DAF123/abc/edit', 'Abertura do ano', 'https://docs.google.com/document/d/1') from reunioes_gerais where id = v), 'mudar a ata não apaga o resto');
   perform ok(st(como(541, format('reuniao_material(%L)', jsonb_build_object('id', v, 'pauta', '')))) = 'ok', 'a pauta vazia é aceita');
   perform ok((select pauta is null and ata_url is not null from reunioes_gerais where id = v), 'e um campo vazio sai');
+  perform ok(st(como(541, format('reuniao_material(%L)', jsonb_build_object('id', v, 'observacoes', '  Confraternização logo após, no CEU  ')))) = 'ok', 'as observações entram');
+  perform ok((select observacoes = 'Confraternização logo após, no CEU' and ata_url is not null from reunioes_gerais where id = v), 'sem espaço sobrando e sem mexer no resto');
+  r := como(511, format('reunioes_inicio(%s)', y)); perform ok(exists (select 1 from jsonb_array_elements(r -> 'reunioes') x where x ->> 'observacoes' ~ 'CEU'), 'e todos leem');
   r := como(511, format('reunioes_inicio(%s)', y)); perform ok(exists (select 1 from jsonb_array_elements(r -> 'reunioes') x where x ->> 'apresentacao_url' like '%/edit' and x -> 'respostas' = 'null'::jsonb), 'todos abrem a apresentação; sem convite, sem respostas');
   update reunioes_gerais set data = h - 3, estado = 'realizada' where id = v;
   perform ok(st(como(541, format('reuniao_material(%L)', jsonb_build_object('id', v, 'apresentacao_url', 'https://www.canva.com/design/DAF123/abc/view')))) = 'ok', 'depois da reunião, o link pode ser só para ver');
@@ -43,7 +46,10 @@ begin
   insert into eventos (titulo, tipo, data, hora_inicio, hora_fim, owner_registro, visibilidade) values ('Reunião Geral', 'Evento', h - 40, '10:00', '12:00', 541, 'equipe'), ('Reunião Geral LabBio', 'Outro', h - 41, '10:00', '12:00', 541, 'equipe'), ('PATOLOGIA GERAL', 'Evento', h - 42, '10:00', '12:00', 541, 'equipe');
   r := como(511, format('reunioes_inicio(%s)', extract(year from h - 40)));
   perform ok(jsonb_array_length(r -> 'da_agenda') = 1 and r -> 'da_agenda' -> 0 -> 'respostas' = '{"vou":1,"talvez":0,"nao":1,"pendente":1}'::jsonb and r -> 'da_agenda' -> 0 ->> 'resposta' = 'vou', 'a da agenda aparece uma vez, com as respostas ' || (r -> 'da_agenda')::text);
-  update reunioes_gerais set evento_id = e where id = v;
+  update reunioes_gerais set evento_id = e where id = v; select count(*) into n from notificacoes;
+  perform ok(st(como(541, format('reuniao_material(%L)', jsonb_build_object('id', v, 'observacoes', 'Coffee break às 11h')))) = 'ok', 'as observações de uma reunião com convite entram');
+  perform ok((select pauta like E'Coffee break às 11h\n\nA presença é pelo QR%' from eventos where id = e) and (select count(*) from notificacoes) = n, 'as observações mudam o texto do convite, sem avisar de novo');
+  perform como(541, format('reuniao_material(%L)', jsonb_build_object('id', v, 'pauta', 'Outra'))); perform ok((select observacoes = 'Coffee break às 11h' from reunioes_gerais where id = v), 'salvar a pauta não apaga as observações');
   r := como(511, format('reunioes_inicio(%s)', extract(year from h - 40))); perform ok(jsonb_array_length(r -> 'da_agenda') = 0 or r -> 'da_agenda' -> 0 ->> 'evento_id' <> e::text, 'ligada a uma reunião, sai da lista da agenda');
   perform ok(not has_function_privilege('anon', 'public.reunioes_inicio(integer)', 'execute') and not has_function_privilege('authenticated', 'public.reunioes_da_agenda()', 'execute') and not has_function_privilege('authenticated', 'public.reuniao_respostas(uuid)', 'execute'), 'as de dentro não abrem para fora');
 end $$;

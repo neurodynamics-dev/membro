@@ -76,7 +76,7 @@ function acrPainel(){
   const minha = x.agenda || x.estado === 'cancelada' || (x.presente && passou) || acrAvisa(x, viva) ? '' : acrMinha({ ...x, evento_id:null }, viva, passou);
   const acoes = [...acrLinks(x, minha.includes('btn solid') ? 'ghost' : 'solid'),
     g && x.estado === 'prevista' && viva && `<button type="button" class="btn ${x.apresentacao_url ? 'ghost' : 'solid'}" onclick="acrReuniaoAto(this, 'confirmar')">Confirmar reunião</button>`, g && x.aberta && `<button type="button" class="btn ghost" onclick="acrQr()">${UI.ic('qr')}QR da presença</button>`,
-    g && x.estado !== 'cancelada' && `<button type="button" class="btn ghost" onclick="acrMaterial()">${passou ? 'Editar apresentação e ata' : 'Editar apresentação e pauta'}</button>`, g && viva && `<button type="button" class="btn ghost" onclick="acrReuniaoForma('${x.id}')">Editar reunião</button>`,
+    g && x.estado !== 'cancelada' && `<button type="button" class="btn ghost" onclick="acrMaterial()">Editar detalhes</button>`, g && viva && `<button type="button" class="btn ghost" onclick="acrReuniaoForma('${x.id}')">Editar reunião</button>`,
     (g && x.estado !== 'cancelada') && `<a class="btn ghost" href="${link}">Abrir reunião${acrPara(r, x)}</a>`, x.evento_id && x.estado !== 'cancelada' && `<a class="btn ghost" href="#/agenda/evento/${x.evento_id}">Ver na agenda</a>`].filter(Boolean);
   el.innerHTML = minha + UI.secao({ titulo:x.titulo, acaoHtml:UI.estado(...ACR_REU[x.estado]), corpoHtml:`<div class="acr-dois acr-painel">
     <div>${UI.pares([['Data', esc(acrQuando({ ...x, hora_inicio:'' }))], ['Horário', x.hora_inicio ? esc(x.hora_fim ? `${x.hora_inicio} a ${x.hora_fim}` : x.hora_inicio) : ''], ['Local', esc(x.local || '')], ['Confirmar até', x.estado === 'prevista' && viva && x.confirmar_ate ? esc(acpDia(x.confirmar_ate)) : ''], ['Falta', ['confirmada', 'realizada'].includes(x.estado) && x.conta_falta != null ? x.conta_falta ? 'Conta para o processo disciplinar' : 'Não conta' : ''], ['Sua presença', x.estado === 'realizada' && !x.agenda ? x.presente ? 'Registrada' : x.falta && ACR_FALTA[x.falta.estado] ? ACR_FALTA[x.falta.estado][1] : 'Sem registro' : '']])}
@@ -85,8 +85,8 @@ function acrPainel(){
 }
 /* antes da reunião, sem nada enviado: cabe avisar a ausência */
 const acrAvisa = (x, viva) => viva && x.estado === 'confirmada' && !x.presente && (!x.falta || x.falta.estado === 'presente');
-/* a pauta, e o que a reunião tem para abrir */
-const acrPauta = x => x.pauta ? `<h3 class="acr-h">Pauta</h3>${acrTexto(x.pauta)}` : '';
+/* a pauta, as observações e o que a reunião tem para abrir */
+const acrPauta = x => [['Pauta', x.pauta], ['Observações', x.observacoes]].map(([n, v]) => v ? `<h3 class="acr-h">${n}</h3>${acrTexto(v)}` : '').join('');
 const acrLinks = (x, classe) => [x.apresentacao_url && acrFora(x.apresentacao_url, 'Abrir apresentação', classe), x.ata_url && acrFora(x.ata_url, 'Abrir ata'), x.gravacao_url && acrFora(x.gravacao_url, 'Ver gravação')];
 /* as respostas do convite, e a de quem está vendo */
 function acrRespostas(x, viva){
@@ -100,11 +100,12 @@ function acrRespostas(x, viva){
 async function acrResponder(v){ await acrFeito(null, 'agenda_responder', { p_id:acr.d.reuniao.evento_id, p_resposta:v }, { certo:'Resposta registrada.' }); }
 function acrMaterial(){
   const x = acr.d.reuniao, passou = UI.data(x.fim) < Date.now();
-  pesForma({ titulo:passou ? 'Apresentação, ata e gravação' : 'Apresentação e pauta', corpoHtml:UI.campo({ id:'rt-ap', rotulo:'Apresentação', tipo:'url', valor:x.apresentacao_url, opcional:true, exemplo:'https://www.canva.com/design/...', info:'No Canva: Compartilhar, qualquer pessoa com o link, Pode editar, Copiar link.', extra:{ maxlength:1000 } })
+  pesForma({ titulo:'Detalhes da reunião', corpoHtml:UI.campo({ id:'rt-ap', rotulo:'Apresentação', tipo:'url', valor:x.apresentacao_url, opcional:true, exemplo:'https://www.canva.com/design/...', info:'No Canva: Compartilhar, qualquer pessoa com o link, Pode editar, Copiar link.', extra:{ maxlength:1000 } })
       + UI.campo({ id:'rt-pauta', rotulo:'Pauta', linhas:5, valor:x.pauta, opcional:true, extra:{ maxlength:4000 } })
+      + UI.campo({ id:'rt-obs', rotulo:'Observações', linhas:3, valor:x.observacoes, opcional:true, exemplo:'Confraternização logo após, no CEU', info:'Aparecem também no convite da agenda.', extra:{ maxlength:2000 } })
       + (passou ? UI.campo({ id:'rt-ata', rotulo:'Ata', tipo:'url', valor:x.ata_url, opcional:true, exemplo:'https://', extra:{ maxlength:1000 } }) + UI.campo({ id:'rt-grav', rotulo:'Gravação', tipo:'url', valor:x.gravacao_url, opcional:true, exemplo:'https://', extra:{ maxlength:1000 } }) : ''),
     enviar:async (_, bt) => { const v = i => $('#' + i).value; ['rt-ap', 'rt-ata', 'rt-grav'].forEach(i => UI.erroNoCampo(i, '', false));
-      return (await acrFeito(bt, 'reuniao_material', { p:{ id:x.id, apresentacao_url:v('rt-ap'), pauta:v('rt-pauta'), ...(passou ? { ata_url:v('rt-ata'), gravacao_url:v('rt-grav') } : {}) } }, { certo:'Apresentação e pauta salvas.', campos:{ apresentacao_url:'rt-ap', ata_url:'rt-ata', gravacao_url:'rt-grav' } })).ok; } });
+      return (await acrFeito(bt, 'reuniao_material', { p:{ id:x.id, apresentacao_url:v('rt-ap'), pauta:v('rt-pauta'), observacoes:v('rt-obs'), ...(passou ? { ata_url:v('rt-ata'), gravacao_url:v('rt-grav') } : {}) } }, { certo:'Detalhes salvos.', campos:{ apresentacao_url:'rt-ap', ata_url:'rt-ata', gravacao_url:'rt-grav' } })).ok; } });
 }
 
 /* ---------- marcar ---------- */
@@ -153,7 +154,7 @@ async function acrReuniao(id){
     g && ['confirmada', 'realizada'].includes(r.estado) && UI.data(r.fim) > Date.now() && `<button type="button" class="btn solid" onclick="acrQr()">${UI.ic('qr')}QR da presença</button>`, g && r.estado === 'prevista' && viva && `<button type="button" class="btn solid" onclick="acrReuniaoAto(this, 'confirmar')">Confirmar reunião</button>`].filter(Boolean);
   $('#main').innerHTML = UI.cab({ voltar:volta, titulo:r.titulo, meta:[UI.estado(...ACR_REU[r.estado])], acoes, guia:g && r.estado === 'prevista' ? `Confirme até ${acpDia(r.confirmar_ate)}: depois disso, a falta não conta.` : '' })
     + acrMinha(r, viva, passou)
-    + UI.secao({ id:'acr-dados', solta:true, corpoHtml:UI.pares([['Data', esc(UI.data(r.data).toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }))], ['Horário', esc(`${r.hora_inicio} a ${r.hora_fim}`)], ['Local', esc(r.local || (r.no_labbio ? 'LABBIO' : ''))], ['Presença', r.estado === 'prevista' ? '' : 'Pelo QR da reunião, a partir de 30 minutos antes'], ['Falta', r.estado === 'prevista' ? '' : r.conta_falta ? 'Conta para o processo disciplinar' : 'Não conta: confirmada com menos de 14 dias']]) + acrPauta(r) + (acrLinks(r).some(Boolean) || g && r.estado !== 'cancelada' ? `<div class="n-acoes acr-atos">${acrLinks(r).filter(Boolean).join('')}${g && r.estado !== 'cancelada' ? `<button type="button" class="btn ghost" onclick="acrMaterial()">${passou ? 'Editar apresentação e ata' : 'Editar apresentação e pauta'}</button>` : ''}</div>` : '') })
+    + UI.secao({ id:'acr-dados', solta:true, corpoHtml:UI.pares([['Data', esc(UI.data(r.data).toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }))], ['Horário', esc(`${r.hora_inicio} a ${r.hora_fim}`)], ['Local', esc(r.local || (r.no_labbio ? 'LABBIO' : ''))], ['Presença', r.estado === 'prevista' ? '' : 'Pelo QR da reunião, a partir de 30 minutos antes'], ['Falta', r.estado === 'prevista' ? '' : r.conta_falta ? 'Conta para o processo disciplinar' : 'Não conta: confirmada com menos de 14 dias']]) + acrPauta(r) + (acrLinks(r).some(Boolean) || g && r.estado !== 'cancelada' ? `<div class="n-acoes acr-atos">${acrLinks(r).filter(Boolean).join('')}${g && r.estado !== 'cancelada' ? `<button type="button" class="btn ghost" onclick="acrMaterial()">Editar detalhes</button>` : ''}</div>` : '') })
     + (d.pessoal && decidir.length ? UI.secao({ id:'acr-decidir', titulo:'Justificativas para decidir', corpoHtml:`<div class="acr-casos">${decidir.map(p => `<article class="acr-caso">${pesPessoa(p)}${acrTexto(p.falta.texto)}<p class="n-ajuda">Enviada em ${esc(acpQuando(p.falta.enviada_em))}. Decidir até ${esc(acpQuando(p.falta.decidir_ate))}.</p><div class="n-acoes"><button type="button" class="btn mini solid" onclick="acrFalta('${p.falta.id}', 'aceitar', ${p.registro})">Aceitar</button><button type="button" class="btn mini ghost" onclick="acrFalta('${p.falta.id}', 'recusar', ${p.registro})">Recusar</button></div></article>`).join('')}</div>` }) : '')
     + (g && l.length && r.estado !== 'prevista' && r.estado !== 'cancelada' ? acrPresenca(l, r, d, comecou, passou) : '');
 }

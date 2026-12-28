@@ -5,7 +5,8 @@
 --     fechamento, sem julho. A leitura passa a ser por ano, com as respostas
 --     do convite e o que a reunião tem para abrir.
 --   . Cada reunião ganha a apresentação (o arquivo do Canva que todos
---     editam), a pauta, a ata e a gravação.
+--     editam), a pauta, as observações, a ata e a gravação. As observações
+--     vão também no convite da agenda.
 --   . As datas do ano se marcam de uma vez: ou entram todas, ou nenhuma.
 --   . O que já estava na agenda antes da 3.1.0 aparece no ano, só para ver.
 -- Pré-requisito: 3.1.0_3. Idempotente.
@@ -17,14 +18,14 @@ do $$ begin
 end $$;
 set check_function_bodies = off;
 
-alter table public.reunioes_gerais add column if not exists apresentacao_url text, add column if not exists pauta text, add column if not exists ata_url text, add column if not exists gravacao_url text;
+alter table public.reunioes_gerais add column if not exists apresentacao_url text, add column if not exists pauta text, add column if not exists observacoes text, add column if not exists ata_url text, add column if not exists gravacao_url text;
 
 create or replace function public.reuniao_json(r public.reunioes_gerais, p_reg integer)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', r.id, 'titulo', r.titulo, 'data', r.data, 'hora_inicio', to_char(r.hora_inicio, 'HH24:MI'), 'hora_fim', to_char(r.hora_fim, 'HH24:MI'), 'inicio', public.reuniao_inicio(r), 'fim', public.reuniao_fim(r), 'local', coalesce(r.local, case when r.no_labbio then 'LABBIO' end), 'no_labbio', r.no_labbio,
     'latitude', r.latitude, 'longitude', r.longitude, 'raio_m', r.raio_m, 'estado', r.estado, 'conta_falta', r.conta_falta, 'evento_id', r.evento_id, 'confirmar_ate', r.data - 14, 'aberta', public.reuniao_aberta(r),
     'resposta', (select x.resposta from evento_participantes x where x.evento_id = r.evento_id and x.registro = p_reg), 'presente', exists (select 1 from reuniao_presencas x where x.reuniao_id = r.id and x.registro = p_reg),
-    'apresentacao_url', r.apresentacao_url, 'pauta', r.pauta, 'ata_url', r.ata_url, 'gravacao_url', r.gravacao_url, 'respostas', public.reuniao_respostas(r.evento_id),
+    'apresentacao_url', r.apresentacao_url, 'pauta', r.pauta, 'observacoes', r.observacoes, 'ata_url', r.ata_url, 'gravacao_url', r.gravacao_url, 'respostas', public.reuniao_respostas(r.evento_id),
     'falta', (select jsonb_build_object('id', f.id, 'estado', f.estado, 'texto', f.texto, 'prazo', f.prazo, 'enviada_em', f.enviada_em, 'motivo', f.motivo, 'decidida_em', f.decidida_em, 'antecipada', f.antecipada) from reuniao_faltas f where f.reuniao_id = r.id and f.registro = p_reg)) $$;
 -- quantos vão, talvez, não vão e não responderam; sem convite, nulo
 create or replace function public.reuniao_respostas(p_evento uuid)
@@ -57,7 +58,24 @@ begin
         from public.reunioes_da_agenda() e where extract(year from e.data) = v_ano and public.agenda_pode_ver(e.id)), '[]'::jsonb)) end;
 end $$;
 
--- p: {id, apresentacao_url, pauta, ata_url, gravacao_url}. Só muda o que veio
+-- o texto do convite: as observações vêm antes de como a presença é contada
+create or replace function public.reuniao_descricao(r public.reunioes_gerais)
+returns text language sql immutable set search_path = public as $$ select concat_ws(E'\n\n', nullif(btrim(r.observacoes), ''), 'A presença é pelo QR da reunião, na entrada, a partir de 30 minutos antes.') $$;
+create or replace function public.reuniao_convite(p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare r reunioes_gerais; v_g integer := public.grupo_por_nome('NRO_GERAL'); v jsonb;
+begin
+  select * into r from reunioes_gerais where id = p_id;
+  -- quem mexe passa a ser quem organiza: a agenda só deixa editar o dono ou a gestão
+  if r.evento_id is not null then update eventos set owner_registro = public.portal_registro_atual() where id = r.evento_id; end if;
+  v := jsonb_build_object('titulo', r.titulo, 'data', r.data, 'hora_inicio', r.hora_inicio, 'hora_fim', r.hora_fim, 'local', coalesce(r.local, case when r.no_labbio then 'LABBIO' end), 'visibilidade', 'equipe', 'lembretes', '[1440]'::jsonb,
+    'descricao', public.reuniao_descricao(r)) || case when r.evento_id is not null then jsonb_build_object('id', r.evento_id) when v_g is null then '{"todos":true}'::jsonb else jsonb_build_object('grupos', jsonb_build_array(v_g)) end;
+  v := public.agenda_evento_salvar(v);
+  if v ->> 'status' = 'ok' and r.evento_id is null then update reunioes_gerais set evento_id = (v ->> 'id')::uuid where id = r.id; end if;
+  return v;
+end $$;
+
+-- p: {id, apresentacao_url, pauta, observacoes, ata_url, gravacao_url}. Só muda o que veio
 create or replace function public.reuniao_material(p jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare v_b text := public.acomp_barrado(); r reunioes_gerais; k text; v text;
@@ -74,8 +92,11 @@ begin
     if p ? k then r := jsonb_populate_record(r, jsonb_build_object(k, v)); end if;
   end loop;
   if p ? 'pauta' then r.pauta := nullif(left(btrim(p ->> 'pauta'), 4000), ''); end if;
-  update reunioes_gerais set apresentacao_url = r.apresentacao_url, pauta = r.pauta, ata_url = r.ata_url, gravacao_url = r.gravacao_url where id = r.id;
-  perform public.registrar_ato('reuniao', 'mudou', r.titulo || ' de ' || public.data_por_extenso(r.data) || ': apresentação e pauta');
+  if p ? 'observacoes' then r.observacoes := nullif(left(btrim(p ->> 'observacoes'), 2000), ''); end if;
+  update reunioes_gerais set apresentacao_url = r.apresentacao_url, pauta = r.pauta, observacoes = r.observacoes, ata_url = r.ata_url, gravacao_url = r.gravacao_url where id = r.id;
+  -- só o texto do convite: ninguém é avisado de novo
+  if p ? 'observacoes' and r.evento_id is not null then update eventos set pauta = public.reuniao_descricao(r) where id = r.evento_id and pauta is distinct from public.reuniao_descricao(r); end if;
+  perform public.registrar_ato('reuniao', 'mudou', r.titulo || ' de ' || public.data_por_extenso(r.data) || ': detalhes');
   return jsonb_build_object('status', 'ok');
 end $$;
 
@@ -98,11 +119,11 @@ begin
 end $$;
 
 do $$ declare n text; begin
-  foreach n in array array['reuniao_json(public.reunioes_gerais,integer)', 'reuniao_respostas(uuid)', 'reunioes_da_agenda()', 'reunioes_inicio(integer)', 'reuniao_material(jsonb)', 'reunioes_marcar(jsonb)'] loop execute format('revoke all on function public.%s from public, anon, authenticated', n); end loop;
+  foreach n in array array['reuniao_json(public.reunioes_gerais,integer)', 'reuniao_respostas(uuid)', 'reunioes_da_agenda()', 'reunioes_inicio(integer)', 'reuniao_material(jsonb)', 'reuniao_descricao(public.reunioes_gerais)', 'reuniao_convite(uuid)', 'reunioes_marcar(jsonb)'] loop execute format('revoke all on function public.%s from public, anon, authenticated', n); end loop;
   grant execute on function public.reunioes_inicio(integer), public.reuniao_material(jsonb), public.reunioes_marcar(jsonb) to authenticated;
 end $$;
 select public.conta_ativa_travar();
 
 insert into public.migracoes (id, descricao) values ('3.1.1_reunioes_do_ano',
-  'SOMA 3.1.1: o ano das reuniões gerais, com respostas do convite, apresentação, pauta, ata e gravação, e as datas do ano marcadas de uma vez')
+  'SOMA 3.1.1: o ano das reuniões gerais, com respostas do convite, apresentação, pauta, observações, ata e gravação, e as datas do ano marcadas de uma vez')
 on conflict (id) do nothing;

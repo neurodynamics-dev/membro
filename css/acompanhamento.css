@@ -76,6 +76,7 @@
 /* reuniões, ocorrências e processo */
 .acg-par.iguais{grid-template-columns:repeat(2,minmax(0,1fr))}
 .acr-texto{margin:0;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--tinta-2)}
+.acr-texto + .acr-h{margin-top:16px}
 dialog .n-pessoa+.acr-texto{margin-top:var(--e3)}
 dialog .acr-texto{margin-bottom:var(--e3)}
 .acr-texto+.n-ajuda{margin:8px 0 0}
