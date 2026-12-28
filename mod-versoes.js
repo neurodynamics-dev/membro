@@ -51,7 +51,7 @@ const NOTAS_VERSAO = [
     ['melhoria', 'Textos mais curtos e o mesmo nome em todas as telas: *solicitação*, *quadro de atividades*, *salvar*. A explicação que faz falta fica no (i) ao lado do título.'],
     ['melhoria', 'O zoom por pinça funciona em todas as telas do celular.'],
     ['correcao', 'Os PDF e as planilhas de **Relatórios** e a lista de e-mails de candidatos voltam a sair.'],
-    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das duas `db/3.1.1_*`, que são desta mesma versão. Pede ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
+    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das duas `db/3.1.1_*`, que são desta mesma versão. Exige ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
   ]},
   { v:'2.42.0', data:'2026-12-16', titulo:'Boas festas no quadro de avisos', itens:[
     ['novo', 'Layout **Boas festas** no quadro de avisos: uma árvore feita de rede neural, com os nós piscando, sinais correndo pelas ligações e neve de pontos de sinal. A banda fica escura também no tema claro, e com movimento reduzido a arte fica parada. *palavra* no título sai em Synapse.'],
