@@ -28,6 +28,12 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.1.1', data:'2026-12-28', titulo:'Reuniões gerais por ano', itens:[
+    ['melhoria', '**Reuniões gerais** abre por ano, com um bloco para cada uma das dez reuniões, de fevereiro (abertura) a dezembro (fechamento). Cada bloco diz se ela aconteceu, está confirmada, prevista ou cancelada.'],
+    ['melhoria', 'A reunião escolhida mostra data, local, pauta, respostas do convite e o link da apresentação no Canva, que todos editam. Depois dela, ficam também a ata e a gravação. O convite se responde ali mesmo.'],
+    ['melhoria', 'Quem marca as reuniões define as datas do ano todo de uma vez.'],
+    ['aviso', 'Precisa da migração `db/3.1.1_reunioes_do_ano.sql`, depois da `3.1.0_3`.']
+  ]},
   { v:'3.1.0', data:'2026-12-28', titulo:'Ferramentas de acompanhamento, reuniões gerais e Progresso', itens:[
     ['novo', '**Acompanhamento**: o reporte de liderança, a PCM, a PERMA, o recadastro e o inventário num lugar só, em galeria. O Depto. de Pessoal agenda, reagenda, envia link separado, dispensa e desativa dentro de cada ferramenta. O endereço antigo do reporte continua abrindo.'],
     ['novo', '**E-mails automáticos** do reporte, da PCM, da PERMA e do recadastro: abertura, último dia, prazo encerrado, prazo próprio e resultado. Cada ferramenta mostra os seus e envia um exemplo. O envio começa desligado e se liga na gestão dela.'],

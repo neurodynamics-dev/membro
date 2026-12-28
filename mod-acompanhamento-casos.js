@@ -1,7 +1,7 @@
 /* ============================================================
    REUNIÕES GERAIS, OCORRÊNCIAS E PROCESSO DISCIPLINAR
 
-     #/acompanhamento/reunioes            as datas e a presença de quem vê
+     #/acompanhamento/reunioes[/<ano>]    o ano: um bloco por reunião, e a escolhida embaixo
      #/acompanhamento/reunioes/<id>       uma reunião: presença, QR e justificativas
      #/acompanhamento/ocorrencias         as minhas, as da minha equipe e as de todos
      #/acompanhamento/processo/<id>       um processo: motivos, defesa, decisão e recurso
@@ -9,7 +9,7 @@
    O banco decide quem vê o quê e o que cada pessoa pode fazer (`pode`).
    Aqui só aparece o que ele devolveu.
    ============================================================ */
-const acr = { d:null, ref:null };
+const acr = { d:null, ref:null, ano:0, mes:0 };
 const ACR_REU = { prevista:['rascunho', 'Prevista'], confirmada:['andamento', 'Confirmada'], realizada:['aprovado', 'Realizada'], cancelada:['cancelado', 'Cancelada'] };
 const ACR_FALTA = { aguarda:['espera', 'Falta'], pedida:['espera', 'Justificativa pendente'], enviada:['andamento2', 'Em análise'], aceita:['aprovado', 'Falta justificada'], recusada:['recusado', 'Justificativa recusada'], nao_enviada:['vencido', 'Não justificada'] };
 const ACR_RESP = { vou:'Vai', talvez:'Talvez', nao_vou:'Não vai', nao:'Não vai', pendente:'Sem resposta' };
@@ -19,62 +19,144 @@ const acrTexto = t => `<p class="acr-texto">${esc(t)}</p>`;
 
 /* ============================================================
    REUNIÕES GERAIS
+
+   São dez por ano: de fevereiro, a de abertura, a dezembro, a de
+   fechamento, sem julho. O ano fica no alto, um bloco por mês, e o bloco
+   escolhido abre embaixo. A de fora dos dez meses, ou a segunda do mesmo
+   mês, vai para "Outras reuniões". O que é de antes da 3.1.0 vem da agenda
+   (`agenda`): aparece, mas não se edita aqui.
    ============================================================ */
-/* a presença de cada reunião realizada, contra a mediana delas; só para quem marca as datas */
-function acrEvolucao(r, idas){
-  const l = r.gere ? idas.filter(x => x.estado === 'realizada' && x.convidados).sort((a, b) => a.data < b.data ? -1 : 1).slice(-12) : []; if (l.length < 2) return '';
+const ACR_MESES = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12], ACR_NOME = { 2:'Abertura', 12:'Fechamento' };
+const ACR_IC = { prevista:'relogio', confirmada:'calendario', realizada:'visto', cancelada:'fechar' };
+const acrMesNome = (m, como = 'long') => UI.data(`2027-${String(m).padStart(2, '0')}-15`).toLocaleDateString('pt-BR', { month:como }).replace('.', '');
+const acrMaiuscula = t => t[0].toUpperCase() + t.slice(1);
+const acrMesTitulo = m => `Reunião geral de ${ACR_NOME[m]?.toLowerCase() || acrMesNome(m)}`;
+const acrMesDe = x => +x.data.slice(5, 7), acrAnoDe = x => x.data.slice(0, 4);
+const acrFora = (href, texto, classe = 'ghost', ic = 'abrir-fora') => `<a class="btn ${classe}" href="${esc(href)}" target="_blank" rel="noopener">${esc(texto)}${UI.ic(ic)}<span class="sr"> (abre em outra aba)</span></a>`;
+/* o último dia de um mês, como o banco escreve */
+const acrUltimo = (ano, m) => `${ano}-${String(m).padStart(2, '0')}-${new Date(ano, m, 0).getDate()}`;
+
+/* a presença de cada reunião realizada no ano, contra a mediana delas; só para quem marca as datas */
+function acrEvolucao(r){
+  const l = r.gere ? r.reunioes.filter(x => x.estado === 'realizada' && x.convidados).sort((a, b) => a.data < b.data ? -1 : 1) : []; if (l.length < 2) return '';
   return `<div class="n-widgets acp-w">${UI.widget({ tam:'w12', id:'acr-evolucao', titulo:'Presença, por reunião', corpoHtml:acpEvolucao(l.map(x => ({ rotulo:UI.dataCurta(x.data), longo:x.titulo, valor:Math.round(x.presentes / x.convidados * 100), dica:`${Math.round(x.presentes / x.convidados * 100)}%, ${x.presentes} de ${x.convidados}` })), { titulo:'Presença', un:'%', ate:100 }) })}</div>`;
 }
 async function pageAcpReunioes(id){
-  if (id) return acrReuniao(id);
-  const vez = acp.vez, cab = (acoes) => UI.cab({ titulo:'Reuniões gerais', acoes });
+  const ano = /^\d{4}$/.test(id || '') ? +id : 0; if (id && !ano) return acrReuniao(id);
+  const vez = acp.vez, cab = acoes => UI.cab({ titulo:'Reuniões gerais', acoes });
   acpEspera(cab() + UI.esqueleto(5));
-  const r = await pesRpc('reunioes_inicio'); if (!acpAqui(vez)) return;
+  const r = await pesRpc('reunioes_inicio', { p_ano:ano }); if (!acpAqui(vez)) return;
   if (!r.ok){ $('#main').innerHTML = cab() + acpSemLeitura(r, 'as reuniões'); return; }
-  acr.d = r; const vivas = r.reunioes.filter(x => ['prevista', 'confirmada'].includes(x.estado)).sort((a, b) => a.inicio < b.inicio ? -1 : 1), idas = r.reunioes.filter(x => !vivas.includes(x));
-  const linha = x => { const f = x.falta && ACR_FALTA[x.falta.estado], passou = x.estado === 'realizada';
-    const det = [`${UI.data(x.data).toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })}, ${x.hora_inicio}`, x.local, x.estado === 'prevista' && r.gere && x.confirmar_ate ? `confirmar até ${acpDia(x.confirmar_ate)}` : '', passou && r.gere ? `${x.presentes} de ${x.convidados} presentes` : ''].filter(Boolean).join(', ');
-    return UI.item({ href:'#/acompanhamento/reunioes/' + x.id, titulo:x.titulo, detalhe:det, quebra:true, fimHtml:(r.pessoal && x.para_decidir ? `<span class="n-n cheio">${x.para_decidir}<span class="sr"> justificativas para decidir</span></span>` : '')
-      + (passou ? x.presente ? UI.estado('aprovado', 'Presente') : f ? UI.estado(...f) : UI.estado(...ACR_REU.realizada) : UI.estado(...ACR_REU[x.estado])) + UI.ic('ir', 'n-seta') }); };
-  $('#main').innerHTML = cab(r.gere ? [`<button type="button" class="btn solid" onclick="acrReuniaoForma()">Nova reunião</button>`] : null)
-    + UI.secao({ id:'acr-vivas', solta:!vivas.length, titulo:vivas.length ? 'Próximas' : '', corpoHtml:UI.lista(vivas.map(linha), UI.vazio({ titulo:'Nenhuma reunião marcada.' })) })
-    + acrEvolucao(r, idas)
-    + (idas.length ? UI.secao({ id:'acr-idas', titulo:'Anteriores', corpoHtml:UI.lista(idas.map(linha)) }) : '');
+  const deu = x => ({ ...x, agenda:true, inicio:`${x.data}T${x.hora_inicio || '00:00'}:00-03:00`, fim:`${x.data}T${x.hora_fim || x.hora_inicio || '23:59'}:00-03:00` });
+  r.todas = [...r.reunioes, ...r.da_agenda.map(deu).map(x => ({ ...x, estado:UI.data(x.fim) < Date.now() ? 'realizada' : 'prevista' }))].sort((a, b) => (a.estado === 'cancelada') - (b.estado === 'cancelada') || (a.data < b.data ? -1 : 1));
+  r.meses = ACR_MESES.map(m => ({ m, x:r.todas.find(x => acrMesDe(x) === m) || null, passou:acrUltimo(r.ano, m) < r.hoje }));
+  /* abre na próxima; ano encerrado, na última */
+  if (acr.ano !== r.ano || !acr.mes){ const com = r.meses.filter(v => v.x && v.x.estado !== 'cancelada'); acr.ano = r.ano; acr.mes = (com.find(v => UI.data(v.x.fim) > Date.now()) || com.at(-1) || r.meses.find(v => !v.passou) || r.meses[0]).m; }
+  acr.d = r; const livres = r.meses.filter(v => !v.x && !v.passou), outras = r.todas.filter(x => !r.meses.some(v => v.x === x)).sort((a, b) => a.data < b.data ? 1 : -1);
+  $('#main').innerHTML = cab(r.gere ? [`<button type="button" class="btn ghost" onclick="acrReuniaoForma()">Nova reunião</button>`, livres.length > 1 && `<button type="button" class="btn ${r.todas.length ? 'ghost' : 'solid'}" onclick="acrDatas()">Marcar datas</button>`].filter(Boolean) : null)
+    + `<div class="acp-barra">${UI.campo({ id:'acr-ano', rotulo:'Ano', opcoes:r.anos.map(String), valor:r.ano, extra:{ onchange:"location.hash = '#/acompanhamento/reunioes/' + this.value" } })}</div>`
+    + `<ol class="acr-ano" id="acr-meses" aria-label="Reuniões de ${r.ano}">${r.meses.map(acrBloco).join('')}</ol><div id="acr-mes" role="region" aria-live="polite" aria-label="Reunião escolhida"></div>`
+    + (outras.length ? UI.secao({ id:'acr-outras', titulo:'Outras reuniões', corpoHtml:UI.lista(outras.map(x => UI.item({ href:x.agenda ? '#/agenda/evento/' + x.evento_id : '#/acompanhamento/reunioes/' + x.id, titulo:x.titulo, detalhe:[acrQuando(x), x.local].filter(Boolean).join(', '), quebra:true, fimHtml:acrPara(r, x) + UI.estado(...ACR_REU[x.estado]) + UI.ic('ir', 'n-seta') }))) }) : '')
+    + acrEvolucao(r);
+  acrPainel();
 }
-function acrReuniaoForma(id){
-  const r = id ? acr.d.reuniao : null, conf = r?.estado === 'confirmada';
-  const d = pesForma({ titulo:r ? 'Editar reunião' : 'Nova reunião', botao:r ? 'Salvar' : 'Criar reunião', guia:conf ? 'O convite muda na agenda de todos.' : '', corpoHtml:UI.campo({ id:'ru-tit', rotulo:'Título', valor:r?.titulo || '', exemplo:'Reunião geral de fevereiro', extra:{ maxlength:120 } })
-      + UI.campo({ id:'ru-data', rotulo:'Data', tipo:'date', valor:r?.data || '', info:conf ? 'Remarcada com menos de 14 dias, a falta não conta.' : 'Fica prevista até a confirmação, com pelo menos 14 dias de antecedência.' })
-      + `<div class="acg-par iguais"><div>${UI.campo({ id:'ru-ini', rotulo:'Início', tipo:'time', valor:r?.hora_inicio || '14:00' })}</div><div>${UI.campo({ id:'ru-fim', rotulo:'Término', tipo:'time', valor:r?.hora_fim || '16:00' })}</div></div>`
-      + UI.campo({ id:'ru-onde', rotulo:'Onde', opcoes:[['1', 'LABBIO'], ['', 'Outro lugar']], valor:r && !r.no_labbio ? '' : '1' }) + `<div id="ru-fora"${r && !r.no_labbio ? '' : ' hidden'}>${UI.campo({ id:'ru-local', rotulo:'Local', valor:r?.no_labbio === false ? r.local || '' : '', exemplo:'Auditório 3' })}
-        <div class="acr-pos"><p class="n-ajuda" id="ru-pos">${r?.latitude != null ? 'Posição conferida no check-in.' : 'Sem posição: o check-in vale de qualquer lugar.'}</p><button type="button" class="btn ghost mini" onclick="acrPosicao(this)">Usar a minha posição</button></div></div>`,
-    enviar:async (f, bt) => { const v = i => $('#' + i).value, lab = v('ru-onde') === '1';
-      const x = await pesFazer(bt, 'reuniao_salvar', { p:{ ...(r ? { id:r.id } : {}), titulo:v('ru-tit'), data:v('ru-data'), hora_inicio:v('ru-ini'), hora_fim:v('ru-fim'), no_labbio:lab, local:lab ? null : v('ru-local'), ...(!lab && f.dataset.lat ? { latitude:+f.dataset.lat, longitude:+f.dataset.lon } : {}) } }, { certo:r ? 'Reunião salva.' : 'Reunião criada.', campos:{ data:'ru-data', hora_inicio:'ru-ini', hora_fim:'ru-fim', local:'ru-local' } });
-      if (!x.ok) return false; if (r) await acpDeNovo(); else location.hash = '#/acompanhamento/reunioes/' + x.id; return true; } });
-  $('#ru-onde', d).onchange = ev => { $('#ru-fora').hidden = ev.target.value === '1'; };
+const acrQuando = x => `${UI.data(x.data).toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })}${x.hora_inicio ? `, ${x.hora_inicio}` : ''}`;
+const acrPara = (r, x) => r.pessoal && x.para_decidir ? `<span class="n-n cheio">${x.para_decidir}<span class="sr"> justificativas para decidir</span></span>` : '';
+function acrBloco({ m, x, passou }){
+  const est = x ? x.estado : 'vaga', diz = x ? ACR_REU[x.estado][1] : passou ? 'Sem registro' : 'Sem data';
+  return `<li><button type="button" class="acr-bloco ${est}" data-mes="${m}" aria-pressed="false" onclick="acrEscolher(${m})"><span class="mes"><span class="sr">${esc(acrMesNome(m))}</span><span aria-hidden="true">${esc(acrMaiuscula(acrMesNome(m, 'short')))}</span>${acrPara(acr.d, x || {})}</span><b>${x ? +x.data.slice(8) : ''}</b>${ACR_NOME[m] ? `<small>${ACR_NOME[m]}</small>` : ''}<span class="sit">${x ? UI.ic(ACR_IC[est], 'p') : ''}<span>${diz}</span></span></button></li>`;
+}
+function acrEscolher(m){ acr.mes = m; acrPainel(); }
+/* a reunião do bloco escolhido */
+function acrPainel(){
+  const r = acr.d, v = r.meses.find(v => v.m === acr.mes) || r.meses[0], x = r.reuniao = v.x, el = $('#acr-mes'); if (!el) return;
+  document.querySelectorAll('.acr-bloco').forEach(b => b.setAttribute('aria-pressed', +b.dataset.mes === v.m));
+  if (!x){ el.innerHTML = UI.secao({ titulo:acrMesTitulo(v.m), corpoHtml:UI.vazio({ titulo:v.passou ? 'Nenhuma reunião registrada.' : 'Sem data marcada.', acaoHtml:r.gere && !v.passou ? `<button type="button" class="btn ghost" onclick="acrReuniaoForma(null, ${v.m})">Marcar reunião</button>` : '' }) }); return; }
+  const g = r.gere && !x.agenda, passou = UI.data(x.fim) < Date.now(), viva = ['prevista', 'confirmada'].includes(x.estado) && !passou, link = x.agenda ? '#/agenda/evento/' + x.evento_id : '#/acompanhamento/reunioes/' + x.id;
+  const minha = x.agenda || x.estado === 'cancelada' || (x.presente && passou) || acrAvisa(x, viva) ? '' : acrMinha({ ...x, evento_id:null }, viva, passou);
+  const acoes = [...acrLinks(x, minha.includes('btn solid') ? 'ghost' : 'solid'),
+    g && x.estado === 'prevista' && viva && `<button type="button" class="btn ${x.apresentacao_url ? 'ghost' : 'solid'}" onclick="acrReuniaoAto(this, 'confirmar')">Confirmar reunião</button>`, g && x.aberta && `<button type="button" class="btn ghost" onclick="acrQr()">${UI.ic('qr')}QR da presença</button>`,
+    g && x.estado !== 'cancelada' && `<button type="button" class="btn ghost" onclick="acrMaterial()">${passou ? 'Editar apresentação e ata' : 'Editar apresentação e pauta'}</button>`, g && viva && `<button type="button" class="btn ghost" onclick="acrReuniaoForma('${x.id}')">Editar reunião</button>`,
+    (g && x.estado !== 'cancelada') && `<a class="btn ghost" href="${link}">Abrir reunião${acrPara(r, x)}</a>`, x.evento_id && x.estado !== 'cancelada' && `<a class="btn ghost" href="#/agenda/evento/${x.evento_id}">Ver na agenda</a>`].filter(Boolean);
+  el.innerHTML = minha + UI.secao({ titulo:x.titulo, acaoHtml:UI.estado(...ACR_REU[x.estado]), corpoHtml:`<div class="acr-dois acr-painel">
+    <div>${UI.pares([['Data', esc(acrQuando({ ...x, hora_inicio:'' }))], ['Horário', x.hora_inicio ? esc(x.hora_fim ? `${x.hora_inicio} a ${x.hora_fim}` : x.hora_inicio) : ''], ['Local', esc(x.local || '')], ['Confirmar até', x.estado === 'prevista' && viva && x.confirmar_ate ? esc(acpDia(x.confirmar_ate)) : ''], ['Falta', ['confirmada', 'realizada'].includes(x.estado) && x.conta_falta != null ? x.conta_falta ? 'Conta para o processo disciplinar' : 'Não conta' : ''], ['Sua presença', x.estado === 'realizada' && !x.agenda ? x.presente ? 'Registrada' : x.falta && ACR_FALTA[x.falta.estado] ? ACR_FALTA[x.falta.estado][1] : 'Sem registro' : '']])}
+      ${acrPauta(x)}</div>
+    <div>${x.estado === 'cancelada' ? '' : acrRespostas(x, viva)}</div></div>${acoes.length ? `<div class="n-acoes acr-atos">${acoes.join('')}</div>` : ''}` });
+}
+/* antes da reunião, sem nada enviado: cabe avisar a ausência */
+const acrAvisa = (x, viva) => viva && x.estado === 'confirmada' && !x.presente && (!x.falta || x.falta.estado === 'presente');
+/* a pauta, e o que a reunião tem para abrir */
+const acrPauta = x => x.pauta ? `<h3 class="acr-h">Pauta</h3>${acrTexto(x.pauta)}` : '';
+const acrLinks = (x, classe) => [x.apresentacao_url && acrFora(x.apresentacao_url, 'Abrir apresentação', classe), x.ata_url && acrFora(x.ata_url, 'Abrir ata'), x.gravacao_url && acrFora(x.gravacao_url, 'Ver gravação')];
+/* as respostas do convite, e a de quem está vendo */
+function acrRespostas(x, viva){
+  const q = x.respostas, h = `<h3 class="acr-h">Respostas do convite</h3>`; if (!q) return `${h}<p class="n-ajuda">${x.estado === 'prevista' ? 'O convite sai com a confirmação.' : 'Sem convite.'}</p>`;
+  const total = q.vou + q.talvez + q.nao + q.pendente, falta = viva ? 'falta' : 'fraco';
+  return `${h}${UI.partes([[q.vou, 'ok', 'vão'], [q.talvez, 'atencao', 'talvez'], [q.nao, 'erro', 'não vão'], [q.pendente, falta, 'sem resposta']])}
+    <dl class="acr-resp">${[['ok', viva ? 'Vão' : 'Sim', q.vou], ['atencao', 'Talvez', q.talvez], ['erro', viva ? 'Não vão' : 'Não', q.nao], [falta, 'Sem resposta', q.pendente]].map(([t, n, v]) => `<div class="${t}"><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    ${x.presentes != null && x.estado === 'realizada' ? `<p class="n-ajuda">${x.presentes} de ${x.convidados || total} presentes.</p>` : ''}
+    ${viva && x.estado === 'confirmada' && x.resposta ? `<div class="acr-rsvp"><div class="n-tit"><h3 class="acr-h">Sua resposta</h3>${UI.info('Responder que não vai não justifica a falta. Para isso, use Avisar ausência.', 'Sobre a resposta')}</div>${UI.escolhas({ nome:'acr-rsvp', rotulo:'Sua resposta', itens:[['vou', 'Vou'], ['talvez', 'Talvez'], ['nao', 'Não vou']], valor:x.resposta, aoMudar:'acrResponder(this.value)' })}${acrAvisa(x, viva) && x.conta_falta ? '<button type="button" class="btn ghost mini" onclick="acrJustificar(true)">Avisar ausência</button>' : ''}</div>` : ''}`;
+}
+async function acrResponder(v){ await acrFeito(null, 'agenda_responder', { p_id:acr.d.reuniao.evento_id, p_resposta:v }, { certo:'Resposta registrada.' }); }
+function acrMaterial(){
+  const x = acr.d.reuniao, passou = UI.data(x.fim) < Date.now();
+  pesForma({ titulo:passou ? 'Apresentação, ata e gravação' : 'Apresentação e pauta', corpoHtml:UI.campo({ id:'rt-ap', rotulo:'Apresentação', tipo:'url', valor:x.apresentacao_url, opcional:true, exemplo:'https://www.canva.com/design/...', info:'No Canva: Compartilhar, qualquer pessoa com o link, Pode editar, Copiar link.', extra:{ maxlength:1000 } })
+      + UI.campo({ id:'rt-pauta', rotulo:'Pauta', linhas:5, valor:x.pauta, opcional:true, extra:{ maxlength:4000 } })
+      + (passou ? UI.campo({ id:'rt-ata', rotulo:'Ata', tipo:'url', valor:x.ata_url, opcional:true, exemplo:'https://', extra:{ maxlength:1000 } }) + UI.campo({ id:'rt-grav', rotulo:'Gravação', tipo:'url', valor:x.gravacao_url, opcional:true, exemplo:'https://', extra:{ maxlength:1000 } }) : ''),
+    enviar:async (_, bt) => { const v = i => $('#' + i).value; ['rt-ap', 'rt-ata', 'rt-grav'].forEach(i => UI.erroNoCampo(i, '', false));
+      return (await acrFeito(bt, 'reuniao_material', { p:{ id:x.id, apresentacao_url:v('rt-ap'), pauta:v('rt-pauta'), ...(passou ? { ata_url:v('rt-ata'), gravacao_url:v('rt-grav') } : {}) } }, { certo:'Apresentação e pauta salvas.', campos:{ apresentacao_url:'rt-ap', ata_url:'rt-ata', gravacao_url:'rt-grav' } })).ok; } });
+}
+
+/* ---------- marcar ---------- */
+const acrOnde = r => `<div class="acg-par iguais"><div>${UI.campo({ id:'ru-ini', rotulo:'Início', tipo:'time', valor:r?.hora_inicio || '10:00' })}</div><div>${UI.campo({ id:'ru-fim', rotulo:'Término', tipo:'time', valor:r?.hora_fim || '12:00' })}</div></div>`
+  + UI.campo({ id:'ru-onde', rotulo:'Onde', opcoes:[['1', 'LABBIO'], ['', 'Outro lugar']], valor:r && !r.no_labbio ? '' : '1', extra:{ onchange:"$('#ru-fora').hidden = this.value === '1'" } }) + `<div id="ru-fora"${r && !r.no_labbio ? '' : ' hidden'}>${UI.campo({ id:'ru-local', rotulo:'Local', valor:r?.no_labbio === false ? r.local || '' : '', exemplo:'Auditório 3' })}
+    <div class="acr-pos"><p class="n-ajuda" id="ru-pos">${r?.latitude != null ? 'Posição conferida no check-in.' : 'Sem posição: o check-in vale de qualquer lugar.'}</p><button type="button" class="btn ghost mini" onclick="acrPosicao(this)">Usar a minha posição</button></div></div>`;
+function acrOndeLer(f){ const v = i => $('#' + i).value, lab = v('ru-onde') === '1'; return { hora_inicio:v('ru-ini'), hora_fim:v('ru-fim'), no_labbio:lab, local:lab ? null : v('ru-local'), ...(!lab && f.dataset.lat ? { latitude:+f.dataset.lat, longitude:+f.dataset.lon } : {}) }; }
+const ACR_CAMPOS = { data:'ru-data', hora_inicio:'ru-ini', hora_fim:'ru-fim', local:'ru-local' };
+/* mostra o ano e o mês de uma data que acabou de mudar */
+function acrIr(data){ const h = '#/acompanhamento/reunioes/' + data.slice(0, 4); acr.ano = +data.slice(0, 4); acr.mes = ACR_MESES.includes(+data.slice(5, 7)) ? +data.slice(5, 7) : acr.mes || 2; if (location.hash === h) return acpDeNovo(); location.hash = h; }
+function acrReuniaoForma(id, mes){
+  const r = id ? acr.d.reuniao : null, conf = r?.estado === 'confirmada', mm = mes && `${acr.d.ano}-${String(mes).padStart(2, '0')}`, dentro = mm ? { min:mm + '-01' < acr.d.hoje ? acr.d.hoje : mm + '-01', max:acrUltimo(acr.d.ano, mes) } : {};
+  pesForma({ titulo:r ? 'Editar reunião' : 'Nova reunião', botao:r ? 'Salvar' : 'Criar reunião', guia:conf ? 'O convite muda na agenda de todos.' : '',
+    corpoHtml:UI.campo({ id:'ru-tit', rotulo:'Título', valor:r?.titulo || (mes ? acrMesTitulo(mes) : ''), exemplo:'Reunião geral extraordinária', extra:{ maxlength:120 } })
+      + UI.campo({ id:'ru-data', rotulo:'Data', tipo:'date', valor:r?.data || '', info:conf ? 'Remarcada com menos de 14 dias, a falta não conta.' : 'Fica prevista até a confirmação, com pelo menos 14 dias de antecedência.', extra:dentro }) + acrOnde(r),
+    enviar:async (f, bt) => { const data = $('#ru-data').value, x = await pesFazer(bt, 'reuniao_salvar', { p:{ ...(r ? { id:r.id } : {}), titulo:$('#ru-tit').value, data, ...acrOndeLer(f) } }, { certo:r ? 'Reunião salva.' : 'Reunião criada.', campos:ACR_CAMPOS, calado:true });
+      if (x.status === 'duplicado') UI.erroNoCampo('ru-data', 'Já existe uma reunião nesta data.'); else if (!x.ok && !ACR_CAMPOS[x.campo]) toast(pesMotivo(x), true);
+      if (!x.ok) return false; if (acr.d.todas) acrIr(data); else await acpDeNovo(); return true; } });
+}
+/* as datas que faltam no ano, todas de uma vez */
+function acrDatas(){
+  const r = acr.d, livres = r.meses.filter(v => !v.x && !v.passou);
+  pesForma({ titulo:`Datas de ${r.ano}`, info:'Cada reunião fica prevista até você confirmar. O mês em branco continua sem data.', botao:'Marcar datas', corpoHtml:acrOnde() + `<div class="acr-datas">${livres.map(v => { const mm = `${r.ano}-${String(v.m).padStart(2, '0')}-01`, n = acrMaiuscula(acrMesNome(v.m)); return `<div>${UI.campo({ id:'rd-' + v.m, rotulo:n + (ACR_NOME[v.m] ? `, ${ACR_NOME[v.m].toLowerCase()}` : ''), tipo:'date', extra:{ min:mm < r.hoje ? r.hoje : mm, max:acrUltimo(r.ano, v.m) } })}</div>`; }).join('')}</div>`,
+    enviar:async (f, bt) => { livres.forEach(v => UI.erroNoCampo('rd-' + v.m, '', false)); const itens = livres.map(v => ({ m:v.m, data:$('#rd-' + v.m).value })).filter(i => i.data), fora = itens.find(i => +i.data.slice(5, 7) !== i.m || +i.data.slice(0, 4) !== r.ano);
+      if (!itens.length) return UI.erroNoCampo('rd-' + livres[0].m, 'Preencha pelo menos uma data.'); if (fora) return UI.erroNoCampo('rd-' + fora.m, `Escolha um dia de ${acrMesNome(fora.m)}.`);
+      const x = await pesFazer(bt, 'reunioes_marcar', { p:{ itens:itens.map(i => ({ data:i.data, titulo:acrMesTitulo(i.m) })), ...acrOndeLer(f) } }, { certo:z => z.criadas === 1 ? 'Uma reunião marcada.' : `${z.criadas} reuniões marcadas.`, campos:{ hora_inicio:'ru-ini', hora_fim:'ru-fim', local:'ru-local' }, calado:true });
+      if (!x.ok){ if (x.data && (x.status === 'duplicado' || x.campo === 'data')) UI.erroNoCampo('rd-' + +x.data.slice(5, 7), x.status === 'duplicado' ? 'Já existe uma reunião nesta data.' : 'Confira esta data.'); else if (!ACR_CAMPOS[x.campo]) toast(pesMotivo(x), true); return false; }
+      acrIr(itens[0].data); return true; } });
 }
 async function acrPosicao(bt){
   try { const p = await NRO.ocupado(bt, posicaoAtual), f = bt.closest('form'); f.dataset.lat = p.coords.latitude; f.dataset.lon = p.coords.longitude; $('#ru-pos').textContent = 'Posição conferida no check-in.'; }
   catch(e){ toast('Não foi possível obter a posição.', true); }
 }
 async function acrReuniao(id){
-  const vez = acp.vez, volta = ['Reuniões gerais', '#/acompanhamento/reunioes'];
+  const vez = acp.vez; let volta = ['Reuniões gerais', '#/acompanhamento/reunioes' + (acr.ano ? '/' + acr.ano : '')];
   acpEspera(UI.cab({ voltar:volta, titulo:'Reunião geral' }) + UI.esqueleto(6));
   const d = await pesRpc('reuniao_ver', { p_id:id }); if (!acpAqui(vez)) return;
   if (!d.ok){ $('#main').innerHTML = UI.cab({ voltar:volta, titulo:'Reunião geral' }) + acpSemLeitura(d, 'a reunião'); return; }
-  acr.d = d; const r = d.reuniao, g = d.gere, viva = ['prevista', 'confirmada'].includes(r.estado) && UI.data(r.fim) > Date.now(), f = r.falta, l = d.pessoas || [], passou = UI.data(r.fim) < Date.now(), comecou = UI.data(r.inicio) - 30 * 6e4 < Date.now();
+  acr.d = d; const r = d.reuniao; volta = ['Reuniões gerais', '#/acompanhamento/reunioes/' + acrAnoDe(r)]; if (ACR_MESES.includes(acrMesDe(r))){ acr.ano = +acrAnoDe(r); acr.mes = acrMesDe(r); }
+  const g = d.gere, viva = ['prevista', 'confirmada'].includes(r.estado) && UI.data(r.fim) > Date.now(), f = r.falta, l = d.pessoas || [], passou = UI.data(r.fim) < Date.now(), comecou = UI.data(r.inicio) - 30 * 6e4 < Date.now();
   const dias = Math.ceil((UI.data(r.data + 'T12:00') - Date.now()) / 864e5), decidir = l.filter(p => p.falta?.estado === 'enviada');
   const acoes = [g && viva && `<button type="button" class="btn ghost" onclick="acrReuniaoForma('${r.id}')">Editar</button>`, g && viva && `<button type="button" class="btn ghost" onclick="acrReuniaoAto(this, 'cancelar')">Cancelar reunião</button>`,
     g && ['confirmada', 'realizada'].includes(r.estado) && UI.data(r.fim) > Date.now() && `<button type="button" class="btn solid" onclick="acrQr()">${UI.ic('qr')}QR da presença</button>`, g && r.estado === 'prevista' && viva && `<button type="button" class="btn solid" onclick="acrReuniaoAto(this, 'confirmar')">Confirmar reunião</button>`].filter(Boolean);
   $('#main').innerHTML = UI.cab({ voltar:volta, titulo:r.titulo, meta:[UI.estado(...ACR_REU[r.estado])], acoes, guia:g && r.estado === 'prevista' ? `Confirme até ${acpDia(r.confirmar_ate)}: depois disso, a falta não conta.` : '' })
     + acrMinha(r, viva, passou)
-    + UI.secao({ id:'acr-dados', solta:true, corpoHtml:UI.pares([['Data', esc(UI.data(r.data).toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }))], ['Horário', esc(`${r.hora_inicio} a ${r.hora_fim}`)], ['Local', esc(r.local || (r.no_labbio ? 'LABBIO' : ''))], ['Presença', r.estado === 'prevista' ? '' : 'Pelo QR da reunião, a partir de 30 minutos antes'], ['Falta', r.estado === 'prevista' ? '' : r.conta_falta ? 'Conta para o processo disciplinar' : 'Não conta: confirmada com menos de 14 dias']]) })
+    + UI.secao({ id:'acr-dados', solta:true, corpoHtml:UI.pares([['Data', esc(UI.data(r.data).toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }))], ['Horário', esc(`${r.hora_inicio} a ${r.hora_fim}`)], ['Local', esc(r.local || (r.no_labbio ? 'LABBIO' : ''))], ['Presença', r.estado === 'prevista' ? '' : 'Pelo QR da reunião, a partir de 30 minutos antes'], ['Falta', r.estado === 'prevista' ? '' : r.conta_falta ? 'Conta para o processo disciplinar' : 'Não conta: confirmada com menos de 14 dias']]) + acrPauta(r) + (acrLinks(r).some(Boolean) || g && r.estado !== 'cancelada' ? `<div class="n-acoes acr-atos">${acrLinks(r).filter(Boolean).join('')}${g && r.estado !== 'cancelada' ? `<button type="button" class="btn ghost" onclick="acrMaterial()">${passou ? 'Editar apresentação e ata' : 'Editar apresentação e pauta'}</button>` : ''}</div>` : '') })
     + (d.pessoal && decidir.length ? UI.secao({ id:'acr-decidir', titulo:'Justificativas para decidir', corpoHtml:`<div class="acr-casos">${decidir.map(p => `<article class="acr-caso">${pesPessoa(p)}${acrTexto(p.falta.texto)}<p class="n-ajuda">Enviada em ${esc(acpQuando(p.falta.enviada_em))}. Decidir até ${esc(acpQuando(p.falta.decidir_ate))}.</p><div class="n-acoes"><button type="button" class="btn mini solid" onclick="acrFalta('${p.falta.id}', 'aceitar', ${p.registro})">Aceitar</button><button type="button" class="btn mini ghost" onclick="acrFalta('${p.falta.id}', 'recusar', ${p.registro})">Recusar</button></div></article>`).join('')}</div>` }) : '')
     + (g && l.length && r.estado !== 'prevista' && r.estado !== 'cancelada' ? acrPresenca(l, r, d, comecou, passou) : '');
 }
 /* o que cabe a quem está olhando: confirmar presença, justificar ou acompanhar */
 function acrMinha(r, viva, passou){
-  const f = r.falta, link = r.evento_id ? `<a class="btn ghost" href="#/agenda/${r.evento_id}">Ver na agenda</a>` : '';
+  const f = r.falta, link = r.evento_id ? `<a class="btn ghost" href="#/agenda/evento/${r.evento_id}">Ver na agenda</a>` : '';
   if (r.presente) return UI.nota('ok', '<b>Presença registrada.</b>');
   if (f && f.estado !== 'presente'){
     const pode = ['aguarda', 'pedida'].includes(f.estado) && UI.data(f.prazo) > Date.now(), [e, n] = ACR_FALTA[f.estado];

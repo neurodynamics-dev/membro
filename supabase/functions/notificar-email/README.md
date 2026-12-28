@@ -174,8 +174,19 @@ Tudo pelo navegador, sem instalar nada.
    (`*.test.ts`) e este README **não** vão;
 6. botão **Deploy function**. Leva menos de um minuto.
 
-> **Sem os quatro arquivos, a publicação falha** com "Module not found": o
-> `index.ts` importa os outros três. Foi o que deixou os e-mails do
+> **O jeito curto, em uso desde a 3.1.0**: no lugar dos cinco arquivos, um
+> `index.ts` só, que aponta para um commit deste repositório. O pacote é
+> montado na publicação e não busca nada depois, e o que está no ar fica com
+> o commit escrito:
+>
+> ```ts
+> import "https://raw.githubusercontent.com/neurodynamics-dev/membro/<commit inteiro>/supabase/functions/notificar-email/index.ts";
+> ```
+>
+> Para publicar outra versão, troque o commit. Ele precisa já estar no GitHub.
+
+> **Sem os cinco arquivos, a publicação falha** com "Module not found": o
+> `index.ts` importa os outros quatro. Foi o que deixou os e-mails do
 > patrimônio parados em produção até a 2.40.0: a função publicada era de
 > antes da 2.32.0, só com `index.ts` e `marca.ts`. Pela CLI, que manda a
 > pasta inteira, o comando é o do fim deste arquivo.
@@ -199,7 +210,7 @@ status **Active**.
 
 > **Quando o arquivo mudar** — porque eu corrigi alguma coisa —, é o mesmo
 > caminho: Edge Functions → `notificar-email` → **Code** → apagar, colar a
-> versão nova, **Deploy**. Confira se os quatro arquivos estão lá e são os
+> versão nova, **Deploy**. Confira se os cinco arquivos estão lá e são os
 > atuais: um arquivo velho ao lado de um novo é o jeito mais fácil de a
 > função publicar e mandar e-mail errado.
 
