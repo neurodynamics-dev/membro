@@ -1,0 +1,224 @@
+/* As ferramentas de acompanhamento (3.1.0) no navegador, com o portal de
+   verdade e as respostas das funções de verdade. Cada ato é feito com cliques
+   e conferido na tela que volta do banco:
+     pesquisa     responder a PCM, faltar resposta, envio único, quem vê resultado
+     painel       reagendar, link separado, dispensar, lembrar, agendar, encerrar, ligar
+     reporte      configurar o período, desativar e mudar uma semana
+     recadastro   periodicidade e campanha; repetição do inventário
+     bloqueio     pendência vencida tranca o portal, menos o que não pode esperar
+     reunioes     criar, confirmar, QR e check-in, presença à mão, justificativa
+     ocorrencias  advertência, contestação, segunda ocorrência abre processo
+     processo     defesa, decisão, recurso e julgamento
+     progresso    quem vê, período; regra de grupo; menu, Caixa e endereços antigos
+
+   node testes/acompanhamento.mjs [parte ...]     repete com testes/amostras-acompanhamento.json
+   GRAVAR=1 node testes/acompanhamento.mjs        contra o PostgreSQL local, e grava as amostras:
+     o banco `demo` pronto (db/testes/3.1.0_demo.sql) e db/testes/ponte-banco.mjs no ar */
+import { chromium } from '/opt/node-tools/node_modules/playwright/index.mjs'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
+const M = new URL('.', import.meta.url).pathname, PORTAL = process.env.PORTAL || 'http://localhost:8765', GRAVAR = !!process.env.GRAVAR, ARQ = M + 'amostras-acompanhamento.json';
+const LIB = ['stub-supabase.js', 'stub-acessos.js', 'stub-diretorio.js', 'stub-acompanhamento.js'].map(f => readFileSync(M + f, 'utf8')).join('\n');
+const guardadas = existsSync(ARQ) ? JSON.parse(readFileSync(ARQ, 'utf8')) : {};
+const b = await chromium.launch(); let falhas = 0, certas = 0;
+const J = 'dialog[open]:last-of-type';
+
+async function parte(nome, { antes, como, hash = '#/acompanhamento', w = 1440, h = 900 }, faz){
+  const linhas = [`\n${nome}`], confere = (texto, cond, extra) => { cond ? certas++ : falhas++; linhas.push(`${cond ? '  ok   ' : '  FALHA'} ${texto}${cond || extra === undefined ? '' : ' ' + JSON.stringify(extra).slice(0, 500)}`); };
+  const db = 'demo_' + nome.replace(/\W/g, ''), am = guardadas[nome], quando = GRAVAR ? new Date() : new Date(am?.em || Date.now());
+  const sql = q => GRAVAR && execFileSync('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1', '-d', db, '-c', q]).toString().trim();
+  if (GRAVAR){ execFileSync('dropdb', ['--if-exists', '--force', db], { stdio:'ignore' }); execFileSync('createdb', ['-T', 'demo', db]); if (antes) sql(antes); }
+  const ctx = await b.newContext({ viewport:{ width:w, height:h }, hasTouch:w < 700, isMobile:w < 700, reducedMotion:'reduce', timezoneId:'America/Sao_Paulo', locale:'pt-BR', permissions:['clipboard-read', 'clipboard-write'] }), p = await ctx.newPage(), erros = []; p.setDefaultTimeout(7000);
+  p.on('pageerror', e => erros.push(e.message)); if (!GRAVAR) await p.clock.setFixedTime(quando);
+  await p.route(/supabase-js[@-]/, r => r.fulfill({ contentType:'text/javascript', body:LIB })); await p.route(/^https?:\/\/(?!localhost)/, r => r.request().url().includes('supabase-js') ? r.fallback() : r.abort());
+  await p.addInitScript(([db, am]) => { if (am) window.__amostras = am; else window.__ponte = db; try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} }, [db, GRAVAR ? null : am || { l:{}, a:[] }]);
+  await p.goto(`${PORTAL}/index.html#/ajuda`); await p.waitForFunction(() => window.__demo?.entrarComo && document.querySelector('#main h1'), null, { timeout:15000 });
+  const pronta = async () => { await p.waitForTimeout(250); await p.waitForFunction(() => document.querySelector('#main h1') && !document.querySelector('#main [aria-busy=true],#main .n-esq') && !window.__emVoo, null, { timeout:9000 }).catch(() => {}); await p.waitForTimeout(250); await p.waitForFunction(() => !window.__emVoo, null, { timeout:9000 }).catch(() => {}); await p.waitForTimeout(100); };
+  const c = { p, sql, confere, pronta,
+    ir:async x => { await p.evaluate(v => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (location.hash === v) render(route()); else location.hash = v; }, x); await pronta(); },
+    como:async (r, x) => { await p.evaluate(() => { location.hash = '#/ajuda'; }); await p.evaluate(v => window.__demo.entrarComo(v), r); await p.waitForTimeout(300); if (x) await c.ir(x); },
+    t:async (s = '#main') => ((await p.locator(s).first().innerText({ timeout:4000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim(), n:s => p.locator(s).count(),
+    clica:async (texto, onde = '#main') => { await p.locator(`${onde} :is(button,a):has-text("${texto}")`).first().click(); await p.waitForTimeout(350); },
+    envia:async () => { await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(600); await pronta(); },
+    toast:() => p.evaluate(() => [...document.querySelectorAll('.toast,#toast,[role=status]')].map(x => x.textContent).join(' | ')),
+    menu:async (linha, item) => { await p.locator('#main tbody tr', { hasText:linha }).first().locator('button[data-n-acoes]').click(); await p.locator('[role=menuitem]', { hasText:item }).first().click(); await p.waitForTimeout(350); },
+    linha:l => c.t(`#main tbody tr:has-text("${l}")`), hash:() => p.evaluate(() => location.hash),
+    ato:nome => p.evaluate(x => (window.__rpcs || []).filter(c => c.nome === x).map(c => c.p).at(-1) || null, nome) };
+  if (como) await c.como(como, hash);
+  try { await faz(c); } catch(e){ confere('a parte vai até o fim', false, e.message.split('\n').slice(0, 4).join(' ')); if (process.env.FOTO) await p.screenshot({ path:`${process.env.FOTO}/${db}.png` }); }
+  confere('sem erro na página', !erros.length, erros); confere('sem rolar de lado', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (GRAVAR){
+    const g = await p.evaluate(() => window.__gravadas);   /* leitura igual à anterior não precisa ir de novo */
+    for (const v of Object.values(g.l)){ let antes; for (const k of Object.keys(v).map(Number).sort((a, b) => a - b)){ const x = JSON.stringify(v[k]); if (x === antes) delete v[k]; antes = x; } }
+    guardadas[nome] = { em:quando.toISOString(), ...g };
+  }
+  else { const sem = await p.evaluate(() => window.__semGravacao || []); confere('toda leitura tem gravação', !sem.length, sem.slice(0, 3)); }
+  await ctx.close(); if (GRAVAR) execFileSync('dropdb', ['--if-exists', '--force', db], { stdio:'ignore' }); console.log(linhas.join('\n'));
+}
+const HOJE = "(now() at time zone 'America/Sao_Paulo')";
+
+const PARTES = {
+pesquisa:() => parte('pesquisa', { como:18 }, async ({ p, ir, como, confere, t, n, clica, envia, toast }) => {
+  confere('a lista diz o que falta responder', /2 para responder/.test(await t('#main .n-cab')) && /PCM.*Dezembro de 2026.*Pendente/.test(await t('#acp-minhas')), await t());
+  confere('quem não é do Pessoal não vê a gestão', await n('#acp-gere') === 0 && await n('#lt-nav a[href^="#/acompanhamento/gestao"]') === 0);
+  await clica('PCM', '#acp-minhas'); await p.waitForTimeout(600);
+  const total = await n('#acp-form fieldset'); confere('o formulário tem as 10 perguntas e os 2 comentários', total === 10 && await n('#acp-form textarea') === 2, total);
+  confere('e diz quem está sendo avaliado e como a resposta é guardada', /Ana Figueiredo/.test(await t('#acp-form')) && /sem o seu nome/.test(await t('#acp-form')));
+  await clica('Enviar respostas', '#acp-form'); confere('faltando resposta, não envia e marca as perguntas', await n('#acp-form .acp-q.falta') === 10 && await p.locator('#acp-form .n-erro', { hasText:'Escolha uma resposta.' }).count() === 10);
+  for (let k = 0; k < total; k++) await p.locator('#acp-form fieldset').nth(k).locator('.acp-escala label').nth(k % 5).click();
+  await p.locator('#acp-form textarea').first().fill('Reuniões mais curtas.'); confere('a conta das respostas acompanha', /10 de 10/.test(await t('#acp-conta')), await t('#acp-conta'));
+  await clica('Enviar respostas', '#acp-form'); confere('a janela avisa que não tem volta', /Não é possível corrigir depois/.test(await t(J)), await t(J)); await envia();
+  confere('depois do envio, o formulário sai', /Respostas enviadas/.test(await t()) && await n('#acp-form') === 0, await t());
+  await ir('#/acompanhamento/pcm'); confere('e fica só o registro, sem as respostas', /Dezembro de 2026.*Enviado/i.test(await t()) && !/Reuniões mais curtas/.test(await t()), await t());
+  await ir('#/acompanhamento'); confere('a ferramenta deixa de ser pendência', /1 para responder/.test(await t('#main .n-cab')) && /PCM.*Enviado.*PERMA/.test(await t('#acp-minhas')), await t('#main'));
+  await como(12, '#/acompanhamento/pcm/resultados'); confere('quem não lidera não vê resultado da PCM', !/Resultados/.test(await t('#main .n-secoes')) && !/de 5/.test(await t()), await t());
+  await como(4, '#/acompanhamento/pcm/resultados'); confere('quem lidera vê o próprio resultado e o dos gestores abaixo', /Resultados/.test(await t()) && /Bruno Tavares/.test(await t()), await t());
+  await como(12, '#/acompanhamento/perma/resultados'); confere('a PERMA mostra a equipe a todos', /Engajamento/.test(await t()) && /Butler/.test(await t()), await t());
+}),
+
+painel:() => parte('painel', { como:21, hash:'#/acompanhamento/gestao/pcm' }, async ({ p, ir, como, confere, t, n, clica, envia, menu, linha, hash, ato, toast }) => {
+  confere('o painel tem as cinco ferramentas', /Reporte.*PCM.*PERMA.*Recadastro.*Inventário/.test(await t('#main .n-secoes')), await t('#main .n-secoes'));
+  await menu('Fábio Lins', 'Enviar link separado'); await p.fill('#ac-motivo', 'Viagem de campo'); await envia();
+  const link = await t(`${J} .acg-links small`); confere('o link separado aparece para copiar, com o nome', /#\/acompanhamento\/link\/[0-9a-f-]{36}$/.test(link) && /Fábio Lins/.test(await t(J)), link);
+  await clica('Copiar', J); confere('copiar leva o endereço inteiro', await p.evaluate(() => navigator.clipboard.readText()) === link);
+  await p.locator(`${J} [data-fecha]`).click(); await p.waitForTimeout(300);
+  await menu('Fábio Lins', 'Voltar ao prazo geral'); await p.waitForTimeout(500); confere('o prazo próprio sai', (await ato('acomp_excecao_excluir'))?.p_id && await n('#main tbody tr:has-text("Fábio Lins") .n-info') === 0);
+  await menu('Fábio Lins', 'Reagendar'); await p.fill('#ac-prazo', '2027-01-20'); await envia(); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  confere('reagendar muda só o prazo da pessoa', /20 jan|20\/01|20 de jan/.test(await linha('Fábio Lins')) && !/20 jan|20\/01|20 de jan/.test(await linha('Rafael Moura')), [await linha('Fábio Lins'), await linha('Rafael Moura')]);
+  await menu('Rafael Moura', 'Dispensar'); await p.locator(`${J} textarea, ${J} input`).first().fill('Entrou há uma semana'); await envia();
+  confere('dispensar tira da cobrança', /Dispensad/.test(await linha('Rafael Moura')), await linha('Rafael Moura'));
+  await menu('Rafael Moura', 'Retirar dispensa'); await p.waitForTimeout(500); confere('e a dispensa pode ser retirada', /Pendente/.test(await linha('Rafael Moura')), await linha('Rafael Moura'));
+  await clica('Lembrar pendentes'); await envia(); confere('lembrar vai a todos os pendentes', (await ato('acomp_rodada_acao'))?.p.acao === 'lembrar');
+  await clica('Agendar rodada'); await p.fill('#rd-tit', 'Rodada extra'); await p.fill('#rd-abre', '2027-03-01'); await envia();
+  const extra = '#acg-agendadas .n-item:has-text("Rodada extra")', ag = () => t('#acg-agendadas');
+  confere('a rodada agendada aparece com data', /Rodada extra.*abre 1 de março/i.test(await ag()), await ag());
+  await clica('Reagendar', extra); await p.fill('#rd-abre', '2027-03-08'); await p.fill('#rd-prazo', '2027-03-12'); await p.fill('#rd-fecha', '2027-03-20'); await envia();
+  confere('e pode ser reagendada', /Rodada extra.*8 de março.*prazo 12 de março/.test(await ag()), await ag());
+  await clica('Cancelar', extra); await envia(); confere('e cancelada, sem mexer na outra', !/Rodada extra/.test(await ag()) && /Janeiro de 2027/.test(await ag()), await ag());
+  await clica('Configurar'); await p.selectOption('#cf-prazo', '2'); await p.fill('#cf-prazo-h', '20:00'); await envia();
+  confere('a configuração fica gravada', (await ato('acomp_configurar'))?.p.cfg.dia_prazo === 2); await clica('Configurar'); confere('e volta no formulário', await p.inputValue('#cf-prazo') === '2' && await p.inputValue('#cf-prazo-h') === '20:00'); await p.keyboard.press('Escape');
+  await clica('Encerrar'); await envia(); confere('encerrar fecha a rodada', /Encerrada/.test(await t()), (await t()).slice(200, 700));
+  await clica('Desativar'); await envia(); confere('desativar muda o estado da ferramenta', /Inativa/i.test(await t()) && await n('#main button:has-text("Ativar")') > 0, (await t()).slice(0, 300));
+  await como(4, '#/acompanhamento/gestao/pcm'); confere('quem dirige a equipe, fora do Pessoal, não abre o painel', !/Fábio Lins/.test(await t()) && /Pessoal|permissão|acesso/i.test(await t()), await t());
+}),
+
+link:() => parte('link', { antes:"update acomp_rodadas set prazo = now() - interval '1 day', abre_em = now() - interval '6 days' where estado = 'aberta'; update acomp_ferramentas set bloqueia = false", como:21, hash:'#/acompanhamento/gestao/pcm' }, async ({ p, como, confere, t, menu, envia, hash }) => {
+  await menu('Fábio Lins', 'Enviar link separado'); await envia(); const link = await t(`${J} .acg-links small`);
+  await como(12, link.slice(link.indexOf('#'))); await p.waitForTimeout(700); confere('o link leva a pessoa direto ao formulário, com o prazo dela', await hash() === '#/acompanhamento/pcm' && /Responda até|responda até/.test(await t()), [await hash(), (await t()).slice(0, 300)]);
+  await como(16, link.slice(link.indexOf('#'))); await p.waitForTimeout(500); confere('o link de outra pessoa não abre', /Link|só abre|outra pessoa|acesso/i.test(await t()) && await hash() !== '#/acompanhamento/pcm', [await hash(), await t()]);
+}),
+
+reporte:() => parte('reporte', { como:21, hash:'#/servicos/reporte/config' }, async ({ p, confere, t, n, clica, envia, menu, linha, hash, ato }) => {
+  confere('o endereço antigo da configuração leva ao painel', await hash() === '#/acompanhamento/gestao/reporte', await hash());
+  await clica('Configurar'); await p.selectOption('#cf-abre', '1'); await p.fill('#cf-abre-h', '09:00'); await p.selectOption('#cf-prazo', '3'); await p.fill('#cf-prazo-h', '18:00'); await p.selectOption('#cf-fecha', '6'); await envia();
+  const c = (await ato('reporte_configurar'))?.p; confere('início, prazo e fim do período vão ao banco', c?.dia_abre === 1 && c.hora_abre === '09:00' && c.dia_prazo === 3 && c.dia_fecha === 6, c);
+  await clica('Configurar'); confere('e voltam no formulário', await p.inputValue('#cf-abre') === '1' && await p.inputValue('#cf-prazo-h') === '18:00' && await p.inputValue('#cf-fecha') === '6');
+  await p.selectOption('#cf-abre', '4'); await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(600); confere('início depois do prazo é recusado no campo', await n(`${J} [aria-invalid=true]`) === 1, await t(J)); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  const sem = await p.locator('#acg-semanas tbody tr').nth(2).innerText(), nome = sem.split(/\t|\n/)[0].trim();
+  await menu(nome, 'Desativar na semana'); await p.locator(`${J} textarea, ${J} input`).first().fill('Recesso'); await envia();
+  confere('a semana escolhida fica inativa', /Inativo/.test(await linha(nome)) && /Alterada/.test(await linha(nome)), await linha(nome));
+  await menu(nome, 'Ativar na semana'); await p.waitForTimeout(500); confere('e volta a valer', !/Inativo/.test(await linha(nome)), await linha(nome));
+  await menu(nome, 'Mudar horários'); await p.fill('#sm-prazo-h', '12:00'); await envia(); confere('a semana aceita horário próprio', /12:00/.test(await linha(nome)) && /Alterada/.test(await linha(nome)), await linha(nome));
+  await menu(nome, 'Voltar ao padrão'); await p.waitForTimeout(500); confere('e volta ao padrão', !/Alterada/.test(await linha(nome)) && /18:00/.test(await linha(nome)), await linha(nome));
+}),
+
+recadastro:() => parte('recadastro', { como:21, hash:'#/admin/recadastro' }, async ({ p, ir, confere, t, n, clica, envia, hash, ato }) => {
+  confere('o endereço antigo leva ao painel', await hash() === '#/acompanhamento/gestao/recadastro', await hash());
+  await clica('Configurar'); await p.selectOption('#cf-periodo', '6'); await p.fill('#cf-dias', '21'); await envia();
+  confere('a periodicidade por pessoa fica à vista', /a cada 6 meses/i.test(await t()) && (await ato('acomp_configurar'))?.p.cfg.prazo_dias === 21, (await t()).slice(0, 500));
+  await clica('Nova campanha'); await p.fill('#rc-tit', 'Recadastro de março'); await p.fill('#rc-de', '2027-03-01'); await p.fill('#rc-prazo', '2027-03-15'); await envia();
+  confere('a campanha agendada entra na lista', /Recadastro de março.*Agendada/i.test(await t()), (await t()).slice(-700));
+  await p.locator('#main .n-item, #main li', { hasText:'Recadastro de março' }).first().locator('button:has-text("Reagendar")').click(); await p.waitForTimeout(300); await p.fill('#rc-de', '2027-03-08'); await envia();
+  confere('e pode ser reagendada', /começa.*8/.test(await t()) && (await ato('recadastro_campanha_salvar'))?.p.id, (await t()).slice(-700));
+  await ir('#/acompanhamento/gestao/inventario'); await clica('Repetição'); await p.selectOption('#cf-periodo', '12'); await envia(); confere('o inventário aceita repetição', (await ato('acomp_configurar'))?.p.cfg.periodo_meses === 12);
+}),
+
+bloqueio:() => parte('bloqueio', { antes:"update acomp_rodadas set prazo = now() - interval '1 hour', abre_em = now() - interval '5 days' where estado = 'aberta'; update acomp_ferramentas set bloqueia = true", como:12, hash:'#/atividades' }, async ({ p, ir, confere, t, hash }) => {
+  confere('com a PCM fora do prazo, o portal leva a ela', await hash() === '#/acompanhamento/pcm' && /prazo encerrado/i.test(await t()), [await hash(), (await t()).slice(0, 200)]);
+  await ir('#/pessoas'); confere('as outras telas não abrem', await hash() === '#/acompanhamento/pcm', await hash());
+  for (const h of ['#/acompanhamento/ocorrencias', '#/acompanhamento/reunioes', '#/pedidos/novo/ouvidoria', '#/pedidos/novo/afastamento', '#/conta/seguranca']){ await ir(h); confere(`${h} continua aberto`, (await hash()).startsWith(h), await hash()); }
+  await ir('#/acompanhamento/pcm'); const total = await p.locator('#acp-form fieldset').count(); for (let k = 0; k < total; k++) await p.locator('#acp-form fieldset').nth(k).locator('.acp-escala label').nth(3).click();
+  await p.locator('#acp-form .n-decisao .btn').click(); await p.waitForTimeout(300); await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(1200);
+  await ir('#/atividades'); confere('respondeu, o portal volta', /^#\/atividades/.test(await hash()), await hash());
+}),
+
+reunioes:() => parte('reunioes', { como:21, hash:'#/acompanhamento/reunioes' }, async ({ p, ir, como, confere, t, n, clica, envia, linha, hash, ato, menu }) => {
+  await clica('Nova reunião'); await p.fill('#ru-tit', 'Reunião geral de fevereiro'); await p.fill('#ru-data', '2027-02-20'); await envia();
+  confere('a reunião nasce prevista', /Reunião geral de fevereiro/.test(await t('#main h1')) && /Prevista/.test(await t('#main .n-cab')) && /Confirme até/.test(await t('#main .n-cab')), await t('#main .n-cab'));
+  await clica('Confirmar reunião'); confere('confirmar avisa que os convites saem', /convite/.test(await t(J))); await envia();
+  confere('confirmada, a falta conta', /Confirmada/.test(await t('#main .n-cab')) && /Conta para o processo/.test(await t('#acr-dados')), await t());
+  confere('e a lista de convidados aparece', /Fábio Lins/.test(await t()) && await n('#acr-presenca, #main table') > 0);
+  await clica('Editar'); await p.fill('#ru-ini', '15:00'); await p.fill('#ru-fim', '17:00'); await envia(); confere('editar muda o horário', /15:00 a 17:00/.test(await t('#acr-dados')), await t('#acr-dados'));
+  await clica('Cancelar reunião'); await envia(); confere('e a reunião pode ser cancelada', /Cancelada/.test(await t('#main .n-cab')));
+  /* a justificativa de Elisa espera o Pessoal; Fábio ainda precisa enviar a dele */
+  await ir('#/acompanhamento/reunioes'); await clica('Reunião geral de dezembro'); await p.waitForTimeout(500); confere('o Pessoal vê a justificativa para decidir', /Elisa Nogueira/.test(await t('#acr-decidir')), await t('#acr-decidir'));
+  await clica('Aceitar', '#acr-decidir'); await envia(); confere('aceita, sai da fila', await n('#acr-decidir') === 0 && /Falta justificada/.test(await linha('Elisa Nogueira')), await linha('Elisa Nogueira'));
+  await menu('Igor', 'Marcar presença'); await p.waitForTimeout(500); confere('a presença pode ser marcada à mão, com o nome de quem marcou', /Presente/.test(await linha('Igor')) && /Gabi/.test(await linha('Igor')), await linha('Igor'));
+  const h = await hash(); await como(12, h); confere('quem faltou vê o prazo e o botão', /Envie a justificativa até/.test(await t()) && !/Elisa Nogueira/.test(await t()), await t());
+  await clica('Justificar falta'); await p.fill('#rj-texto', 'Estava em consulta médica no horário.'); await envia(); confere('a justificativa entra em análise', /Em análise/.test(await t()), await t());
+  await como(21, h); await clica('Recusar', '#acr-decidir'); await p.locator(`${J} textarea, ${J} input`).first().fill('Sem comprovante.'); await envia(); confere('recusada, vira ocorrência', /recusada/.test(await linha('Fábio Lins')), await linha('Fábio Lins'));
+  await como(12, '#/acompanhamento/ocorrencias'); confere('e a pessoa vê a ocorrência', /geral/i.test(await t('#acr-minhas')) && /Válida|Em processo/.test(await t('#acr-minhas')), await t('#acr-minhas'));
+}),
+
+checkin:() => parte('checkin', { antes:`update reunioes_gerais set data = ${HOJE}::date, hora_inicio = (${HOJE} - interval '10 minutes')::time, hora_fim = (${HOJE} + interval '50 minutes')::time where estado = 'confirmada'`, como:21, hash:'#/acompanhamento/reunioes' }, async ({ p, ir, como, confere, t, clica }) => {
+  await clica('extraordinária'); await p.waitForTimeout(500); await clica('QR da presença'); await p.waitForTimeout(600);
+  confere('o QR abre com o contador', await p.locator(`${J} svg[role=img]`).count() === 1 && /0 presentes/.test(await t(J)), await t(J));
+  const cod = await p.evaluate(() => { const g = window.__gravadas, l = window.__amostras?.l || g.l; return Object.entries(l).filter(([k]) => k.includes('|reuniao_qr|')).flatMap(([, v]) => Object.values(v)).at(-1).codigo; });
+  await p.locator(`${J} [data-fecha]`).click(); await como(12); await p.evaluate(c => registrarCheckin(c), cod); await p.waitForTimeout(700); confere('ler o QR registra a presença', /Boas-vindas, Fábio/.test(await t('body')) && /extraordinária/.test(await t('body')), (await t('body')).slice(0, 300));
+  await p.evaluate(c => registrarCheckin(c), cod); await p.waitForTimeout(600); confere('ler de novo não duplica', /Presença já registrada/.test(await t('body')));
+  await p.evaluate(() => registrarCheckin('R-00000000-0000-4000-8000-000000000000')); await p.waitForTimeout(600); confere('um QR qualquer é recusado', /QR inválido/.test(await t('body')));
+  await p.locator('button:has-text("Ir para o portal")').click(); await p.waitForTimeout(900); confere('e a volta é para as reuniões', /Reuniões gerais/.test(await t('#main')), await t('#main'));
+}),
+
+ocorrencias:() => parte('ocorrencias', { como:21, hash:'#/acompanhamento/ocorrencias' }, async ({ p, ir, como, confere, t, n, clica, envia, hash }) => {
+  const registra = async (reg, relato) => { await clica('Registrar ocorrência'); await p.selectOption('#oc-quem', String(reg)); await p.fill('#oc-relato', relato); };
+  await registra(16, 'Deixou a bancada energizada ao sair do laboratório.'); await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(300);
+  confere('sem ouvir a pessoa, não registra', /Ouça a pessoa antes/.test(await t(J)), await t(J)); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await registra(14, 'Deixou a bancada energizada ao sair do laboratório.'); await p.check('#oc-ouvida'); await envia(); confere('a advertência aparece na lista', /Otávio/.test(await t('#acr-todas')), await t('#acr-todas'));
+  await como(14, '#/acompanhamento/ocorrencias'); confere('a pessoa vê a dela', /Advertência/.test(await t('#acr-minhas')) && await n('#acr-todas') === 0, await t());
+  await clica('Advertência', '#acr-minhas'); await clica('Contestar', J); await p.fill('#pt-texto', 'A bancada estava em uso por outra pessoa.'); await envia(); confere('e contesta', /Contestada/.test(await t('#acr-minhas')), await t('#acr-minhas'));
+  await como(24, '#/acompanhamento/ocorrencias'); await p.locator('#acr-todas .n-item', { hasText:'Otávio' }).first().click(); await p.waitForTimeout(300); await clica('Manter', J); await p.fill('#pt-texto', 'O registro da porta mostra a saída às 19h.'); await envia();
+  confere('o Pessoal mantém', /Otávio.*Válida/.test(await t('#acr-todas')), await t('#acr-todas'));
+  await registra(14, 'Voltou a deixar a bancada energizada, desta vez à noite.'); await p.check('#oc-ouvida'); await envia();
+  confere('a segunda em 60 dias abre o processo', await hash().then(h => /processo\//.test(h)) || /Otávio/.test(await t('#acr-processos')), [await hash(), (await t()).slice(0, 500)]);
+  await ir('#/acompanhamento/ocorrencias'); await registra(19, 'Ameaçou um colega durante a reunião do projeto.'); await p.selectOption('#oc-tipo', 'grave'); await p.selectOption('#oc-cat', 'violencia'); await envia(); confere('conduta grave abre direto', /processo\//.test(await hash()) && /Violência/.test(await t('#acr-motivo')), [await hash(), (await t()).slice(0, 400)]);
+}),
+
+processo:() => parte('processo', { como:28, hash:'#/acompanhamento/ocorrencias' }, async ({ p, ir, como, confere, t, n, clica, envia, hash, toast }) => {
+  await clica('Ver processo'); await p.waitForTimeout(600); const h = await hash(); confere('a pessoa vê o prazo da defesa', /Envie a defesa até/.test(await t()), (await t()).slice(0, 400));
+  await clica('Enviar defesa'); await p.fill('#pr-texto', 'Avisei a coordenação da minha ausência na véspera.'); await envia(); confere('defesa enviada, o processo segue', /Em decisão/.test(await t('#main .n-cab')) && /Avisei a coordenação/.test(await t()), await t('#main .n-cab'));
+  await como(12, h); confere('quem não participa não abre o processo', !/Avisei/.test(await t()), (await t()).slice(0, 300));
+  await como(18, h); await clica('Registrar decisão'); await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(300); confere('sem escolher, não decide', await n(J) === 1);
+  await p.locator(`${J} label`, { hasText:'Desligar' }).click(); await p.fill('#pr-texto', 'Duas faltas sem aviso à equipe no período.'); await envia(); confere('a decisão abre o recurso', /Recurso/.test(await t('#main .n-cab')) && /Decisão: desligar/i.test(await t()), await t('#main .n-cab'));
+  await como(28, h); await clica('Recorrer'); await p.fill('#pr-texto', 'Tenho o e-mail do aviso.'); await envia(); confere('a pessoa recorre', /Tenho o e-mail/.test(await t()), (await t()).slice(0, 500));
+  await como(18, h); confere('quem decidiu não julga o recurso', await n('#main button:has-text("Julgar")') === 0);
+  await como(4, h); await clica('Julgar recurso'); await p.locator(`${J} label`, { hasText:'com plano' }).click(); await p.fill('#pr-texto', 'O aviso existiu.'); await p.fill('#pr-plano', 'Avisar pela agenda, com 24 horas.'); await envia();
+  confere('motivo curto demais é recusado no campo, com o porquê', /pelo menos 20 caracteres/.test(await t(J)), await t(J)); await p.fill('#pr-texto', 'O aviso existiu, e a coordenação confirmou.'); await envia();
+  confere('quem dirige a equipe julga, e o plano começa', /Plano/.test(await t('#main .n-cab')) && /Avisar pela agenda/.test(await t()), [await t('#main .n-cab'), await toast(), await t(J)]);
+}),
+
+progresso:() => parte('progresso', { como:12, hash:'#/pessoas/12' }, async ({ p, ir, como, confere, t, n, clica, ato }) => {
+  await clica('Progresso'); await p.waitForTimeout(700); confere('a própria pessoa vê os indicadores', /Laboratório/.test(await t()) && /Horário de chegada/.test(await t()) && /GitHub/.test(await t()), (await t()).slice(0, 300));
+  for (const [nome, base] of [['Último mês', '1m'], ['6 meses', '6m'], ['Este ano', 'ano']]){ await p.locator('#prg-base :is(button,label)', { hasText:nome }).first().click(); await p.waitForTimeout(700); confere(`período: ${nome}`, JSON.stringify(await ato('progresso_ver')).includes(`"${base}"`), await ato('progresso_ver')); }
+  await como(11, '#/pessoas/12/progresso'); confere('o gestor vê', /Horário de chegada/.test(await t()));
+  await como(4, '#/pessoas/12/progresso'); confere('o gestor do gestor vê', /Horário de chegada/.test(await t()));
+  for (const [reg, quem] of [[32, 'um colega'], [21, 'o Depto. de Pessoal, fora da cadeia de gestão,']]){ await como(reg, '#/pessoas/12/progresso'); confere(`${quem} não vê a aba`, !/Horário de chegada/.test(await t()) && !/Progresso/.test(await t('#main .n-secoes')), await t('#main .n-secoes')); }
+}),
+
+nucleo:() => parte('nucleo', { como:21, hash:'#/' }, async ({ p, ir, como, confere, t, n }) => {
+  confere('o menu do Pessoal tem a gestão das ferramentas', await p.evaluate(() => [...document.querySelectorAll('#lt-nav a')].map(a => a.getAttribute('href')).filter(h => /acompanhamento/.test(h)).length) >= 3);
+  confere('a busca acha as telas novas', await p.evaluate(() => ['Ferramentas de acompanhamento', 'PCM', 'PERMA', 'Reuniões gerais', 'Ocorrências', 'Meu progresso'].every(x => acoesDaCasca().some(a => a.titulo === x))));
+  await ir('#/caixa'); confere('a justificativa entra em Para decidir', /justificativa de falta/.test(await t()), (await t()).slice(0, 500));
+  await ir('#/caixa/fazer'); confere('e a PCM em Para fazer', /PCM, Dezembro de 2026/.test(await t()), (await t()).slice(0, 500));
+  await como(18, '#/caixa'); confere('o processo entra em Para decidir de quem decide', /Processo disciplinar de Tomás/.test(await t()), (await t()).slice(0, 500));
+  await como(12, '#/caixa/fazer'); confere('a falta entra em Para fazer de quem faltou', /geral/.test(await t()), (await t()).slice(0, 500));
+}),
+
+celular:() => parte('celular', { como:21, hash:'#/acompanhamento/gestao/reporte', w:390, h:844 }, async ({ p, ir, como, confere }) => {
+  const larga = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  for (const h of ['#/acompanhamento', '#/acompanhamento/gestao/pcm', '#/acompanhamento/gestao/recadastro', '#/acompanhamento/gestao/inventario', '#/acompanhamento/reunioes', '#/acompanhamento/ocorrencias']){ await ir(h); confere(`${h} cabe em 390 px`, await larga()); }
+  await como(4); for (const h of ['#/acompanhamento/pcm/resultados', '#/acompanhamento/perma/resultados', '#/pessoas/12/progresso']){ await ir(h); confere(`${h} cabe em 390 px`, await larga()); }
+})
+};
+const pedidas = process.argv.slice(2).filter(x => PARTES[x]), lista = pedidas.length ? pedidas : Object.keys(PARTES), JUNTAS = 4;
+await Promise.all(Array.from({ length:JUNTAS }, async () => { while (lista.length) await PARTES[lista.shift()](); }));
+await b.close(); if (GRAVAR) writeFileSync(ARQ, JSON.stringify(guardadas));
+console.log(`\n${certas} conferências certas, ${falhas} falhas`); process.exit(falhas ? 1 : 0);

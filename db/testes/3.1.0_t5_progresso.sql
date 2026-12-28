@@ -38,6 +38,11 @@ begin
   update soma_uso set ultimo = now() - interval '31 minutes' where sessao = s; perform ok(st(como(511, format('soma_batida(%L, 8)', s))) = 'outra', 'parada meia hora, começa outra');
   perform ok(st(como(511, format('soma_batida(%L, 1)', s2), 'um-conector')) = 'nada' and not exists (select 1 from soma_uso where sessao = s2), 'conector não conta como uso');
   perform ok(como(511, 'github_receber(''[]'')') ->> 'codigo' = '42501', 'só a função de borda grava o GitHub');
+  perform ok(como(511, 'github_chamar(3)') ->> 'codigo' = '42501' and github_chamar(3) is null, 'a busca da noite: ninguém chama pela API e, sem o segredo no cofre, ela não faz nada');
+  execute 'create schema if not exists vault'; execute 'create schema if not exists net'; create table net.pedidos (url text, corpo jsonb, cab jsonb);
+  execute 'create or replace function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer) returns bigint language sql as ''insert into net.pedidos values ($1, $2, $3); select 7::bigint''';
+  delete from vault.decrypted_secrets; insert into vault.decrypted_secrets (name, decrypted_secret) values ('soma_github_segredo', 'segredo-de-teste');
+  perform github_chamar(365, 'org/a'); perform ok((select url like '%/functions/v1/soma-github' and corpo = '{"dias":365,"repo":"org/a"}' and cab ->> 'x-soma-github' = 'segredo-de-teste' from net.pedidos), 'com o segredo, chama a função de borda');
   x := github_receber(jsonb_build_array(jsonb_build_object('chave', 'c1', 'conta', 'CeliaP', 'tipo', 'commit', 'repo', 'org/a', 'em', now()), jsonb_build_object('chave', 'c1', 'conta', 'CeliaP', 'tipo', 'commit', 'repo', 'org/a', 'em', now()), jsonb_build_object('chave', 'c2', 'conta', 'robo[bot]', 'tipo', 'commit', 'repo', 'org/a', 'em', now()), jsonb_build_object('chave', 'c3', 'conta', 'celiap', 'tipo', 'revisao', 'repo', 'org/b', 'em', now())));
   perform ok(x = 2, 'repetido conta um, e robô não conta');
   perform ok((como(511, 'progresso_ver(null, ''1m'')') -> 'github' -> 'agora' ->> 'commits')::integer = 0, 'sem conta ligada, nada aparece');

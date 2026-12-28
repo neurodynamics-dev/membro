@@ -17,6 +17,8 @@ const ROTAS = {
   acessos:     { desenha:'pageAcessos', modulo:'acessos' },
   diretorio:   { desenha:'pageDiretorio', modulo:'diretorio' },
   conta:       { desenha:'pageConta', modulo:'conta' },
+  /* 3.1.0: PCM, PERMA, reuniões gerais e ocorrências. O módulo usa as peças de Pessoas */
+  acompanhamento:{ desenha:'pageAcompanhamento', modulo:'acompanhamento', com:['pessoas'] },
   agenda:      { desenha:'pageAgenda', modulo:'agenda' },
   /* Biblioteca (2.19.2): o catálogo colaborativo de ferramentas da equipe (o módulo e o banco se chamam recursos) */
   biblioteca:  { desenha:'pageRecursos', modulo:'recursos' },
@@ -77,7 +79,8 @@ const LEVA = [
   [/^equipe\/quadro$/, 'pessoas'], [/^equipe\/(\d+)$/, 'pessoas/$1'],
   [/^(admin|pessoas)\/grupos(\/|$)/, 'diretorio/grupos$2'], [/^pedidos\/novo\/grupo(\/|$)/, 'diretorio/solicitar$1'], [/^admin\/onboarding$/, 'pessoas/entrada/trilha'],
   [/^servicos\/cofre(\/|$)/, 'acessos/cofre$1'], [/^admin\/acessos(\/|$)/, 'acessos/sistemas$1'], [/^admin\/contas$/, 'acessos/contas'],
-  [/^(admin\/)?auditoria$/, 'acessos/registro']
+  [/^(admin\/)?auditoria$/, 'acessos/registro'],
+  [/^servicos\/reporte\/config$/, 'acompanhamento/gestao/reporte'], [/^admin\/recadastro$/, 'acompanhamento/gestao/recadastro']
 ];
 const ABRE = [
   [/^pessoas\/publicacoes$/, 'servicos/feed'], [/^conta\/(dados|recadastro|termo)(\/|$)/, 'servicos/$1$2'],
@@ -121,10 +124,9 @@ async function render(rt){
     rt = route();
   }
   const forcar = obrigacaoBloqueia();
-  const liberados = forcar === '#/servicos/recadastro' ? ['recadastro', 'dados', 'termo'] : ['reporte'];
-  if (forcar && !(rt.r === 'servicos' && liberados.includes(rt.sub)) && rt.r !== 'versoes'){
+  if (forcar && !rotaLiberada(rt, forcar)){
     history.replaceState(null, '', location.pathname + forcar);
-    rt = { r:'servicos', sub:forcar.split('/')[2], sub2:null };
+    const [r, sub] = forcar.slice(2).split('/'); rt = { r, sub, sub2:null };
   }
   let def = ROTAS[rt.r];
   if (def.espera) await def.espera();
@@ -136,7 +138,7 @@ async function render(rt){
   fecharMenu();
   if (def.modulo && typeof window[def.desenha] !== 'function'){
     $('#main').innerHTML = `<div class="carregando"><span class="spin"></span> Carregando…</div>`;
-    try { await carregarModulo(def.modulo); }
+    try { await Promise.all([...(def.com || []), def.modulo].map(carregarModulo)); }
     catch(e){
       $('#main').innerHTML = UI.vazio({ titulo:'Tela não carregada', texto:'Verifique a conexão e recarregue a página.', acaoHtml:'<button type="button" class="btn solid" onclick="location.reload()">Recarregar</button>' });
       return;

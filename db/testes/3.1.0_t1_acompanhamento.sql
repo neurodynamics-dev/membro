@@ -131,7 +131,7 @@ begin
   perform ok(st(r) = 'ok' and st(como(501, 'reporte_cobranca_estado()')) <> 'obrigatoria', 'com outro prazo, não');
   update reporte_ciclos set fecha_em = now() - interval '1 minute', fechado = true where semana = d;
   r := como(501, 'reporte_meu(null)'); perform ok(r -> 'reporte' <> 'null' and como(521, 'reporte_meu(null)') -> 'reporte' = 'null', 'fechada a semana, só o link separado abre o reporte');
-  perform ok(como(501, format('acomp_link(%L)', v)) ->> 'href' = '#/reporte/' || (select id from reporte_ciclos where semana = d), 'e o link leva a ele');
+  perform ok(como(501, format('acomp_link(%L)', v)) ->> 'href' = '#/servicos/reporte/' || (select id from reporte_ciclos where semana = d), 'e o link leva a ele');
   r := como(17, 'acomp_painel(''reporte'')');
   perform ok(jsonb_array_length(r -> 'semanas') >= 13 and exists (select 1 from jsonb_array_elements(r -> 'pessoas') p where p ->> 'registro' = '501'), 'o painel lista os líderes e as próximas semanas');
   update reporte_ciclos set abre_em = now() - interval '1 day', prazo = now() + interval '1 minute', fecha_em = now() + interval '2 days', fechado = false, avisado_em = null, lembrete_em = null where semana = d;

@@ -12,6 +12,8 @@ const CAT_LABEL = {documento:'Termos e documentos', local:'Acessos físicos', si
 const papeisDaConta = () => state.perfil?.papeis || [state.perfil?.papel || 'leitura'];
 const tenhoPapel  = p => papeisDaConta().includes(p) || papeisDaConta().includes('admin');
 const souAdmin    = () => papeisDaConta().includes('admin');
+/* quem tem ao menos uma pessoa sob a sua gestão: é quem faz o reporte semanal (3.1.0) */
+const lidero      = () => tenhoPapel('lideranca') || (state.perfil?.registro != null && (state.membros || []).some(m => m.gestor_registro === state.perfil.registro && ['Ativo', 'Em pausa / avaliação'].includes(m.status || 'Ativo')));
 const can         = () => tenhoPapel('pessoal');                 /* pessoas, contas, grupos */
 const podeEditarPessoas = can;
 const podeVerFicha = () => can() || tenhoPapel('lideranca');      /* a ficha, menos ocorrências */

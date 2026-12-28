@@ -244,37 +244,3 @@ async function recBaixar(){
   try { await carregarModulo('termo'); await termoBaixar({ depois: '#/conta/recadastro' }); }
   catch (e){ toast('Não foi possível gerar o termo: ' + (e.message || e), true); }
 }
-
-/* ============================================================
-   O PAINEL DO PESSOAL (Administração › Recadastro)
-   ============================================================ */
-async function painelRecadastro(el){
-  el.innerHTML = UI.esqueleto(6);
-  const { data, error } = await sb.rpc('recadastro_painel');
-  if (error || data?.status !== 'ok'){ el.innerHTML = cadErro('O painel do recadastro não carregou.'); return; }
-  const c = data.campanha, ps = data.pessoas || [];
-  const feitos = ps.filter(p => p.concluido_em).length;
-  const ano = new Date().getFullYear(), sem = new Date().getMonth() < 6 ? 1 : 2;
-  const comecar = `<form class="rec-nova" onsubmit="event.preventDefault();recAtivar($('#rec-id').value,$('#rec-tit-in').value,$('#rec-termo').checked?'labbio-2026':'',true)">
-      ${UI.campo({ id: 'rec-id', rotulo: 'Código', valor: `${ano}-${sem}`, extra: { required: '' } })}
-      ${UI.campo({ id: 'rec-tit-in', rotulo: 'Título', valor: `Recadastro ${ano}/${sem}`, extra: { required: '' } })}
-      <label class="n-marca"><input type="checkbox" id="rec-termo"> Incluir o termo de sigilo do LABBIO</label>
-      <button class="btn solid" type="submit">Começar o recadastro</button></form>`;
-  el.innerHTML = `<section class="n-superficie rec-camp"><div class="n-sup-topo"><h2>${c ? esc(c.titulo) : 'Nenhum recadastro ainda'}</h2>
-      ${souAdmin() && c?.ativa ? `<button type="button" class="btn ghost mini" onclick="recAtivar('${esc(c.id)}', '${esc(c.titulo)}', '${esc(c.termo || '')}', false)">Encerrar</button>` : ''}</div>
-      ${c ? `<p>${c.ativa ? 'Em andamento' : 'Encerrado'}${c.termo ? ', com o termo de sigilo do LABBIO' : ''}. ${feitos} de ${ps.length} concluíram.</p>
-        ${UI.partes([[feitos, 'ok', 'concluíram'], [ps.length - feitos, 'falta', 'faltam']])}` : ''}
-      ${souAdmin() && !c?.ativa ? comecar : ''}</section>
-    <div class="tabela-rolar"><table class="tabela trabalho"><thead><tr><th>Membro</th><th>Dados conferidos</th><th>Recadastro</th></tr></thead><tbody>
-    ${ps.map(p => `<tr><td>${esc(p.nome)}${p.pausado ? ' <span class="n-tag">De férias</span>' : ''}</td>
-      <td>${p.confirmado_em ? fmtD(p.confirmado_em) : '<span class="n-ajuda">Nunca</span>'}</td>
-      <td>${p.concluido_em ? UI.estado('aprovado', 'Concluído') : c?.ativa ? UI.estado('espera', 'Pendente') : ''}</td></tr>`).join('')}
-    </tbody></table></div>`;
-}
-async function recAtivar(id, titulo, termo, ativa){
-  if (ativa && !await NRO.perguntar({ titulo: `Começar "${titulo}"?`, texto: 'Todos os membros ativos recebem o aviso, e o SOMA passa a pedir o recadastro na entrada.', botao: 'Começar' })) return;
-  const { data, error } = await sb.rpc('recadastro_campanha_ativar', { p_id: id, p_titulo: titulo, p_termo: termo || null, p_ativa: ativa });
-  if (error || data?.status !== 'ok'){ toast('Não foi possível: ' + (error?.message || data?.status), true); return; }
-  toast(ativa ? `Recadastro começou. ${data.avisados} membros avisados.` : 'Recadastro encerrado.');
-  const el = document.getElementById('sec-recadastro'); if (el) painelRecadastro(el);
-}

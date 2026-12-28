@@ -8,14 +8,15 @@
    ============================================================ */
 const CAIXA_DECIDIR = ['pedido', 'revisao_arquivo', 'revisao_acesso', 'evento', 'aacc', 'patrimonio'];
 const CAIXA_ICONE = { pedido:'pedido', concessao:'acessos', retirada:'acessos', responder:'pedido', tarefa:'atividades', revisao_arquivo:'documento', revisao_acesso:'acessos', evento:'agenda', aacc:'treinamento', cofre:'cofre',
-  treinamento:'treinamento', patrimonio:'patrimonio', reporte:'documento', recadastro:'pessoa', termo:'assinatura', jornada:'pessoas', acesso_vencendo:'relogio', convite:'agenda', foto:'pessoa', conta_pendente:'pessoa', sistema_sem_dono:'sistema' };
+  treinamento:'treinamento', patrimonio:'patrimonio', reporte:'documento', recadastro:'pessoa', termo:'assinatura', jornada:'pessoas', acesso_vencendo:'relogio', convite:'agenda', pcm:'conversa', perma:'sol', reuniao:'calendario', ocorrencia:'alerta', foto:'pessoa', conta_pendente:'pessoa', sistema_sem_dono:'sistema' };
 /* cada tipo pelo nome, um e vários: a Caixa e o Início dizem igual */
 const CAIXA_NOME = { pedido:['solicitação', 'solicitações'], concessao:['acesso para liberar', 'acessos para liberar'], retirada:['acesso para revogar', 'acessos para revogar'], responder:['pergunta', 'perguntas'], tarefa:['atividade', 'atividades'],
   revisao_arquivo:['documento para revisar', 'documentos para revisar'], revisao_acesso:['revisão de acessos', 'revisões de acessos'], evento:['evento', 'eventos'], aacc:['relatório de AACC', 'relatórios de AACC'], cofre:['senha do cofre', 'senhas do cofre'],
   treinamento:['treinamento', 'treinamentos'], patrimonio:['solicitação de patrimônio', 'solicitações de patrimônio'], reporte:['relatório da equipe', 'relatórios da equipe'], recadastro:['recadastro', 'recadastros'], termo:['termo para assinar', 'termos para assinar'], jornada:['etapa de entrada ou saída', 'etapas de entrada ou saída'],
-  acesso_vencendo:['acesso vencendo', 'acessos vencendo'], convite:['convite', 'convites'], foto:['foto para enviar', 'fotos para enviar'], conta_pendente:['conta nova', 'contas novas'], sistema_sem_dono:['sistema sem responsável', 'sistemas sem responsável'] };
+  acesso_vencendo:['acesso vencendo', 'acessos vencendo'], convite:['convite', 'convites'], pcm:['PCM', 'PCM'], perma:['PERMA', 'PERMA'], reuniao:['reunião geral', 'reuniões gerais'], ocorrencia:['ocorrência', 'ocorrências'], foto:['foto para enviar', 'fotos para enviar'], conta_pendente:['conta nova', 'contas novas'], sistema_sem_dono:['sistema sem responsável', 'sistemas sem responsável'] };
 const caixaNome = (tipo, n = 2) => (CAIXA_NOME[tipo] || ['item', 'itens'])[n === 1 ? 0 : 1];
-const caixaDecide = i => CAIXA_DECIDIR.includes(i.tipo);
+/* reunião e ocorrência trazem os dois: a minha justificativa e a que espera a minha decisão */
+const caixaDecide = i => CAIXA_DECIDIR.includes(i.tipo) || (['reuniao', 'ocorrencia'].includes(i.tipo) && i.verbo === 'Decidir');
 /* a função ainda não chegou ao banco: é diferente de o banco não responder */
 const caixaFaltaFuncao = e => !!e && /PGRST202|42883|find the function|does not exist/i.test(`${e.code || ''} ${e.message || ''}`);
 /* duas telas pedindo ao mesmo tempo leem uma vez só */

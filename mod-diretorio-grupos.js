@@ -46,8 +46,8 @@ async function gruCarregar(){
 /* o grupo por inteiro, com origem, prazo e o que cada um pode */
 async function gruLer(vez = diret.vez){
   const g = gruPor(gru.sel); if (!g) return;
-  const r = await pesRpc('diretorio_grupo', { p_grupo:g.prefixo }); if (!dirAqui(vez) || gru.sel !== g.id) return;
-  gru.d = r.status === 'falta' ? gruDeAntes(g) : r; gruRedetalhar();
+  const [r, regra] = await Promise.all([pesRpc('diretorio_grupo', { p_grupo:g.prefixo }), pesRpc('grupo_regra', { p_grupo:g.id })]); if (!dirAqui(vez) || gru.sel !== g.id) return;
+  gru.d = r.status === 'falta' ? gruDeAntes(g) : r; gru.d.regra = regra.ok ? regra : null; gruRedetalhar();
 }
 const gruReler = async () => { await pesReler(); gruArvore(); return gruLer(); };
 function gruDeAntes(g){
@@ -115,6 +115,7 @@ function gruDetalhe(g){
     ${UI.pares([['Prefixo', `<span class="n-cod">${esc(g.prefixo)}</span>${gruColide(g) ? ` <span class="pes-logo">Parecido com o de outro grupo</span>` : ''}`],
       g.ativo === false && ['Situação', UI.estado('cancelado', 'Inativo')], especial && ['Função', esc(especial)],
       d && !d.antes && ['Entrada', `${esc(dirEntrada(d.grupo)[0])}${UI.info(d.grupo.entrada === 'aprovacao' && d.fluxo.length ? `Etapas: ${d.fluxo.join(', ')}.` : dirEntrada(d.grupo)[1], 'Sobre a entrada')}`],
+      d?.regra?.texto && ['Inclusão automática', esc(d.regra.texto)],
       ['Quadro de atividades', g.quadro === false ? 'Sem quadro' : g.reservado ? 'Fechado' : 'Aberto para leitura'],
       d && ['Responsáveis', d.responsaveis.length ? d.responsaveis.map(m => `<a class="pes-ln" href="${pesHref(m)}">${esc(m.nome)}</a>`).join(', ') : 'Depto. de Pessoal']])}
     ${UI.secoes(partes, parte, `Partes de ${g.nome}`)}
@@ -164,11 +165,38 @@ const GRU_CORPO = {
     return `${d.antes ? '' : `<form class="gru-politica" onsubmit="event.preventDefault();gruPolitica(this)">${x.da_papel ? UI.nota('neutra', 'Grupo com papel no portal: a entrada exige o responsável e o Depto. de Pessoal.') : UI.opcoes({ nome:'gp-entrada', rotulo:'Entrada no grupo', valor:x.entrada, itens:Object.entries(DIR_ENTRADA).map(([valor, [nome, detalhe]]) => ({ valor, nome, detalhe })) })}
         <div class="pes-campos"><div>${UI.campo({ id:'gp-padrao', rotulo:'Prazo sugerido', valor:x.prazo_padrao_dias || 365, opcoes:prazos(x.prazo_padrao_dias) })}</div><div>${UI.campo({ id:'gp-maximo', rotulo:'Prazo máximo', valor:x.prazo_maximo_dias || 730, opcoes:prazos(x.prazo_maximo_dias) })}</div></div>
         <div class="n-acoes"><button class="btn solid">Salvar entrada</button></div></form>`}
+      ${d.regra?.pode ? gruRegraHtml(d.regra) : ''}
       ${gru.temPapeis && can() ? gruPapelHtml(g, cam, papelDoGrupo(g.id)) : ''}
       ${gruTemArvore() ? `<section class="gru-parte"><div class="gru-barra"><h3>Subgrupos <span>${filhos.length || ''}</span></h3>${can() ? `<button type="button" class="btn ghost mini" onclick="gruEditar(null, ${g.id})">${UI.ic('mais')}Novo subgrupo</button>` : ''}</div>${UI.lista(filhos.map(f => UI.item({ href:gruHref(f), iconeHtml:dirMarca(f), titulo:f.nome, detalhe:dirPlural(gruPessoas(f).length, 'pessoa', 'pessoas') })), '<p class="pes-nada">Nenhum subgrupo.</p>')}</section>` : ''}`;
   },
   historico:(g, d) => d.historico.length ? UI.tempo(d.historico.map(h => ({ icone:'historico', quando:h.em, textoHtml:`<b>${esc(h.autor || 'Portal')}</b>: ${esc(h.texto)}` }))) : '<p class="pes-nada">Nenhum registro.</p>'
 };
+/* ---------- a inclusão automática (3.1.0) ----------
+   Uma regra por grupo. O banco aplica na entrada, na mudança de cargo ou de
+   gestão e toda madrugada; quem alguém retirou à mão não volta sozinho. */
+const GRU_REGRAS = [['', 'Nenhuma', 'A inclusão é por solicitação ou de pessoa a pessoa.'], ['todos', 'Toda a equipe', 'Quem está na equipe e quem entrar.'], ['novos', 'Quem entrar na equipe', 'Só a partir de agora.'],
+  ['gestores', 'Gestores', 'Quem tem pelo menos um liderado.'], ['cargo', 'Por cargo', 'Quem tem um dos cargos escolhidos.'], ['departamento', 'Por departamento', 'Quem é de um dos departamentos escolhidos.']];
+const gruRegraHtml = x => `<section class="gru-parte"><div class="gru-barra"><h3>Inclusão automática</h3>${x.aceita ? `<button type="button" class="btn ghost mini" onclick="gruRegra()">${x.regra ? 'Mudar regra' : 'Criar regra'}</button>` : ''}</div>
+  ${UI.pares([['Regra', esc(x.texto || (x.aceita ? 'Nenhuma' : 'Não disponível: o grupo concede administração'))], ['Incluídos pela regra', x.regra ? String(x.pela_regra ?? 0) : ''], ['Quem deixar de atender', x.regra && x.regra.tipo !== 'novos' ? x.regra.sai === false ? 'Continua no grupo' : 'Sai do grupo' : '']])}
+  ${x.fora?.length ? `<h4 class="n-rot">Retirados à mão</h4>${UI.lista(x.fora.map(p => UI.item({ iconeHtml:pesRetrato(p), titulo:p.nome, fimHtml:`<button type="button" class="btn ghost mini" onclick="gruRegraVoltar(${p.registro}, this)">Incluir de novo</button>` })))}` : ''}</section>`;
+function gruRegra(){
+  const g = gruPor(gru.sel), x = gru.d.regra, r = x.regra || {}; let vez = 0;
+  const marcas = (tipo, l) => `<fieldset class="fld" data-tipo="${tipo}"${r.tipo === tipo ? '' : ' hidden'}><legend class="n-rot">${tipo === 'cargo' ? 'Cargos' : 'Departamentos'}</legend><div class="gru-regra-l">${(l || []).map(c => `<label class="check"><input type="checkbox" value="${esc(c)}"${(r.valores || []).some(v => norm(v) === norm(c)) ? ' checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div></fieldset>`;
+  const d = pesForma({ titulo:'Inclusão automática', guia:g.nome, tamanho:'media', botao:'Salvar regra', corpoHtml:UI.opcoes({ nome:'rg-tipo', rotulo:'Quem entra', valor:r.tipo || '', itens:GRU_REGRAS.map(([valor, nome, detalhe]) => ({ valor, nome, detalhe })) }) + marcas('cargo', x.cargos) + marcas('departamento', x.departamentos)
+      + `<label class="check pes-check" id="rg-sai-l"><input type="checkbox" id="rg-sai"${r.sai === false ? '' : ' checked'}><span>Retirar quem deixar de atender à regra</span></label><div id="rg-previa" aria-live="polite"></div>`,
+    enviar:async (_, bt) => { const z = await pesFazer(bt, 'grupo_regra_salvar', { p:{ grupo_id:g.id, regra:ler(), salvar:true } }, { certo:y => ler() ? `Regra salva${y.mudaram ? `, com ${dirPlural(y.mudaram, 'mudança', 'mudanças')}` : ''}.` : 'Regra desligada. Ninguém saiu do grupo.' }); if (z.ok) await gruReler(); return z.ok; } });
+  const f = d.querySelector('form'), tipo = () => f.querySelector('[name="rg-tipo"]:checked')?.value || '';
+  const ler = () => tipo() ? { tipo:tipo(), sai:f.querySelector('#rg-sai').checked, ...(['cargo', 'departamento'].includes(tipo()) ? { valores:[...f.querySelectorAll(`[data-tipo="${tipo()}"] input:checked`)].map(c => c.value) } : {}) } : null;
+  const nomes = l => l.length > 6 ? `${l.slice(0, 5).map(p => p.nome).join(', ')} e mais ${l.length - 5}` : l.map(p => p.nome).join(', ');
+  const previa = async () => {
+    const t = tipo(), k = ++vez, el = f.querySelector('#rg-previa'); f.querySelectorAll('[data-tipo]').forEach(e => { e.hidden = e.dataset.tipo !== t; }); f.querySelector('#rg-sai-l').hidden = !t || t === 'novos';
+    const v = ler(); if (!v || (v.valores && !v.valores.length)){ el.innerHTML = ''; return; }
+    const z = await pesRpc('grupo_regra_salvar', { p:{ grupo_id:g.id, regra:v } }); if (k !== vez || !el.isConnected) return;
+    el.innerHTML = !z.ok ? UI.nota('atencao', esc(pesMotivo(z))) : UI.nota('neutra', `<b>${z.entram.length ? `${dirPlural(z.entram.length, 'pessoa entra', 'pessoas entram')} agora` : 'Ninguém entra agora'}${z.saem.length ? `, ${dirPlural(z.saem.length, 'pessoa sai', 'pessoas saem')}` : ''}</b>${z.entram.length ? `<p>Entram: ${esc(nomes(z.entram))}.</p>` : ''}${z.saem.length ? `<p>Saem: ${esc(nomes(z.saem))}.</p>` : ''}`);
+  };
+  f.addEventListener('change', previa); previa();
+}
+async function gruRegraVoltar(reg, bt){ const z = await pesFazer(bt, 'grupo_regra_salvar', { p:{ grupo_id:gru.sel, incluir_de_novo:reg } }, { certo:'Pessoa incluída de novo.' }); if (z.ok) gruReler(); }
 function gruRecursoMais(bt, i){
   const g = gruPor(gru.sel), x = gru.d.recursos[i];
   NRO.menu(bt, [(x.item.niveis || []).length > 1 && { texto:'Mudar o nível', icone:'editar', fazer:() => dirRecurso({ grupo:g.id, item:x.item.id, nivel:x.nivel, dias:x.dias, depois:gruLer }) },

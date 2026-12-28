@@ -262,7 +262,7 @@ begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   select * into r from reunioes_gerais where id::text = p ->> 'id' and estado in ('confirmada', 'realizada');
   if not found then return jsonb_build_object('status', 'nao_encontrado'); end if;
-  if v_t is null or length(v_t) < 10 then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
+  if v_t is null or length(v_t) < 10 then return jsonb_build_object('status', 'invalido', 'campo', 'texto', 'motivo', 'Escreva pelo menos 10 caracteres.'); end if;
   select * into f from reuniao_faltas where reuniao_id = r.id and registro = v_eu for update;
   v_antes := now() < public.reuniao_inicio(r);
   if f.id is null and not v_antes then return jsonb_build_object('status', 'nao_encontrado'); end if;

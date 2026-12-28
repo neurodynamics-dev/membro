@@ -20,6 +20,7 @@ function posicaoAtual(){
     navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
   });
 }
+let ckVolta = null;   // para onde o check-in devolve a pessoa; sem ele, a Presença
 let ckToken = null;   // o token do check-in em andamento, para "Tentar de novo"
 async function registrarCheckin(token){
   const okI = '<svg viewBox="0 0 24 24"><path d="M4.5 12.75l6 6 9-13.5"/></svg>';
@@ -32,26 +33,38 @@ async function registrarCheckin(token){
     `<div class="ck-circ ${cls}">${ic}</div><div class="ck-nome">${tit}</div>
      <div class="ck-info">${txt}</div>${extra || volta}`);
   /* a folha A4 (v29) traz "F-" antes do token dela, que não gira */
-  const folha = /^F-/.test(token || '');
+  const folha = /^F-/.test(token || ''), reuniao = /^R-/.test(token || '');
   let pos = null;
-  if (folha){
+  /* 3.1.0: o QR da reunião geral. O banco diz se aquela reunião confere o local; só aí a posição é pedida. */
+  const daReuniao = p => sb.rpc('reuniao_checkin', { p_token: token.slice(2), ...(p ? { p_lat: p.coords.latitude, p_lon: p.coords.longitude, p_precisao: p.coords.accuracy } : {}) });
+  let resp = null;
+  if (reuniao){ telaCheckin('<div class="carregando"><span class="spin"></span> Registrando…</div>'); resp = await daReuniao(); }
+  if (folha || resp?.data?.status === 'sem_localizacao'){
     /* 2.19.2: a folha só vale no LABBIO. A posição vai para o banco, que confere e não a guarda. */
     telaCheckin(`<div class="carregando"><span class="spin"></span> Conferindo a localização…</div>
-      <div class="ck-info" style="margin-top:14px">A sua posição só confirma a presença no LABBIO e não fica guardada.</div>`);
+      <div class="ck-info" style="margin-top:14px">A sua posição só confirma a presença ${reuniao ? 'na reunião' : 'no LABBIO'} e não fica guardada.</div>`);
     try { pos = await posicaoAtual(); }
     catch(e){
       const por = { 1:['Localização bloqueada', 'Libere a localização deste site no navegador, no cadeado ao lado do endereço, e tente de novo.'],
         2:['Sem sinal de localização', 'Ligue o GPS do celular, vá para perto de uma janela e tente de novo.'],
         3:['Localização sem resposta', 'Ligue o GPS do celular, vá para perto de uma janela e tente de novo.'],
-        0:['Localização indisponível', 'Use o QR da tela da entrada ou outro navegador.'] }[e?.code ?? 0] || ['Sem sinal de localização', 'Não foi possível obter a posição. Tente de novo.'];
+        0:['Localização indisponível', reuniao ? 'Use outro navegador ou peça a marcação ao Depto. de Pessoal.' : 'Use o QR da tela da entrada ou outro navegador.'] }[e?.code ?? 0] || ['Sem sinal de localização', 'Não foi possível obter a posição. Tente de novo.'];
       tela('warn', pinI, por[0], esc(por[1]), outra + volta.replace('margin-top:24px', 'margin-top:12px'));
       return;
     }
-  } else telaCheckin('<div class="carregando"><span class="spin"></span> Registrando…</div>');
-  const { data, error } = folha
+    if (reuniao) resp = await daReuniao(pos);
+  } else if (!reuniao) telaCheckin('<div class="carregando"><span class="spin"></span> Registrando…</div>');
+  const { data, error } = reuniao ? resp : folha
     ? await sb.rpc('registrar_checkin_folha', { p_token: token.slice(2), p_lat: pos.coords.latitude, p_lon: pos.coords.longitude, p_precisao: pos.coords.accuracy })
     : await sb.rpc('registrar_checkin', { p_token: token });
   if (error){ tela('warn', wI, 'Check-in não registrado', `Leia o QR de novo. Erro: ${esc(error.message)}`); return; }
+  if (reuniao && ['ok', 'repetido', 'cedo', 'tarde', 'qr_invalido', 'fora_do_local'].includes(data?.status)){
+    const [cls, ic, tit, txt] = { ok:['', okI, `Boas-vindas, ${esc(primeiroNome(data.nome))}`, `Presença registrada.<br><b>${esc(data.titulo)}</b>`], repetido:['', okI, 'Presença já registrada', esc(data.titulo)],
+      cedo:['warn', wI, 'Check-in fechado', `Abre em ${esc(UI.quando(data.abre_em))}.`], tarde:['warn', wI, 'Check-in encerrado', 'Quem esteve na reunião pede a marcação ao Depto. de Pessoal.'],
+      qr_invalido:['warn', wI, 'QR inválido', 'Leia o QR da reunião de hoje.'], fora_do_local:['warn', pinI, 'Fora do local da reunião', `Distância de <b>${data.distancia_m >= 1000 ? (data.distancia_m / 1000).toFixed(1).replace('.', ',') + ' km' : data.distancia_m + ' m'}</b> pelo GPS, com limite de ${data.raio_m} m.`] }[data.status];
+    ckVolta = '#/acompanhamento/reunioes';
+    tela(cls, ic, tit, txt, data.status === 'fora_do_local' ? outra + volta.replace('margin-top:24px', 'margin-top:12px') : null); return;
+  }
   if (data?.status === 'ok'){
     const mes = new Date().toLocaleDateString('pt-BR',{month:'long'});
     tela('', okI, `Boas-vindas, ${esc(primeiroNome(data.nome))}`,
@@ -79,7 +92,7 @@ async function registrarCheckin(token){
 }
 async function sairDoCheckin(){
   const el = $('#v-checkin'); if (el) el.hidden = true;
-  history.replaceState(null, '', location.pathname + '#/pessoas/presenca');
+  history.replaceState(null, '', location.pathname + (ckVolta || '#/pessoas/presenca')); ckVolta = null;
   // O check-in pode ter acontecido antes do portal abrir (o QR entra
   // direto na URL): nesse caso é aqui que ele abre.
   if (!state.perfil){ await abrirPortal(); return; }

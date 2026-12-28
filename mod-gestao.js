@@ -75,7 +75,7 @@ async function juntarCabecalhos(itens){
 /* ============================================================
    A PÁGINA
    ============================================================ */
-const FIC_PARTES = ['dados', 'pessoais', 'acessos', 'trabalho', 'treinamentos', 'avaliacoes', 'ocorrencias', 'historico'];
+const FIC_PARTES = ['dados', 'pessoais', 'acessos', 'trabalho', 'treinamentos', 'avaliacoes', 'ocorrencias', 'progresso', 'historico'];
 /* as chaves de antes, para quem mandou o link ou ainda chama por elas */
 const FIC_ANTIGAS = { ocorr:'ocorrencias', avals:'avaliacoes', pess:'pessoais', treinos:'treinamentos', trabalhos:'trabalho' };
 const ficHref = (parte = gestao.ficha.tab, reg = gestao.ficha.reg) => `#/pessoas/${reg}${parte ? '/' + parte : ''}`;
@@ -114,6 +114,13 @@ async function ficReler(){
   f.v = v; f.em = Date.now(); renderFicha();
 }
 const ficPosso = () => gestao.ficha.v?.posso || {};
+/* a aba Progresso: só a própria pessoa e quem está acima dela na gestão. O banco confere de novo. */
+function ficNaLinha(m){ const eu = pesEu(), visto = new Set(); if (!eu || ficSaiu(m)) return false; for (let x = m; x && !visto.has(x.registro); x = pesMembro(x.gestor_registro)){ if (x.registro === eu) return true; visto.add(x.registro); } return false; }
+async function ficProgresso(){
+  const f = gestao.ficha, el = $('#ficha-body'); if (typeof prgAba !== 'function') el.innerHTML = UI.esqueleto(6);
+  try { await carregarModulo('progresso'); } catch(e){ if (ficAqui(f)) el.innerHTML = UI.nota('erro', `<b>Não foi possível carregar o progresso.</b><p>Confira a conexão e recarregue a página.</p>`); return; }
+  if (ficAqui(f) && f.tab === 'progresso') prgAba(f.reg);
+}
 const ficSaiu = m => ['Desligado', 'Egresso'].includes(m?.status);
 
 function renderFicha(){
@@ -126,7 +133,7 @@ function renderFicha(){
   const pjs = projetosDe(m).filter(p => p.status !== 'encerrado'), tbs = trabalhosDe(m).filter(TRB_ABERTO);
   const nAc = v.acessos ? v.acessos.length + (v.pelo_grupo?.length || 0) : f.acessos.filter(a => a.ativo).length;
   f.tab = FIC_ANTIGAS[f.tab] || f.tab;
-  const abas = [['', 'Resumo'], ve && ['dados', 'Dados'], ve && ['pessoais', 'Dados pessoais'], (v.acessos || ve) && ['acessos', 'Acessos', nAc], ['trabalho', 'Trabalhos', pjs.length + tbs.length],
+  const abas = [['', 'Resumo'], ficNaLinha(m) && ['progresso', 'Progresso'], ve && ['dados', 'Dados'], ve && ['pessoais', 'Dados pessoais'], (v.acessos || ve) && ['acessos', 'Acessos', nAc], ['trabalho', 'Trabalhos', pjs.length + tbs.length],
     f.treinos && ['treinamentos', 'Treinamentos', f.concl.length], ve && ['avaliacoes', 'Avaliações', f.avals.length], can() && ['ocorrencias', 'Ocorrências', f.ocorr.length], (ve || eu) && ['historico', 'Linha do tempo']].filter(Boolean);
   if (!abas.some(([k]) => k === f.tab)) f.tab = '';
   $('#main').innerHTML = UI.cab({ voltar:['Pessoas', '#/pessoas'], titulo:m.nome, acoes:[
@@ -137,7 +144,7 @@ function renderFicha(){
     + ficCapa(m, v)
     + UI.secoes(abas.map(([k, t, n]) => [k, t, ficHref(k), n]), f.tab, 'Ficha')
     + `<div id="ficha-body" class="fic-corpo"></div>${ve ? datalistsHTML() : ''}`;
-  ({ '':ficResumo, dados:renderTabDados, pessoais:renderTabPess, acessos:ficAcessos, trabalho:renderTabTrabalhos, treinamentos:renderTabTreinos, avaliacoes:renderTabAvals, ocorrencias:renderTabOcorr, historico:ficHistorico }[f.tab])();
+  ({ '':ficResumo, dados:renderTabDados, pessoais:renderTabPess, acessos:ficAcessos, trabalho:renderTabTrabalhos, treinamentos:renderTabTreinos, avaliacoes:renderTabAvals, ocorrencias:renderTabOcorr, progresso:ficProgresso, historico:ficHistorico }[f.tab])();
   const on = document.querySelector('.n-secoes[aria-label="Ficha"] [aria-current]'); if (on && on.parentElement.scrollWidth > on.parentElement.clientWidth) on.parentElement.scrollLeft = on.offsetLeft - 24;
 }
 /* quem é, em uma olhada: a única pintura da tela */

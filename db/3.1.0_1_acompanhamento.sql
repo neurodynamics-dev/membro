@@ -519,7 +519,7 @@ begin
   select * into v from reporte_ciclos where semana = d;
   if v.modelo = 'lider' and not v.fechado and v.avisado_em is null and now() >= coalesce(v.abre_em, '-infinity') and now() < v.prazo then
     update reporte_ciclos set avisado_em = now() where id = v.id and avisado_em is null;
-    if found then perform public.notificar(array(select l from public.reporte_lideres() l where not public.ausencia_em(l, now())), 'reporte_aberto', 'Reporte de liderança disponível', 'Envie até ' || public.acomp_quando(v.prazo) || '.', '#/reporte'); end if;
+    if found then perform public.notificar(array(select l from public.reporte_lideres() l where not public.ausencia_em(l, now())), 'reporte_aberto', 'Reporte de liderança disponível', 'Envie até ' || public.acomp_quando(v.prazo) || '.', '#/servicos/reporte'); end if;
   end if;
   return v.id;
 end $$;
@@ -663,7 +663,7 @@ begin
   if c.lembrete_em is null and not c.fechado and now() < c.prazo and now() >= public.acomp_ts((c.prazo at time zone 'America/Sao_Paulo')::date, '08:00') then
     update reporte_ciclos set lembrete_em = now() where id = c.id;
     v := public.reporte_pendentes(c.id);
-    perform public.notificar(v, 'acomp_prazo', 'Reporte de liderança: último dia', 'Envie até ' || public.acomp_quando(c.prazo) || '.', '#/reporte');
+    perform public.notificar(v, 'acomp_prazo', 'Reporte de liderança: último dia', 'Envie até ' || public.acomp_quando(c.prazo) || '.', '#/servicos/reporte');
   end if;
   return jsonb_build_object('lembrados', coalesce(cardinality(v), 0));
 end $$;
@@ -1096,7 +1096,7 @@ begin
   if not found then return jsonb_build_object('status', 'nao_encontrado'); end if;
   if x.registro <> public.portal_registro_atual() then return jsonb_build_object('status', 'outra_pessoa'); end if;
   if x.tipo = 'prazo' and x.prazo <= now() then return jsonb_build_object('status', 'vencido', 'prazo', x.prazo); end if;
-  return jsonb_build_object('status', 'ok', 'ferramenta', x.ferramenta, 'prazo', x.prazo, 'href', case x.ferramenta when 'reporte' then '#/reporte/' || coalesce((select id::text from reporte_ciclos where semana::text = x.referencia), '') when 'recadastro' then '#/conta/recadastro' else '#/acompanhamento/' || x.ferramenta end);
+  return jsonb_build_object('status', 'ok', 'ferramenta', x.ferramenta, 'prazo', x.prazo, 'href', case x.ferramenta when 'reporte' then '#/servicos/reporte/' || coalesce((select id::text from reporte_ciclos where semana::text = x.referencia), '') when 'recadastro' then '#/conta/recadastro' else '#/acompanhamento/' || x.ferramenta end);
 end $$;
 
 -- lembrar quem falta no reporte e no recadastro
@@ -1109,7 +1109,7 @@ begin
     select * into c from reporte_ciclos where semana = public.acomp_segunda(coalesce(nullif(p ->> 'referencia', '')::date, public.acomp_hoje()));
     if c.id is null or public.reporte_suspenso(c.semana) then return jsonb_build_object('status', 'encerrado'); end if;
     v := public.reporte_pendentes(c.id); if v_um is not null then v := array(select x from unnest(v) x where x = v_um); end if;
-    perform public.notificar(v, 'acomp_prazo', 'Reporte de liderança', 'Falta o reporte da semana. Prazo: ' || public.acomp_quando(c.prazo) || '.', '#/reporte');
+    perform public.notificar(v, 'acomp_prazo', 'Reporte de liderança', 'Falta o reporte da semana. Prazo: ' || public.acomp_quando(c.prazo) || '.', '#/servicos/reporte');
   elsif p ->> 'ferramenta' = 'recadastro' then
     v := array(select m.registro from membros m cross join lateral public.recadastro_devido(m.registro) d left join recadastro_pendencias q on q.campanha = d.campanha and q.registro = m.registro and q.desde is not distinct from d.ciclo
                 where public.membro_na_equipe(m.status) and q.concluido_em is null and not public.acomp_dispensado('recadastro', d.campanha, m.registro) and not public.ausencia_vigente(m.registro) and (v_um is null or m.registro = v_um));
@@ -1133,7 +1133,7 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare v_b text := public.acomp_barrado(); v_reg integer := public.portal_registro_atual();
 begin
   if v_b is not null then return jsonb_build_object('status', v_b, 'pendencias', '[]'::jsonb); end if;
-  return jsonb_build_object('status', 'ok', 'pendencias', coalesce((select jsonb_agg(to_jsonb(p) || jsonb_build_object('nome', public.acomp_nome(p.ferramenta), 'href', '#/acompanhamento/' || p.ferramenta) order by p.bloqueia desc, p.prazo) from public.acomp_pendencias(v_reg) p), '[]'::jsonb));
+  return jsonb_build_object('status', 'ok', 'gere', public.acomp_gere(), 'pendencias', coalesce((select jsonb_agg(to_jsonb(p) || jsonb_build_object('nome', public.acomp_nome(p.ferramenta), 'href', '#/acompanhamento/' || p.ferramenta) order by p.bloqueia desc, p.prazo) from public.acomp_pendencias(v_reg) p), '[]'::jsonb));
 end $$;
 
 create or replace function public.acomp_inicio()
@@ -1145,7 +1145,7 @@ begin
   for f in select * from acomp_ferramentas order by array_position(array['reporte', 'pcm', 'perma', 'recadastro', 'inventario'], chave) loop
     j := jsonb_build_object('chave', f.chave, 'nome', public.acomp_nome(f.chave), 'ativa', f.ativa, 'situacao', 'nenhuma');
     if f.chave = 'reporte' then
-      j := j || jsonb_build_object('minha', v_lid, 'href', '#/reporte');
+      j := j || jsonb_build_object('minha', v_lid, 'href', '#/servicos/reporte');
       if v_lid and f.ativa and not public.reporte_suspenso(v_seg) then
         j := j || coalesce((select jsonb_build_object('situacao', case when q.enviado_em is not null then 'enviado' when b.registro is not null then 'ausente' when now() < c.abre_em then 'agendada' when now() > c.prazo then 'vencido' else 'pendente' end, 'prazo', c.prazo, 'abre_em', c.abre_em)
              from reporte_ciclos c left join reportes q on q.ciclo_id = c.id and q.autor = v_reg and q.modelo = 'lider' left join reporte_cobrancas b on b.ciclo_id = c.id and b.registro = v_reg and b.como = 'ausente' where c.id = public.reporte_ciclo_materializar()), '{}'::jsonb);

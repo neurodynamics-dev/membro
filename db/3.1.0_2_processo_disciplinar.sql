@@ -295,7 +295,7 @@ begin
   if v_b is not null then return jsonb_build_object('status', v_b); end if;
   select * into q from disciplina_pontos where id::text = p ->> 'id' for update;
   if not found or not (q.registro = v_eu or public.acomp_gere() or exists (select 1 from membros where registro = q.registro and gestor_registro = v_eu)) then return jsonb_build_object('status', 'nao_encontrado'); end if;
-  if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
+  if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto', 'motivo', 'Escreva o texto.'); end if;
   if v_ac = 'contestar' then
     if q.registro <> v_eu then return jsonb_build_object('status', 'sem_permissao'); end if;
     if q.estado <> 'valendo' or q.contestacao is not null or q.processo_id is not null or now() > q.contestar_ate then return jsonb_build_object('status', 'encerrado'); end if;
@@ -353,7 +353,7 @@ begin
   if v_ac = 'defender' then
     if v.registro <> v_eu and not public.acomp_gere() then return jsonb_build_object('status', 'sem_permissao'); end if;
     if v.estado <> 'defesa' or v.defesa is not null then return jsonb_build_object('status', 'encerrado'); end if;
-    if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
+    if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto', 'motivo', 'Escreva o texto.'); end if;
     v_rec := coalesce((p ->> 'conversa')::boolean, false);
     update disciplina_processos set defesa = left(v_t, 12000), defesa_em = now(), defesa_anotada_por = case when v.registro <> v_eu then v_eu end, conversa_pedida = v_rec where id = v.id;
     perform public.disciplina_evento(v.id, case when v.registro = v_eu then 'Defesa enviada.' else 'Defesa recebida por outro meio e anotada pelo Depto. de Pessoal.' end || case when v_rec then ' Conversa pedida.' else '' end);
@@ -362,7 +362,7 @@ begin
   elsif v_ac = 'conversa' then
     if not public.acomp_gere() or v.registro = v_eu then return jsonb_build_object('status', 'sem_permissao'); end if;
     if v.estado not in ('defesa', 'decisao') then return jsonb_build_object('status', 'encerrado'); end if;
-    if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
+    if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto', 'motivo', 'Escreva o texto.'); end if;
     update disciplina_processos set conversa = left(v_t, 8000), conversa_em = now(), conversa_por = v_eu where id = v.id;
     perform public.disciplina_evento(v.id, 'Conversa registrada.');
     if v.defesa is not null then perform public.disciplina_para_decisao(v.id); end if;
@@ -370,7 +370,7 @@ begin
     if not v_eu = any(public.disciplina_decisores(v)) then return jsonb_build_object('status', 'sem_permissao'); end if;
     if v.estado <> 'decisao' then return jsonb_build_object('status', 'encerrado'); end if;
     if v_d not in ('arquivar', 'plano', 'desligar') then return jsonb_build_object('status', 'invalido', 'campo', 'decisao'); end if;
-    if v_t is null or length(v_t) < 20 then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
+    if v_t is null or length(v_t) < 20 then return jsonb_build_object('status', 'invalido', 'campo', 'texto', 'motivo', 'Escreva pelo menos 20 caracteres.'); end if;
     if v_d = 'plano' and nullif(btrim(p ->> 'plano'), '') is null then return jsonb_build_object('status', 'invalido', 'campo', 'plano'); end if;
     update disciplina_processos set decisao = v_d, decisao_motivos = left(v_t, 8000), decidido_por = v_eu, decidido_em = now(), atraso_em = null, lembrete_em = null,
       estado = case v_d when 'arquivar' then 'arquivado' when 'plano' then 'plano' else 'recurso' end, encerrado_em = case when v_d = 'arquivar' then now() end,
@@ -384,7 +384,7 @@ begin
   elsif v_ac = 'recorrer' then
     if v.registro <> v_eu and not public.acomp_gere() then return jsonb_build_object('status', 'sem_permissao'); end if;
     if v.estado <> 'recurso' or v.recurso is not null or now() > v.recurso_ate then return jsonb_build_object('status', 'encerrado'); end if;
-    if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
+    if v_t is null then return jsonb_build_object('status', 'invalido', 'campo', 'texto', 'motivo', 'Escreva o texto.'); end if;
     update disciplina_processos set recurso = left(v_t, 12000), recurso_em = now() where id = v.id returning * into v;
     perform public.disciplina_evento(v.id, 'Recurso enviado.');
     perform public.notificar(public.disciplina_julgadores(v), 'acomp_ocorrencia', 'Recurso para julgar: ' || v_n, 'Um desligamento espera a sua decisão.', v_h);
@@ -392,7 +392,7 @@ begin
     if not v_eu = any(public.disciplina_julgadores(v)) then return jsonb_build_object('status', 'sem_permissao'); end if;
     if v.estado <> 'recurso' or v.recurso is null then return jsonb_build_object('status', 'encerrado'); end if;
     if v_d not in ('arquivar', 'plano', 'desligar') then return jsonb_build_object('status', 'invalido', 'campo', 'decisao'); end if;
-    if v_t is null or length(v_t) < 20 then return jsonb_build_object('status', 'invalido', 'campo', 'texto'); end if;
+    if v_t is null or length(v_t) < 20 then return jsonb_build_object('status', 'invalido', 'campo', 'texto', 'motivo', 'Escreva pelo menos 20 caracteres.'); end if;
     if v_d = 'plano' and nullif(btrim(p ->> 'plano'), '') is null then return jsonb_build_object('status', 'invalido', 'campo', 'plano'); end if;
     update disciplina_processos set recurso_decisao = v_d, recurso_motivos = left(v_t, 8000), recurso_por = v_eu, recurso_decidido_em = now(),
       estado = case v_d when 'arquivar' then 'arquivado' when 'plano' then 'plano' else estado end, encerrado_em = case when v_d = 'arquivar' then now() end,

@@ -55,7 +55,7 @@ const COLUNAS = [
 const ATV_MARCA = { backlog:'rascunho', a_fazer:'aberto', fazendo:'andamento2', revisao:'espera', concluida:'aprovado' };
 const PRIORIDADES = [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['urgente', 'Urgente']];
 /* de onde o cartão veio */
-const ROTULO_ORIGEM = { reporte:'reporte', newsletter:'newsletter', solicitacao:'solicitação', apontamento:'apontamento', ocorrencia:'ocorrência' };
+const ROTULO_ORIGEM = { reporte:'reporte', newsletter:'newsletter', solicitacao:'solicitação', apontamento:'apontamento', ocorrencia:'ocorrência', disciplina:'processo disciplinar' };
 const rotuloStatus = s => (COLUNAS.find(c => c[0] === s) || [,s])[1];
 const rotuloPrioridade = p => (PRIORIDADES.find(x => x[0] === p) || [,p])[1];
 const atvN = (n, um, varios) => n === 1 ? um : `${n} ${varios}`;
@@ -762,6 +762,7 @@ const cdOrigem = (titulo, corpo, acao, sobre) => `<section class="cd-origem" id=
 function blocoOrigem(a, o){
   if (!a.origem_tipo) return '';
   if (a.origem_tipo === 'newsletter') return cdOrigem('Revisão da newsletter', '', `<a href="#/servicos/newsletter/${esc(a.origem_id)}">Abrir</a>`);
+  if (a.origem_tipo === 'disciplina') return cdOrigem('Processo disciplinar', '', `<a href="#/acompanhamento/ocorrencias">Abrir</a>`);
   if (a.origem_tipo === 'reporte') return cdOrigem('Sinalização do reporte semanal', '', '', 'Ocorrências se registram na ficha da pessoa.');
   if (!o) return cdOrigem('Origem', `<p>Registro de ${esc(ROTULO_ORIGEM[a.origem_tipo] || a.origem_tipo)} não encontrado.</p>`);
   if (o.status === 'sem_permissao') return cdOrigem('Origem', '<p>Você não tem acesso ao registro de origem.</p>');

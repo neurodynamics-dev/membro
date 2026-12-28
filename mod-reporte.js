@@ -3,7 +3,6 @@
      #/servicos/reporte[/<passo>]              o reporte do líder, em quatro passos
      #/servicos/reporte/painel                 a semana inteira (gerência)
      #/servicos/reporte/frente/<id>/<passo>    o modelo por frente, anterior
-     #/servicos/reporte/config                 prazo, reunião e suspensão (admin)
    O banco tem três etapas (apontamentos, escalonamentos, feed) e o envio
    exige etapa 3; o passo 4, a Revisão, é só da tela. A permissão e o
    encerramento são conferidos no banco.
@@ -35,18 +34,13 @@ const repTravado=d=>!!d.reporte.enviado_em||d.ciclo.fechado||new Date(repEhLider
 
 /* ---------------- a rota ---------------- */
 async function pageReporte(){
- if(!tenhoPapel('lideranca')){location.hash='#/';return;}
+ if(!lidero()){location.hash='#/';return;}
  const {a,b,c}=repRota();
  if(reporte.salvando)await reporte.salvando;
  if(reporte.conflito)return;
  if(reporte.sujo&&reporte.aberto&&!await repSalvar(true))return;
  $('#main').innerHTML=repCab()+UI.esqueleto(5);
  try{
-  if(a==='config'){
-   if(!souAdmin()){location.hash='#/servicos/reporte';return;}
-   reporte.aberto=null;reporte.lider=null;
-   reporte.painel=await repRPC('reporte_painel');return repTelaConfig();
-  }
   if(a==='painel')return repTelaPainel();
   /* Favoritos do modelo por frente, anteriores à rota explícita. */
   if(a&&a!=='frente'&&!/^[1-4]$/.test(a)){
@@ -79,14 +73,15 @@ async function pageReporte(){
   repRender();
  }catch(e){$('#main').innerHTML=repCab()+UI.nota('erro',`<b>Não foi possível carregar o reporte.</b><p>${esc(e.message)}</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="pageReporte()">Tentar de novo</button></div>`);}
 }
-/* quem vê a semana inteira e quem configura */
-const repAcoes=()=>[reporte.consolidado?`<a class="btn ghost" href="#/servicos/reporte/painel">${UI.ic('gestao')}Painel da semana</a>`:'',souAdmin()?`<a class="btn ghost" href="#/servicos/reporte/config">${UI.ic('ajustes')}Configurar ciclo</a>`:''];
+/* quem vê a semana inteira e quem configura: o Depto. de Pessoal, nas ferramentas de acompanhamento */
+const repGerir=()=>state.obrigacao?.acomp?.gere?`<a class="btn ghost" href="#/acompanhamento/gestao/reporte">${UI.ic('ajustes')}Gerir</a>`:'';
+const repAcoes=()=>[reporte.consolidado?`<a class="btn ghost" href="#/servicos/reporte/painel">${UI.ic('gestao')}Painel da semana</a>`:'',repGerir()];
 
 /* ---------------- a semana, por frente (o modelo anterior) ---------------- */
 function repTelaLista(){
  const d=reporte.painel,c=d.ciclo,enviados=d.frentes.filter(f=>f.enviado_em).length,encerrado=c.fechado||new Date(c.prazo)<new Date();
  $('#main').innerHTML=repCab({guia:repGuia(c),meta:[repPrazo(c)],
-   acoes:souAdmin()?[`<button type="button" class="btn ghost" onclick="repPDF()">${UI.ic('baixar')}Baixar reporte unificado</button>`,`<a class="btn ghost" href="#/servicos/reporte/config">${UI.ic('ajustes')}Configurar ciclo</a>`]:[]})
+   acoes:souAdmin()?[`<button type="button" class="btn ghost" onclick="repPDF()">${UI.ic('baixar')}Baixar reporte unificado</button>`,repGerir()]:[]})
   +(d.frentes.length?UI.metricas([[enviados,'Enviados',{un:`de ${d.frentes.length}`,peHtml:UI.partes([[enviados,'','enviados'],[d.frentes.length-enviados,encerrado?'erro':'falta',encerrado?'não enviados':'pendentes']])}],[repMomento(c.reuniao_em),'Reunião da gerência']])
    +UI.tabela({id:'rep-frentes',rotulo:'Frentes da semana',linhas:d.frentes,chave:f=>f.id,ordem:['nome',1],href:f=>`#/servicos/reporte/frente/${encodeURIComponent(f.id)}/1`,colunas:[
      {chave:'nome',nome:'Frente',valor:f=>f.nome},
@@ -427,25 +422,6 @@ async function repEnviarLider(){
  }catch(e){repErro(e);}finally{reporte.ocupado=false;reporte.mutando=false;$('#main').inert=false;}
 }
 
-/* ---------------- prazo e reunião (admin) ---------------- */
-function repTelaConfig(){
- if(!souAdmin()){location.hash='#/servicos/reporte';return;}
- const c=reporte.painel.config,dias=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
- const linha=(titulo,info,campos)=>`<div class="n-ajuste"><div class="n-tit"><h3>${esc(titulo)}</h3>${UI.info(info,'Sobre '+titulo)}</div><div class="rep-campos">${campos}</div></div>`;
- const quando=k=>UI.campo({id:'rep-dia-'+k,rotulo:'Dia',opcoes:dias.map((x,i)=>[i,x]),valor:c['dia_'+k]})+UI.campo({id:'rep-hora-'+k,rotulo:'Horário',tipo:'time',valor:String(c['hora_'+k]||'').slice(0,5)});
- $('#main').innerHTML=UI.cab({titulo:'Configurar ciclo',voltar:['Reporte semanal','#/servicos/reporte'],info:'Prazo e reunião mudam a partir da próxima semana.'})
-  +`<div class="n-ajustes">${linha('Prazo','Depois dele, o portal exige o envio antes das outras telas.',quando('prazo'))}${linha('Reunião da gerência','',quando('reuniao'))}
-   ${linha('Reporte por liderança','Vale a partir da sprint desta data.',UI.campo({id:'rep-modelo-desde',rotulo:'Desde',tipo:'date',valor:c.modelo_lider_desde||''}))}
-   ${linha('Suspensão','Sem aviso e sem cobrança no período. Em branco no fim, dura até a retomada; em branco no começo, o reporte volta.',UI.campo({id:'rep-susp-de',rotulo:'De',tipo:'date',valor:c.suspenso_desde||''})+UI.campo({id:'rep-susp-ate',rotulo:'Até',tipo:'date',valor:c.suspenso_ate||''}))}</div>
-  <div class="n-decisao"><a class="btn dir" href="#/servicos/reporte">Cancelar</a><button type="button" class="btn solid" onclick="repConfigSalvar()">Salvar</button></div>`;
-}
-async function repConfigSalvar(){
- try{const p={};for(const k of ['prazo','reuniao']){p['dia_'+k]=Number($('#rep-dia-'+k).value);p['hora_'+k]=$('#rep-hora-'+k).value;}
- p.modelo_lider_desde=$('#rep-modelo-desde').value||null;
- p.suspenso_desde=$('#rep-susp-de').value||null;p.suspenso_ate=p.suspenso_desde?($('#rep-susp-ate').value||null):null;
- if(p.suspenso_ate&&p.suspenso_ate<p.suspenso_desde){UI.erroNoCampo('rep-susp-ate','O fim vem antes do começo.');return;}
- await repRPC('reporte_configurar',{p});toast('Ciclo configurado.');location.hash='#/servicos/reporte';}catch(e){falha(e,'Não foi possível configurar o ciclo');}
-}
 /* ---------------- o painel da semana (modelo por liderança, 2.19.1) ---------------- */
 const REP_SIT_LIDER={enviado:['aprovado','Enviado'],ausente:['cancelado','Ausente'],ferias:['cancelado','Férias'],pendente:['espera','Pendente']};
 const repSituacao=x=>x.situacao==='enviado'&&x.atrasado?['vencido','Atrasado']:REP_SIT_LIDER[x.situacao]||['aberto',x.situacao];
@@ -457,7 +433,7 @@ async function repTelaPainel(){
  const c=d.ciclo,ls=d.lideres||[];
  const conta=s=>ls.filter(x=>x.situacao===s).length,atras=ls.filter(x=>x.atrasado).length,env=conta('enviado'),fora=conta('ausente')+conta('ferias');
  $('#main').innerHTML=UI.cab({titulo:'Painel da semana',voltar:['Reporte semanal','#/servicos/reporte'],guia:repGuia(c),
-   acoes:[`<button type="button" class="btn ghost" onclick="repPDF()">${UI.ic('baixar')}Baixar reporte unificado</button>`,souAdmin()?`<a class="btn ghost" href="#/servicos/reporte/config">${UI.ic('ajustes')}Configurar ciclo</a>`:''].filter(Boolean)})
+   acoes:[`<button type="button" class="btn ghost" onclick="repPDF()">${UI.ic('baixar')}Baixar reporte unificado</button>`,repGerir()].filter(Boolean)})
   +(ls.length?UI.metricas([[env,'Enviados',{un:`de ${ls.length}`,sub:atras?`${atras} fora do prazo`:'',peHtml:UI.partes([[env-atras,'ok','no prazo'],[atras,'atencao','fora do prazo'],[fora,'fraco','ausentes ou em férias'],[conta('pendente'),'falta','pendentes']])}],
     [conta('pendente'),'Pendentes'],[fora,'Ausentes ou em férias']])
    +UI.tabela({id:'rep-painel',rotulo:'Lideranças da semana',linhas:ls,chave:x=>x.registro??x.nome,ordem:['nome',1],conta:['liderança','lideranças'],

@@ -11,8 +11,8 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <!-- o tema escolhido no portal; fora dele, o do aparelho -->
 <script>try{ var t = localStorage.getItem('nd.tema'); }catch(e){} document.documentElement.dataset.tema = t === 'claro' || t === 'escuro' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';</script>
-<link rel="stylesheet" href="ui/nro-ui.css?v=0639103623">
-<link rel="stylesheet" href="avulsas.css?v=0639103623">
+<link rel="stylesheet" href="ui/nro-ui.css?v=b86e492cec">
+<link rel="stylesheet" href="avulsas.css?v=b86e492cec">
 <!-- A página de reação (2.19.1, ficha F3): fora do portal, para que ex-membros
      e egressos, que não abrem o SOMA, reajam às notícias. ?n=<slug>. -->
 </head>
@@ -24,7 +24,7 @@
 
 <!-- a sessão da equipe (_3.0/SSO.md). A supabase-js leva a versão no nome: aspas simples, para o carimbo não pôr ?v= nela -->
 <script src='sso/supabase-js-2.120.0.js'></script>
-<script src="sso/nro-sso.js?v=0639103623"></script>
+<script src="sso/nro-sso.js?v=b86e492cec"></script>
 <script>
 /* os mesmos dados públicos do SOMA (index.html, CONFIG) */
 const CONFIG = {

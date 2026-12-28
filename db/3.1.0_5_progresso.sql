@@ -171,16 +171,33 @@ begin
       from generate_series(date_trunc('month', v_ate) - interval '11 months', date_trunc('month', v_ate), interval '1 month') m));
 end $$;
 
+-- chama a função de borda soma-github para buscar o que algum aviso perdeu. Sem o segredo no cofre (soma_github_segredo),
+-- a integração está desligada. A primeira carga: select public.github_chamar(365)
+create or replace function public.github_chamar(p_dias integer default 3, p_repo text default null)
+returns bigint language plpgsql volatile security definer set search_path = public as $$
+declare v_s text; v_url text; v_id bigint;
+begin
+  if to_regnamespace('net') is null or to_regnamespace('vault') is null then return null; end if;
+  execute 'select max(decrypted_secret) filter (where name = ''soma_github_segredo''), max(decrypted_secret) filter (where name = ''soma_url_projeto'') from vault.decrypted_secrets' into v_s, v_url;
+  if v_s is null then return null; end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 120000)' into v_id
+    using rtrim(coalesce(v_url, 'https://rxzmkyjttzzpwtodqkve.supabase.co'), '/') || '/functions/v1/soma-github', jsonb_strip_nulls(jsonb_build_object('dias', p_dias, 'repo', p_repo)), jsonb_build_object('Content-Type', 'application/json', 'x-soma-github', v_s);
+  return v_id;
+end $$;
+
 -- guarda treze meses de uso; o GitHub e os documentos ficam
 create or replace function public.progresso_rotina()
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare n integer;
 begin
-  delete from soma_uso where inicio < now() - interval '400 days'; get diagnostics n = row_count; return jsonb_build_object('apagadas', n);
+  delete from soma_uso where inicio < now() - interval '400 days'; get diagnostics n = row_count;
+  -- a rotina passa de 15 em 15 minutos; a busca do GitHub, só na passada das 3h
+  if extract(hour from (now() at time zone 'America/Sao_Paulo')) = 3 and extract(minute from (now() at time zone 'America/Sao_Paulo')) < 15 then perform public.github_chamar(); end if;
+  return jsonb_build_object('apagadas', n);
 end $$;
 
 do $$ declare n text; begin
-  for n in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'progresso\_%' or p.proname in ('soma_batida', 'doc_aberto', 'github_receber')) loop execute format('revoke all on function %s from public, anon, authenticated', n); end loop;
+  for n in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'progresso\_%' or p.proname in ('soma_batida', 'doc_aberto', 'github_receber', 'github_chamar')) loop execute format('revoke all on function %s from public, anon, authenticated', n); end loop;
   grant execute on function public.progresso_ver(integer, text), public.soma_batida(uuid, integer), public.doc_aberto(uuid) to authenticated;
   grant execute on function public.github_receber(jsonb) to service_role;
 end $$;
