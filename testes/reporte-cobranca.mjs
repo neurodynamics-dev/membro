@@ -30,7 +30,7 @@ try{
  }
  {
   const t=await abrir('aviso'),{p}=t;await p.locator('#modal.open').waitFor();
-  confere('aviso explica a reunião',await p.locator('#modal').innerText().then(s=>s.includes('Hoje às 16h é a reunião da gerência.')));
+  confere('aviso explica a reunião',await p.locator('#modal').innerText().then(s=>s.includes('A reunião da gerência é hoje, às 16h.')));
   await p.getByRole('button',{name:'Agora não',exact:true}).click();
   confere('adiar mantém a agenda e grava a dispensa da sessão',await p.evaluate(()=>location.hash==='#/agenda'&&sessionStorage.getItem('nd.reporte.aviso.cl1')==='1'&&!document.querySelector('#modal.open')));
   await ir(p,'#/atividades');await ir(p,'#/agenda');
@@ -40,26 +40,26 @@ try{
  }
  {
   const t=await abrir('aviso'),{p}=t;
-  await p.getByRole('button',{name:'Abrir o reporte',exact:true}).click();await p.locator('#main .etapas').waitFor();
+  await p.getByRole('button',{name:'Abrir o reporte',exact:true}).click();await p.locator('#main .n-passos').waitFor();
   confere('abrir pelo aviso leva ao reporte e fecha o modal',await p.evaluate(()=>location.hash==='#/servicos/reporte/1'&&!document.querySelector('#modal.open')));await fechar(t);
  }
  {
   const t=await abrir('obrigatoria'),{p}=t;
   confere('cobrança obrigatória desvia a agenda',await p.evaluate(()=>location.hash.startsWith('#/servicos/reporte')));
-  confere('a faixa vem antes do cabeçalho',await p.locator('#main > :first-child').innerText().then(s=>s.includes('Passou das 16h de sexta')));
+  confere('a faixa vem antes do cabeçalho',await p.locator('#main > :first-child').innerText().then(s=>s.includes('Reporte não enviado até sexta, 16h.')));
   await ir(p,'#/atividades');confere('também desvia atividades',await p.evaluate(()=>location.hash.startsWith('#/servicos/reporte')));
   await ir(p,'#/versoes');confere('libera as notas de versão',await p.evaluate(()=>location.hash==='#/versoes'));
   await ir(p,'#/servicos/reporte/2');confere('permite os passos do reporte',await p.evaluate(()=>location.hash==='#/servicos/reporte/2'));
-  await p.getByRole('button',{name:'Estive ausente',exact:true}).click();
-  confere('ausência exige a confirmação sem avaliações',await p.locator('#modal').innerText().then(s=>s.includes('O reporte fica dispensado, sem avaliar ninguém.')));
-  await p.locator('#modal').getByRole('button',{name:'Estive ausente',exact:true}).click();
+  await p.getByRole('button',{name:'Registrar ausência',exact:true}).click();
+  confere('ausência exige a confirmação sem avaliações',await p.locator('dialog[open]').innerText().then(s=>s.includes('O reporte fica dispensado e ninguém é avaliado.')));
+  await p.locator('dialog[open]').getByRole('button',{name:'Registrar ausência',exact:true}).click();
   await p.waitForFunction(()=>location.hash==='#/'&&state.obrigacao.reporte.status==='nenhuma');
   confere('ausência usa o ciclo e não envia avaliações',await p.evaluate(()=>window.__rpcs.some(x=>x.nome==='reporte_ausente'&&x.p.p_ciclo==='cl1')&&!window.__rpcs.some(x=>x.nome==='reporte_enviar')));
   await ir(p,'#/agenda');confere('ausência libera a agenda',await p.evaluate(()=>location.hash==='#/agenda'));await fechar(t);
  }
  {
   const t=await abrir('obrigatoria','#/servicos/reporte/4'),{p}=t;
-  await p.click('#rep-enviar');await p.locator('#modal').getByRole('button',{name:'Enviar reporte',exact:true}).click();
+  await p.click('#rep-enviar');await p.locator('dialog[open]').getByRole('button',{name:'Enviar reporte',exact:true}).click();
   await p.waitForFunction(()=>state.obrigacao.reporte.status==='nenhuma'&&!reporte.mutando);
   await p.locator('#main [role="status"]').filter({hasText:'Reporte enviado em'}).waitFor();
   confere('enviar atualiza as obrigações e retira a faixa',await p.locator('#main [role="alert"]').count()===0);
@@ -70,8 +70,8 @@ try{
   const t=await abrir('aviso','#/agenda',{}),{p}=t;
   confere('o painel de recadastro tem prioridade sobre o aviso',await p.locator('#rec-ov').count()===1&&await p.locator('#modal.open').count()===0);await fechar(t);
   const b=await abrir('obrigatoria','#/agenda',{dispensa:true});
-  confere('o bloqueio do recadastro tem prioridade',await b.p.evaluate(()=>location.hash==='#/servicos/recadastro'));
-  await ir(b.p,'#/servicos/dados');confere('Meus dados continua permitido no recadastro',await b.p.evaluate(()=>location.hash==='#/servicos/dados'));await fechar(b);
+  confere('o bloqueio do recadastro tem prioridade',await b.p.evaluate(()=>location.hash==='#/conta/recadastro'));
+  await ir(b.p,'#/servicos/dados');confere('Meus dados continua permitido no recadastro',await b.p.evaluate(()=>location.hash==='#/conta/dados'));await fechar(b);
  }
  {
   const t=await abrir(),{p}=t;

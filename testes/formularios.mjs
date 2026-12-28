@@ -46,7 +46,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
   /* 2.23.0: as pastas são o padrão de Arquivos; este teste confere a lista (trabalhos.mjs confere as pastas) */
   await p.addInitScript(() => { try { localStorage.setItem('nd.arq.visao', 'lista'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
   return { ctx, p, erros };
 }
@@ -69,25 +69,28 @@ async function previa(p, ctx){
   console.log('\nA ata de reunião, escrita no portal');
   const { ctx, p, erros } = await abrir({ hash:'#/arquivos/NRO-PUB-003' });
   await p.waitForTimeout(600);
-  confere('o template diz que os PNs se escrevem no portal', /são escritos no portal/.test(await texto(p, '.arq-frm-nota')));
+  confere('o template diz que os PNs se escrevem no portal', /Escritos no portal/.test(await texto(p, '.arq-frm-nota')));
   await p.click('button:has-text("Novo PN")'); await p.waitForTimeout(300);
   await p.fill('#apn-tit', 'rascunho'); await p.click('#apn-btn'); await p.waitForTimeout(2000);
   confere('criar o PN leva direto a escrever', await p.evaluate(() => location.hash) === '#/arquivos/NRO-PUB-003-2/escrever' && /rascunho é salvo automaticamente/.test(await toasts(p)));
-  const secoes = await p.evaluate(() => [...document.querySelectorAll('.frm-sec h2')].map(h => h.textContent));
+  const secoes = await p.evaluate(() => [...document.querySelectorAll('.frm-corpo .n-secao h2')].map(h => h.textContent));
   confere('as seções do template', secoes.join('|') === 'A reunião|Quem esteve|Pauta|Discussão|Redação', secoes);
   const hoje = await p.evaluate(() => hojeISO());
   confere('já vem preenchido: quem redige, hoje e agora', await p.inputValue('#frm-f-redacao') === 'Ana Figueiredo'
     && await p.inputValue('#frm-f-data_redacao') === hoje && /^\d{2}:\d{2}$/.test(await p.inputValue('#frm-f-hora_redacao')));
   confere('e diz o que falta', /Faltam 8/.test(await texto(p, '#frm-faltam')) && /Quem se reuniu/.test(await texto(p, '#frm-faltam')));
   await p.click('#frm-enviar'); await p.waitForTimeout(700);
-  confere('mandar sem o obrigatório não manda, e marca os campos', (await rpcs(p, 'doc_formulario_enviar')).length === 0
-    && /Falta preencher/.test(await toasts(p)) && await p.locator('.frm-fld.erro').count() === 8);
+  confere('mandar sem o obrigatório não manda, e o erro fica em cada campo', (await rpcs(p, 'doc_formulario_enviar')).length === 0 && await p.locator('dialog[open]').count() === 0
+    && await p.locator('.frm-fld.erro').count() === 8 && await texto(p, '#frm-f-assunto-er') === 'Preencha este campo.' && await texto(p, '#frm-f-pauta-er') === 'Preencha este campo.');
+  confere('o foco vai para o primeiro que falta', await p.evaluate(() => document.activeElement.id) === 'frm-f-orgao');
+  await p.click('#frm-faltam button:has-text("Onde")'); await p.waitForTimeout(300);
+  confere('o nome do que falta leva ao campo', await p.evaluate(() => document.activeElement.id) === 'frm-f-local');
 
   await p.fill('#frm-f-orgao', 'Gerência');
   await p.fill('#frm-f-assunto', 'Reunião de Gerência de setembro');
   await p.fill('#frm-f-data', '2026-09-24'); await p.fill('#frm-f-hora', '16:00');
   await p.fill('#frm-f-local', 'na Sala de Reuniões do LABBIO, na Escola de Engenharia da UFMG');
-  await p.click('[data-campo="presentes"] button:has-text("Eu")'); await p.waitForTimeout(150);
+  await p.click('[data-campo="presentes"] button:has-text("Incluir a mim")'); await p.waitForTimeout(150);
   await p.click('[data-campo="presentes"] button:has-text("Pessoa")'); await p.waitForTimeout(150);
   await p.locator('[data-campo="presentes"] .frm-pessoa').nth(1).locator('input').nth(0).fill('Bruno Tavares');
   await p.locator('[data-campo="presentes"] .frm-pessoa').nth(1).locator('input').nth(1).fill('online');
@@ -98,17 +101,17 @@ async function previa(p, ctx){
   confere('Enter na pauta abre o item seguinte, com o foco nele', await p.evaluate(() => document.activeElement === document.querySelectorAll('[data-campo="pauta"] .frm-item input')[1]));
   await p.keyboard.type('Revisar o cronograma do Nebula');
   await p.fill('#frm-f-discussao', 'Ficou decidido que a Gerência se reúne às quintas, às 16h.\n\nO cronograma do Nebula foi revisto: a entrega passa para novembro.');
-  await p.fill('#frm-f-redacao + input', 'LLM Gemini');
+  await p.fill('#frm-f-redacao-ia', 'LLM Gemini');
   confere('a frase da redação mostra como vai sair', /redigida pelo LLM Gemini, aos cuidados de Ana Figueiredo/.test(await texto(p, '#frm-f-redacao-frase')));
   await p.waitForTimeout(1800);
   const sal = await rpcs(p, 'doc_formulario_salvar');
   confere('o rascunho grava sozinho', sal.length >= 1 && sal[sal.length - 1].p_arquivo === 'a-novo-2' && sal[sal.length - 1].p_dados.assunto === 'Reunião de Gerência de setembro', sal.length);
-  confere('e diz que gravou', /Rascunho gravado/.test(await texto(p, '#frm-status')));
-  confere('o que é obrigatório está preenchido', /Tudo o que é obrigatório/.test(await texto(p, '#frm-faltam')));
+  confere('e diz que salvou', /Rascunho salvo/.test(await texto(p, '#frm-status')));
+  confere('o que é obrigatório está preenchido, e o erro some do campo', /Obrigatórios preenchidos/.test(await texto(p, '#frm-faltam')) && await p.locator('.frm-fld.erro').count() === 0);
 
   await ir(p, '#/arquivos/NRO-PUB-003-2', 1300);
   confere('a tela do PN oferece continuar escrevendo', await p.locator('a:has-text("Continuar escrevendo")').count() === 1
-    && /Rascunho gravado/.test(await texto(p, '.arq-lado')));
+    && /Rascunho salvo/.test(await texto(p, '.arq-lado')));
   await p.click('a:has-text("Continuar escrevendo")'); await p.waitForTimeout(1500);
   confere('e o rascunho volta como estava', await p.inputValue('#frm-f-assunto') === 'Reunião de Gerência de setembro'
     && await p.locator('[data-campo="pauta"] .frm-item input').count() === 2);
@@ -124,7 +127,7 @@ async function previa(p, ctx){
   confere('a pessoa sem nome não entra', !/3\. ?[,;]/.test(t));
 
   await p.click('#frm-enviar'); await p.waitForTimeout(400);
-  confere('o modal diz o que vai acontecer', /fica pendente até a aprovação de PMO/.test(await texto(p, '#modal')));
+  confere('a janela diz o que vai acontecer', /fica pendente até a aprovação de PMO/.test(await texto(p, 'dialog.n-janela[open]')));
   await p.click('#fe-btn'); await p.waitForTimeout(2500);
   const up = await p.evaluate(() => window.__uploads || []);
   confere('o PDF sobe para o bucket, no caminho do arquivo', up.length === 1 && up[0].bucket === 'arquivos' && up[0].op?.contentType === 'application/pdf'
@@ -162,10 +165,11 @@ async function previa(p, ctx){
   await cel(1, 1).locator('textarea').fill('Aplicar 2 N·m');
   await cel(1, 4).locator('select').selectOption('falhou');
   await cel(2, 1).locator('textarea').fill('linha que sai');
-  await p.locator('[data-campo="roteiro"] tbody tr').nth(2).locator('button[title="Tirar"]').click(); await p.waitForTimeout(150);
-  await p.locator('[data-campo="roteiro"] tbody tr').nth(1).locator('button[title="Subir"]').click(); await p.waitForTimeout(150);
+  await p.locator('[data-campo="roteiro"] tbody tr').nth(2).locator('button[aria-label^="Excluir"]').click(); await p.waitForTimeout(150);
+  await p.locator('[data-campo="roteiro"] tbody tr').nth(1).locator('button[aria-label^="Subir"]').click(); await p.waitForTimeout(150);
   const linhas = await p.evaluate(() => [...document.querySelectorAll('[data-campo="roteiro"] tbody tr')].map(r => r.querySelector('textarea').value));
   confere('a tabela do roteiro: pôr, tirar e subir linhas', linhas.join('|') === 'Aplicar 2 N·m|Ligar a bancada', linhas);
+  confere('e o foco acompanha a linha que subiu', await p.evaluate(() => document.activeElement.getAttribute('aria-label')) === 'Excluir a linha 1');
   const t = await previa(p, ctx);
   confere('a ficha do alto, com o projeto e o resultado', /NOME DO TESTE Teste de torque do motor/.test(t) && /PROJETO Nebula \(NEBULA\)/.test(t)
     && /RESULTADO Aprovado com ressalvas/.test(t) && /RESPONSÁVEL Ana Figueiredo/.test(t), t.slice(0, 500));
@@ -192,30 +196,37 @@ async function previa(p, ctx){
   confere('e, pelo endereço, diz que foi enviado como arquivo', /enviado como arquivo/.test(await texto(p, '#main')));
 
   await ir(p, '#/arquivos/config/formularios', 1400);
-  const tab = await p.evaluate(() => [...document.querySelectorAll('.frm-cfg-tab tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  confere('as duas com formulário, depois as sem', /^NRO-PUB-003/.test(tab[0]) && /^NRO-PRO-003/.test(tab[1]) && /Sem formulário/.test(tab[2])
-    && tab.some(x => /^NRO-PRO-001/.test(x)) && tab.some(x => /^NRO-PRO-004/.test(x)), tab);
-  confere('o relatório, feito para a Rev. A, com o template na B', /template na B/.test(tab[1]), tab[1]);
-  confere('as declarações ficam de fora, porque os PNs não moram no rol', /Fora daqui.*NRO-DIR-004.*NRO-DIR-006/.test(await texto(p, '#cfg-corpo')));
-  await p.click('.frm-cfg-tab tr:has-text("NRO-PRO-001") button:has-text("Criar o formulário")'); await p.waitForTimeout(400);
+  const tab = await p.evaluate(() => [...document.querySelectorAll('#cfg-corpo .n-tab tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+  confere('as duas com formulário, depois as sem', /^Com formulário/.test(tab[0]) && /NRO-PUB-003/.test(tab[1]) && /NRO-PRO-003/.test(tab[2]) && /^Sem formulário/.test(tab[3])
+    && tab.slice(4).some(x => /NRO-PRO-001/.test(x)) && tab.slice(4).some(x => /NRO-PRO-004/.test(x)), tab);
+  confere('o relatório, feito para a Rev. A, com o template na B em destaque', /Rev\. ARev\. B|Rev\. A Rev\. B/.test(tab[2])
+    && await p.locator('#cfg-corpo tr:has-text("NRO-PRO-003") .n-estado').count() === 1 && await p.locator('#cfg-corpo tr:has-text("NRO-PUB-003") .n-estado').count() === 0, tab[2]);
+  confere('as declarações ficam de fora, porque os PNs não moram no rol', /fora do rol.*NRO-DIR-004.*NRO-DIR-006/.test(await texto(p, '#cfg-corpo .frm-fora')));
+  const acao = async (cod, nome) => { await p.click(`#cfg-corpo tr:has-text("${cod}") [data-n-acoes]`); await p.waitForTimeout(200); await p.click(`.n-menu [role^=menuitem]:has-text("${nome}")`); await p.waitForTimeout(400); };
+  await acao('NRO-PRO-001', 'Criar o formulário');
   confere('criar começa de um esqueleto que já vale', /3 campos, sem erros/.test(await texto(p, '#fc-probs')));
-  await p.fill('#fc-json', '{ "titulo": "x", '); await p.dispatchEvent('#fc-json', 'input');
-  confere('JSON quebrado é dito na hora', /O JSON não se lê/.test(await texto(p, '#fc-probs')));
+  await p.fill('#fc-json', '{ "titulo": "x", ');
+  confere('JSON quebrado é dito na hora', /O JSON tem erro/.test(await texto(p, '#fc-probs')));
   await p.fill('#fc-json', JSON.stringify({ titulo:'Termo', campos:[{ id:'x', rotulo:'X', tipo:'desenho' }, { id:'x', rotulo:'', tipo:'texto' }],
-    impressao:[{ tipo:'texto', texto:'{y}' }] })); await p.dispatchEvent('#fc-json', 'input');
+    impressao:[{ tipo:'texto', texto:'{y}' }] }));
   const probs = await texto(p, '#fc-probs');
   confere('o que não vale, campo por campo', /Campo 1: tipo desconhecido \(desenho\)/.test(probs) && /Campo 2: identificador repetido/.test(probs)
     && /Campo 2: falta o rótulo/.test(probs) && /\{y\} não é um campo/.test(probs), probs);
-  await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(300);
-  confere('com problema, não salva', (await rpcs(p, 'doc_formulario_definir')).length === 0);
-  await p.click('#modal .frm-modelo button:has-text("NRO-PUB-003")'); await p.waitForTimeout(150);
-  confere('começar de outro copia a definição, com a revisão deste template', /11 campos, sem erros/.test(await texto(p, '#fc-probs'))
+  await p.click('#fc-btn'); await p.waitForTimeout(300);
+  confere('com problema, não salva, e o erro fica no campo', (await rpcs(p, 'doc_formulario_definir')).length === 0 && /Corrija a definição/.test(await texto(p, '#fc-json-er')));
+  await p.click('.n-janela .frm-modelo button:has-text("NRO-PUB-003")'); await p.waitForTimeout(150);
+  confere('começar de outro copia a definição, com a revisão deste template', /11 campos, sem erros/.test(await texto(p, '#fc-probs')) && await texto(p, '#fc-json-er') === ''
     && JSON.parse(await p.inputValue('#fc-json')).rev === 'A');
-  await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(1500);
+  await p.click('#fc-btn'); await p.waitForTimeout(1500);
   const def = await rpcs(p, 'doc_formulario_definir');
   confere('salvar manda a série e a definição', def.length === 1 && def[0].serie_id === 's-pro1' && def[0].formulario.campos.length === 11, def);
-  confere('e a série passa para as que têm formulário', /11 campos/.test(await texto(p, '.frm-cfg-tab tr:has-text("NRO-PRO-001")'))
-    && await p.locator('.frm-cfg-tab tr:has-text("NRO-PRO-001") button:has-text("Editar")').count() === 1);
+  confere('e a série passa para as que têm formulário', await p.locator('dialog[open]').count() === 0
+    && await p.evaluate(() => { const l = [...document.querySelectorAll('#cfg-corpo .n-tab tbody tr')].map(x => x.textContent); return l.findIndex(x => /NRO-PRO-001/.test(x)) < l.findIndex(x => /^\s*Sem formulário/.test(x)); }));
+  await acao('NRO-PRO-001', 'Editar'); await p.click('.n-janela .perigo'); await p.waitForTimeout(300);
+  confere('excluir pergunta antes', /Excluir o formulário de NRO-PRO-001\?/.test(await p.locator('dialog[open]').last().textContent()));
+  await p.click('#n-perg-ok'); await p.waitForTimeout(1500);
+  const fim = await rpcs(p, 'doc_formulario_definir');
+  confere('e manda a definição vazia', fim.length === 2 && fim[1].serie_id === 's-pro1' && fim[1].formulario === null && await p.locator('dialog[open]').count() === 0, fim[1]);
 
   await ir(p, '#/arquivos/NRO-DIR-004', 1300);
   confere('a declaração de vínculo diz de onde vêm os PNs', /não são registrados no rol/.test(await texto(p, '.arq-pn-origem'))
@@ -251,7 +262,8 @@ async function previa(p, ctx){
   await p.click('button:has-text("Novo PN")'); await p.waitForTimeout(300);
   await p.click('#apn-btn'); await p.waitForTimeout(2000);
   await p.click('[data-campo="roteiro"] button:has-text("Linha")'); await p.waitForTimeout(200);
-  confere('escrever no celular: sem rolagem horizontal (a tabela rola por dentro)', await semRolagem(p));
+  confere('escrever no celular: sem rolagem horizontal, e cada linha da tabela vira um bloco com o nome das colunas', await semRolagem(p)
+    && await p.evaluate(() => { const t = document.querySelector('.frm-tab-w'); return t.scrollWidth <= t.clientWidth + 1 && getComputedStyle(t.querySelector('td[data-rot]'), '::before').content.length > 3; }));
   await ir(p, '#/arquivos/config/formularios', 1300);
   confere('as configurações também', await semRolagem(p));
   confere('nenhum erro de página', erros.length === 0, erros);

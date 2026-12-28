@@ -1,0 +1,38 @@
+@layer antigo{
+/* ============ MARKDOWN (md(), na casca) ============
+   O texto de trabalho desenhado: a descrição e os comentários do cartão,
+   os relatos de bug e as notas de versão. Mais compacto que o dos
+   treinamentos (.tre-md), que é texto de ler com calma. */
+.md{font-size:var(--t-menor);line-height:1.62;color:var(--muted);overflow-wrap:anywhere}
+.md>*+*{margin-top:8px}
+.md h3{font-size:var(--t-base);font-weight:500;color:var(--ink);margin-top:14px}
+.md h4{font-size:var(--t-menor);font-weight:500;color:var(--ink);margin-top:12px}
+.md h5{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);font-weight:500;color:var(--dim);margin-top:12px}
+.md>h3:first-child,.md>h4:first-child,.md>h5:first-child{margin-top:0}
+.md strong{font-weight:650;color:var(--ink)}
+.md ul,.md ol{padding-left:20px;display:flex;flex-direction:column;gap:3px}
+.md li>ul,.md li>ol{margin-top:3px}
+.md li::marker{color:var(--dim)}
+.md li.tarefa{list-style:none;margin-left:-18px}
+.md li.tarefa::before{content:'';display:inline-block;width:11px;height:11px;border:1.5px solid var(--line2);border-radius:3px;
+  margin-right:8px;vertical-align:-1px}
+.md li.tarefa.feita::before{background:var(--syn);border-color:var(--syn-borda)}
+.md code{font-family:var(--fm);font-size:.87em;background:rgba(var(--tom),.07);border:1px solid var(--line);border-radius:var(--raio);padding:1px 5px}
+.md pre{font-family:var(--fm);font-size:var(--t-nota);line-height:1.55;background:rgba(var(--tom),.04);border:1px solid var(--line);
+  border-radius:var(--raio);padding:10px 12px;overflow-x:auto;white-space:pre;max-width:100%}
+.md pre code{background:none;border:0;padding:0;font-size:inherit}
+.md blockquote{border-left:2px solid var(--line2);padding:1px 0 1px 12px;color:var(--dim)}
+.md hr{border:0;border-top:1px solid var(--line2);margin:14px 0}
+.md a{color:var(--syn-tx);text-decoration:underline;text-decoration-color:rgba(var(--syn-rgb),.45);text-underline-offset:3px}
+.md a:hover{text-decoration-color:currentColor}
+.md a.md-cod{font-family:var(--fm);font-size:.9em;text-decoration:none;border-bottom:1px dotted rgba(var(--syn-rgb),.6)}
+.md a.mencao,a.mencao{color:var(--syn-tx);background:rgba(var(--syn-rgb),.10);border-radius:var(--raio);padding:0 4px;
+  font-weight:500;text-decoration:none}
+.md a.mencao.eu,a.mencao.eu{background:rgba(var(--syn-rgb),.22);color:var(--ink)}
+.md-tabela{overflow-x:auto;border:1px solid var(--line);border-radius:var(--raio)}
+.md-tabela table{width:100%;border-collapse:collapse;font-size:var(--t-menor)}
+.md-tabela th{font-family:var(--fd);font-weight:500;font-size:var(--t-nota);font-weight:500;color:var(--dim);
+  text-align:left;padding:8px 10px;border-bottom:1px solid var(--line2)}
+.md-tabela td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.md-tabela tr:last-child td{border-bottom:0}
+}

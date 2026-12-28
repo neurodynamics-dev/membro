@@ -14,7 +14,7 @@ async function abrir(hash, { celular = false, teste = null } = {}){
   await p.route(/fonts\.googleapis|raw\.githubusercontent|github\.com\/.*\.png|google\.com\/s2/, r => r.abort());
   await p.addInitScript(({ teste }) => { try { localStorage.setItem('nd.menu', 'recolhido'); } catch(e){} if (teste) window.__teste = teste; }, { teste });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   return { ctx, p, erros };
 }
 const fim = async ({ ctx, p, erros }) => {
@@ -30,7 +30,7 @@ try {
   {
     const t = await abrir('#/biblioteca'), { p } = t;
     await p.waitForSelector('.rcs-card');
-    confere('o menu tem Biblioteca, acesa nesta tela', await p.locator('#lt-nav .lt-sec[data-r="biblioteca"]').count() === 1);
+    confere('o menu tem Biblioteca, acesa nesta tela', await p.evaluate(() => [...document.querySelectorAll('nav a[href="#/biblioteca"]')].some(a => a.getAttribute('aria-current') === 'page')));
     confere('só os ativos aparecem de início (7 de 8)', await total(p) === 7 && !(await nomes(p)).includes('Ferramenta antiga'));
     confere('o cartão mostra nome, publicador e logo', (await p.locator('.rcs-card').first().innerText()).includes('Microsoft') && await p.locator('.rcs-card .rcs-logo').count() === 7);
     confere('"em destaque" começa pelo NRO Standard', (await nomes(p)).slice(0, 2).sort().join() === 'Git Bash (Git for Windows),Visual Studio Code'
@@ -81,12 +81,12 @@ try {
     const t = await abrir('#/biblioteca/visual-studio-code'), { p } = t;
     await p.waitForSelector('#rcs-faz');
     confere('diz o que faz, logo no começo', (await p.locator('#rcs-faz').innerText()).includes('IDE padrão da equipe') && await p.locator('#main h1').innerText() === 'Visual Studio Code');
-    confere('o NRO Standard e o publicador à vista', (await p.locator('.cab-meta').innerText()).toLowerCase().includes('nro standard') && (await p.locator('.cab-meta').innerText()).includes('Microsoft'));
+    confere('o NRO Standard e o publicador à vista', (await p.locator('.n-cab-meta').innerText()).toLowerCase().includes('nro standard') && (await p.locator('.n-cab-meta').innerText()).includes('Microsoft'));
     confere('instruções com passos numerados', await p.locator('#rcs-baixar ol li').count() === 2);
     confere('um comando sozinho vira bloco com Copiar', await p.locator('#rcs-usar .rcs-cod code').first().innerText() === 'git --version' && await p.locator('#rcs-usar .rcs-cod button').count() === 1);
     confere('e listas com traço', await p.locator('#rcs-usar ul li').count() === 2);
     confere('a lateral: abrir o site, tags e quem editou', await p.locator('#rcs-abrir').getAttribute('href') === 'https://code.visualstudio.com' && await p.locator('.rcs-tags .rcs-tag').count() === 3
-      && (await p.locator('.objeto-lateral').innerText()).includes('Ana Figueiredo'));
+      && (await p.locator('.n-lateral').innerText()).includes('Ana Figueiredo'));
     confere('média das estrelas e a contagem', (await p.locator('.rcs-aval-media').innerText()).includes('4,5') && (await p.locator('.rcs-aval-media').innerText()).includes('(2)'));
     await p.locator('[data-rcs-nota="3"]').click(); await p.waitForTimeout(150);
     confere('dar uma nota atualiza a média sem recarregar', (await p.locator('.rcs-aval-media').innerText()).includes('(3)') && await p.locator('.rcs-estr.on').count() === 3
@@ -106,13 +106,13 @@ try {
   {
     const t = await abrir('#/biblioteca/git-bash-git-for-windows'), { p } = t;
     await p.waitForSelector('#rcs-faz');
-    confere('sem instruções, convida a completar', (await p.locator('#rcs-baixar').innerText()).includes('Ainda sem instruções') && await p.locator('#rcs-baixar a[href$="/editar"]').count() === 1);
+    confere('sem instruções, convida a completar', (await p.locator('#rcs-baixar').innerText()).includes('Sem instruções') && await p.locator('#rcs-baixar a[href$="/editar"]').count() === 1);
     await fim(t);
   }
   {
     const t = await abrir('#/biblioteca/nao-existe'), { p } = t;
-    await p.waitForSelector('.vazio');
-    confere('recurso que não existe', (await p.locator('.vazio').innerText()).includes('não existe')); await fim(t);
+    await p.waitForSelector('#main .n-vazio');
+    confere('recurso que não existe', (await p.locator('#main').innerText()).includes('Item não encontrado') && await p.locator('.n-vazio a[href="#/biblioteca"]').count() === 1); await fim(t);
   }
 
   console.log('Adicionar e editar');
@@ -129,11 +129,11 @@ try {
     confere('colar o endereço sugere o nome e o publicador (GitHub)', await p.inputValue('#rcs-nome') === 'arduino-esp32' && await p.inputValue('#rcs-publicador') === 'espressif');
     confere('e mostra a logo no formulário', await p.locator('#rcs-prev .rcs-logo').count() === 1);
     await p.click('#rcs-salvar');
-    confere('sem dizer o que faz, não salva e aponta o campo', await p.locator('#rcs-f-funcao.erro').count() === 1 && await p.evaluate(() => !(window.__rpcs || []).some(x => x.nome === 'recurso_salvar')));
+    confere('sem dizer o que faz, não salva e aponta o campo', await p.locator('#rcs-funcao[aria-invalid="true"]').count() === 1 && await p.locator('#rcs-funcao-er').innerText() === 'Informe a função.' && await p.evaluate(() => document.activeElement.id) === 'rcs-funcao' && await p.evaluate(() => !(window.__rpcs || []).some(x => x.nome === 'recurso_salvar')));
     await p.fill('#rcs-nome', 'Arduino core para ESP32'); await p.fill('#rcs-publicador', 'Espressif');
     await p.fill('#rcs-funcao', 'Pacote de placas que permite programar ESP32 pelo Arduino IDE e pelo PlatformIO.');
     await p.selectOption('#rcs-tipo', 'repositorio');
-    await p.check('input[name="rcs-acesso"][value="gratis"]'); await p.check('input[name="rcs-plat"][value="Windows"]');
+    await p.click('.n-escolha:has(input[name="rcs-acesso"][value="gratis"])'); await p.click('.n-escolha:has(input[name="rcs-plat"][value="Windows"])');
     await p.fill('#rcs-tag-novo', 'esp32'); await p.press('#rcs-tag-novo', 'Enter');
     await p.fill('#rcs-tag-novo', 'Gravação'); await p.press('#rcs-tag-novo', 'Enter');
     await p.fill('#rcs-tag-novo', 'gravação'); await p.press('#rcs-tag-novo', 'Enter');
@@ -163,7 +163,7 @@ try {
     confere('editar traz os valores', await p.inputValue('#rcs-nome') === 'Figma' && (await p.locator('#rcs-tags-ed .rcs-tag').count()) === 2 && await p.locator('input[name="rcs-acesso"][value="estudante"]').isChecked());
     await p.fill('#rcs-funcao', 'Design de interfaces e protótipos, colaborativo e no navegador.'); await p.selectOption('#rcs-status', 'inativo');
     await p.click('#rcs-salvar'); await p.waitForSelector('#rcs-faz');
-    confere('salva e volta à página', await p.evaluate(() => location.hash) === '#/biblioteca/figma' && (await p.locator('#rcs-faz').innerText()).includes('colaborativo') && (await p.locator('.cab-meta').innerText()).toLowerCase().includes('inativo'));
+    confere('salva e volta à página', await p.evaluate(() => location.hash) === '#/biblioteca/figma' && (await p.locator('#rcs-faz').innerText()).includes('colaborativo') && (await p.locator('.n-cab-meta').innerText()).toLowerCase().includes('inativo'));
     await fim(t);
   }
   {
@@ -204,7 +204,7 @@ try {
     await fim(t);
     const u = await abrir('#/biblioteca/visual-studio-code', { celular:true });
     await u.p.waitForSelector('#rcs-faz');
-    confere('a página no celular: tudo numa coluna', await u.p.locator('.objeto-lateral').boundingBox().then(b => b.width <= 390));
+    confere('a página no celular: tudo numa coluna', await u.p.locator('.n-lateral').boundingBox().then(b => b.width <= 390));
     await fim(u);
   }
   if (process.env.RCS_CAPTURAS){

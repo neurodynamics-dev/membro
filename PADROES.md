@@ -6,6 +6,10 @@ que a busca encontra, como um objeto ganha identidade.
 
 Regra geral: **quando algo aqui e o código discordarem, o código é o errado.**
 
+> **Na 3.0 vale `_3.0/MISSAO.md`.** Navegação, visual e componentes descritos
+> aqui são os da 2.x e estão sendo reescritos. O que continua valendo: módulo
+> sob demanda, registro na busca, identidade dos objetos e as regras de banco.
+
 ---
 
 ## 1. Navegação: espaços, não departamentos
@@ -643,23 +647,15 @@ cada token.
 
 O portal fala como um documento da NRO: direto, formal e curto.
 
-- **Não explique o óbvio.** Que a declaração sai na hora e no modelo da NRO,
-  que um botão faz o que diz, que a lista vazia vai se encher: nada disso
-  precisa de frase. Estado vazio é uma linha ("Nenhuma tarefa aberta.").
-- **O que precisa de explicação vai para o ícone de informação**, `dica(texto)`
-  — uma regra de negócio, uma consequência que não se vê (revogar invalida a
-  validação; recolher o objetivo recolhe os de baixo). Nunca um parágrafo no
-  alto da tela para isso.
-- **Sem conversa.** Nada de "dá para", "é só", "por enquanto", "a gente";
-  nada de pergunta retórica. Impessoal ou imperativo: "Informe o motivo.",
-  não "Diga o motivo — é o que a validação vai mostrar."
-- **Sem travessão nem ponto médio em frase e rótulo.** Vírgula, dois-pontos
-  ou parênteses. Contagem no título vai entre parênteses ("Equipe (4)");
-  código e título, lado a lado ("ORT-14 Calibrar o encoder"). O travessão
-  fica como marca de campo vazio (`—`). Documentos e artes também usam
-  vírgula ou dois-pontos, sem ponto médio como separador.
+O contrato é [`_3.0/TEXTOS.md`](_3.0/TEXTOS.md): título, linha embaixo dele,
+explicação no (i), vazio em uma linha, tom e o nome de cada coisa. Mude lá.
+`node testes/textos.mjs` abre as telas e acusa o que foge dele.
+
+- **Contagem no título** vai entre parênteses ("Equipe (4)"); código e título,
+  lado a lado ("ORT-14 Calibrar o encoder"). O travessão só marca campo vazio
+  (`—`).
 - **Erros dizem o que houve, não quem errou**: "Sem permissão para esta
-  ação.", "Conta sem vínculo com um registro de membro." — os textos comuns
+  ação.", "Conta sem vínculo com um registro de membro." Os textos comuns
   moram em `MOTIVO_RPC`, na casca.
 
 ### O texto de trabalho é Markdown

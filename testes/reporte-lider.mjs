@@ -18,8 +18,8 @@ async function abrir(op={},hash='#/servicos/reporte/1',papel='lideranca',quando=
  await p.route('**/raw.githubusercontent.com/**',r=>r.abort());
  await p.addInitScript(op=>{window.__teste={reporteLider:op};},op);
  await p.goto('http://localhost:8765/index.html'+hash,{waitUntil:'domcontentloaded'});
- await p.waitForSelector('#hd:not([hidden])');
- await p.waitForSelector('#main .etapas, #main .estado-vazio, #main .vazio');
+ await p.waitForSelector('#topo:not([hidden])');
+ await p.waitForSelector('#main .n-passos, #main .n-vazio');
  return {ctx,p,erros};
 }
 async function fechar({ctx,erros}){confere('sem erro de página',erros.length===0,erros);await ctx.close();}
@@ -30,10 +30,10 @@ try{
  {
   const t=await abrir({participanteAtivo:true}),{p}=t;
   confere('a grade: Pessoa, Assiduidade, Entregas (2.19.2)',await p.locator('.rep-g-cab [role=columnheader]').allInnerTexts().then(v=>v.slice(0,3).map(x=>x.trim().toLowerCase()).join('|')==='pessoa|assiduidade|entregas')
-    &&await p.locator('#rep-pessoa-0 [role=cell]').count()===4&&(await p.locator('#rep-pessoa-0 .chave').first().getAttribute('aria-label')).startsWith('Assiduidade'));
-  confere('abre com duas pessoas e quatro chaves',await p.locator('[id^="rep-pessoa-"]').count()===2&&await p.locator('#main .chave').count()===4);
-  confere('todas começam suficientes e com uma opção acessível pelo Tab',await p.locator('.chave [aria-checked="true"]').allTextContents().then(v=>v.every(t=>t==='Suficiente'))&&await p.locator('.chave [tabindex="0"]').count()===4);
-  confere('cabeçalho fica em Serviços',await p.locator('#main .cab .eyebrow').textContent()==='Serviços');
+    &&await p.locator('#rep-pessoa-0 [role=cell]').count()===4&&(await p.locator('#rep-pessoa-0 [role=radiogroup]').first().getAttribute('aria-label')).startsWith('Assiduidade'));
+  confere('abre com duas pessoas e quatro chaves',await p.locator('[id^="rep-pessoa-"]').count()===2&&await p.locator('#main [role=radiogroup]').count()===4);
+  confere('todas começam suficientes e com uma opção acessível pelo Tab',await p.locator('#main [role=radio][aria-checked="true"]').allTextContents().then(v=>v.every(t=>t==='Suficiente'))&&await p.locator('#main [role=radio][tabindex="0"]').count()===4);
+  confere('o cabeçalho diz a semana e o prazo',/^Semana de 5 out a 11 out, prazo em 9 out/.test(await p.locator('#main .n-cab .n-guia').textContent()),await p.locator('#main .n-cab .n-guia').textContent());
   const entregas=p.getByRole('radiogroup',{name:'Entregas de Bruno Tavares',exact:true});
   await entregas.getByRole('radio',{name:'Suficiente',exact:true}).focus();await p.keyboard.press('ArrowRight');
   confere('seta muda o valor e leva o foco para Insuficiente',await entregas.getByRole('radio',{name:'Insuficiente'}).getAttribute('aria-checked')==='true'&&await entregas.getByRole('radio',{name:'Insuficiente'}).evaluate(e=>e===document.activeElement));
@@ -57,7 +57,7 @@ try{
   await p.fill('#rep-part-motivo','Apoia o projeto de sinais neste mês');await p.click('#rep-part-confirmar');
   await p.getByText('Participante: Apoia o projeto de sinais neste mês',{exact:true}).waitFor();
   confere('inclui o participante com versão atual e justificativa',await p.evaluate(()=>{const r=window.__rpcs.filter(x=>x.nome==='reporte_participante').at(-1);return r.p.p_incluir===true&&r.p.p_registro===23&&r.p.p_justificativa==='Apoia o projeto de sinais neste mês'&&reporte.lider.reporte.versao===window.__repL.versao;}));
-  await p.getByRole('button',{name:'Remover participante Diego Prado'}).click();await p.locator('#modal').getByRole('button',{name:'Remover participante',exact:true}).click();
+  await p.getByRole('button',{name:'Remover participante Diego Prado'}).click();await p.locator('dialog[open]').getByRole('button',{name:'Remover participante',exact:true}).click();
   await p.waitForFunction(()=>reporte.lider.reporte.pessoas.length===2);
   confere('remove somente o participante excepcional',await p.evaluate(()=>window.__rpcs.filter(r=>r.nome==='reporte_participante').at(-1).p.p_incluir===false));
   await fechar(t);
@@ -65,49 +65,51 @@ try{
  console.log('Mudanças na equipe, rascunho e envio');
  {
   const t=await abrir({mudancas:true}),{p}=t;
-  confere('mostra mudança da cadeia',await p.getByText(/Sua equipe mudou desde/).count()===1);
+  confere('mostra mudança da cadeia',await p.getByText(/Mudança na equipe desde/).count()===1);
   await p.getByRole('radiogroup',{name:'Entregas de Bruno Tavares',exact:true}).getByRole('radio',{name:'Insuficiente'}).click();
   await p.getByRole('button',{name:'Atualizar a lista'}).click();await p.locator('#rep-pessoa-2').waitFor();
   confere('atualizar inclui Diego e preserva a edição pendente',await p.locator('#rep-pessoa-2').innerText().then(s=>s.includes('Diego Prado'))&&await p.evaluate(()=>window.__repL.apontamentos[0].entregas==='INSUFICIENTE'));
-  confere('a faixa some após aceitar a mudança',await p.getByText(/Sua equipe mudou desde/).count()===0);
+  confere('a faixa some após aceitar a mudança',await p.getByText(/Mudança na equipe desde/).count()===0);
   await ir(p,2);await p.getByRole('button',{name:'Adicionar tópico'}).click();await p.fill('#rep-topico-0','Falta verba para a bancada');
   await p.waitForFunction(()=>window.__repSalvo?.escalonamentos[0]?.texto==='Falta verba para a bancada');
   confere('salva automaticamente em dois segundos',await p.evaluate(()=>window.__repSalvo.etapa===2));
   await ir(p,3);await p.getByRole('button',{name:'Adicionar publicação'}).click();
   await p.fill('#rep-feed-0-titulo','Ensaio concluído');await p.fill('#rep-feed-0-subtitulo','Primeira rodada');await p.fill('#rep-feed-0-texto','Resultado validado.');
   await ir(p,4);
-  confere('revisão mostra nomes insuficientes e efeito do envio',await p.locator('#main .spec').innerText().then(s=>s.includes('Bruno Tavares')&&s.includes('3'))&&await p.getByText(/Ao enviar, as avaliações vão/).count()===1);
-  await p.click('#rep-enviar');await p.locator('#modal').getByRole('button',{name:'Enviar reporte',exact:true}).click();
-  await p.locator('#main .aviso-box').filter({hasText:'Reporte enviado em'}).waitFor();
+  confere('revisão mostra os nomes com algo insuficiente',await p.locator('#main .n-pares').first().innerText().then(s=>s.includes('Bruno Tavares')&&s.includes('3')));
+  await p.click('#rep-enviar');
+  confere('a janela diz o que acontece com o envio antes de confirmar',await p.locator('dialog[open]').getByText(/As avaliações vão para a ficha de cada pessoa\..*desligamento\..*mesa editorial/).count()===1);
+  await p.locator('dialog[open]').getByRole('button',{name:'Enviar reporte',exact:true}).click();
+  await p.locator('#main .n-nota').filter({hasText:'Reporte enviado em'}).waitFor();
   confere('envia com etapa três e versão do último salvamento',await p.evaluate(()=>{const r=window.__rpcs.filter(x=>x.nome==='reporte_enviar').at(-1);return window.__repSalvo.etapa===3&&r.p.p_versao===window.__repL.versao-1;}));
   confere('mantém publicação e escalonamento',await p.evaluate(()=>window.__repSalvo.feed[0].titulo==='Ensaio concluído'&&window.__repSalvo.escalonamentos[0].texto==='Falta verba para a bancada'));
   confere('depois de enviar não há salvar nem enviar',await p.locator('#rep-salvar,#rep-enviar').count()===0);
   await ir(p,1);
-  confere('apontamentos ficam somente para leitura',await p.locator('.chave button:not([disabled])').count()===0&&await p.getByRole('button',{name:'Adicionar participante',exact:true}).count()===0);
+  confere('apontamentos ficam somente para leitura',await p.locator('#main [role=radio]:not([disabled])').count()===0&&await p.getByRole('button',{name:'Adicionar participante',exact:true}).count()===0);
   await fechar(t);
  }
  console.log('Sem liderados e sprint fechada');
  {
   const t=await abrir({semLiderados:true},'#/servicos/reporte'),{p}=t;
   confere('entrada sem passo abre o primeiro',await p.evaluate(()=>location.hash)==='#/servicos/reporte/1');
-  confere('sem liderados explica o próximo passo e permite adicionar',await p.getByText('Você não tem liderados diretos no quadro. Siga para escalonar ou divulgar.').count()===1&&await p.getByRole('button',{name:'Adicionar participante',exact:true}).count()===1);
+  confere('sem liderados explica o próximo passo e permite adicionar',await p.getByText('Nenhum liderado direto.').count()===1&&await p.getByRole('button',{name:'Adicionar participante',exact:true}).count()===1);
   await p.getByRole('link',{name:'Continuar',exact:true}).click();await p.getByRole('button',{name:'Adicionar tópico'}).waitFor();
   confere('sem liderados segue para escalonamentos',await p.evaluate(()=>reporte.passo)===2);await fechar(t);
  }
  {
-  const t=await abrir({fechado:true});confere('reporte não aberto na sprint encerrada tem vazio próprio',await t.p.getByText('A sprint desta semana já fechou e você não abriu o reporte.').count()===1);await fechar(t);
+  const t=await abrir({fechado:true});confere('reporte não aberto na sprint encerrada tem vazio próprio',await t.p.getByText('Semana encerrada sem reporte.').count()===1);await fechar(t);
  }
  console.log('Prazo, fechamento e envio atrasado');
  {
   const t=await abrir({cobranca:'obrigatoria'},'#/servicos/reporte/4','lideranca','2026-10-09T20:00:00Z'),{p}=t;
-  confere('após sexta 16h informa atraso e ainda permite enviar',await p.getByText(/Ainda dá para enviar até a sprint seguinte/).count()===1&&await p.locator('#rep-enviar').isEnabled());
-  await p.click('#rep-enviar');await p.locator('#modal').getByRole('button',{name:'Enviar reporte',exact:true}).click();
-  await p.locator('#main .aviso-box').filter({hasText:'Reporte enviado em'}).waitFor();
-  confere('envio atrasado fica identificado na consulta',await p.locator('#main .aviso-box[role="status"]').innerText().then(s=>s.includes('Fora do prazo.')));await fechar(t);
+  confere('após sexta 16h informa atraso e ainda permite enviar',await p.getByText(/O envio fica aberto até a próxima sprint, marcado como atrasado/).count()===1&&await p.locator('#rep-enviar').isEnabled());
+  await p.click('#rep-enviar');await p.locator('dialog[open]').getByRole('button',{name:'Enviar reporte',exact:true}).click();
+  await p.locator('#main .n-nota').filter({hasText:'Reporte enviado em'}).waitFor();
+  confere('envio atrasado fica identificado na consulta',await p.locator('#main .n-nota [role="status"]').innerText().then(s=>s.includes('Fora do prazo.')));await fechar(t);
  }
  {
   const t=await abrir({},'#/servicos/reporte/1','lideranca','2026-10-12T03:00:01Z');
-  confere('depois do fechamento o reporte existente fica somente para leitura',await t.p.getByText(/A sprint seguinte já abriu/).count()===1&&await t.p.locator('.chave button:not([disabled])').count()===0&&await t.p.locator('#rep-salvar').count()===0);await fechar(t);
+  confere('depois do fechamento o reporte existente fica somente para leitura',await t.p.getByText(/Semana encerrada\. Somente leitura/).count()===1&&await t.p.locator('#main [role=radio]:not([disabled])').count()===0&&await t.p.locator('#rep-salvar').count()===0);await fechar(t);
  }
  console.log('Conflito e correção sem perda silenciosa');
  {
@@ -131,7 +133,7 @@ try{
   confere('edição durante salvamento não se perde e usa a nova versão',await p.evaluate(()=>window.__repSalvo.apontamentos[0].entregas==='INSUFICIENTE'&&window.__repSalvo.versao===2));
   await p.getByRole('button',{name:'Adicionar participante',exact:true}).click();
   confere('busca não oferece o autor, desligados nem pessoas já no reporte',await p.locator('input[name="rep-participante"]').count()===0);
-  await p.locator('#modal').getByRole('button',{name:'Cancelar',exact:true}).click();await fechar(t);
+  await p.locator('dialog[open]').getByRole('button',{name:'Cancelar',exact:true}).click();await fechar(t);
  }
  {
   const t=await abrir({},'#/servicos/reporte/1','admin'),{p}=t;
@@ -141,7 +143,7 @@ try{
    return rpc(nome,args);
   };});
   await p.getByRole('link',{name:'Configurar ciclo',exact:true}).click();await p.locator('#rep-modelo-desde').waitFor();
-  confere('configuração mostra cobrança, gerência e data de ativação',await p.getByText('Prazo (cobrança)',{exact:true}).count()===1&&await p.getByText('Reunião da gerência',{exact:true}).count()===1&&await p.getByText('Frentes e responsáveis',{exact:true}).count()===0);
+  confere('configuração mostra cobrança, gerência e data de ativação',await p.getByRole('heading',{name:'Prazo',exact:true}).count()===1&&await p.getByText('Reunião da gerência',{exact:true}).count()===1&&await p.getByText('Frentes e responsáveis',{exact:true}).count()===0);
   await p.fill('#rep-modelo-desde','2026-10-12');await p.getByRole('button',{name:'Salvar',exact:true}).click();await p.waitForFunction(()=>!!window.__configSalva);
   confere('salva data e dias de segunda a domingo no contrato',await p.evaluate(()=>window.__configSalva.modelo_lider_desde==='2026-10-12'&&window.__configSalva.dia_prazo===4&&window.__configSalva.dia_reuniao===4));await fechar(t);
  }

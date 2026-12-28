@@ -77,7 +77,7 @@ function tick() {
   if (d.getSeconds() === 0) { desenharSol(); pintarFase(); }
 }
 const WMO = c => c === 0 ? ['Céu limpo', 'sol'] : c <= 2 ? ['Parcialmente nublado', 'solnuvem'] : c === 3 ? ['Nublado', 'nuvem'] : c <= 48 ? ['Neblina', 'neblina']
-  : c <= 57 ? ['Garoa', 'chuva'] : c <= 67 ? ['Chuva', 'chuva'] : c <= 82 ? ['Pancadas de chuva', 'chuva'] : c <= 99 ? ['Tempestade', 'raio'] : ['—', 'nuvem'];
+  : c <= 57 ? ['Garoa', 'chuva'] : c <= 67 ? ['Chuva', 'chuva'] : c <= 82 ? ['Pancadas de chuva', 'chuva'] : c <= 99 ? ['Tempestade', 'raio'] : ['Tempo', 'nuvem'];
 const ICONES = {
   sol: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path stroke-linecap="round" d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg>',
   solnuvem: '<svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.1"/><path stroke-linejoin="round" d="M8 20h9.4a3.4 3.4 0 0 0 .5-6.8A5 5 0 0 0 8.4 14 3.4 3.4 0 0 0 8 20z"/></svg>',
@@ -88,11 +88,9 @@ const ICONES = {
 };
 async function atualizarTempo() {
   try {
-    const u = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.LAT}&longitude=${CONFIG.LON}&current=temperature_2m,apparent_temperature,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=America%2FSao_Paulo`;
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.LAT}&longitude=${CONFIG.LON}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=America%2FSao_Paulo`;
     const j = await (await fetch(u)).json(), c = j.current, d = j.daily;
     $('wtemp').textContent = Math.round(c.temperature_2m) + '°';
-    $('wfeel').textContent = Math.round(c.apparent_temperature) + '°';
-    $('wprec').textContent = (Number(c.precipitation) || 0).toFixed(1).replace('.', ',') + ' mm';
     $('wmax').textContent = Math.round(d.temperature_2m_max[0]) + '°'; $('wmin').textContent = Math.round(d.temperature_2m_min[0]) + '°';
     const [desc, ic] = WMO(c.weather_code); $('wdesc').textContent = desc; $('wicone').innerHTML = ICONES[ic];
     S.sunrise = new Date(d.sunrise[0]); S.sunset = new Date(d.sunset[0]);
@@ -115,11 +113,11 @@ function desenharSol() {
       const s = bez(t, P0, P1, P2);
       sol = `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="7" fill="var(--synapse)"/><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="12" fill="var(--synapse)" opacity=".18"/>`;
       const r = Math.max(0, S.sunset - agora), h = Math.floor(r / 3.6e6), m = Math.round(r % 3.6e6 / 6e4);
-      msg = `Pôr do sol em ${h > 0 ? h + 'h ' : ''}${m}min`;
+      msg = `Pôr do sol em ${h > 0 ? h + ' h ' : ''}${m} min`;
     } else msg = agora < S.sunrise ? 'Antes do nascer do sol' : 'Depois do pôr do sol';
   }
   $('solmsg').textContent = msg;
-  $('solarsvg').innerHTML = `<line x1="14" y1="112" x2="386" y2="112" stroke="rgba(232,237,235,.16)"/><path d="${trecho(40)}" fill="none" stroke="rgba(232,237,235,.22)" stroke-width="1.6" stroke-dasharray="3 6" stroke-linecap="round"/>${trilha}${sol}`;
+  $('solarsvg').innerHTML = `<line x1="14" y1="112" x2="386" y2="112" stroke="var(--linha)"/><path d="${trecho(40)}" fill="none" stroke="var(--linha-2)" stroke-width="1.6" stroke-dasharray="3 6" stroke-linecap="round"/>${trilha}${sol}`;
 }
 
 /* ---------- avatares ---------- */
@@ -148,7 +146,7 @@ function widget(el, { rot, interval, slides }) {
     el.hidden = false;
     w.i = (w.i + 1) % vivos.length;
     const { s, html } = vivos[w.i];
-    el.className = 'widget ' + el.dataset.base + (s.familia ? ' fam f-' + s.familia : '');
+    el.className = 'widget ' + el.dataset.base + (s.familia ? ' tom-' + s.familia : '');
     el.innerHTML = `<header><span class="w-rot">${esc(s.rot)}</span>${s.meta ? `<span class="w-meta">${esc(s.meta())}</span>` : ''}
       <span class="w-passos">${vivos.map((_, k) => `<span><i style="--p:${k < w.i ? 100 : 0}%"></i></span>`).join('')}</span></header>
       <div class="w-corpo">${html}</div>`;
@@ -158,7 +156,7 @@ function widget(el, { rot, interval, slides }) {
     clearTimeout(w.timer);
     if (!reduz && vivos.length > 1) w.timer = setTimeout(w.mostrar, w.interval * 1000);
   };
-  el.dataset.base = [...el.classList].filter(c => c !== 'widget' && !c.startsWith('fam') && !c.startsWith('f-')).join(' ');
+  el.dataset.base = [...el.classList].filter(c => c !== 'widget' && !c.startsWith('tom-')).join(' ');
   return w;
 }
 const hoje = () => (S.estado && S.estado.eventos_hoje) || [];
@@ -169,16 +167,16 @@ function agendaSlide() {
     const agora = new Date().getHours() * 60 + new Date().getMinutes();
     return `<div class="ag">${ev.slice(0, 6).map(e => {
       const fim = horaMin(e.fim), passou = fim != null && fim < agora && !e.em_andamento;
-      return `<div class="ag-i ${e.em_andamento ? 'agora' : ''} ${passou ? 'passou' : ''}"><div class="h">${esc(e.inicio || '—')}<small>${esc(e.fim || '')}</small></div>
+      return `<div class="ag-i ${e.em_andamento ? 'agora' : ''} ${passou ? 'passou' : ''}"><div class="h">${esc(e.inicio || '')}${e.fim ? `<small>às ${esc(e.fim)}</small>` : ''}</div>
         <div><div class="tt">${esc(e.titulo)}</div><div class="mm">${esc(e.espaco || '')}${e.espaco ? ', ' : ''}${e.confirmados} confirmado${e.confirmados === 1 ? '' : 's'}</div></div>
-        ${e.em_andamento ? '<span class="pill-agora"><i></i>agora</span>' : ''}</div>`; }).join('')}</div>`; } };
+        ${e.em_andamento ? '<span class="ag-agora">Agora</span>' : ''}</div>`; }).join('')}</div>`; } };
 }
 function proximoSlide() {
   return { rot: 'Próximo evento', render() {
     const agora = new Date().getHours() * 60 + new Date().getMinutes();
     const e = hoje().find(x => !x.em_andamento && horaMin(x.inicio) != null && horaMin(x.inicio) > agora) || hoje().find(x => x.em_andamento);
     if (!e) return null;
-    return `<div class="destaque"><span class="quando">${esc(e.inicio || '')}${e.fim ? ', até ' + esc(e.fim) : ''}</span><h3>${esc(e.titulo)}</h3>
+    return `<div class="destaque"><span class="quando">${esc(e.inicio || '')}${e.fim ? ' às ' + esc(e.fim) : ''}</span><h3>${esc(e.titulo)}</h3>
       <p>${esc(e.espaco || '')}${e.espaco ? ', ' : ''}${e.confirmados} confirmado${e.confirmados === 1 ? '' : 's'}</p></div>`; } };
 }
 function avisoSlide() {
@@ -190,12 +188,12 @@ function placarSlide() {
   return { rot: 'Placar do mês', familia: 'lumen', meta: () => 'dias presentes', render() {
     const r = S.placar && S.placar.ranking || []; if (!r.length) return null;
     const max = Math.max(...r.map(x => x.dias), 1);
-    return `<div class="rank">${r.slice(0, 5).map((x, k) => `<span class="k">${k + 1}</span>${avatar(x, 2.2)}<span class="nm">${esc(x.nome)}</span>${ticks(x.dias, max)}<span class="v">${x.dias}</span>`).join('')}</div>`; } };
+    return `<div class="rank">${r.slice(0, 5).map((x, k) => `<span class="k">${k + 1}</span>${avatar(x, 2.8)}<span class="nm">${esc(x.nome)}</span>${ticks(x.dias, max)}<span class="v">${x.dias}</span>`).join('')}</div>`; } };
 }
 function sequenciasSlide() {
   return { rot: 'Sequências', familia: 'lumen', meta: () => 'dias úteis seguidos', render() {
     const r = S.placar && S.placar.sequencias || []; if (!r.length) return null;
-    return `<div class="seq">${r.slice(0, 4).map(x => `<div class="seq-l">${avatar(x, 2.2)}<span class="nm">${esc(x.nome)}</span><span class="dias">${x.atual}</span>${cadeia(x.atual)}</div>`).join('')}</div>`; } };
+    return `<div class="seq">${r.slice(0, 4).map(x => `<div class="seq-l">${avatar(x, 2.8)}<span class="nm">${esc(x.nome)}</span><span class="dias">${x.atual}</span>${cadeia(x.atual)}</div>`).join('')}</div>`; } };
 }
 function laboratorioSlide() {
   return { rot: 'Laboratório agora', render() {
@@ -206,10 +204,10 @@ function laboratorioSlide() {
       <div class="areas">${linhas.map(([a, n]) => `<div><span>${esc(a)}</span>${ticks(n, p.length)}<span class="v">${n}</span></div>`).join('')}</div></div>`; } };
 }
 function boasVindasSlide() {
-  return { rot: 'Boas-vindas', familia: 'neuron', render() {
+  return { rot: 'Membros novos', familia: 'neuron', render() {
     const n = S.painel && S.painel.novos || []; if (!n.length) return null;
-    return `<div class="destaque"><h3>${n.length === 1 ? 'Uma pessoa chegou' : n.length + ' pessoas chegaram'} ao time este mês</h3>
-      <div class="avs">${n.slice(0, 6).map(m => avatar(m, 3)).join('')}</div><p>${n.slice(0, 3).map(m => esc(String(m.nome || '').split(' ')[0])).join(', ')}</p></div>`; } };
+    return `<div class="destaque"><h3>${n.length === 1 ? '1 membro novo' : n.length + ' membros novos'} neste mês</h3>
+      <div class="avs">${n.slice(0, 6).map(m => avatar(m, 4.4)).join('')}</div><p>${n.slice(0, 3).map(m => esc(String(m.nome || '').split(' ')[0])).join(', ')}</p></div>`; } };
 }
 const widgets = [
   widget($('r1'), { interval: 12, slides: [laboratorioSlide(), sequenciasSlide(), boasVindasSlide()] }),
@@ -220,12 +218,12 @@ const redesenhar = () => widgets.forEach(w => { w.i = -1; w.mostrar(); });
 /* ---------- a coluna do check-in ---------- */
 function desenharUltimos(ultimos, presentes) {
   $('presn').textContent = (presentes || []).length;
-  $('ultimos').innerHTML = !ultimos || !ultimos.length ? '<div class="vazio-w">Nenhum check-in hoje ainda.</div>'
-    : ultimos.map(c => `<div class="ck">${avatar(c, 2.1)}<span><span class="cn" style="display:block">${esc(c.nome)}</span>${abrevia(c.departamento) ? `<span class="cs">${esc(abrevia(c.departamento))}</span>` : ''}</span><span class="h">${esc(c.hora)}</span></div>`).join('');
+  $('ultimos').innerHTML = !ultimos || !ultimos.length ? '<div class="vazio-w">Nenhum check-in hoje.</div>'
+    : ultimos.map(c => `<div class="ck">${avatar(c, 2.6)}<span><span class="cn">${esc(c.nome)}</span>${abrevia(c.departamento) ? `<span class="cs">${esc(abrevia(c.departamento))}</span>` : ''}</span><span class="h">${esc(c.hora)}</span></div>`).join('');
 }
 function online(ok) {
   $('qrwrap').style.display = ok ? '' : 'none'; $('qroff').style.display = ok ? 'none' : 'block';
-  $('vivotxt').textContent = ok ? 'ao vivo' : 'offline'; $('vivo').classList.toggle('off', !ok);
+  $('vivotxt').textContent = ok ? '' : 'Sem conexão'; $('vivo').hidden = ok;
   if (!ok) S.token = null;
 }
 let qr = null;
@@ -238,14 +236,14 @@ async function atualizar() {
     S.expira = data.expira_em; $('qrfill').style.width = S.expira / 40 * 100 + '%';
     if (data.token !== S.token) {
       S.token = data.token; const url = CONFIG.APP_URL + '?t=' + S.token;
-      if (window.QRCode) { if (!qr) qr = new QRCode($('qrbox'), { text: url, width: 420, height: 420, colorDark: token('--cortex-dark'), colorLight: token('--paper'), correctLevel: QRCode.CorrectLevel.M }); else { qr.clear(); qr.makeCode(url); } }
+      if (window.QRCode) { if (!qr) qr = new QRCode($('qrbox'), { text: url, width: 420, height: 420, colorDark: token('--cortex'), colorLight: token('--pia-1'), correctLevel: QRCode.CorrectLevel.M }); else { qr.clear(); qr.makeCode(url); } }
     }
     desenharUltimos(data.ultimos_checkins, data.presentes);
     if (S.visto === undefined) S.visto = data.ultimo_evento ? data.ultimo_evento.presenca_id : null;
     else if (data.ultimo_evento && data.ultimo_evento.presenca_id !== S.visto) { S.visto = data.ultimo_evento.presenca_id; chegada(data.ultimo_evento); }
     if (!S.rodando) { S.rodando = true; redesenhar(); }
   } catch (e) {
-    if (semSessao(e)) { online(false); S.rodando = false; return mostrarEntrada('A sessão do quiosque terminou. Entre de novo com a conta do quiosque.'); }
+    if (semSessao(e)) { online(false); S.rodando = false; return mostrarEntrada('A sessão terminou. Entre de novo com a conta do quiosque.'); }
     online(false);
   }
 }
@@ -260,9 +258,8 @@ async function lerPainel() {
 let chegadaTimer = null;
 function chegada(ev) {
   const seq = ((S.placar && S.placar.sequencias) || []).find(s => s.registro === ev.registro);
-  $('chegada').innerHTML = `<span class="rot">Chegada registrada</span>${avatar(ev, 11.25)}<h2>Bem-vindo, ${esc(String(ev.nome || '').split(' ')[0])}!</h2>
-    ${ev.departamento ? `<div class="area">${esc(ev.departamento)}</div>` : ''}
-    <div class="info"><b>${esc(ev.visitas_mes)}ª visita</b> em ${esc(new Date().toLocaleDateString('pt-BR', { month: 'long' }))}<br>${ev.anterior ? 'Último check-in: ' + esc(ev.anterior) : 'Primeira visita registrada'}</div>
+  $('chegada').innerHTML = `${avatar(ev, 15)}<h2>${esc(String(ev.nome || '').split(' ')[0])}</h2><span class="rot">Chegada registrada</span>
+    <div class="info">${esc(ev.visitas_mes)}ª visita em ${esc(new Date().toLocaleDateString('pt-BR', { month: 'long' }))}<br>${ev.anterior ? 'Último check-in: ' + esc(ev.anterior) : 'Primeira visita registrada'}</div>
     ${seq && seq.atual > 1 ? `${cadeia(seq.atual)}<div class="info">${seq.atual} dias úteis seguidos</div>` : ''}`;
   const w = $('chegada'); clearTimeout(chegadaTimer); w.classList.add('on');
   requestAnimationFrame(() => w.classList.add('vis'));

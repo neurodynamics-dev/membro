@@ -1,6 +1,6 @@
 /* ============================================================
-   MÓDULO · TERMO DE SIGILO DO LABBIO (2.19.1)
-   Carregado sob demanda em #/servicos/termo.
+   MÓDULO · TERMO DE SIGILO DO LABBIO (2.19.1; na Conta desde a 3.0)
+   Carregado sob demanda em #/conta/termo (#/servicos/termo continua abrindo).
 
    Um serviço à parte da conferência dos dados: o termo sai preenchido
    com a última confirmação de Meus dados (mod-cadastro.js), que precisa
@@ -13,8 +13,8 @@
      3. Enviar    o PDF assinado sobe como veio (sem reescrever, para não
                   quebrar a assinatura), com o SHA-256 registrado.
 
-   Depende da casca para: sb, $, esc, state, toast, cabecalho, etapas,
-   layoutFluxo, layoutLeitura, carregarScript, ic, estado, fmtD, fmtDT.
+   Depende da casca para: UI, NRO, sb, $, esc, state, toast, etapas,
+   obrigacaoBloqueia, carregarScript, render, route, fmtD, fmtDT.
    ============================================================ */
 
 const TERMO_PASSOS = [['baixar', 'Baixar'], ['assinar', 'Assinar no gov.br'], ['enviar', 'Enviar o assinado']];
@@ -25,11 +25,10 @@ const TERMO_PASTA_URL = 'https://drive.google.com/drive/folders/1ZVVSVLobECM1G92
 const TERMO_AVISO_TESTEMUNHAS = 'O campo de testemunhas não precisa ser preenchido.';
 const termoM = { estado: null, arquivo: null, existente: false };
 /* o aviso de quem já tem o termo, igual no recadastro e no fluxo do termo */
-const termoAvisoExistente = () => `<div class="aviso-box info termo-ja">
-  <b>Já tem o termo preenchido e assinado?</b> Alguns membros já têm: procure o seu na
-  <a href="${TERMO_PASTA_URL}" target="_blank" rel="noopener">pasta dos termos ↗</a>. Se ele estiver conforme (os seus dados de hoje e a
-  assinatura na linha do receptor da informação), envie esse mesmo arquivo em <a href="#/servicos/termo/enviar?ja=1">Enviar o assinado</a>; não precisa baixar um novo.
-  ${TERMO_AVISO_TESTEMUNHAS}</div>`;
+const termoAvisoExistente = () => `<section class="n-superficie termo-ja"><div class="n-sup-topo"><h2>Já tem o termo assinado?</h2></div>
+  <p>Alguns membros já têm: procure o seu na <a href="${TERMO_PASTA_URL}" target="_blank" rel="noopener">pasta dos termos</a>. Se ele estiver conforme (os seus dados de hoje e a
+  assinatura na linha do receptor da informação), envie esse mesmo arquivo; não precisa baixar um novo. ${TERMO_AVISO_TESTEMUNHAS}</p>
+  <div class="n-acoes"><a class="btn ghost" href="#/conta/termo/enviar?ja=1">Enviar o que eu já tinha</a></div></section>`;
 
 /* como cada campo sai no termo (os nomes são os do formulário do PDF) */
 function termoCampos(d, data){
@@ -45,18 +44,18 @@ function termoCampos(d, data){
 }
 
 const TERMO_TIT = 'Termo de sigilo do LABBIO';
+/* com o recadastro obrigatório pendente, a Conta está fechada: o caminho de volta é o próprio recadastro */
+const termoCab = guia => UI.cab({ titulo: TERMO_TIT, guia, voltar: obrigacaoBloqueia() ? ['Recadastro', '#/conta/recadastro'] : ['Conta', '#/conta'] });
 async function pageTermo(sub){
-  $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: TERMO_TIT }) + estado.carregando();
+  $('#main').innerHTML = termoCab() + UI.esqueleto(4);
   const { data, error } = await sb.rpc('termo_estado');
   if (error || !data){
-    $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: TERMO_TIT })
-      + estado.erro({ texto: 'Não foi possível carregar o termo agora. Tente de novo em instantes.', acao: '<button class="btn ghost mini" onclick="pageTermo()">Tentar de novo</button>' });
+    $('#main').innerHTML = termoCab() + UI.nota('erro', '<b>O termo não carregou.</b> O servidor não respondeu. <div class="n-acoes"><button type="button" class="btn ghost mini" onclick="pageTermo()">Tentar de novo</button></div>');
     return;
   }
   termoM.estado = data;
   if (data.status === 'nenhum'){
-    $('#main').innerHTML = cabecalho({ espaco: 'Serviços', titulo: TERMO_TIT })
-      + estado.vazio({ texto: 'Nenhum termo de sigilo pedido para você agora.' });
+    $('#main').innerHTML = termoCab() + `<section class="n-superficie">${UI.vazio({ titulo: 'Nenhum termo pedido', texto: 'Quando o LABBIO pedir o termo de sigilo, ele aparece aqui e na sua Caixa.' })}</section>`;
     return;
   }
   const passo = TERMO_PASSOS.some(([k]) => k === sub) ? sub
@@ -64,42 +63,38 @@ async function pageTermo(sub){
   termoDesenhar(passo);
 }
 
-function termoCab(){
-  return cabecalho({ espaco: 'Serviços', titulo: TERMO_TIT,
-    lead: 'Todos os membros regularizam o termo de sigilo do LABBIO: baixe, assine no gov.br e envie o arquivo assinado. Quem já tem o termo preenchido e assinado pode enviar esse mesmo arquivo, se estiver conforme.' });
-}
-
 function termoDesenhar(passo){
   const e = termoM.estado;
-  const aviso = e.status === 'devolvido' ? `<div class="aviso-box err" role="alert"><b>O Pessoal devolveu o termo enviado.</b> ${esc(e.motivo || '')} Envie de novo.</div>` : '';
   if (passo === 'fim'){
-    $('#main').innerHTML = termoCab() + layoutLeitura(`
-      <div class="termo-fim">${ic('selo')}
-        <h2>${e.status === 'conferido' ? 'Termo conferido' : 'Termo enviado'}</h2>
-        <p>${e.status === 'conferido' ? 'O Pessoal conferiu o seu termo. Não há mais nada a fazer.'
-          : `Recebido em ${fmtDT(e.enviado_em)}. O Pessoal confere o arquivo; se algo estiver errado, você recebe um aviso com o motivo.`}</p></div>`);
+    const conferido = e.status === 'conferido', falta = state.obrigacao?.recadastro?.status === 'pendente';
+    $('#main').innerHTML = UI.feito({ titulo: conferido ? 'Termo conferido' : 'Termo enviado',
+      texto: conferido ? 'O Pessoal conferiu o seu termo. Não há mais nada a fazer.'
+        : `Recebido em ${fmtDT(e.enviado_em)}. O Pessoal confere o arquivo; se algo estiver errado, você recebe um aviso com o motivo.`,
+      acaoHtml: falta ? '<a class="btn solid" href="#/conta/recadastro">Voltar ao recadastro</a>' : '<a class="btn solid" href="#/conta">Voltar à Conta</a>' });
     return;
   }
-  const rota = k => `#/servicos/termo/${k}`;
+  const aviso = e.status === 'devolvido' ? UI.nota('erro', `<b>O Pessoal devolveu o termo enviado.</b> ${esc(e.motivo || '')} Envie de novo.`) : '';
   const corpo = { baixar: termoPrevia, assinar: termoAssinar, enviar: termoEnviar }[passo]();
-  $('#main').innerHTML = termoCab() + aviso + (passo !== 'enviar' ? termoAvisoExistente() : '') + layoutFluxo({ passos: etapas(TERMO_PASSOS, passo, rota), corpo: corpo.html,
-    salvo: corpo.salvo || '', acoes: corpo.acoes || '' });
+  $('#main').innerHTML = termoCab('Baixe o termo, assine no gov.br e envie o arquivo assinado.') + aviso + `<div class="n-objeto">
+    <section class="n-superficie termo-passo">${etapas(TERMO_PASSOS, passo, k => `#/conta/termo/${k}`)}${corpo.html}
+      <div class="n-acoes termo-pe">${corpo.acoes || ''}${corpo.salvo || ''}</div></section>
+    ${passo !== 'enviar' ? `<aside class="n-lateral">${termoAvisoExistente()}</aside>` : ''}</div>`;
 }
 
 /* ---------- 1. baixar ---------- */
 function termoPrevia(){
   const e = termoM.estado;
   if (!e.dados_recentes) return {
-    html: `<p class="termo-lead">O termo sai preenchido com os seus dados do SOMA. ${e.dados_confirmados_em
+    html: `<h2>Primeiro, confira seus dados</h2><p class="termo-lead">O termo sai preenchido com os seus dados do SOMA. ${e.dados_confirmados_em
         ? `Eles foram conferidos pela última vez em ${fmtD(e.dados_confirmados_em)}, há mais de seis meses: confira de novo antes de baixar.`
         : 'Antes de baixar, confira seus dados.'}</p>`,
-    acoes: `<a class="btn solid" href="#/servicos/dados?de=termo">Conferir meus dados</a>` };
+    acoes: `<a class="btn solid" href="#/conta/dados?de=termo">Conferir meus dados</a>` };
   return {
-    html: `<p class="termo-lead">O termo é o modelo do LABBIO, sem nenhuma alteração além dos seus dados e da data de hoje.
+    html: `<h2>Baixe o termo preenchido</h2><p class="termo-lead">O termo é o modelo do LABBIO, sem nenhuma alteração além dos seus dados e da data de hoje.
         Ele sai com os dados que você conferiu em ${fmtD(e.dados_confirmados_em)}: depois de assinado, não pode ser corrigido.</p>
-      <p class="small muted termo-antigo">Algo mudou? <a href="#/servicos/dados?de=termo">Atualize seus dados</a> antes de baixar.</p>`,
-    salvo: e.emitido_em ? `<span class="salvo ok">Baixado em ${fmtDT(e.emitido_em)}</span>` : '',
-    acoes: `<button class="btn solid" id="termo-baixar" onclick="termoBaixar()">${e.emitido_em ? 'Baixar de novo' : 'Baixar o termo'}</button>`
+      <p class="n-ajuda termo-antigo">Algo mudou? <a href="#/conta/dados?de=termo">Atualize seus dados</a> antes de baixar.</p>`,
+    salvo: e.emitido_em ? `<span class="n-ajuda">Baixado em ${fmtDT(e.emitido_em)}</span>` : '',
+    acoes: `<button type="button" class="btn ${e.emitido_em ? 'ghost' : 'solid'}" id="termo-baixar" onclick="termoBaixar()">${UI.ic('baixar', 'p')}${e.emitido_em ? 'Baixar de novo' : 'Baixar o termo'}</button>${e.emitido_em ? '<a class="btn solid" href="#/conta/termo/assinar">Ir para a assinatura</a>' : ''}`
   };
 }
 async function sha256Hex(buf){
@@ -107,12 +102,12 @@ async function sha256Hex(buf){
   return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 /* gera e baixa o termo; `depois` é a rota seguinte (o recadastro usa a dele) */
-async function termoBaixar({ depois = '#/servicos/termo/assinar' } = {}){
+async function termoBaixar({ depois = '#/conta/termo/assinar' } = {}){
   const b = $('#termo-baixar'); if (b) b.disabled = true;
   try {
     const { data, error } = await sb.rpc('termo_emitir');
     if (error) throw error;
-    if (data.status === 'dados_pendentes'){ toast('Confira seus dados antes de baixar o termo.', true); location.hash = '#/servicos/dados?de=termo'; return; }
+    if (data.status === 'dados_pendentes'){ toast('Confira seus dados antes de baixar o termo.', true); location.hash = '#/conta/dados?de=termo'; return; }
     if (data.status !== 'ok') throw new Error(data.status === 'nenhum' ? 'não há termo pedido para você' : data.status);
     await carregarScript(PDFLIB_URL);
     const r = await fetch(data.modelo, { cache: 'no-cache' });
@@ -137,14 +132,14 @@ async function termoBaixar({ depois = '#/servicos/termo/assinar' } = {}){
 /* ---------- 3. assinar ---------- */
 function termoAssinar(){
   return {
-    html: `<ol class="termo-passos">
+    html: `<h2>Assine no gov.br</h2><ol class="termo-passos">
         <li><b>Abra o assinador do gov.br</b> e entre com a sua conta gov.br (nível prata ou ouro).
-          <a href="${ASSINADOR_URL}" target="_blank" rel="noopener">assinador.iti.br ↗</a></li>
+          <a href="${ASSINADOR_URL}" target="_blank" rel="noopener">assinador.iti.br</a></li>
         <li><b>Escolha o arquivo</b> que você baixou: “Termo de sigilo LABBIO - seu nome.pdf”. Não abra nem salve o PDF em outro programa antes, para não alterar o arquivo.</li>
         <li><b>Posicione a assinatura</b> sobre a linha “RECEPTOR DA INFORMAÇÃO”, na última página, e confirme com o código que chega no seu celular. ${TERMO_AVISO_TESTEMUNHAS}</li>
         <li><b>Baixe o arquivo assinado</b>. É ele que você envia na próxima etapa.</li></ol>
-      <p class="small muted termo-antigo">Perdeu o arquivo? <a href="#/servicos/termo/baixar">Baixe o termo de novo</a>.</p>`,
-    acoes: `<a class="btn ghost" href="#/servicos/termo/baixar">Voltar</a><a class="btn solid" href="#/servicos/termo/enviar">Já assinei</a>`
+      <p class="n-ajuda termo-antigo">Perdeu o arquivo? <a href="#/conta/termo/baixar">Baixe o termo de novo</a>.</p>`,
+    acoes: `<a class="btn solid" href="#/conta/termo/enviar">Já assinei</a><a class="btn" href="#/conta/termo/baixar">Voltar</a>`
   };
 }
 
@@ -154,19 +149,18 @@ function termoEnviar(){
   /* quem chega de "Já tem o termo?" (ou não baixou um novo) envia o que já tinha */
   if (/[?&]ja=1/.test(location.hash) || !e.emitido_em) termoM.existente = true;
   const ex = termoM.existente;
+  const qual = (v, texto, livre = true) => `<button type="button" aria-pressed="${ex === v}" onclick="termoQual(${v})"${livre ? '' : ' disabled'}>${texto}</button>`;
   return {
-    html: `<div class="seg termo-qual" role="radiogroup" aria-label="Qual termo você envia">
-        <button type="button" role="radio" aria-checked="${!ex}" class="${ex ? '' : 'on'}" onclick="termoQual(false)"${e.emitido_em ? '' : ' disabled title="Baixe o termo primeiro"'}>O termo que baixei agora</button>
-        <button type="button" role="radio" aria-checked="${ex}" class="${ex ? 'on' : ''}" onclick="termoQual(true)">O termo que eu já tinha</button></div>
+    html: `<h2>Envie o arquivo assinado</h2><div class="n-recorte termo-qual" role="group" aria-label="Qual termo você envia">${qual(false, 'O que baixei agora', !!e.emitido_em)}${qual(true, 'O que eu já tinha')}</div>
       <p class="termo-lead">${ex
-        ? `Envie o termo que você já tinha, preenchido e assinado (está na <a href="${TERMO_PASTA_URL}" target="_blank" rel="noopener">pasta dos termos ↗</a>).
+        ? `Envie o termo que você já tinha, preenchido e assinado (está na <a href="${TERMO_PASTA_URL}" target="_blank" rel="noopener">pasta dos termos</a>).
            Ele precisa estar conforme: os seus dados de hoje e a assinatura na linha do receptor da informação. O Pessoal confere e, se algo não estiver certo, devolve com o motivo.`
         : 'Envie o PDF que o assinador do gov.br devolveu. O arquivo é guardado exatamente como chega.'} ${TERMO_AVISO_TESTEMUNHAS}</p>
       <label class="termo-drop" id="termo-drop"><input type="file" id="t-arquivo" accept="application/pdf,.pdf" onchange="termoEscolheu(this)">
-        <span>${ic('subir')} <b>Escolher o PDF assinado</b><small>Até 10 MB</small></span></label>
+        <span>${UI.ic('subir')}<b>Escolher o PDF assinado</b><small>Até 10 MB</small></span></label>
       <p class="termo-arquivo" id="termo-arquivo" role="status"></p>`,
-    acoes: `<a class="btn ghost" href="#/servicos/termo/${ex ? 'baixar' : 'assinar'}">Voltar</a>
-      <button class="btn solid" id="termo-enviar" onclick="termoEnviarArquivo()" disabled>Enviar o termo assinado</button>`
+    acoes: `<button type="button" class="btn solid" id="termo-enviar" onclick="termoEnviarArquivo()" disabled>Enviar o termo assinado</button>
+      <a class="btn" href="#/conta/termo/${ex ? 'baixar' : 'assinar'}">Voltar</a>`
   };
 }
 function termoQual(ex){ termoM.existente = ex; termoM.arquivo = null; termoDesenhar('enviar'); }
@@ -212,26 +206,25 @@ async function termoEnviarArquivo(){
 /* ============================================================
    O PAINEL DO PESSOAL (Administração › Termo de sigilo)
    ============================================================ */
-const TERMO_SITUACAO = { pendente: ['Pendente', 'warn'], enviado: ['Enviado', 'info'],
-  conferido: ['Conferido', 'ok'], devolvido: ['Devolvido', 'err'] };
+const TERMO_SITUACAO = { pendente: ['Pendente', 'espera'], enviado: ['Enviado', 'andamento2'],
+  conferido: ['Conferido', 'aprovado'], devolvido: ['Devolvido', 'recusado'] };
 async function painelTermo(el){
-  el.innerHTML = estado.carregando('lista');
+  el.innerHTML = UI.esqueleto(6);
   const { data, error } = await sb.rpc('termo_painel');
-  if (error || data?.status !== 'ok'){ el.innerHTML = estado.erro({ texto: 'Não foi possível carregar o painel do termo.' }); return; }
+  if (error || data?.status !== 'ok'){ el.innerHTML = UI.nota('erro', '<b>O painel do termo não carregou.</b> O servidor não respondeu.'); return; }
   const ps = data.pessoas || [];
   const conta = k => ps.filter(p => p.situacao === k).length;
-  if (!data.campanha){ el.innerHTML = estado.vazio({ texto: 'Nenhum termo pedido. O termo entra num recadastro: Administração › Recadastro.' }); return; }
-  el.innerHTML = `<div class="termo-painel-topo">
-      <p>${conta('conferido')} conferidos, ${conta('enviado')} a conferir, ${conta('devolvido')} devolvidos, ${conta('pendente')} pendentes.
-        O pedido do termo vai no recadastro (Administração › Recadastro).</p></div>
-    <div class="wrap"><table class="tabela trabalho"><thead><tr><th>Membro</th><th>Situação</th><th>Enviado</th><th></th></tr></thead><tbody>
+  if (!data.campanha){ el.innerHTML = `<section class="n-superficie">${UI.vazio({ titulo: 'Nenhum termo pedido', texto: 'O termo entra num recadastro, no painel Recadastro.', acaoHtml: '<a class="btn ghost" href="#/admin/recadastro">Abrir o Recadastro</a>' })}</section>`; return; }
+  el.innerHTML = UI.metricas([[conta('enviado'), 'a conferir'], [conta('conferido'), 'conferidos'], [conta('devolvido'), 'devolvidos'], [conta('pendente'), 'pendentes']]) + `
+    <p class="n-ajuda termo-nota">O pedido do termo vai no <a href="#/admin/recadastro">Recadastro</a>.</p>
+    <div class="tabela-rolar"><table class="tabela trabalho"><thead><tr><th>Membro</th><th>Situação</th><th>Enviado</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
     ${ps.map(p => { const [l, c] = TERMO_SITUACAO[p.situacao] || [p.situacao, ''];
-      return `<tr><td>${esc(p.nome)}${p.pausado ? ' <span class="pill">de férias</span>' : ''}</td>
-        <td><span class="pill ${c}">${esc(l)}</span>${p.existente ? ' <span class="pill" title="O membro enviou um termo que já tinha">Termo que já tinha</span>' : ''}${p.motivo && p.situacao === 'devolvido' ? `<small class="muted"> ${esc(p.motivo)}</small>` : ''}</td>
-        <td class="num">${p.enviado_em ? fmtDT(p.enviado_em) : ''}</td>
-        <td class="acoes">${p.arquivo ? `<button class="btn ghost mini" onclick="termoAbrir('${esc(p.arquivo)}')">Abrir PDF</button>` : ''}
-          ${p.situacao === 'enviado' ? `<button class="btn ghost mini" onclick="termoConferir(${p.registro},true)">Conferido</button>
-            <button class="btn ghost mini" onclick="termoConferir(${p.registro},false)">Devolver</button>` : ''}</td></tr>`; }).join('')}
+      return `<tr><td>${esc(p.nome)}${p.pausado ? ' <span class="n-tag">De férias</span>' : ''}</td>
+        <td>${UI.estado(c, l)}${p.existente ? ' <span class="n-tag" data-dica="O membro enviou um termo que já tinha">Termo que já tinha</span>' : ''}${p.motivo && p.situacao === 'devolvido' ? `<small class="n-ajuda termo-motivo">${esc(p.motivo)}</small>` : ''}</td>
+        <td>${p.enviado_em ? fmtDT(p.enviado_em) : ''}</td>
+        <td class="acoes">${p.arquivo ? `<button type="button" class="btn ghost mini" onclick="termoAbrir('${esc(p.arquivo)}')">Abrir PDF</button>` : ''}
+          ${p.situacao === 'enviado' ? `<button type="button" class="btn ghost mini" onclick="termoConferir(${p.registro},true)">Conferido</button>
+            <button type="button" class="btn ghost mini" onclick="termoConferir(${p.registro},false)">Devolver</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`;
 }
 async function termoAbrir(caminho){
@@ -242,7 +235,7 @@ async function termoAbrir(caminho){
 }
 async function termoConferir(reg, ok){
   let motivo = null;
-  if (!ok){ motivo = prompt('Motivo da devolução (a pessoa recebe este texto):'); if (!motivo || !motivo.trim()) return; }
+  if (!ok){ const r = await NRO.perguntar({ titulo: 'Devolver o termo?', texto: 'A pessoa recebe o motivo e envia de novo.', campoTexto: 'Motivo da devolução', obrigatorio: true, botao: 'Devolver' }); if (!r) return; motivo = r.texto; }
   const { data, error } = await sb.rpc('termo_conferir', { p_registro: reg, p_ok: ok, p_motivo: motivo });
   if (error || data?.status !== 'ok'){ toast('Não foi possível registrar: ' + (error?.message || data?.status), true); return; }
   toast(ok ? 'Termo conferido.' : 'Termo devolvido; a pessoa foi avisada.');

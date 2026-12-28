@@ -235,6 +235,9 @@ regras que saíram daí:
 ## Complementos da 2.18.0
 
 - `papeis-por-grupo.mjs`: papéis efetivos, bloqueio, grupos e cartões espelhados.
+- `entrada-portal.mjs`: portal, tour, notícia, LABBIO e quiz com a sessão da equipe, contra um Auth de mentira. `entrar.mjs` cobre a tela de entrada, e `sso.mjs` confere se as cópias da `sso/` são iguais.
+- `avulsas.mjs`: as páginas que abrem de um e-mail (`rsvp.html`, `descadastrar.html`) e o endereço antigo do painel.
+- `quiz.mjs`: o NeuroQuiz no celular, na TV e na edição.
 - `reporte.mjs`: preenchimento, conflito de versão, envio e publicação do feed com RPCs estritas.
 - `marca.mjs`: catálogo, assinatura, interfaces, acesso à configuração e celular.
 - `select-e-studio-ia.mjs`: teclado, seleção programática, fieldset desabilitado e validação da importação por IA.

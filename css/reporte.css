@@ -1,0 +1,78 @@
+@layer antigo{
+.toast-acao{margin-left:14px;padding:0;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);letter-spacing:var(--tr-label);color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.toast{display:flex;align-items:center}
+
+.marca-tile{padding:0;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.marca-tile>img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:rgba(var(--tom),.04);border-bottom:1px solid var(--line)}
+.marca-tile-corpo{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);flex:1}
+.marca-tile h3{margin:0;font-size:var(--fs-body);font-weight:500}
+.marca-tile-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
+.marca-tile-acoes{margin-top:auto}
+/* as capas do LinkedIn (2.27.0): a prévia na proporção do banner, em colunas mais largas */
+.li-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.li-tile>img{aspect-ratio:4/1}
+.li-acoes{display:flex;flex-wrap:wrap;gap:var(--s2)}
+/* só para leitor de tela: o rótulo de um campo dentro de uma tabela */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* a marca do projeto (o Pokémon) e a linha evolutiva, logo abaixo do cabeçalho */
+.pj-ident{display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap;margin:0 0 var(--s5)}
+
+/* campo de código: Plex Mono, em caixa alta */
+input[data-codigo]{font-family:var(--fm);} /* auditar: ok, campo de código, não rótulo */
+}
+/* o reporte semanal: a grade de quem é avaliado, os passos e a folha do participante */
+@layer telas{
+.rep-passos li>a{display:flex;align-items:center;flex:1;min-width:0;align-self:stretch;color:inherit;text-decoration:none}
+.rep-passo{margin-bottom:0}
+.rep-passo>.n-secao-topo h2{font-size:var(--t-3);font-weight:400;letter-spacing:-.03em}
+.rep-passo>.n-secao-topo{min-height:var(--alvo)} /* auditar: ok, o topo não muda de altura quando o botão some */
+.rep-bloco .fld{max-width:var(--w-leitura)}
+.rep-bloco .fld:last-child{margin-bottom:0}
+.rep-curto input{max-width:220px}
+.rep-liga{font-family:var(--f-codigo);font-size:var(--t-menor);color:var(--acento)}
+.rep-liga:hover{text-decoration:underline;text-underline-offset:.2em}
+.rep-salvo{display:flex;align-items:center;gap:8px}
+.rep-salvo:not(:empty)::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)} /* auditar: ok, ponto de estado: rascunho salvo */
+.rep-salvo.pendente:not(:empty)::before{background:var(--atencao)}
+/* um aviso com um botão ao lado */
+.rep-faixa{display:flex;align-items:center;justify-content:space-between;gap:10px var(--e4);flex-wrap:wrap}
+.rep-faixa>span{flex:1 1 300px}
+
+.rep-grade{margin-bottom:var(--vao);padding-block:var(--e3)}
+.rep-g-cab,.rep-g-linha{display:grid;grid-template-columns:minmax(200px,1fr) 214px 214px 178px;align-items:center;gap:var(--e3) var(--e4)}
+.rep-g-cab{min-height:34px;margin:0 calc(var(--e3)*-1);padding:0 var(--e3);border-radius:var(--raio);background:var(--miolo);font-size:var(--t-menor);color:var(--tinta-3)}
+.rep-g-linha{padding:12px 0}
+.rep-g-linha+.rep-g-linha{border-top:1px solid var(--linha)}
+.rep-g-pessoa{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.rep-g-pessoa small{white-space:normal}
+.rep-g-chave .n-recorte{display:flex}
+.rep-g-chave .n-recorte>button{flex:1;justify-content:center;padding:0 8px}
+/* insuficiente pede atenção sem precisar ler a linha */
+.rep-g-chave .rep-ins:is([aria-checked="true"],[aria-pressed="true"]){background:var(--atencao-fundo);color:var(--tinta)}
+.rep-g-chave button:disabled{cursor:default}
+.rep-g-sinal{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.rep-g-just{grid-column:1/-1}
+.rep-g-just .fld{margin:0;max-width:var(--w-leitura)}
+@media (max-width:1080px){
+  .rep-g-cab{display:none}
+  .rep-g-linha{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:16px 0}
+  .rep-g-pessoa,.rep-g-sinal{grid-column:1/-1}
+  .rep-g-sinal{justify-content:flex-start}
+  .rep-g-chave::before{content:attr(data-rot);display:block;margin-bottom:6px;font-size:var(--t-menor);color:var(--tinta-3)}
+}
+@media (max-width:640px){.rep-passos~.n-decisao>.n-acoes{width:100%}.rep-passos~.n-decisao .btn{flex:1 1 auto;padding:0 10px}} /* auditar: ok, três botões numa linha de 390 px */
+@media (max-width:560px){.rep-g-chave .n-recorte>button{padding:0 4px;font-size:var(--t-nota)}}
+
+.rep-topicos{display:flex;flex-direction:column;gap:8px;padding-left:20px;list-style:decimal}
+.rep-artigo{display:flex;flex-direction:column;gap:6px;max-width:var(--w-leitura)}
+.rep-artigo+.rep-artigo{margin-top:var(--e4);padding-top:var(--e4);border-top:1px solid var(--linha)}
+.rep-artigo h3{font-size:var(--t-4);font-weight:550}
+.rep-artigo-meta{font-size:var(--t-menor);color:var(--tinta-3)}
+
+.rep-gente{display:flex;flex-direction:column;max-height:296px;overflow:auto;margin-top:4px;padding:4px 14px;border-radius:var(--raio-m);background:var(--miolo)}
+.rep-gente-i{font-size:var(--t-base);display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer}
+.rep-gente-i+.rep-gente-i{border-top:1px solid var(--linha)}
+.rep-fim{margin-left:auto}
+.rep-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--e3)}
+.rep-campos .fld{margin:0}
+}

@@ -11,13 +11,12 @@ await p.route('**/*supabase*.js', r => r.fulfill({status:200,contentType:'applic
 await p.route('**/fonts.googleapis.com/**', r=>r.abort());
 await p.route('**/raw.githubusercontent.com/**', r=>r.abort());
 await p.goto('http://localhost:8765/index.html',{waitUntil:'domcontentloaded'});
-await p.waitForSelector('#hd:not([hidden])');
+await p.waitForSelector('#topo:not([hidden])');
 
 async function testar(cenario){
   await p.evaluate(c => { window.__teste = c; }, cenario);
   if (!(await p.locator('#pn-tbtn').count())){
-    await p.click('#sino'); await p.waitForSelector('.sn-pe button');
-    await p.click('.sn-pe button'); await p.waitForSelector('#pn-tbtn');
+    await p.evaluate(() => { location.hash = '#/conta/avisos'; }); await p.waitForSelector('#pn-tbtn');
   }
   await p.click('#pn-tbtn');
   await p.waitForTimeout(400);

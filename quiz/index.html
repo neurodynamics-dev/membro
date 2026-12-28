@@ -6,24 +6,23 @@
 <meta name="theme-color" content="#050807"><!-- auditar: ok, a meta theme-color não lê token; é o Void -->
 <meta name="robots" content="noindex,nofollow">
 <title>NeuroQuiz | NeuroDynamics</title>
-<meta name="description" content="O quiz ao vivo da equipe NeuroDynamics. Só com a conta do SOMA.">
+<meta name="description" content="Quiz ao vivo da equipe NeuroDynamics.">
 <link rel="icon" href="../favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../ds/tokens.css?v=755ad85884">
-<link rel="stylesheet" href="../ds/neuro.css?v=755ad85884">
-<link rel="stylesheet" href="quiz.css?v=755ad85884">
+<link rel="stylesheet" href="../ui/nro-ui.css?v=fd270891b8">
+<link rel="stylesheet" href="quiz.css?v=fd270891b8">
 </head>
-<body>
+<body class="noite">
 <!-- O NeuroQuiz: nenhum menu do SOMA aponta para cá. O celular entra pelo QR da TV
      (#PIN); a TV (#tv/<partida>) e o editor (#editor) são da gestão. -->
 <div id="app" aria-live="polite"></div>
-<div class="nd-toast" id="toast" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="../vendor/qrcode-generator-1.4.4.js?v=755ad85884"></script>
-<script src="sons.js?v=755ad85884"></script>
-<script src="importar.js?v=755ad85884"></script>
-<script src="quiz.js?v=755ad85884"></script>
+<div id="toast" role="status" aria-live="polite"></div>
+<!-- a sessão da equipe (_3.0/SSO.md). A supabase-js leva a versão no nome: aspas simples, para o carimbo não pôr ?v= nela -->
+<script src='../sso/supabase-js-2.120.0.js'></script>
+<script src="../sso/nro-sso.js?v=fd270891b8"></script>
+<script src="../ui/nro-ui.js?v=fd270891b8"></script>
+<script src="../vendor/qrcode-generator-1.4.4.js?v=fd270891b8"></script>
+<script src="sons.js?v=fd270891b8"></script>
+<script src="importar.js?v=fd270891b8"></script>
+<script src="quiz.js?v=fd270891b8"></script>
 </body>
 </html>

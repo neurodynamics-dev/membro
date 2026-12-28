@@ -251,6 +251,8 @@
       { id:'c1', edicao_id:'ed1', numero:1, protocolo:'PS26-001', nome:'Joana Ribeiro', email:'joana@ufmg.br',
         telefone:'31 90000-0001', curso:'Eng. Elétrica', periodo:'5º', status:'inscrito',
         areas_interesse:['Hardware'], competencias:['Arduino'], competencias_desejadas:['PCB'],
+        instituicao:'UFMG', disponibilidade:'12 h por semana, manhã', como_soube:'Instagram', data_nascimento:'2005-03-14', cidade_origem:'Contagem', github:'github.com/exemplo',
+        motivacao:'Quero trabalhar com aquisição de sinais. Montei um eletrocardiógrafo de três derivações na iniciação e parei no ruído da rede.', background:'Monitora de Circuitos Elétricos. Um ano na equipe de robótica, na parte de potência.',
         criado_em:'2026-08-03T10:00:00Z' },
       { id:'c2', edicao_id:'ed1', numero:2, protocolo:'PS26-002', nome:'Marcos Lima', email:'marcos@ufmg.br',
         curso:'Eng. de Controle', periodo:'3º', status:'deferido', areas_interesse:['Software'],
@@ -338,12 +340,12 @@
       { id:'a-pub2', codigo:'NRO-PUB-002', pn:null, serie_id:'s-pub2', prefixo:'PUB', sn:2, titulo:'TEMPLATE DE DOCUMENTOS E REGISTROS', serie_titulo:'TEMPLATE DE DOCUMENTOS E REGISTROS', complemento:null,
         tipo:'documento', subtipo:'template', classe:'publico', multiplo:false, natureza:'template', status:'ativo', rev_vigente:'A', rev_pendente:null,
         template_id:null, template_codigo:null, template_rev:null, template_rev_atual:null, projeto_id:null, projeto_codigo:null, projeto_nome:null,
-        autor:null, autor_nome:'MMARCONDES', criado_em:'2026-04-07T00:00:00Z', alterado_em:'2026-04-07T00:00:00Z', alterado_nome:'MMARCONDES',
+        autor:null, autor_nome:'BRUNO.TAVARES', criado_em:'2026-04-07T00:00:00Z', alterado_em:'2026-04-07T00:00:00Z', alterado_nome:'BRUNO.TAVARES',
         grupo_revisor:null, grupos_leitura:[], n_pns:0 },
       { id:'a-pub3', codigo:'NRO-PUB-003', pn:null, serie_id:'s-pub3', prefixo:'PUB', sn:3, titulo:'ATA DE REUNIÃO', serie_titulo:'ATA DE REUNIÃO', complemento:null,
         tipo:'registro', subtipo:'ata', classe:'publico', multiplo:true, natureza:'template', status:'ativo', rev_vigente:'A', rev_pendente:null,
         template_id:'a-pub2', template_codigo:'NRO-PUB-002', template_rev:'A', template_rev_atual:'A', projeto_id:null,
-        autor:null, autor_nome:'MMARCONDES', criado_em:'2026-04-13T00:00:00Z', alterado_em:'2026-04-13T00:00:00Z', alterado_nome:'MMARCONDES',
+        autor:null, autor_nome:'BRUNO.TAVARES', criado_em:'2026-04-13T00:00:00Z', alterado_em:'2026-04-13T00:00:00Z', alterado_nome:'BRUNO.TAVARES',
         grupo_revisor:null, grupos_leitura:[], n_pns:1 },
       { id:'a-pub3-1', codigo:'NRO-PUB-003-1', pn:1, serie_id:'s-pub3', prefixo:'PUB', sn:3, titulo:'ATA DE REUNIÃO — reunião geral de setembro', serie_titulo:'ATA DE REUNIÃO', complemento:'reunião geral de setembro',
         tipo:'registro', subtipo:'ata', classe:'publico', multiplo:true, natureza:'registro', status:'ativo', rev_vigente:null, rev_pendente:null,
@@ -356,8 +358,8 @@
         alterado_em:'2026-03-01T00:00:00Z', alterado_nome:'NRO-PUB-001', grupo_revisor:null, grupos_leitura:[], n_pns:0 },
       { id:'a-pes5', codigo:'NRO-PES-005', pn:null, serie_id:'s-pes5', prefixo:'PES', sn:5, titulo:'QUADRO DE PESSOAL', serie_titulo:'QUADRO DE PESSOAL', complemento:null,
         tipo:'documento', subtipo:'planilha', classe:'confidencial', multiplo:false, natureza:'documento', status:'ativo', rev_vigente:'A', rev_pendente:null,
-        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'MMARCONDES', criado_em:'2026-03-07T00:00:00Z',
-        alterado_em:'2026-03-28T00:00:00Z', alterado_nome:'ANA ALICE GOMES', grupo_revisor:6, grupos_leitura:[3], n_pns:0 },
+        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'BRUNO.TAVARES', criado_em:'2026-03-07T00:00:00Z',
+        alterado_em:'2026-03-28T00:00:00Z', alterado_nome:'CARLA MENDONÇA', grupo_revisor:6, grupos_leitura:[3], n_pns:0 },
       { id:'a-pes7', codigo:'NRO-PES-007', pn:null, serie_id:'s-pes7', prefixo:'PES', sn:7, titulo:'PROCEDIMENTO DE DESLIGAMENTO', serie_titulo:'PROCEDIMENTO DE DESLIGAMENTO', complemento:null,
         tipo:'documento', subtipo:'procedimento', classe:'publico', multiplo:false, natureza:'documento', status:'ativo', rev_vigente:'B', rev_pendente:'C',
         template_id:'a-pub2', template_codigo:'NRO-PUB-002', template_rev:'A', template_rev_atual:'A', projeto_id:null,
@@ -369,8 +371,8 @@
         alterado_em:'2026-04-06T00:00:00Z', alterado_nome:'Ana Figueiredo', grupo_revisor:null, grupos_leitura:[], n_pns:0 },
       { id:'a-pro1', codigo:'NRO-PRO-001', pn:null, serie_id:'s-pro1', prefixo:'PRO', sn:1, titulo:'TERMO DE ABERTURA DE PROJETO', serie_titulo:'TERMO DE ABERTURA DE PROJETO', complemento:null,
         tipo:'documento', subtipo:'relatorio', classe:'controlado', multiplo:true, natureza:'template', status:'ativo', rev_vigente:'A', rev_pendente:null,
-        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'MMARCONDES', criado_em:'2026-04-01T00:00:00Z',
-        alterado_em:'2026-04-01T00:00:00Z', alterado_nome:'MMARCONDES', grupo_revisor:null, grupos_leitura:[], n_pns:1 },
+        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'BRUNO.TAVARES', criado_em:'2026-04-01T00:00:00Z',
+        alterado_em:'2026-04-01T00:00:00Z', alterado_nome:'BRUNO.TAVARES', grupo_revisor:null, grupos_leitura:[], n_pns:1 },
       { id:'a-pro1-1', codigo:'NRO-PRO-001-1', pn:1, serie_id:'s-pro1', prefixo:'PRO', sn:1, titulo:'TERMO DE ABERTURA DE PROJETO', serie_titulo:'TERMO DE ABERTURA DE PROJETO', complemento:null,
         tipo:'documento', subtipo:'relatorio', classe:'controlado', multiplo:true, natureza:'documento', status:'rascunho', rev_vigente:null, rev_pendente:null,
         template_id:'a-pro1', template_codigo:'NRO-PRO-001', template_rev:'A', template_rev_atual:'A', projeto_id:'pj1', projeto_codigo:'NEBULA', projeto_nome:'Nebula',
@@ -378,7 +380,7 @@
         grupo_revisor:null, grupos_leitura:[], n_pns:0 },
       { id:'a-pro3', codigo:'NRO-PRO-003', pn:null, serie_id:'s-pro3', prefixo:'PRO', sn:3, titulo:'RELATÓRIO DE EXECUÇÃO DE TESTES', serie_titulo:'RELATÓRIO DE EXECUÇÃO DE TESTES', complemento:null,
         tipo:'registro', subtipo:'relatorio', classe:'controlado', multiplo:true, natureza:'template', status:'ativo', rev_vigente:'B', rev_pendente:null,
-        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'MMARCONDES', criado_em:'2026-04-13T00:00:00Z',
+        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'BRUNO.TAVARES', criado_em:'2026-04-13T00:00:00Z',
         alterado_em:'2026-09-01T00:00:00Z', alterado_nome:'Ana Figueiredo', grupo_revisor:null, grupos_leitura:[], n_pns:1 },
       { id:'a-pro3-1', codigo:'NRO-PRO-003-1', pn:1, serie_id:'s-pro3', prefixo:'PRO', sn:3, titulo:'RELATÓRIO DE EXECUÇÃO DE TESTES — bancada 2', serie_titulo:'RELATÓRIO DE EXECUÇÃO DE TESTES', complemento:'bancada 2',
         tipo:'registro', subtipo:'relatorio', classe:'controlado', multiplo:true, natureza:'registro', status:'ativo', rev_vigente:null, rev_pendente:null,
@@ -387,8 +389,8 @@
         grupo_revisor:null, grupos_leitura:[], n_pns:0 },
       { id:'a-pro4', codigo:'NRO-PRO-004', pn:null, serie_id:'s-pro4', prefixo:'PRO', sn:4, titulo:'(USRS) USER AND SYSTEM REQUIREMENTS SPECIFICATION', serie_titulo:'(USRS) USER AND SYSTEM REQUIREMENTS SPECIFICATION', complemento:null,
         tipo:'documento', subtipo:'planilha', classe:'controlado', multiplo:true, natureza:'template', status:'ativo', rev_vigente:'A', rev_pendente:null,
-        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'MMARCONDES', criado_em:'2026-06-04T00:00:00Z',
-        alterado_em:'2026-06-04T00:00:00Z', alterado_nome:'MMARCONDES', grupo_revisor:null, grupos_leitura:[], n_pns:0 }
+        template_id:null, template_rev:null, projeto_id:null, autor:null, autor_nome:'BRUNO.TAVARES', criado_em:'2026-06-04T00:00:00Z',
+        alterado_em:'2026-06-04T00:00:00Z', alterado_nome:'BRUNO.TAVARES', grupo_revisor:null, grupos_leitura:[], n_pns:0 }
     ],
     doc_padrao_projeto: [
       { serie_id:'s-pro1', ordem:1, quantidade:'um' },
@@ -396,15 +398,15 @@
       { serie_id:'s-pro3', ordem:3, quantidade:'varios' }
     ],
     doc_revisoes: [
-      { id:'r-pub2-a', arquivo_id:'a-pub2', rev:'A', estado:'aprovada', caminho:null, enviado_nome:'MMARCONDES', enviado_em:'2026-04-07T00:00:00Z',
+      { id:'r-pub2-a', arquivo_id:'a-pub2', rev:'A', estado:'aprovada', caminho:null, enviado_nome:'BRUNO.TAVARES', enviado_em:'2026-04-07T00:00:00Z',
         revisor_nome:null, revisado_em:'2026-04-07T00:00:00Z', mudancas:'Versão inicial, registrada na NRO-PUB-001.', relacionados:[], importada:true },
-      { id:'r-pub3-a', arquivo_id:'a-pub3', rev:'A', estado:'aprovada', caminho:'a-pub3/u1/ata.docx', nome_original:'ata.docx', enviado_nome:'MMARCONDES',
+      { id:'r-pub3-a', arquivo_id:'a-pub3', rev:'A', estado:'aprovada', caminho:'a-pub3/u1/ata.docx', nome_original:'ata.docx', enviado_nome:'BRUNO.TAVARES',
         enviado_em:'2026-04-13T00:00:00Z', revisor_nome:'Ana Figueiredo', revisado_em:'2026-04-14T00:00:00Z', relacionados:[], importada:false },
       { id:'r-pub31', arquivo_id:'a-pub3-1', rev:null, estado:'aprovada', caminho:'a-pub3-1/u2/ata-setembro.pdf', nome_original:'ata-setembro.pdf',
         enviado_por:17, enviado_nome:'Carla Mendonça', enviado_em:'2026-09-08T13:00:00Z', revisor_nome:'Ana Figueiredo', revisado_em:'2026-09-09T12:00:00Z',
         template_rev:'A', relacionados:[] },
       { id:'r-pes7-a', arquivo_id:'a-pes7', rev:'A', estado:'substituida', caminho:'a-pes7/u3/desligamento.docx', nome_original:'desligamento.docx',
-        enviado_por:4, enviado_nome:'Ana Figueiredo', enviado_em:'2026-03-08T00:00:00Z', revisor_nome:'ANA ALICE GOMES', revisado_em:'2026-03-28T00:00:00Z',
+        enviado_por:4, enviado_nome:'Ana Figueiredo', enviado_em:'2026-03-08T00:00:00Z', revisor_nome:'CARLA MENDONÇA', revisado_em:'2026-03-28T00:00:00Z',
         mudancas:'Versão inicial.', relacionados:[], template_rev:'A' },
       { id:'r-pes7-b', arquivo_id:'a-pes7', rev:'B', estado:'aprovada', caminho:'a-pes7/u4/desligamento-b.docx', nome_original:'desligamento-b.docx',
         enviado_por:4, enviado_nome:'Ana Figueiredo', enviado_em:'2026-06-10T00:00:00Z', revisor_nome:'Carla Mendonça', revisado_em:'2026-06-12T00:00:00Z',
@@ -414,9 +416,9 @@
         relacionados:[{ arquivo_id:'a-pes14', codigo:'NRO-PES-014', decisao:'sem_mudanca' }], template_rev:'A' },
       { id:'r-pes14-a', arquivo_id:'a-pes14', rev:'A', estado:'aprovada', caminho:'a-pes14/u6/checklist.xlsx', nome_original:'checklist.xlsx',
         enviado_por:4, enviado_nome:'Ana Figueiredo', enviado_em:'2026-04-06T00:00:00Z', revisor_nome:'Carla Mendonça', revisado_em:'2026-04-06T00:00:00Z', relacionados:[] },
-      { id:'r-pro1-a', arquivo_id:'a-pro1', rev:'A', estado:'aprovada', caminho:'a-pro1/u7/tap.docx', nome_original:'tap.docx', enviado_nome:'MMARCONDES',
+      { id:'r-pro1-a', arquivo_id:'a-pro1', rev:'A', estado:'aprovada', caminho:'a-pro1/u7/tap.docx', nome_original:'tap.docx', enviado_nome:'BRUNO.TAVARES',
         enviado_em:'2026-04-01T00:00:00Z', revisor_nome:'Ana Figueiredo', revisado_em:'2026-04-02T00:00:00Z', relacionados:[] },
-      { id:'r-pro3-a', arquivo_id:'a-pro3', rev:'A', estado:'substituida', caminho:'a-pro3/u8/rel.docx', nome_original:'rel.docx', enviado_nome:'MMARCONDES',
+      { id:'r-pro3-a', arquivo_id:'a-pro3', rev:'A', estado:'substituida', caminho:'a-pro3/u8/rel.docx', nome_original:'rel.docx', enviado_nome:'BRUNO.TAVARES',
         enviado_em:'2026-04-13T00:00:00Z', revisor_nome:'Ana Figueiredo', revisado_em:'2026-04-14T00:00:00Z', relacionados:[] },
       { id:'r-pro3-b', arquivo_id:'a-pro3', rev:'B', estado:'aprovada', caminho:'a-pro3/u9/rel-b.docx', nome_original:'rel-b.docx', enviado_nome:'Ana Figueiredo',
         enviado_em:'2026-08-30T00:00:00Z', revisor_nome:'Carla Mendonça', revisado_em:'2026-09-01T00:00:00Z', mudancas:'Campo de umidade da sala.', relacionados:[] },
@@ -652,7 +654,7 @@
     const cab = (id, serie, sn, titulo, rev) => ({ id, codigo:`NRO-DIR-00${sn}`, pn:null, serie_id:serie, prefixo:'DIR', sn, titulo, serie_titulo:titulo,
       complemento:null, tipo:'registro', subtipo:'declaracao', classe:'controlado', multiplo:true, natureza:'template', status:'ativo', rev_vigente:rev,
       rev_pendente:null, template_id:'a-pub2', template_codigo:'NRO-PUB-002', template_rev:'A', template_rev_atual:'A', projeto_id:null,
-      autor:null, autor_nome:'MMARCONDES', criado_em:'2026-04-10T00:00:00Z', alterado_em:dvDia(-40), alterado_nome:'SOMA 25.0',
+      autor:null, autor_nome:'BRUNO.TAVARES', criado_em:'2026-04-10T00:00:00Z', alterado_em:dvDia(-40), alterado_nome:'SOMA 25.0',
       grupo_revisor:null, grupos_leitura:[], n_pns:0 });
     DADOS.doc_rol.push(cab('a-dir4', 's-dir4', 4, 'DECLARAÇÃO DE VÍNCULO', 'B'), cab('a-dir6', 's-dir6', 6, 'DECLARAÇÃO DE PARTICIPAÇÃO EM EVENTO', 'A'));
     DADOS.doc_revisoes.push(
@@ -883,6 +885,10 @@
         from: (t, ...resto) => { (window.__tabelas ||= []).push(t); return builder(t, ...resto); },
         rpc: async (nome, args) => {
           (window.__chamadas ||= []).push(nome);
+          /* Este stub é o banco sem a 3.0.0: o que ela cria não existe aqui, e quem chama recebe o que o
+             PostgREST responde. Os dados da 3.0.0 estão em stub-acessos.js, carregado depois. */
+          if (/^(acesso_|acessos_|agente_|agentes_|caixa_|conta_(bloquear|externa_salvar|pedir_vinculo|recusar|sessoes_encerrar|situacao|vincular)$|contas_(lista|pendentes)$|convite_|convites_|diretorio$|diretorio_|grupo_(incluir|politica_salvar|recurso_salvar)$|ligacao_fluxo_|fluxos_|itens_para_pedir$|jornada_|jornadas_|pedido_|pedidos_|perfil_salvar$|perfis_lista$|pessoa_ver$|provisao_|registro_buscar$|revisao_|revisoes_|rotina_acessos$|seguranca_salvar$|servico_salvar$|servicos_lista$|sessao_|sessoes_|sistema_|sistemas_|substituto_salvar$)/.test(nome))
+            return { data:null, error:{ code:'PGRST202', message:`Could not find the function public.${nome} in the schema cache` } };
           /* ---- 2.19.2: Relações institucionais (window.__riDB). Sem window.__teste.ri, só a indicação funciona. ---- */
           if (/^ri_/.test(nome)){
             (window.__rpcs ||= []).push({ nome, p:args });
@@ -892,11 +898,12 @@
               const c = (id, nome, extra) => ({ id, natureza:'pessoa', nome, cargo:null, organizacao_id:null, funcao:'stakeholder', proximidade:2, estagio:'identificado',
                 influencia:null, interesse:null, tags:[], cidade:null, resumo:null, responsavel:4, proximo_passo:null, proximo_em:null, ativo:true,
                 atualizado_em:'2026-10-01T12:00:00Z', canais:[], notas:null, origem:null, ...extra });
+              const dia = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
               return { seq:100, contatos:[
                   c(1, 'Hospital das Clínicas', { natureza:'organizacao', cargo:'Hospital', funcao:'saude', proximidade:3, estagio:'conhecendo' }),
                   c(2, 'Ana Souza', { cargo:'Diretora clínica', organizacao_id:1, funcao:'parceiro', proximidade:4, estagio:'colaborando', influencia:5, interesse:4,
-                    tags:['Reabilitação'], resumo:'Abre portas no HC.', canais:[{ tipo:'email', valor:'ana@hc.br' }] }),
-                  c(3, 'Bruno Lima', { funcao:'investidor', proximidade:2, estagio:'primeiro_contato' }),
+                    tags:['Reabilitação'], resumo:'Abre portas no HC.', canais:[{ tipo:'email', valor:'ana@hc.br' }], proximo_passo:'Marcar a visita ao centro de reabilitação', proximo_em:dia(4) }),
+                  c(3, 'Bruno Lima', { funcao:'investidor', proximidade:2, estagio:'primeiro_contato', proximo_passo:'Enviar a proposta', proximo_em:dia(-3) }),
                   c(4, 'Fundação Apoio', { natureza:'organizacao', funcao:'fomento', proximidade:1, estagio:'identificado' }),
                   c(5, 'Carla Dias', { funcao:'mentor', proximidade:5, estagio:'parceria', ativo:false })],
                 relacoes:[{ id:1, a:2, b:3, tags:['Amizade'], sinal:'positiva', forca:4, nota:null }],
@@ -1592,7 +1599,7 @@
              cobrança. As opções: { cobranca:'nenhuma'|'aviso'|'obrigatoria',
              semLiderados, mudancas, enviado, fechado, consolidado } ---- */
           if (/^reporte_(meu|cadeia_atualizar|participante|cobranca_estado|ausente|lider_painel|avaliacoes_de|consolidado_pode)$/.test(nome)
-              || (/^reporte_(salvar|enviar|unificado)$/.test(nome) && (window.__teste || {}).reporteLider)){
+              || (/^reporte_(salvar|enviar|unificado|painel|configurar)$/.test(nome) && (window.__teste || {}).reporteLider)){
             (window.__rpcs ||= []).push({ nome, p:args });
             const L = (window.__teste || {}).reporteLider;
             const ok = d => ({ data:{ status:'ok', ...d }, error:null });
@@ -1660,6 +1667,9 @@
             }
             if (nome === 'reporte_consolidado_pode') return { data: !!L.consolidado, error:null };
             if (nome === 'reporte_ausente'){ L.ausente = true; return ok({}); }
+            if (nome === 'reporte_painel') return ok({ ciclo, frentes:[],
+              config:{ dia_prazo:4, hora_prazo:'16:00:00', dia_reuniao:4, hora_reuniao:'16:00:00', modelo_lider_desde:'2026-10-05', suspenso_desde:null, suspenso_ate:null } });
+            if (nome === 'reporte_configurar') return ok({});
             if (nome === 'reporte_lider_painel'){
               if (!L.consolidado) return { data:{ status:'sem_permissao' }, error:null };
               return ok({ ciclo, config:{ dia_prazo:4, hora_prazo:'16:00:00', dia_reuniao:4, hora_reuniao:'16:00:00', modelo_lider_desde:'2026-10-05' },

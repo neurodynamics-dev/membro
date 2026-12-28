@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- O GitHub Pages não deixa mandar cabeçalhos: a política vai por meta. Só
+     código deste endereço roda aqui, e a página só fala com o Supabase. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src https://neurodynamics.dev; font-src 'self'; connect-src https://rxzmkyjttzzpwtodqkve.supabase.co; form-action 'self'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#050807">
+<title>Entrar | NeuroDynamics</title>
+<link rel="icon" href="../../favicon.png">
+<link rel="stylesheet" href="../../ui/nro-ui.css?v=fd270891b8">
+<link rel="stylesheet" href="../../css/entrada.css?v=fd270891b8">
+<link rel="stylesheet" href="entrar.css?v=fd270891b8">
+<!--
+  A entrada única da equipe. O desenho é o de css/entrada.css, o mesmo da
+  entrada do SOMA e do Projects. Todo aplicativo manda para cá quem não tem
+  sessão, com ?voltar=<endereço>, e recebe a pessoa de volta já dentro.
+
+    ?voltar=      para onde ir depois (só destinos da lista de sso/nro-sso.js)
+    ?nivel=aal2   pede a segunda etapa, ou ensina a ligar
+    #convite=     o convite para criar a conta
+    ?motivo=      tchau, saiu, expirou ou encerrado: por que a pessoa está aqui
+    ?code=, ?token_hash=&type=   a volta do Google e dos e-mails
+
+  A decisão, as ameaças e o que ligar no painel: _3.0/SSO.md.
+-->
+</head>
+<body class="noite">
+<a class="salto" href="#painel">Ir para o formulário</a>
+<div class="login-wrap noite">
+  <div class="lg-fundo" aria-hidden="true"><video id="filme" muted playsinline loop preload="none" disablepictureinpicture poster="../../marca/login-fundo.webp"></video></div>
+  <div class="lg-frase" aria-hidden="true"><p id="frase">Sistemas inteligentes<br>para a saúde humana.</p></div>
+  <button type="button" class="btn ghost mini ent-pausa" id="pausa" hidden>Pausar vídeo</button>
+  <main class="login" id="painel" tabindex="-1">
+    <div class="lg"><img id="marca" src="../../ui/marca/soma.svg" alt="NeuroDynamics SOMA" width="195" height="26"></div>
+    <div id="passo">
+      <h1>Entrar</h1>
+      <noscript><p class="hint">Ative o JavaScript neste navegador e recarregue a página.</p></noscript>
+    </div>
+  </main>
+</div>
+<p class="sr" id="fala" role="status"></p>
+
+<script src="../../ui/nro-ui.js?v=fd270891b8"></script>
+<script src="../../sso/supabase-js-2.120.0.js?v=fd270891b8"></script>
+<script src="../../sso/nro-sso.js?v=fd270891b8"></script>
+<script src="entrar.js?v=fd270891b8"></script>
+</body>
+</html>

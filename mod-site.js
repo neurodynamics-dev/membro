@@ -18,8 +18,8 @@
    oferece o botão que o banco recusaria.
 
    Depende da casca para: sb, $, esc, toast, falha, abreModal,
-   fechaModal, confirma, ic, ibtn, fmtD, nomeDe, podeGerir, podeStudio,
-   state.
+   fechaModal, nomeDe, podeGerir, podeStudio, state; da biblioteca, UI e
+   NRO. O estilo (.si-*) fica em css/fotos.css.
    ============================================================ */
 
 const siteM = { projetos:[], somaProjetos:[], numeros:[], saidas:[], sel:null, idioma:'pt',
@@ -49,7 +49,16 @@ const SITE_SITUACOES = [['planejado','Planejado'],['em_andamento','Em andamento'
   ['publicado','Publicado'],['apresentado','Apresentado'],['concluido','Concluído']];
 const rotuloDe = (lista, k) => (lista.find(x => x[0] === k) || [k, k])[1];
 const siteGestor = () => podeGerir();
-const opcoes = (lista, atual) => lista.map(([k, l]) => `<option value="${esc(k)}"${k === (atual ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
+
+/* o texto em três idiomas: o recorte troca qual deles aparece */
+const siteRecorte = (id, atual, fazer) => `<div id="${id}">${UI.recorte(SITE_IDIOMAS.map(l => [l.k, l.lb]), atual, fazer, 'Idioma do texto')}</div>`;
+const siteMarca = (id, k) => $('#' + id)?.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', SITE_IDIOMAS[i].k === k));
+/* erro no campo, com o foco nele; antes de conferir de novo, limpa os de antes */
+const siteFalta = (id, texto) => UI.erroNoCampo(id, texto);
+const siteLimpa = () => document.querySelectorAll('#modal [aria-invalid], #site-painel [aria-invalid]').forEach(c => UI.erroNoCampo(c.id, '', false));
+const siteFora = p => p.publicado ? `<a class="btn ghost" href="${SITE_URL_PUB}/#/projects/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener">Ver no site${UI.ic('externo')}</a>` : UI.estado('rascunho', 'Fora do site');
+const siteEspera = id => siteNumerosDe(id).filter(n => !n.publicado).length + siteSaidasDe(id).filter(s => !s.publicado).length;
+const siteEsperando = n => n === 1 ? '1 item aguarda publicação' : `${n} itens aguardam publicação`;
 
 /* "57%", "mais de 15 milhões", "−1,78 dia", "13 a 30 Hz", "2025": como o site mostra, em português */
 function siteNumeroTexto(n){
@@ -63,12 +72,11 @@ function siteNumeroTexto(n){
   const pre = { mais_de:'mais de ', ate:'até ', cerca_de:'cerca de ', menos:'−', mais:'+' }[n.prefixo] || '';
   return pre + f(n.valor) + (ate != null ? ' a ' + f(ate) : '') + (UN[n.unidade] || '');
 }
-const sitePill = it => it.publicado ? '<span class="pill p-ok"><span class="dt dt-ok"></span>No site</span>'
-                                    : '<span class="pill p-warn"><span class="dt dt-warn"></span>Rascunho</span>';
+const siteSituacao = it => it.publicado ? UI.estado('aprovado', 'No site') : UI.estado('rascunho', 'Rascunho');
 /* o supervisor mexe só no que ainda não foi publicado; a gestão, em tudo */
 const sitePodeItem = (it, pode) => pode && (siteGestor() || !it.publicado);
-const siteErro = e => /no_ar/.test(e?.message || '') ? 'Este item está no site. Só a gestão do site altera o que foi publicado.'
-  : /row-level security|42501/.test(e?.message || '') ? 'Sem permissão para editar esta página.' : (e?.message || 'erro inesperado');
+const siteErro = e => /no_ar/.test(e?.message || '') ? 'só a gestão do site altera o que foi publicado'
+  : /row-level security|42501/.test(e?.message || '') ? 'sem permissão para editar esta página' : (e?.message || 'erro inesperado');
 
 /* ============================================================
    CARGA
@@ -98,11 +106,10 @@ const siteSaidasDe = id => siteM.saidas.filter(s => s.site_projeto_id === id)
    ============================================================ */
 async function siteAdmin(el, aba){
   siteM.alvo = el; siteM.contexto = 'admin'; siteM.aba = ['numeros','producao'].includes(aba) ? aba : '';
-  el.innerHTML = '<div class="carregando"><span class="spin"></span> Carregando os projetos…</div>';
+  el.innerHTML = UI.secao({ corpoHtml:UI.esqueleto(4) });
   try{ await siteCarregar(); }
   catch(e){
-    el.innerHTML = `<div class="aviso-box err">Não foi possível carregar os projetos do site (${esc(e.message)}).
-      Confira se as migrações <b>soma_v09_site.sql</b>, <b>soma_v13_site_idiomas.sql</b> e <b>2.21.0_site_projetos.sql</b> foram aplicadas.</div>`;
+    el.innerHTML = UI.nota('erro', `<b>As páginas do site não carregaram.</b><p>${esc(e.message)}. Confira se as migrações <code>soma_v09_site.sql</code>, <code>soma_v13_site_idiomas.sql</code> e <code>2.21.0_site_projetos.sql</code> foram aplicadas.</p>`);
     return;
   }
   if (!siteM.sel || !siteM.projetos.find(p => p.id === siteM.sel)) siteM.sel = siteM.projetos[0]?.id || null;
@@ -111,49 +118,33 @@ async function siteAdmin(el, aba){
 
 function siteDesenharAdmin(){
   const el = siteM.alvo; if (!el) return;
-  const espera = id => siteNumerosDe(id).filter(n => !n.publicado).length + siteSaidasDe(id).filter(s => !s.publicado).length;
-  el.innerHTML = `
-    <p class="small muted" style="margin-bottom:12px">Cada projeto publicado tem uma página em neurodynamics.dev/#/projects/&lt;slug&gt;.
-      Vídeos e matérias da seção Quem somos: ${podeStudio()
-        ? `<a href="#/studio/config/imprensa" style="text-decoration:underline">Studio › Configurações › Imprensa</a>.`
-        : 'Studio, pela gestão do Studio.'}</p>
-    ${siteM.semMigracao ? `<div class="aviso-box warn">Números e produção dependem da migração <b>2.21.0_site_projetos.sql</b>. O texto das páginas continua editável.</div>` : ''}
-    <div class="adm-grade">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
-          <div><h3>Projetos</h3><p class="sub">na ordem do site</p></div>
-          <button class="btn ghost mini" onclick="siteNovoProjeto()">${ic('plus')} Novo projeto</button>
-        </div>
-        <div id="site-lista">${siteM.projetos.length ? siteM.projetos.map(p => `
-          <button class="adm-item ${p.id === siteM.sel ? 'on' : ''}" onclick="siteSelecionar('${p.id}')">
-            <span class="ordem">${esc(p.ordem)}</span>
-            <span class="tx"><span class="nm">${esc(p.nome)}</span><span class="sl">/${esc(p.slug)}</span></span>
-            ${espera(p.id) ? `<span class="pill p-warn" title="Rascunhos esperando publicação"><span class="dt dt-warn"></span>${espera(p.id)}</span>` : ''}
-            ${p.publicado ? '' : '<span class="off">oculto</span>'}</button>`).join('')
-          : '<div class="kb-vazio" style="text-align:left">Nenhum projeto. Crie o primeiro.</div>'}</div>
-      </div>
-      <div class="card" id="site-painel"></div>
+  const itens = siteM.projetos.map(p => { const n = siteEspera(p.id);
+    return UI.item({ onclick:`siteSelecionar('${p.id}')`, atual:p.id === siteM.sel, titulo:p.nome, dados:{ 'data-id':p.id },
+      detalhe:[`/${p.slug}`, n ? siteEsperando(n) : ''].filter(Boolean).join(', '), fimHtml:p.publicado ? '' : UI.estado('rascunho', 'Fora do site') }); });
+  el.innerHTML = `${siteM.semMigracao ? UI.nota('atencao', 'Números e produção dependem da migração <code>2.21.0_site_projetos.sql</code>. O texto das páginas continua editável.') : ''}
+    <div class="si-grade">
+      <div class="n-lateral">${UI.secao({ titulo:'Projetos', info:'Na ordem do site. Cada projeto publicado tem página própria em neurodynamics.dev.',
+        acaoHtml:`<button type="button" class="btn ghost" onclick="siteNovoProjeto()">${UI.ic('mais')}Novo projeto</button>`,
+        corpoHtml:`<div id="site-lista">${UI.lista(itens, UI.vazio({ texto:'Nenhum projeto.' }))}</div>` })}
+        ${podeStudio() ? UI.secao({ solta:true, corpoHtml:UI.item({ href:'#/studio/config/imprensa', iconeHtml:UI.quadro('publicacao'), titulo:'Vídeos e matérias', detalhe:'Seção Quem somos, no Studio' }) }) : ''}</div>
+      <div id="site-painel"></div>
     </div>`;
   siteDesenharPainel();
 }
-function siteSelecionar(id){ siteM.sel = id; siteDesenharAdmin(); }
+function siteSelecionar(id){
+  siteM.sel = id; siteDesenharAdmin();
+  document.querySelector('#site-lista [aria-current="true"]')?.focus({ preventScroll:true });
+  /* em uma coluna, a página fica embaixo da lista */
+  if (matchMedia('(max-width:1080px)').matches) $('#site-painel')?.scrollIntoView({ block:'start' });
+}
 
 function siteDesenharPainel(){
   const el = $('#site-painel'); if (!el) return;
   const p = siteM.projetos.find(x => x.id === siteM.sel);
-  if (!p){ el.innerHTML = '<div class="kb-vazio" style="text-align:left">Selecione ou crie um projeto.</div>'; return; }
+  if (!p){ el.innerHTML = UI.secao({ corpoHtml:UI.vazio({ texto:'Nenhum projeto selecionado.' }) }); return; }
   const nn = siteNumerosDe(p.id).length, ns = siteSaidasDe(p.id).length;
-  const abas = [['', 'Página', ''], ['numeros', 'Números', nn], ['producao', 'Produção', ns]];
-  el.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-      <div><h3>${esc(p.nome)}</h3>
-        <p class="sub">${p.publicado ? 'no site' : 'oculto'}, atualizado ${p.atualizado_em ? fmtD(p.atualizado_em) : '—'}</p></div>
-      ${p.publicado ? `<a class="btn ghost mini" href="${SITE_URL_PUB}/#/projects/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener">Ver a página ${ic('externo')}</a>` : ''}
-    </div>
-    <nav class="abas" aria-label="Partes da página" style="margin-top:14px">${abas.map(([k, l, n]) =>
-      `<a href="#/admin/site${k ? '/' + k : ''}" class="${siteM.aba === k ? 'on' : ''}"${siteM.aba === k ? ' aria-current="page"' : ''}>${l}${
-        n !== '' ? `<span class="n">${n}</span>` : ''}</a>`).join('')}</nav>
-    <div id="site-aba"></div>`;
+  el.innerHTML = UI.secoes([['', 'Página', '#/admin/site'], ['numeros', 'Números', '#/admin/site/numeros', nn], ['producao', 'Produção', '#/admin/site/producao', ns]], siteM.aba, 'Partes da página')
+    + UI.secao({ titulo:p.nome, acaoHtml:siteFora(p), corpoHtml:`${p.atualizado_em ? `<p class="n-ajuda si-quando">Atualizada ${esc(UI.quando(p.atualizado_em))}</p>` : ''}<div id="site-aba"></div>` });
   if (siteM.aba === 'numeros') return siteListaNumeros($('#site-aba'), p, true);
   if (siteM.aba === 'producao') return siteListaSaidas($('#site-aba'), p, true);
   siteFormPagina($('#site-aba'), p);
@@ -161,53 +152,36 @@ function siteDesenharPainel(){
 
 /* ---------------- a página: texto, cor, animação ---------------- */
 function siteFormPagina(el, p){
-  const pjs = [['', 'Nenhum'], ...siteM.somaProjetos.map(x => [x.id, `${x.codigo}, ${x.nome}`])];
+  const pjs = [['', 'Nenhum'], ...siteM.somaProjetos.map(x => [x.id, `${x.codigo}, ${x.nome}`])], C = UI.campo, larga = h => `<div class="full">${h}</div>`;
+  const fases = SITE_STATUS.some(s => s[0] === p.status) ? SITE_STATUS : [...SITE_STATUS, [p.status, p.status]];
   el.innerHTML = `
     <div class="form-grid">
-      <div class="fld"><label for="sp-nome">Nome</label><input id="sp-nome" value="${esc(p.nome)}"></div>
-      <div class="fld"><label for="sp-slug">Endereço (slug)</label><input id="sp-slug" value="${esc(p.slug)}">
-        <p class="mini">minúsculas, sem espaço nem acento: /projects/${esc(p.slug)}</p></div>
-      <div class="fld"><label for="sp-status">Fase</label><select id="sp-status">${opcoes(
-        SITE_STATUS.some(s => s[0] === p.status) ? SITE_STATUS : [...SITE_STATUS, [p.status, p.status]], p.status)}</select></div>
-      <div class="fld"><label for="sp-ordem">Ordem no site</label><input id="sp-ordem" type="number" value="${esc(p.ordem)}"></div>
-      <div class="fld"><label for="sp-familia">Família de cor</label><select id="sp-familia">${opcoes([['', 'Nenhuma'], ...SITE_FAMILIAS], p.familia || '')}</select>
-        <p class="mini">Uma família secundária do manual da marca, chapada, na página inteira.</p></div>
-      <div class="fld"><label for="sp-anim">Animação</label><select id="sp-anim">${opcoes([['', 'Nenhuma: imagem ou placeholder'], ...SITE_ANIMACOES], p.animacao || '')}</select></div>
-      <div class="fld full"><label for="sp-projeto">Projeto do SOMA</label><select id="sp-projeto">${opcoes(pjs, p.projeto_id || '')}</select>
-        <p class="mini">O supervisor deste projeto acrescenta números e produção pela página dele no portal.</p></div>
-      <div class="fld full">
-        <div class="seg" role="group" aria-label="Idioma do texto" style="margin-bottom:14px">${SITE_IDIOMAS.map(l =>
-          `<button type="button" class="${l.k === siteM.idioma ? 'on' : ''}" aria-pressed="${l.k === siteM.idioma}" data-idioma-bt="${l.k}"
-            onclick="siteTrocaIdioma('${l.k}')">${l.lb}</button>`).join('')}</div>
-        <p class="mini" style="margin:-8px 0 12px">O site mostra o idioma de quem lê; sem tradução, cai no inglês e depois no português.</p>
+      ${C({ id:'sp-nome', rotulo:'Nome', valor:p.nome })}
+      ${C({ id:'sp-slug', rotulo:'Endereço', valor:p.slug, ajuda:'Minúsculas, números e hífen' })}
+      ${C({ id:'sp-status', rotulo:'Fase', valor:p.status, opcoes:fases })}
+      ${C({ id:'sp-ordem', rotulo:'Ordem no site', tipo:'number', valor:p.ordem })}
+      ${C({ id:'sp-familia', rotulo:'Família de cor', valor:p.familia, opcoes:[['', 'Nenhuma'], ...SITE_FAMILIAS], info:'Cor secundária do manual da marca, usada na página inteira.' })}
+      ${C({ id:'sp-anim', rotulo:'Animação', valor:p.animacao, opcoes:[['', 'Nenhuma'], ...SITE_ANIMACOES] })}
+      ${larga(C({ id:'sp-projeto', rotulo:'Projeto do SOMA', valor:p.projeto_id, opcoes:pjs, info:'O supervisor deste projeto acrescenta números e produção pela página dele no portal.' }))}
+      <div class="full si-textos"><div class="n-tit"><span class="n-rot">Textos</span>${UI.info('O site mostra o idioma de quem lê. Sem tradução, usa o inglês e depois o português.', 'Sobre os textos')}</div>
+        ${siteRecorte('sp-idiomas', siteM.idioma, 'siteTrocaIdioma')}
         ${SITE_IDIOMAS.map(l => `<div data-idioma="${l.k}" ${l.k === siteM.idioma ? '' : 'hidden'}>
-          <div class="fld"><label for="sp-tagline${l.sf}">Frase (${l.lb})</label>
-            <input id="sp-tagline${l.sf}" value="${esc(p['tagline' + l.sf] || '')}" maxlength="140">
-            <p class="mini">Uma frase, sob o nome. Diz o que o projeto faz, sem slogan.</p></div>
-          <div class="fld"><label for="sp-resumo${l.sf}">Resumo (${l.lb})</label>
-            <textarea id="sp-resumo${l.sf}" rows="3" maxlength="400">${esc(p['resumo' + l.sf] || '')}</textarea>
-            <p class="mini">Uma ou duas frases: o cartão do início e o topo da página.</p></div>
-          <div class="fld"><label for="sp-descricao${l.sf}">Por que existe (${l.lb})</label>
-            <textarea id="sp-descricao${l.sf}" rows="6" maxlength="1200">${esc(p['descricao' + l.sf] || '')}</textarea>
-            <p class="mini">Até dois parágrafos curtos, separados por uma linha em branco. O primeiro sai grande.</p></div>
+          ${C({ id:'sp-tagline' + l.sf, rotulo:`Frase (${l.lb})`, valor:p['tagline' + l.sf], info:'Fica sob o nome e diz o que o projeto faz.', extra:{ maxlength:140 } })}
+          ${C({ id:'sp-resumo' + l.sf, rotulo:`Resumo (${l.lb})`, valor:p['resumo' + l.sf], linhas:3, info:'Uma ou duas frases, para o início do site e o topo da página.', extra:{ maxlength:400 } })}
+          ${C({ id:'sp-descricao' + l.sf, rotulo:`Motivação (${l.lb})`, valor:p['descricao' + l.sf], linhas:6, info:'Seção “Por que existe”: até dois parágrafos curtos, separados por uma linha em branco. O primeiro sai em letra grande.', extra:{ maxlength:1200 } })}
         </div>`).join('')}
       </div>
-      <div class="fld full"><label for="sp-tags">Áreas (separadas por vírgula, em inglês)</label>
-        <input id="sp-tags" value="${esc((p.tags || []).join(', '))}"></div>
-      <div class="fld full"><label for="sp-imagem">Imagem (https)</label>
-        <input id="sp-imagem" value="${esc(p.imagem_url || '')}" placeholder="https://…">
-        <p class="mini">Em branco: o pôster da animação, ou o placeholder.</p></div>
+      ${larga(C({ id:'sp-tags', rotulo:'Áreas, em inglês', valor:(p.tags || []).join(', '), ajuda:'Separadas por vírgula' }))}
+      ${larga(C({ id:'sp-imagem', rotulo:'Imagem', tipo:'url', valor:p.imagem_url, exemplo:'https://…', info:'Em branco, o site usa o pôster da animação.' }))}
       <div class="fld full"><label class="check"><input id="sp-pub" type="checkbox" ${p.publicado ? 'checked' : ''}> Publicado no site</label></div>
     </div>
-    <div class="acts">
-      <button class="btn solid" id="sp-salvar" onclick="siteSalvarProjeto('${p.id}')">Salvar alterações</button>
-      <button class="btn perigo" onclick="siteExcluirProjeto('${p.id}')">Excluir</button>
+    <div class="n-acoes">
+      <button type="button" class="btn perigo" onclick="siteExcluirProjeto('${p.id}')">Excluir</button>
+      <button type="button" class="btn solid" id="sp-salvar" onclick="NRO.ocupado(this,()=>siteSalvarProjeto('${p.id}'))">Salvar alterações</button>
     </div>`;
 }
 function siteTrocaIdioma(k){
-  siteM.idioma = k;
-  document.querySelectorAll('[data-idioma-bt]').forEach(b => { const on = b.dataset.idiomaBt === k;
-    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  siteM.idioma = k; siteMarca('sp-idiomas', k);
   document.querySelectorAll('[data-idioma]').forEach(d => d.hidden = d.dataset.idioma !== k);
 }
 function siteLerProjeto(){
@@ -229,98 +203,91 @@ function siteLerProjeto(){
   return v;
 }
 async function siteSalvarProjeto(id){
-  const v = siteLerProjeto();
-  if (!v.nome) return toast('Escreva o nome do projeto.', true);
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.slug)) return toast('O endereço usa só minúsculas, números e hífen, como opalina ou nova-ideia.', true);
-  if (v.imagem_url && !/^https:\/\//.test(v.imagem_url)) return toast('A imagem precisa de um endereço que comece com https://.', true);
+  const v = siteLerProjeto(); siteLimpa();
+  if (!v.nome) return siteFalta('sp-nome', 'Informe o nome do projeto.');
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.slug)) return siteFalta('sp-slug', 'Use só minúsculas, números e hífen, como nova-ideia.');
+  if (v.imagem_url && !/^https:\/\//.test(v.imagem_url)) return siteFalta('sp-imagem', 'Use um endereço que comece com https://.');
   if (v.projeto_id && siteM.projetos.some(p => p.id !== id && p.projeto_id === v.projeto_id))
-    return toast('Esse projeto do SOMA já está ligado a outra página. Desligue a outra antes.', true);
-  const bt = $('#sp-salvar'); if (bt) bt.disabled = true;
+    return siteFalta('sp-projeto', 'Projeto já ligado a outra página. Desligue a outra antes.');
   try{
     const { error } = await sb.from('site_projetos').update(v).eq('id', id);
     if (error) throw error;
-    toast(v.publicado ? 'Página salva. O site mostra a versão nova na próxima visita.' : 'Página salva. Ela continua fora do site.');
+    toast(v.publicado ? 'Página salva e no ar.' : 'Página salva, fora do site.');
     await siteRecarregar();
-  }catch(e){ toast('Não foi possível salvar: ' + siteErro(e), true); }
-  finally{ const b = $('#sp-salvar'); if (b) b.disabled = false; }
+  }catch(e){ toast('Página não salva: ' + siteErro(e) + '.', true); }
 }
 async function siteNovoProjeto(){
-  abreModal(`<h3>Novo projeto no site</h3>
-    <div class="fld"><label for="snp-nome">Nome</label><input id="snp-nome" maxlength="60" autocomplete="off"></div>
-    <p class="small muted" style="line-height:1.6">Nasce oculto. Preencha a página e marque Publicado quando estiver pronta.</p>
-    <div class="acts" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" onclick="siteCriarProjeto()">Criar projeto</button></div>`);
-  setTimeout(() => $('#snp-nome')?.focus(), 30);
+  abreModal(`<div class="n-tit"><h3>Novo projeto no site</h3>${UI.info('O projeto começa fora do site. Para publicar, marque “Publicado no site” na página dele.', 'Sobre o projeto novo')}</div>
+    ${UI.campo({ id:'snp-nome', rotulo:'Nome', extra:{ maxlength:60, autocomplete:'off', autofocus:'' } })}
+    <div class="n-acoes">
+      <button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
+      <button type="button" class="btn solid" onclick="NRO.ocupado(this,siteCriarProjeto)">Criar projeto</button></div>`);
+  focarAoAbrir('#snp-nome');
 }
 async function siteCriarProjeto(){
-  const nome = $('#snp-nome').value.trim();
-  if (!nome) return toast('Escreva o nome do projeto.', true);
+  const nome = $('#snp-nome').value.trim(); siteLimpa();
+  if (!nome) return siteFalta('snp-nome', 'Informe o nome do projeto.');
   const slug = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  if (siteM.projetos.some(p => p.slug === slug)) return toast(`Já existe uma página em /projects/${slug}. Escolha outro nome.`, true);
+  if (siteM.projetos.some(p => p.slug === slug)) return siteFalta('snp-nome', `O endereço /projects/${slug} já está em uso. Informe outro nome.`);
   try{
     const { data, error } = await sb.from('site_projetos')
       .insert({ nome, slug, publicado:false, status:'Concept', ordem: 100 + siteM.projetos.length * 10 }).select().single();
     if (error) throw error;
     fechaModal();
-    toast('Projeto criado, oculto no site.');
+    toast('Projeto criado, fora do site.');
     siteM.sel = data?.id || null; siteM.aba = '';
     if (location.hash !== '#/admin/site') location.hash = '#/admin/site'; else await siteRecarregar();
-  }catch(e){ toast('Não foi possível criar: ' + siteErro(e), true); }
+  }catch(e){ toast('Projeto não criado: ' + siteErro(e) + '.', true); }
 }
 async function siteExcluirProjeto(id){
   const p = siteM.projetos.find(x => x.id === id);
   const n = siteNumerosDe(id).length + siteSaidasDe(id).length;
-  if (!await confirma(`Excluir <b>${esc(p?.nome || '')}</b> do site? ${n ? `Os ${n} números e itens de produção vão junto. ` : ''}Não é possível desfazer. Para tirar do ar por um tempo, desmarque Publicado.`, 'Excluir projeto')) return;
+  if (!await NRO.perguntar({ titulo:`Excluir ${p?.nome || 'o projeto'} do site?`, texto:`${n ? `${n === 1 ? 'O item de números ou produção também sai' : `Os ${n} itens de números e produção também saem`}. ` : ''}Não é possível desfazer. Para tirar do ar por um tempo, desmarque “Publicado no site”.`, botao:'Excluir projeto', perigo:true })) return;
   try{
     const { error } = await sb.from('site_projetos').delete().eq('id', id);
     if (error) throw error;
-    toast('Projeto excluído do site.');
+    toast('Projeto excluído.');
     siteM.sel = null;
     await siteRecarregar();
-  }catch(e){ toast('Não foi possível excluir: ' + siteErro(e), true); }
+  }catch(e){ toast('Projeto não excluído: ' + siteErro(e) + '.', true); }
 }
 
 /* ---------------- números ---------------- */
+const siteRotulo = n => n.rotulo_pt || n.rotulo || n.rotulo_fr || '';
+/* rascunho traz quem mandou: é o que a gestão confere antes de publicar */
+const siteColSituacao = { chave:'situacao', nome:'Situação', ordena:false, valor:it => it.publicado ? 'No site' : 'Rascunho',
+  html:it => siteSituacao(it) + (!it.publicado && it.criado_por ? `<small>de ${esc(nomeDe(it.criado_por))}</small>` : '') };
 function siteListaNumeros(el, p, pode){
-  const ns = siteNumerosDe(p.id);
-  el.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
-      <p class="small muted" style="max-width:560px;line-height:1.6">Cada número traz a fonte. Os da literatura medem o problema ou o que já foi estudado;
-        os do projeto, o que a equipe mediu ou definiu. Sem fonte, número da literatura não entra.</p>
-      ${pode ? `<button class="btn ghost mini" onclick="siteModalNumero('${p.id}')">${ic('plus')} Novo número</button>` : ''}
-    </div>
-    ${ns.length ? `<div class="wrap"><table class="tabela trabalho site-tab">
-      <thead><tr><th>Número</th><th>O que diz</th><th>Origem</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead>
-      <tbody>${ns.map(n => `<tr>
-        <td class="site-n">${esc(siteNumeroTexto(n))}</td>
-        <td class="site-rot" title="${esc(n.rotulo_pt || n.rotulo || n.rotulo_fr || '')}">${esc(n.rotulo_pt || n.rotulo || n.rotulo_fr || '')}
-          ${n.origem === 'literatura' && n.fonte ? `<span class="site-fonte">${esc(n.fonte)}</span>` : ''}</td>
-        <td>${n.origem === 'projeto' ? 'Do projeto' : 'Literatura'}</td>
-        <td>${sitePill(n)}${!n.publicado && n.criado_por ? `<span class="site-fonte">de ${esc(nomeDe(n.criado_por))}</span>` : ''}</td>
-        <td style="white-space:nowrap">${siteAcoes('numero', n, pode)}</td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty">Nenhum número ainda.${pode ? ' Acrescente o primeiro, com a fonte.' : ''}</div>`}`;
+  const novo = pode ? `<button type="button" class="btn ghost" onclick="siteModalNumero('${p.id}')">${UI.ic('mais')}Novo número</button>` : '';
+  el.innerHTML = UI.tabela({ id:'site-num', rotulo:`Números de ${p.nome}`, linhas:siteNumerosDe(p.id), chave:n => n.id, lembrar:false, nomeDe:siteNumeroTexto, extraHtml:novo,
+    vazio:{ texto:'Nenhum número.', acaoHtml:novo }, acoes:siteTemAcao(siteNumerosDe(p.id), pode) ? n => siteAcoes('numero', n, pode) : undefined,
+    colunas:[
+      { chave:'numero', nome:'Número', ordena:false, largura:'24%', valor:siteNumeroTexto, html:n => `<b class="si-n">${esc(siteNumeroTexto(n))}</b>` },
+      { chave:'diz', nome:'Descrição', ordena:false, largura:'38%', valor:siteRotulo, html:n => `${esc(siteRotulo(n))}${n.origem === 'literatura' && n.fonte ? `<small>${esc(n.fonte)}</small>` : ''}` },
+      { chave:'origem', nome:'Origem', ordena:false, valor:n => n.origem === 'projeto' ? 'Projeto' : 'Literatura' }, siteColSituacao] });
 }
+/* sem nada para fazer em nenhuma linha, a coluna de ações nem aparece */
+const siteTemAcao = (l, pode) => l.some(it => sitePodeItem(it, pode));
 function siteAcoes(tipo, it, pode){
-  if (!sitePodeItem(it, pode)) return '';
+  if (!sitePodeItem(it, pode)) return [];
   const tab = tipo === 'numero' ? 'site_projeto_numeros' : 'site_projeto_saidas';
-  const editar = tipo === 'numero' ? `siteModalNumero('${it.site_projeto_id}','${it.id}')` : `siteModalSaida('${it.site_projeto_id}','${it.id}')`;
-  return [ibtn('pencil', 'Editar', editar),
-    siteGestor() ? ibtn('eye', it.publicado ? 'Tirar do site' : 'Publicar no site', `sitePublicar('${tab}','${it.id}',${!it.publicado})`) : '',
-    ibtn('trash', 'Excluir', `siteExcluirItem('${tab}','${it.id}')`)].join(' ');
+  return [{ texto:'Editar', icone:'editar', fazer:() => tipo === 'numero' ? siteModalNumero(it.site_projeto_id, it.id) : siteModalSaida(it.site_projeto_id, it.id) },
+    siteGestor() ? { texto:it.publicado ? 'Retirar do site' : 'Publicar no site', icone:it.publicado ? 'ocultar' : 'mundo', fazer:() => sitePublicar(tab, it.id, !it.publicado) } : null,
+    '-', { texto:'Excluir', icone:'excluir', perigo:true, fazer:() => siteExcluirItem(tab, it.id) }].filter(Boolean);
 }
 
-function siteCamposIdioma(prefixo, it, campo, rotulo, max, linhas){
-  return `<div class="seg" role="group" aria-label="Idioma" style="margin-bottom:10px">${SITE_IDIOMAS.map(l =>
-      `<button type="button" class="${l.k === 'pt' ? 'on' : ''}" aria-pressed="${l.k === 'pt'}" data-ed-bt="${l.k}" onclick="siteEdIdioma('${l.k}')">${l.lb}</button>`).join('')}</div>
-    ${SITE_IDIOMAS.map(l => `<div class="fld" data-ed-idioma="${l.k}" ${l.k === 'pt' ? '' : 'hidden'}>
-      <label for="${prefixo}-${campo}${l.sf}">${rotulo} (${l.lb})</label>
-      <textarea id="${prefixo}-${campo}${l.sf}" rows="${linhas}" maxlength="${max}">${esc(it?.[campo + l.sf] || '')}</textarea></div>`).join('')}`;
+function siteCamposIdioma(prefixo, it, campo, rotulo, max, info){
+  return `<div class="si-textos">${siteRecorte('ed-idiomas', 'pt', 'siteEdIdioma')}
+    ${SITE_IDIOMAS.map(l => `<div data-ed-idioma="${l.k}" ${l.k === 'pt' ? '' : 'hidden'}>${UI.campo({ id:`${prefixo}-${campo}${l.sf}`, rotulo:`${rotulo} (${l.lb})`, valor:it?.[campo + l.sf], linhas:2, info,
+      extra:{ maxlength:max, oninput:prefixo === 'sn' ? 'sitePrevia()' : null } })}</div>`).join('')}</div>`;
 }
 function siteEdIdioma(k){
-  document.querySelectorAll('[data-ed-bt]').forEach(b => { const on = b.dataset.edBt === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  siteMarca('ed-idiomas', k);
   document.querySelectorAll('[data-ed-idioma]').forEach(d => d.hidden = d.dataset.edIdioma !== k);
 }
+/* o idioma que está à vista na janela: é nele que o erro aparece */
+const siteEdSf = () => SITE_IDIOMAS.find(l => l.k === document.querySelector('[data-ed-idioma]:not([hidden])')?.dataset.edIdioma)?.sf ?? '_pt';
+const siteSoRascunho = () => siteGestor() ? '' : UI.info('Fica como rascunho até a gestão do site publicar.', 'Sobre a publicação');
 const siteNum = s => { const t = String(s ?? '').trim().replace(/\s/g, '');
   if (!t) return null;
   /* 1.284,5 ou 1284.5: o último separador é o decimal quando há só um tipo com casas */
@@ -331,40 +298,34 @@ function siteModalNumero(siteId, id){
   const n = id ? siteM.numeros.find(x => x.id === id) : null;
   siteM.ed = { siteId, id:id || null };
   const fmt = v => v == null ? '' : String(v).replace('.', ',');
-  abreModal(`<h3>${n ? 'Editar número' : 'Novo número'}</h3>
-    <p class="small muted" style="margin:-4px 0 14px;line-height:1.6">${siteGestor() ? 'Publicado, aparece na página do projeto no site.'
-      : 'Fica como rascunho até a gestão do site publicar.'}</p>
+  const C = UI.campo, larga = (h, at = '') => `<div class="full" ${at}>${h}</div>`, previa = { oninput:'sitePrevia()' };
+  abreModal(`<div class="n-tit"><h3>${n ? 'Editar número' : 'Novo número'}</h3>${siteSoRascunho()}</div>
+    <p class="si-previa" id="sn-previa" aria-live="polite"></p>
+    ${UI.opcoes({ nome:'sn-origem', rotulo:'Origem', valor:n?.origem || 'literatura', aoMudar:'siteOrigem(this.value)', itens:[
+      { valor:'literatura', nome:'Literatura', detalhe:'Exige fonte' }, { valor:'projeto', nome:'Projeto', detalhe:'Medido ou definido pela equipe' }] })}
     <div class="form-grid">
-      <div class="fld full"><label>Origem</label>
-        <div class="seg" role="group" aria-label="Origem">${[['literatura','Da literatura'],['projeto','Do projeto']].map(([k, l]) =>
-          `<button type="button" data-origem="${k}" class="${(n?.origem || 'literatura') === k ? 'on' : ''}" aria-pressed="${(n?.origem || 'literatura') === k}"
-            onclick="siteOrigem('${k}')">${l}</button>`).join('')}</div></div>
-      <div class="fld"><label for="sn-pre">Antes do número</label><select id="sn-pre" onchange="sitePrevia()">${opcoes(SITE_PREFIXOS, n?.prefixo || '')}</select></div>
-      <div class="fld"><label for="sn-valor">Valor</label><input id="sn-valor" inputmode="decimal" value="${esc(fmt(n?.valor))}" placeholder="57 ou 1,78" oninput="sitePrevia()"></div>
-      <div class="fld"><label for="sn-ate">Até (para faixa)</label><input id="sn-ate" inputmode="decimal" value="${esc(fmt(n?.valor_ate))}" placeholder="30" oninput="sitePrevia()"></div>
-      <div class="fld"><label for="sn-casas">Casas decimais</label><select id="sn-casas" onchange="sitePrevia()">${opcoes([['0','0'],['1','1'],['2','2']], String(n?.casas ?? 0))}</select></div>
-      <div class="fld"><label for="sn-uni">Unidade</label><select id="sn-uni" onchange="sitePrevia()">${opcoes(SITE_UNIDADES, n?.unidade || '')}</select></div>
-      <div class="fld"><label for="sn-ordem">Ordem</label><input id="sn-ordem" type="number" value="${esc(n?.ordem ?? (siteNumerosDe(siteId).length + 1) * 10)}"></div>
-      <div class="fld full">${siteCamposIdioma('sn', n, 'rotulo', 'O que o número diz', 240, 2)}
-        <p class="mini">A frase que vem depois do número: "57%" + "menor área das fibras do diafragma depois de 18 a 69 horas de ventilação".</p></div>
-      <div class="fld full" data-so-lit><label for="sn-fonte">Fonte</label><input id="sn-fonte" value="${esc(n?.fonte || '')}" maxlength="200"
-          placeholder="Autor et al., Revista, ano"></div>
-      <div class="fld full" data-so-lit><label for="sn-url">Link da fonte (https)</label><input id="sn-url" value="${esc(n?.fonte_url || '')}" placeholder="https://doi.org/…"></div>
+      ${C({ id:'sn-pre', rotulo:'Antes do número', valor:n?.prefixo, opcoes:SITE_PREFIXOS, extra:{ onchange:'sitePrevia()' } })}
+      ${C({ id:'sn-valor', rotulo:'Valor', valor:fmt(n?.valor), exemplo:'57 ou 1,78', extra:{ inputmode:'decimal', ...previa } })}
+      ${C({ id:'sn-ate', rotulo:'Fim da faixa', opcional:true, valor:fmt(n?.valor_ate), exemplo:'30', extra:{ inputmode:'decimal', ...previa } })}
+      ${C({ id:'sn-casas', rotulo:'Casas decimais', valor:String(n?.casas ?? 0), opcoes:['0', '1', '2'], extra:{ onchange:'sitePrevia()' } })}
+      ${C({ id:'sn-uni', rotulo:'Unidade', valor:n?.unidade, opcoes:SITE_UNIDADES, extra:{ onchange:'sitePrevia()' } })}
+      ${C({ id:'sn-ordem', rotulo:'Ordem', tipo:'number', valor:n?.ordem ?? (siteNumerosDe(siteId).length + 1) * 10 })}
+      ${larga(siteCamposIdioma('sn', n, 'rotulo', 'Descrição', 240, 'A frase que vem depois do número, como “menor área das fibras do diafragma depois de 18 a 69 horas de ventilação”.'))}
+      ${larga(C({ id:'sn-fonte', rotulo:'Fonte', valor:n?.fonte, exemplo:'Autor et al., Revista, ano', extra:{ maxlength:200 } }), 'data-so-lit')}
+      ${larga(C({ id:'sn-url', rotulo:'Link da fonte', opcional:true, tipo:'url', valor:n?.fonte_url, exemplo:'https://doi.org/…' }), 'data-so-lit')}
       ${siteGestor() ? `<div class="fld full"><label class="check"><input id="sn-pub" type="checkbox" ${n?.publicado ? 'checked' : ''}> Publicado no site</label></div>` : ''}
     </div>
-    <p class="site-previa" id="sn-previa" aria-live="polite"></p>
-    <div class="acts" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" id="sn-salvar" onclick="siteSalvarNumero()">${n ? 'Salvar número' : 'Acrescentar número'}</button></div>`, false, true);
+    <div class="n-acoes">
+      <button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
+      <button type="button" class="btn solid" id="sn-salvar" onclick="NRO.ocupado(this,siteSalvarNumero)">${n ? 'Salvar número' : 'Adicionar número'}</button></div>`, 'largo', true);
   siteOrigem(n?.origem || 'literatura');
 }
 function siteOrigem(k){
-  document.querySelectorAll('[data-origem]').forEach(b => { const on = b.dataset.origem === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('[data-so-lit]').forEach(d => d.hidden = k !== 'literatura');
   sitePrevia();
 }
 function siteLerNumero(){
-  const origem = document.querySelector('[data-origem].on')?.dataset.origem || 'literatura';
+  const origem = document.querySelector('input[name="sn-origem"]:checked')?.value || 'literatura';
   const v = { origem, prefixo:$('#sn-pre').value, valor:siteNum($('#sn-valor').value), valor_ate:siteNum($('#sn-ate').value),
     casas:+$('#sn-casas').value || 0, unidade:$('#sn-uni').value, ordem:parseInt($('#sn-ordem').value, 10) || 100,
     fonte: origem === 'literatura' ? ($('#sn-fonte').value.trim() || null) : null,
@@ -379,82 +340,66 @@ function sitePrevia(){
   el.innerHTML = v.valor == null || Number.isNaN(v.valor) ? '' : `<b>${esc(siteNumeroTexto(v))}</b> ${esc(v.rotulo_pt || v.rotulo || '')}`;
 }
 async function siteSalvarNumero(){
-  const v = siteLerNumero(), ed = siteM.ed;
-  if (v.valor == null || Number.isNaN(v.valor)) return toast('Escreva o valor em número, como 57 ou 1,78.', true);
-  if (Number.isNaN(v.valor_ate)) return toast('O fim da faixa também vai em número, como 30.', true);
-  if (v.valor_ate != null && v.valor_ate <= v.valor) return toast('O fim da faixa precisa ser maior que o valor.', true);
-  if (!v.rotulo && !v.rotulo_pt && !v.rotulo_fr) return toast('Escreva o que o número diz em pelo menos um idioma.', true);
-  if (v.origem === 'literatura' && !v.fonte) return toast('Número da literatura precisa da fonte: autor, revista e ano.', true);
-  if (v.fonte_url && !/^https?:\/\//.test(v.fonte_url)) return toast('O link da fonte começa com https://.', true);
-  const bt = $('#sn-salvar'); if (bt) bt.disabled = true;
+  const v = siteLerNumero(), ed = siteM.ed; siteLimpa();
+  if (v.valor == null || Number.isNaN(v.valor)) return siteFalta('sn-valor', 'Informe um número, como 57 ou 1,78.');
+  if (Number.isNaN(v.valor_ate)) return siteFalta('sn-ate', 'Informe um número, como 30.');
+  if (v.valor_ate != null && v.valor_ate <= v.valor) return siteFalta('sn-ate', 'O fim da faixa precisa ser maior que o valor.');
+  if (!v.rotulo && !v.rotulo_pt && !v.rotulo_fr) return siteFalta('sn-rotulo' + siteEdSf(), 'Preencha a descrição em pelo menos um idioma.');
+  if (v.origem === 'literatura' && !v.fonte) return siteFalta('sn-fonte', 'Informe a fonte: autor, revista e ano.');
+  if (v.fonte_url && !/^https?:\/\//.test(v.fonte_url)) return siteFalta('sn-url', 'Use um endereço que comece com https://.');
   try{
     const q = ed.id ? sb.from('site_projeto_numeros').update(v).eq('id', ed.id)
                     : sb.from('site_projeto_numeros').insert({ ...v, site_projeto_id:ed.siteId });
     const { error } = await q;
     if (error) throw error;
     fechaModal();
-    toast(siteGestor() ? (v.publicado ? 'Número salvo e publicado.' : 'Número salvo, fora do site.') : 'Número salvo como rascunho. A gestão do site publica.');
+    toast(siteGestor() ? (v.publicado ? 'Número salvo e publicado.' : 'Número salvo, fora do site.') : 'Número salvo como rascunho.');
     await siteRecarregar();
-  }catch(e){ toast('Não foi possível salvar: ' + siteErro(e), true); }
-  finally{ const b = $('#sn-salvar'); if (b) b.disabled = false; }
+  }catch(e){ toast('Número não salvo: ' + siteErro(e) + '.', true); }
 }
 
 /* ---------------- produção ---------------- */
 function siteListaSaidas(el, p, pode){
-  const ss = siteSaidasDe(p.id);
-  el.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
-      <p class="small muted" style="max-width:560px;line-height:1.6">Cada artigo, apresentação, estudo, parceria ou prêmio do projeto.
-        O título vai como foi publicado; as parcerias também formam a linha de parceiros da página.</p>
-      ${pode ? `<button class="btn ghost mini" onclick="siteModalSaida('${p.id}')">${ic('plus')} Novo item</button>` : ''}
-    </div>
-    ${ss.length ? `<div class="wrap"><table class="tabela trabalho site-tab">
-      <thead><tr><th>Tipo</th><th>Título</th><th>Situação</th><th>Data</th><th>No site</th><th><span class="sr">Ações</span></th></tr></thead>
-      <tbody>${ss.map(s => `<tr>
-        <td>${esc(rotuloDe(SITE_TIPOS, s.tipo))}</td>
-        <td class="site-rot" title="${esc(s.titulo)}">${esc(s.titulo)}${s.veiculo ? `<span class="site-fonte">${esc(s.veiculo)}</span>` : ''}</td>
-        <td>${esc(rotuloDe(SITE_SITUACOES, s.situacao))}</td>
-        <td>${s.data ? fmtD(s.data) : '—'}</td>
-        <td>${sitePill(s)}${!s.publicado && s.criado_por ? `<span class="site-fonte">de ${esc(nomeDe(s.criado_por))}</span>` : ''}</td>
-        <td style="white-space:nowrap">${siteAcoes('saida', s, pode)}</td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty">Nada ainda.${pode ? ' Acrescente o primeiro artigo, estudo ou parceria.' : ''}</div>`}`;
+  const novo = pode ? `<button type="button" class="btn ghost" onclick="siteModalSaida('${p.id}')">${UI.ic('mais')}Novo item</button>` : '';
+  el.innerHTML = UI.tabela({ id:'site-prod', rotulo:`Produção de ${p.nome}`, linhas:siteSaidasDe(p.id), chave:s => s.id, lembrar:false, nomeDe:s => s.titulo, extraHtml:novo,
+    vazio:{ texto:'Nenhum item de produção.', acaoHtml:novo }, acoes:siteTemAcao(siteSaidasDe(p.id), pode) ? s => siteAcoes('saida', s, pode) : undefined,
+    colunas:[
+      { chave:'titulo', nome:'Título', ordena:false, largura:'42%', valor:s => s.titulo, html:s => `<b>${esc(s.titulo)}</b>${s.veiculo ? `<small>${esc(s.veiculo)}</small>` : ''}` },
+      { chave:'tipo', nome:'Tipo', ordena:false, valor:s => rotuloDe(SITE_TIPOS, s.tipo), html:s => `${esc(rotuloDe(SITE_TIPOS, s.tipo))}<small>${esc(rotuloDe(SITE_SITUACOES, s.situacao))}</small>` },
+      { chave:'data', nome:'Data', ordena:false, valor:s => s.data, html:s => s.data ? esc(UI.dataCurta(s.data)) : '' }, siteColSituacao] });
 }
 function siteModalSaida(siteId, id){
   const s = id ? siteM.saidas.find(x => x.id === id) : null;
   siteM.ed = { siteId, id:id || null };
-  abreModal(`<h3>${s ? 'Editar item' : 'Novo item de produção'}</h3>
-    <p class="small muted" style="margin:-4px 0 14px;line-height:1.6">${siteGestor() ? 'Publicado, aparece na seção Produção da página do projeto.'
-      : 'Fica como rascunho até a gestão do site publicar.'}</p>
-    <div class="form-grid">
-      <div class="fld"><label for="ss-tipo">Tipo</label><select id="ss-tipo" onchange="siteTipoSaida()">${opcoes(SITE_TIPOS, s?.tipo || 'artigo')}</select></div>
-      <div class="fld"><label for="ss-sit">Situação</label><select id="ss-sit">${opcoes(SITE_SITUACOES, s?.situacao || 'em_andamento')}</select></div>
-      <div class="fld full"><label for="ss-titulo" id="ss-titulo-lb">Título, como foi publicado</label>
-        <input id="ss-titulo" value="${esc(s?.titulo || '')}" maxlength="300"></div>
-      <div class="fld full" data-nao-parc><label for="ss-veiculo">Revista, evento ou registro</label>
-        <input id="ss-veiculo" value="${esc(s?.veiculo || '')}" maxlength="200" placeholder="CBEB 2026, J Neural Eng, PROSPERO…"></div>
-      <div class="fld"><label for="ss-data">Data</label><input id="ss-data" type="date" value="${esc(s?.data || '')}"></div>
-      <div class="fld"><label for="ss-ordem">Ordem (sem data)</label><input id="ss-ordem" type="number" value="${esc(s?.ordem ?? 100)}"></div>
-      <div class="fld full"><label for="ss-url">Link (https)</label><input id="ss-url" value="${esc(s?.url || '')}" placeholder="https://doi.org/…"></div>
-      <div class="fld full" data-so-parc><label for="ss-img">Logo (https ou assets/arquivo.png do site)</label>
-        <input id="ss-img" value="${esc(s?.imagem_url || '')}" placeholder="assets/visuri.png"></div>
-      <div class="fld full">${siteCamposIdioma('ss', s, 'nota', 'Nota curta', 240, 2)}
-        <p class="mini" id="ss-nota-dica"></p></div>
+  const C = UI.campo, larga = (h, at = '') => `<div class="full" ${at}>${h}</div>`;
+  abreModal(`<div class="n-tit"><h3>${s ? 'Editar item de produção' : 'Novo item de produção'}</h3>${siteSoRascunho()}</div>
+    <div class="form-grid si-form">
+      ${C({ id:'ss-tipo', rotulo:'Tipo', valor:s?.tipo || 'artigo', opcoes:SITE_TIPOS, extra:{ onchange:'siteTipoSaida()' } })}
+      ${C({ id:'ss-sit', rotulo:'Situação', valor:s?.situacao || 'em_andamento', opcoes:SITE_SITUACOES })}
+      ${larga(C({ id:'ss-titulo', rotulo:'Título', valor:s?.titulo, extra:{ maxlength:300 } }))}
+      ${larga(C({ id:'ss-veiculo', rotulo:'Revista, evento ou registro', valor:s?.veiculo, exemplo:'CBEB 2026, J Neural Eng, PROSPERO…', extra:{ maxlength:200 } }), 'data-nao-parc')}
+      ${C({ id:'ss-data', rotulo:'Data', tipo:'date', valor:s?.data })}
+      ${C({ id:'ss-ordem', rotulo:'Ordem', tipo:'number', valor:s?.ordem ?? 100, info:'Vale entre itens da mesma data ou sem data.' })}
+      ${larga(C({ id:'ss-url', rotulo:'Link', opcional:true, tipo:'url', valor:s?.url, exemplo:'https://doi.org/…' }))}
+      ${larga(C({ id:'ss-img', rotulo:'Logo', opcional:true, valor:s?.imagem_url, exemplo:'assets/visuri.png', ajuda:'Endereço https ou arquivo de assets/ do site' }), 'data-so-parc')}
+      ${larga(siteCamposIdioma('ss', s, 'nota', 'Nota curta', 240))}
       ${siteGestor() ? `<div class="fld full"><label class="check"><input id="ss-pub" type="checkbox" ${s?.publicado ? 'checked' : ''}> Publicado no site</label></div>` : ''}
     </div>
-    <div class="acts" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="fechaModal()">Cancelar</button>
-      <button class="btn solid" id="ss-salvar" onclick="siteSalvarSaida()">${s ? 'Salvar item' : 'Acrescentar item'}</button></div>`, false, true);
+    <div class="n-acoes">
+      <button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
+      <button type="button" class="btn solid" id="ss-salvar" onclick="NRO.ocupado(this,siteSalvarSaida)">${s ? 'Salvar item' : 'Adicionar item'}</button></div>`, 'largo', true);
   siteTipoSaida();
 }
 function siteTipoSaida(){
   const parc = $('#ss-tipo').value === 'parceria';
   document.querySelectorAll('[data-so-parc]').forEach(d => d.hidden = !parc);
   document.querySelectorAll('[data-nao-parc]').forEach(d => d.hidden = parc);
-  $('#ss-titulo-lb').textContent = parc ? 'Instituição parceira' : 'Título, como foi publicado';
-  $('#ss-nota-dica').textContent = parc ? 'O papel da instituição: "Estrutura e execução dos testes clínicos".'
-    : 'Uma frase de contexto: "Revisão de escopo apresentada no CBEB".';
+  document.querySelector('label[for="ss-titulo"]').textContent = parc ? 'Instituição parceira' : 'Título, como foi publicado';
+  /* o exemplo diz o que cabe na nota: o papel da instituição ou o contexto do trabalho */
+  SITE_IDIOMAS.forEach(l => { $('#ss-nota' + l.sf).placeholder = parc ? 'Estrutura e execução dos testes clínicos' : 'Revisão de escopo apresentada no CBEB'; });
 }
 async function siteSalvarSaida(){
+  siteLimpa();
   const ed = siteM.ed, parc = $('#ss-tipo').value === 'parceria';
   const v = { tipo:$('#ss-tipo').value, situacao:$('#ss-sit').value, titulo:$('#ss-titulo').value.trim(),
     veiculo: parc ? null : ($('#ss-veiculo').value.trim() || null), data:$('#ss-data').value || null,
@@ -462,21 +407,19 @@ async function siteSalvarSaida(){
     imagem_url: parc ? ($('#ss-img').value.trim() || null) : null };
   SITE_IDIOMAS.forEach(l => { v['nota' + l.sf] = $('#ss-nota' + l.sf).value.trim() || null; });
   if ($('#ss-pub')) v.publicado = $('#ss-pub').checked;
-  if (!v.titulo) return toast(parc ? 'Escreva o nome da instituição.' : 'Escreva o título, como foi publicado.', true);
-  if (v.url && !/^https?:\/\//.test(v.url)) return toast('O link começa com https://.', true);
+  if (!v.titulo) return siteFalta('ss-titulo', parc ? 'Informe o nome da instituição.' : 'Informe o título, como foi publicado.');
+  if (v.url && !/^https?:\/\//.test(v.url)) return siteFalta('ss-url', 'Use um endereço que comece com https://.');
   if (v.imagem_url && !/^(https:\/\/|assets\/[a-z0-9._-]+$)/.test(v.imagem_url))
-    return toast('O logo é um endereço https ou um arquivo de assets/ do site, como assets/visuri.png.', true);
-  const bt = $('#ss-salvar'); if (bt) bt.disabled = true;
+    return siteFalta('ss-img', 'Use um endereço https ou um arquivo de assets/ do site, como assets/visuri.png.');
   try{
     const q = ed.id ? sb.from('site_projeto_saidas').update(v).eq('id', ed.id)
                     : sb.from('site_projeto_saidas').insert({ ...v, site_projeto_id:ed.siteId });
     const { error } = await q;
     if (error) throw error;
     fechaModal();
-    toast(siteGestor() ? (v.publicado ? 'Item salvo e publicado.' : 'Item salvo, fora do site.') : 'Item salvo como rascunho. A gestão do site publica.');
+    toast(siteGestor() ? (v.publicado ? 'Item salvo e publicado.' : 'Item salvo, fora do site.') : 'Item salvo como rascunho.');
     await siteRecarregar();
-  }catch(e){ toast('Não foi possível salvar: ' + siteErro(e), true); }
-  finally{ const b = $('#ss-salvar'); if (b) b.disabled = false; }
+  }catch(e){ toast('Item não salvo: ' + siteErro(e) + '.', true); }
 }
 
 /* ---------------- publicar e excluir ---------------- */
@@ -484,21 +427,21 @@ async function sitePublicar(tabela, id, sim){
   try{
     const { error } = await sb.from(tabela).update({ publicado:sim }).eq('id', id);
     if (error) throw error;
-    toast(sim ? 'Publicado. Aparece no site na próxima visita.' : 'Fora do site. Continua guardado aqui.');
+    toast(sim ? 'Publicado no site.' : 'Retirado do site.');
     await siteRecarregar();
-  }catch(e){ toast('Não foi possível mudar: ' + siteErro(e), true); }
+  }catch(e){ toast(`Não foi possível ${sim ? 'publicar' : 'retirar'}: ${siteErro(e)}.`, true); }
 }
 async function siteExcluirItem(tabela, id){
   const lista = tabela === 'site_projeto_numeros' ? siteM.numeros : siteM.saidas;
   const it = lista.find(x => x.id === id);
   const nome = tabela === 'site_projeto_numeros' ? siteNumeroTexto(it || {}) : (it?.titulo || '');
-  if (!await confirma(`Excluir <b>${esc(nome)}</b>? Não é possível desfazer.${it?.publicado ? ' Ele sai do site também.' : ''}`, 'Excluir')) return;
+  if (!await NRO.perguntar({ titulo:'Excluir o item?', texto:`${nome}. ${it?.publicado ? 'Sai também do site. ' : ''}Não é possível desfazer.`, botao:'Excluir', perigo:true })) return;
   try{
     const { error } = await sb.from(tabela).delete().eq('id', id);
     if (error) throw error;
-    toast('Excluído.');
+    toast('Item excluído.');
     await siteRecarregar();
-  }catch(e){ toast('Não foi possível excluir: ' + siteErro(e), true); }
+  }catch(e){ toast('Item não excluído: ' + siteErro(e) + '.', true); }
 }
 
 async function siteRecarregar(){
@@ -523,24 +466,16 @@ function siteDesenharNoProjeto(){
   const p = siteM.projetos.find(x => x.projeto_id === pj.id);
   const pode = siteGestor() || (pj.supervisor != null && pj.supervisor === state.perfil?.registro);
   if (!p){
-    el.innerHTML = siteGestor() ? `<div class="card site-no-pj"><h3>No site</h3>
-      <p class="small muted" style="line-height:1.6">Este projeto ainda não tem página em neurodynamics.dev. Ligue uma página a ele em
-        <a href="#/admin/site" style="text-decoration:underline">Administração › Site institucional</a>, no campo Projeto do SOMA.</p></div>` : '';
+    el.innerHTML = siteGestor() ? UI.secao({ titulo:'No site', info:'A ligação é feita no campo “Projeto do SOMA” da página do site.',
+      corpoHtml:UI.vazio({ texto:'Nenhuma página ligada a este projeto.', acaoHtml:'<a class="btn ghost" href="#/admin/site">Abrir site institucional</a>' }) }) : '';
     return;
   }
-  const espera = siteNumerosDe(p.id).filter(n => !n.publicado).length + siteSaidasDe(p.id).filter(s => !s.publicado).length;
-  el.innerHTML = `<div class="card site-no-pj">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-      <div><h3>No site</h3>
-        <p class="small muted" style="line-height:1.6;max-width:620px">A página pública de ${esc(p.nome)}: números com fonte e a produção do projeto.
-          ${pode && !siteGestor() ? 'O que você acrescentar chega como rascunho; a gestão do site publica.' : ''}
-          ${espera ? `<b>${espera} ${espera === 1 ? 'item espera' : 'itens esperam'} publicação.</b>` : ''}</p></div>
-      ${p.publicado ? `<a class="btn ghost mini" href="${SITE_URL_PUB}/#/projects/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener">Ver a página ${ic('externo')}</a>`
-        : '<span class="pill"><span class="dt dt-gray"></span>Fora do site</span>'}
-    </div>
-    <h4 class="site-sub">Números</h4><div id="site-pj-num"></div>
-    <h4 class="site-sub">Produção</h4><div id="site-pj-saidas"></div>
-  </div>`;
+  const espera = siteEspera(p.id);
+  el.innerHTML = UI.secao({ id:'site-no-pj', titulo:'No site', acaoHtml:siteFora(p),
+    info:pode && !siteGestor() ? 'O que o supervisor adiciona fica como rascunho até a gestão do site publicar.' : '',
+    corpoHtml:`${espera ? `<p class="n-ajuda si-quando">${maiuscula(siteEsperando(espera))}</p>` : ''}
+      <h3 class="si-sub">Números</h3><div id="site-pj-num"></div>
+      <h3 class="si-sub">Produção</h3><div id="site-pj-saidas"></div>` });
   siteListaNumeros($('#site-pj-num'), p, pode);
   siteListaSaidas($('#site-pj-saidas'), p, pode);
 }

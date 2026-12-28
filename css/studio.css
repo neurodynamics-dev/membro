@@ -1,0 +1,104 @@
+@layer telas{
+/* ============ STUDIO ============
+   O que o planejamento (mod-studio, mod-studio-publicacao e
+   mod-studio-config) tem de próprio. Quadro, calendário, listas, campos e
+   janelas são da biblioteca. O criador é de css/criador.css. */
+
+/* ---------- o quadro ---------- */
+.st-thumb{order:-1;width:calc(100% + 25px);max-width:none;height:112px;margin:-11px -12px 2px -13px;border-radius:var(--raio) var(--raio) 0 0;object-fit:cover;background:var(--miolo)} /* auditar: ok, desconta o miolo do cartão do quadro */
+.n-kan.compacta .st-thumb{display:none}
+
+/* ---------- as ideias ---------- */
+@media (min-width:1081px){.st-ideia-abre{display:none}}
+.st-partida+.st-partida{border-top:1px solid var(--linha)}
+.st-partida summary{min-height:var(--alvo);display:flex;align-items:center;font-size:var(--t-menor);font-weight:500;cursor:pointer}
+.st-partida ul{list-style:none;margin:0;padding:0 0 var(--e2)}
+.st-partida button{width:100%;min-height:var(--alvo);padding:7px 10px;border:0;border-radius:var(--raio);background:none;font-size:var(--t-menor);line-height:1.4;text-align:left;color:var(--tinta-2)}
+.st-partida button:hover{background:var(--toque);color:var(--tinta)}
+
+/* ---------- o calendário ---------- */
+@media (min-width:1081px){.st-cal{grid-template-columns:minmax(0,1fr) minmax(210px,250px)}}
+.st-cal-rede{width:auto;min-width:0}
+.st-legenda{list-style:none;margin:0;padding:0;display:grid;gap:var(--e2);font-size:var(--t-menor);color:var(--tinta-2)}
+.st-legenda li{display:flex;align-items:center;gap:8px}
+.st-legenda li::before{content:'';width:10px;height:10px;border-radius:var(--raio-p);background:var(--c)}
+.st-semdata ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:min(420px,50dvh);overflow-y:auto;scrollbar-width:thin}
+.st-semdata.sobre{box-shadow:inset 0 0 0 2px var(--acento)}
+.st-solto{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;align-items:center;padding:8px 6px 8px 12px;border-radius:var(--raio);background:var(--miolo);box-shadow:inset 3px 0 0 var(--c);font-size:var(--t-menor);line-height:1.35;cursor:grab}
+.st-solto a{overflow-wrap:anywhere;color:var(--tinta)}
+.st-solto small{grid-row:2;font-size:var(--t-nota);color:var(--tinta-3)}
+.st-solto button{position:relative;z-index:1;grid-row:1/span 2;grid-column:2}
+.st-solto:hover{background:var(--toque-2)}
+.n-cal [data-dia].st-alvo{box-shadow:inset 0 0 0 2px var(--acento)}
+
+/* ---------- a publicação ---------- */
+.st-pub{grid-template-rows:auto 1fr}
+.st-pub>.n-secao{margin:0}
+@media (min-width:1081px){.st-pub>.n-lateral{grid-column:2;grid-row:1/span 2}}
+.st-carrossel{position:relative;border-radius:var(--raio-m);overflow:hidden;background:var(--miolo)}
+.st-carrossel.espera{min-height:320px}
+.st-carrossel figure{display:none;margin:0}.st-carrossel figure.on{display:block}
+.st-carrossel img{display:block;width:100%;max-height:70dvh;object-fit:contain}
+.st-carrossel .n-bic{position:absolute;top:50%;translate:0 -50%;z-index:1;background:var(--superficie);color:var(--tinta)} /* auditar: ok, o botão fica sobre a foto */
+.st-carrossel .n-bic:hover{background:var(--folha)} /* auditar: ok, o mesmo botão sobre a foto */
+.st-carrossel .ant{left:10px}.st-carrossel .prox{right:10px}
+.st-car-pts{display:flex;justify-content:center;flex-wrap:wrap;margin-top:var(--e2)}
+.st-car-pts button{width:28px;height:28px;padding:0;border:0;background:none;display:grid;place-items:center}
+.st-car-pts button::before{content:'';width:18px;height:4px;border-radius:var(--raio-p);background:var(--linha-2)}
+.st-car-pts button[aria-current]::before{background:var(--acento)}
+@media (pointer:coarse){.st-car-pts button{width:32px;height:44px}}
+.st-baixar{margin:var(--e3) 0 0}.st-baixar .total{margin:0 auto 0 0}
+.st-como h3{margin:var(--e3) 0 4px;font-family:var(--f-texto);font-size:var(--t-menor);font-weight:550;letter-spacing:0}
+.st-como ul{margin:0;padding-left:18px;font-size:var(--t-menor);line-height:1.5;color:var(--tinta-2)}
+.st-como li+li{margin-top:4px}
+.st-nota{white-space:pre-wrap;font-size:var(--t-base);line-height:1.5;overflow-wrap:anywhere}
+
+#st-aprov :is(.n-pares,.n-partes,.n-nota)+.n-acoes{margin-top:var(--e4)}
+#st-aprov .n-pares+.n-partes{margin-top:var(--e2)}
+
+/* ---------- as artes prontas ---------- */
+.st-solta{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--e3);min-height:92px;margin:0 0 var(--e4);padding:var(--e4);border-radius:var(--raio-m);background:var(--miolo);box-shadow:inset 0 0 0 1px var(--linha-campo);font-size:var(--t-base);cursor:pointer}
+.st-solta:is(:hover,.sobre){box-shadow:inset 0 0 0 2px var(--acento);background:var(--acento-fundo)}
+.st-solta:focus-within{outline:2px solid var(--acento);outline-offset:2px}
+.st-solta svg{width:22px;height:22px;flex:none;color:var(--acento)}
+.st-solta b{display:block;font-weight:500}
+.st-solta small{color:var(--tinta-3);font-size:var(--t-menor)}
+.st-artes{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:var(--e3);margin:0 0 var(--e4)}
+.st-artes:empty{display:none}
+.st-arte-i{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.st-arte-i img{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;border-radius:var(--raio);background:var(--miolo)}
+.st-arte-i figcaption{display:flex;align-items:baseline;gap:8px;font-size:var(--t-nota);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.st-arte-i figcaption b{color:var(--tinta);font-weight:550}
+.st-arte-bt{display:flex;gap:2px;margin-top:auto}
+
+/* ---------- o plano ---------- */
+.st-plano{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e5)}
+.st-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e3);align-items:start}
+@media (max-width:760px){.st-plano{grid-template-columns:minmax(0,1fr)}}
+.st-conta{display:flex;flex-wrap:wrap;gap:4px var(--e3);margin:calc(var(--e2) * -1) 0 var(--e3);font-size:var(--t-nota);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.st-conta .passou{color:var(--erro);font-weight:550}
+.st-sugestao{margin:0 0 var(--e3)}
+.st-plano #sp-legenda{min-height:216px}
+
+/* ---------- as configurações ---------- */
+.st-gp{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px var(--e4)}
+.st-gp small{color:var(--tinta-3);font-size:var(--t-menor)}
+.st-chave{display:flex;align-items:center;gap:6px;margin:0 0 var(--e4)}
+.st-chaves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:0 var(--vao);align-items:start;margin:0 0 var(--e3)}
+.st-cfg-res{display:grid;gap:var(--e4)}
+.st-cfg-res h3{margin:0;font-family:var(--f-texto);font-size:var(--t-menor);font-weight:450;letter-spacing:0;color:var(--tinta-3)}
+.st-cfg-res p{margin:0 0 var(--e2);font-size:var(--t-guia)}
+.st-contas{display:grid;gap:var(--e2)}
+.st-contas>*{display:grid;grid-template-columns:110px minmax(0,.8fr) minmax(0,1.2fr);gap:var(--e2);align-items:center;font-size:var(--t-menor)}
+.st-contas>:first-child{color:var(--tinta-3)}
+.st-contas b{font-weight:500}
+@media (max-width:760px){.st-contas>:first-child{display:none}.st-contas{gap:var(--e4)}.st-contas>*{grid-template-columns:minmax(0,1fr)}}
+.st-passos-txt{font-size:var(--t-menor);color:var(--tinta-2)}
+.st-passos-txt summary{display:inline-flex;align-items:center;min-height:var(--alvo);color:var(--acento);cursor:pointer}
+.st-passos-txt ol{margin:0;padding-left:18px;line-height:1.6}
+.st-passos-txt a{text-decoration:underline;text-underline-offset:.2em}
+.st-imp-th{width:84px;height:47px;flex:none;border-radius:var(--raio-p);object-fit:cover;background:var(--miolo)}
+@media (max-width:760px){.st-imp .so-largo{display:none}}
+.st-imp-prev:empty{display:none}
+.st-imp-prev img{display:block;width:200px;margin:0 0 var(--e3);border-radius:var(--raio)}
+}

@@ -146,7 +146,7 @@ try {
   {
     const t = await abrir('livre', undefined, 'errado');
     confere('token inválido mostra só a orientação de cadastro', await status(t.p) === 'Tablet não cadastrado'
-      && (await t.p.locator('#sala-ate').innerText()).includes('Peça um endereço novo ao LABBIO') && await t.p.getByRole('button').count() === 0);
+      && (await t.p.locator('#sala-ate').innerText()).includes('Solicite um novo ao LABBIO') && await t.p.getByRole('button').count() === 0);
     await fechar(t);
     const vazio = await abrir('livre', undefined, ''); confere('sem token não chama RPC', await vazio.p.evaluate(() => !(window.__rpcs || []).length)); await fechar(vazio);
   }

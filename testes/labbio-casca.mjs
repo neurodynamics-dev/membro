@@ -52,7 +52,7 @@ try{
     confere('a navegação', (await p.locator('.lb-nav a').allInnerTexts()).join('|') === 'Início|Membros|Solicitações|Check-ins|Treinamentos|Agenda|Gestores');
     confere('o nome do gestor no canto', (await p.locator('#lb-eu-nome').innerText()) === 'Gestora Um');
     const cor = await p.evaluate(() => { const b = document.createElement('button'); b.className = 'btn solid'; document.body.appendChild(b);
-      const bg = getComputedStyle(b).backgroundColor; const ref = document.createElement('i'); ref.style.color = 'var(--retina-primary)'; document.body.appendChild(ref);
+      const bg = getComputedStyle(b).backgroundColor; const ref = document.createElement('i'); ref.style.color = 'var(--retina)'; document.body.appendChild(ref);
       return [bg, getComputedStyle(ref).color]; });
     confere('o botão sólido usa a cor Retina', cor[0] === cor[1], cor);
     // L8 substitui o placeholder pela agenda consultiva e pelos tablets das salas.
@@ -67,7 +67,7 @@ try{
     confere('dois gestores, a estrela no principal', await p.locator('#lb-gest-tabela tbody tr').count() === 2
       && await p.locator('#lb-gest-tabela tr[data-g="g1"] .ic-estrela').count() === 1 && await p.locator('#lb-gest-tabela tr[data-g="g2"] .ic-estrela').count() === 0
       && (await p.locator('#lb-gest-tabela tr[data-g="g1"] .sr').textContent()).includes('Responsável principal'));
-    confere('último acesso nulo vira "—"', (await p.locator('#lb-gest-tabela tr[data-g="g2"] td').nth(5).innerText()) === '—');
+    confere('sem acesso, a coluna diz "Nunca"', (await p.locator('#lb-gest-tabela tr[data-g="g2"] td').nth(5).innerText()) === 'Nunca');
     await p.fill('#cv-nome', 'Alguém'); await p.fill('#cv-email', 'x@nro.dev'); await p.click('#cv-btn');
     await p.waitForFunction(() => document.querySelector('#cv-msg').textContent.length > 0);
     confere('e-mail de membro: a mensagem', (await p.locator('#cv-msg').innerText()).startsWith('Este e-mail é de um membro'));
@@ -99,7 +99,7 @@ try{
   {
     const t = await abrir('labbio/index.html#/aceitar?c=0' + HEX.slice(1), { labbio:{ conta:'convidado' } }), { p } = t;
     await p.waitForFunction(() => document.querySelector('#lb-main').innerText.includes('venceu'));
-    confere('convite vencido', (await p.locator('.lb-entrada .lead').innerText()) === 'O convite venceu. Peça um novo a quem convidou.');
+    confere('convite vencido', (await p.locator('.lb-entrada .lead').innerText()) === 'O convite venceu. Solicite um novo a quem convidou.');
     await fechar(t);
   }
   {

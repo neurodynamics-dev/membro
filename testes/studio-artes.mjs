@@ -37,7 +37,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/' } = {}){
   await p.route('**/raw.githubusercontent.com/**', r => r.abort());
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1000);
   return { ctx, p, erros };
 }
@@ -62,7 +62,7 @@ const arq = (name, buffer, mimeType = 'image/png') => ({ name, mimeType, buffer 
   confere('o quadro tem "Subir artes prontas", ao lado de "Criar publicação"', iSobe >= 0 && iCria === iSobe + 1, topo);
   await p.click('#main .btn:has-text("Subir artes prontas")'); await p.waitForTimeout(300);
   confere('a janela pede o plano e as imagens', await p.evaluate(() => !!$('#modal.open #sp-titulo') && !!$('#modal #sa-arq')
-    && /como estão/.test($('#modal').textContent) && $('#sp-resp').value === '4' && $('#sp-formato').value === 'carrossel'));
+    && /PNG ou JPG, até 25 MB cada/.test($('#sa-solta').textContent) && $('#sp-resp').value === '4' && $('#sp-formato').value === 'carrossel'));
 
   const a = await png(p, 1440, 1800, '#00352F'), b = await png(p, 1440, 1800, '#CEDC00'), c = await png(p, 1440, 1800, '#E3EFEC');
   await p.setInputFiles('#sa-arq', [arq('mit-10.png', c), arq('mit-02.png', b), arq('mit-01.png', a), arq('notas.txt', Buffer.from('oi'), 'text/plain')]);
@@ -71,24 +71,24 @@ const arq = (name, buffer, mimeType = 'image/png') => ({ name, mimeType, buffer 
   confere('o que não é PNG nem JPG fica de fora, com o porquê', /notas\.txt: não é PNG nem JPG/.test(await p.evaluate(() => $('#sa-aviso').textContent)));
   const legs = await p.evaluate(() => [...document.querySelectorAll('#sa-lista figcaption')].map(f => f.textContent.replace(/\s+/g, ' ')).join('|'));
   confere('cada imagem mostra o número e o tamanho', legs === '011440 × 1800|021440 × 1800|031440 × 1800', legs);
-  confere('e a área vira "Pôr mais imagens"', /Pôr mais imagens/.test(await p.evaluate(() => $('#sa-solta').textContent)));
+  confere('e a área vira "Acrescentar imagens"', /Acrescentar imagens/.test(await p.evaluate(() => $('#sa-solta').textContent)));
 
   const d = await png(p, 1080, 1080, '#00594F', 'image/jpeg');
   await p.setInputFiles('#sa-arq', [arq('quadrada.jpg', d, 'image/jpeg')]); await p.waitForTimeout(400);
   confere('mais imagens entram depois das que já estavam', (await ordem(p)).join() === 'mit-01.png,mit-02.png,mit-10.png,quadrada.jpg', await ordem(p));
   confere('tamanhos diferentes avisam', /tamanhos diferentes \(1440 × 1800, 1080 × 1080\)/.test(await p.evaluate(() => $('#sa-aviso').textContent)));
-  await p.click('#sa-lista figure:nth-child(4) button[title="Tirar"]'); await p.waitForTimeout(200);
+  await p.click('#sa-lista figure:nth-child(4) button:is([title="Tirar"],[aria-label="Tirar"])'); await p.waitForTimeout(200);
   confere('tirar uma imagem, e o aviso de tamanho sai', (await ordem(p)).length === 3 && !/tamanhos diferentes/.test(await p.evaluate(() => $('#sa-aviso').textContent)));
-  await p.click('#sa-lista figure:nth-child(1) button[title="Para depois"]'); await p.waitForTimeout(200);
+  await p.click('#sa-lista figure:nth-child(1) button:is([title="Para depois"],[aria-label="Para depois"])'); await p.waitForTimeout(200);
   confere('mudar a ordem', (await ordem(p)).join() === 'mit-02.png,mit-01.png,mit-10.png', await ordem(p));
-  await p.click('#sa-lista figure:nth-child(2) button[title="Para antes"]'); await p.waitForTimeout(200);
+  await p.click('#sa-lista figure:nth-child(2) button:is([title="Para antes"],[aria-label="Para antes"])'); await p.waitForTimeout(200);
   confere('e voltar', (await ordem(p)).join() === 'mit-01.png,mit-02.png,mit-10.png', await ordem(p));
 
-  await p.click('#modal .btn:has-text("Salvar e mandar para aprovação")'); await p.waitForTimeout(400);
-  confere('sem nome, não salva', /Dê um nome/.test(await toasts(p)) && !(await rpcs(p, 'studio_publicacao_salvar')).length);
+  await p.click('#modal .btn:has-text("Salvar e enviar para aprovação")'); await p.waitForTimeout(400);
+  confere('sem nome, não salva', /Informe o nome da publicação/.test(await toasts(p)) && !(await rpcs(p, 'studio_publicacao_salvar')).length);
   await p.fill('#sp-titulo', 'MIT Hacking Medicine');
   await p.fill('#sp-legenda', 'Membros da NeuroDynamics participaram do MIT Hacking Medicine.');
-  await p.click('#modal .btn:has-text("Salvar e mandar para aprovação")');
+  await p.click('#modal .btn:has-text("Salvar e enviar para aprovação")');
   await p.waitForFunction(() => /^#\/studio\/POST-\d+$/.test(location.hash), null, { timeout:10000 }).catch(() => {});
   await p.waitForTimeout(1500);
   const sv = await rpcs(p, 'studio_publicacao_salvar');
@@ -104,10 +104,10 @@ const arq = (name, buffer, mimeType = 'image/png') => ({ name, mimeType, buffer 
     && grava.imagens.every((x, i) => x.caminho === ups[i].caminho && x.largura === 1440 && x.altura === 1800 && x.tipo === 'image/png'), grava);
   const mv = await rpcs(p, 'studio_mover');
   confere('e vai para aprovação', mv.some(x => x.p_id === id && x.p_status === 'aprovacao'), mv);
-  confere('o aviso diz o que aconteceu', (await toasts(p)).includes(cod + ': 3 imagens salvas e mandadas para aprovação'), await toasts(p));
+  confere('o aviso diz o que aconteceu', (await toasts(p)).includes(cod + ': 3 imagens salvas e publicação enviada para aprovação.'), await toasts(p));
   await p.waitForSelector('#st-car figure', { timeout:5000 }).catch(() => {});
   const tela = await p.evaluate(() => [location.hash, document.querySelector('#main h1')?.textContent, document.querySelectorAll('#st-car figure').length,
-    document.querySelector('.st-passos li.agora')?.textContent, [...document.querySelectorAll('#main .btn')].map(b => b.textContent.trim())]);
+    document.querySelector('.n-caminho li.agora')?.textContent, [...document.querySelectorAll('#main .btn')].map(b => b.textContent.trim())]);
   confere('a tela vai para a publicação nova, em aprovação, com as três imagens', /^#\/studio\/POST-\d+$/.test(tela[0]) && tela[1] === 'MIT Hacking Medicine'
     && tela[2] === 3 && /aprovação/i.test(tela[3]), tela.slice(0, 4));
   confere('e oferece trocar as artes ou fazer no criador', tela[4].includes('Trocar as artes') && tela[4].includes('Fazer no criador'), tela[4]);
@@ -123,18 +123,19 @@ const arq = (name, buffer, mimeType = 'image/png') => ({ name, mimeType, buffer 
   /* sem arte: o botão no cartão vazio; "Salvar" não muda a coluna */
   await ir(p, '#/studio/POST-6');
   confere('sem arte: "Subir artes prontas" no cartão vazio, ao lado de "Criar a arte"',
-    await p.evaluate(() => /Criar a arte/.test($('.st-arte .vazio').textContent) && /Subir artes prontas/.test($('.st-arte .vazio').textContent)));
-  await p.click('.st-arte .vazio .btn:has-text("Subir artes prontas")'); await p.waitForTimeout(300);
-  confere('a janela não pede o plano de novo', await p.evaluate(() => !$('#modal #sp-titulo') && /para POST-6/.test($('#modal h3').textContent)
-    && /versão 2/.test($('#modal').textContent)));
-  await p.click('#modal .acts .btn.solid'); await p.waitForTimeout(300);
+    await p.evaluate(() => /Criar a arte/.test($('#st-arte .n-vazio').textContent) && /Subir artes prontas/.test($('#st-arte .n-vazio').textContent)));
+  await p.click('#st-arte .n-vazio .btn:has-text("Subir artes prontas")'); await p.waitForTimeout(300);
+  confere('a janela não pede o plano de novo', await p.evaluate(() => !$('#modal #sp-titulo') && $('#modal h3').textContent === 'Subir artes prontas' && /^POST-6, /.test($('#modal h3 + p').textContent)
+    /* sem arte, não há o que sair: nenhum aviso de troca */
+    && !$('#modal .n-nota')));
+  await p.click('#modal .n-acoes .btn.solid'); await p.waitForTimeout(300);
   confere('sem imagens, não salva', /Escolha as imagens/.test(await toasts(p)) && !(await rpcs(p, 'studio_publicacao_salvar')).length);
   await p.setInputFiles('#sa-arq', [arq('capa.png', um)]); await p.waitForTimeout(400);
-  await p.click('#modal .acts .btn.solid'); await p.waitForTimeout(1800);
+  await p.click('#modal .n-acoes .btn.solid'); await p.waitForTimeout(1800);
   let sv = (await rpcs(p, 'studio_publicacao_salvar')).filter(x => x.id === 'p6');
   confere('a imagem fica na publicação', sv.at(-1)?.imagens?.length === 1 && sv.at(-1).peca === null && /^p6\/arte-.+-01\.png$/.test(sv.at(-1).imagens[0].caminho), sv);
   confere('"Salvar" não manda para aprovação', !(await rpcs(p, 'studio_mover')).some(x => x.p_id === 'p6'));
-  confere('e a página mostra a arte', await p.evaluate(() => document.querySelectorAll('#st-car figure').length === 1 && /1 imagem/.test($('.st-arte h3').textContent)));
+  confere('e a página mostra a arte', await p.evaluate(() => document.querySelectorAll('#st-car figure').length === 1 && /1 imagem/.test($('#st-arte .n-secao-topo').textContent)));
 
   /* com a arte do criador, em aprovação */
   await ir(p, '#/studio/POST-3');
@@ -142,30 +143,30 @@ const arq = (name, buffer, mimeType = 'image/png') => ({ name, mimeType, buffer 
     await p.evaluate(() => { const t = [...document.querySelectorAll('#main .btn')].map(b => b.textContent.trim()); return t.includes('Editar a arte') && t.includes('Trocar por artes prontas'); }));
   await p.click('#main .btn:has-text("Trocar por artes prontas")'); await p.waitForTimeout(300);
   const txt = await p.evaluate(() => $('#modal').textContent);
-  confere('avisa que as imagens de agora e a peça do criador saem', /versão 2 da arte; as de agora saem/.test(txt) && /peça feita no criador sai junto/.test(txt), txt);
-  confere('e que as aprovações eram da versão anterior; não oferece mandar de novo', /aprovações que já houve eram da versão anterior/.test(txt)
-    && !/Salvar e mandar/.test(await p.evaluate(() => $('#modal .acts').textContent)));
+  confere('avisa que as imagens de agora e a peça do criador saem', /As imagens de agora saem, e entra a versão 2 da arte\./.test(txt) && /A peça feita no criador também sai\./.test(txt), txt);
+  confere('e que as aprovações eram da versão anterior; não oferece enviar de novo', /As aprovações já registradas são da versão anterior\./.test(txt)
+    && !/Salvar e enviar/.test(await p.evaluate(() => $('#modal .n-acoes').textContent)));
   await p.setInputFiles('#sa-arq', [arq('b.png', dois), arq('a.png', um)]); await p.waitForTimeout(400);
-  await p.click('#modal .acts .btn.solid'); await p.waitForTimeout(1800);
+  await p.click('#modal .n-acoes .btn.solid'); await p.waitForTimeout(1800);
   sv = (await rpcs(p, 'studio_publicacao_salvar')).filter(x => x.id === 'p3');
   confere('troca as imagens e tira a peça', sv.at(-1)?.imagens?.length === 2 && sv.at(-1).peca === null, sv);
   const rem = await p.evaluate(() => (window.__removidosB || []).filter(x => x.bucket === 'studio').map(x => x.caminho));
   confere('as imagens antigas saem do bucket', rem.includes('p3/arte-b-01.jpg') && rem.includes('p3/arte-b-02.png'), rem);
   confere('e continua em aprovação, sem chamar studio_mover', !(await rpcs(p, 'studio_mover')).some(x => x.p_id === 'p3')
-    && await p.evaluate(() => /aprovação/i.test(document.querySelector('.st-passos li.agora')?.textContent || '')));
+    && await p.evaluate(() => /aprovação/i.test(document.querySelector('.n-caminho li.agora')?.textContent || '')));
   confere('o botão agora é "Trocar as artes"', await p.evaluate(() => [...document.querySelectorAll('#main .btn')].some(b => b.textContent.trim() === 'Trocar as artes')));
 
   /* aprovada: avisa que volta */
   await ir(p, '#/studio/POST-4');
   await p.click('#main .btn:has-text("Trocar")'); await p.waitForTimeout(300);
-  confere('aprovada: avisa que volta para aprovação', /estava aprovada.+volta para aprovação/.test(await p.evaluate(() => $('#modal').textContent)));
+  confere('aprovada: avisa que volta para aprovação', /está aprovada: com a arte nova, volta para aprovação/.test(await p.evaluate(() => $('#modal').textContent)));
   await p.click('#modal .btn:has-text("Cancelar")'); await p.waitForTimeout(200);
 
   /* uma ideia que ganha arte vai para produção */
   await ir(p, '#/studio/POST-1');
-  await p.click('.st-arte .vazio .btn:has-text("Subir artes prontas")'); await p.waitForTimeout(300);
+  await p.click('#st-arte .n-vazio .btn:has-text("Subir artes prontas")'); await p.waitForTimeout(300);
   await p.setInputFiles('#sa-arq', [arq('reels-capa.png', um)]); await p.waitForTimeout(400);
-  await p.click('#modal .acts .btn.solid'); await p.waitForTimeout(1800);
+  await p.click('#modal .n-acoes .btn.solid'); await p.waitForTimeout(1800);
   confere('uma ideia com arte vai para produção', (await rpcs(p, 'studio_mover')).some(x => x.p_id === 'p1' && x.p_status === 'producao'));
   confere('nenhum erro de página (da publicação)', !erros.length, erros);
   await ctx.close();

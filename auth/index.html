@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="claro">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Validação de documentos, NeuroDynamics PD&amp;I</title>
-<meta name="description" content="Conferência da autenticidade dos documentos emitidos eletronicamente pelo SOMA, o sistema de gestão da NeuroDynamics PD&amp;I.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Validação de documentos | NeuroDynamics</title>
+<meta name="description" content="Conferência da autenticidade dos documentos emitidos eletronicamente pela NeuroDynamics PD&amp;I.">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="favicon.png">
@@ -20,167 +20,106 @@
   de participação com o mesmo modelo do portal: o doc-nro.js vem de
   membro.neurodynamics.dev, e nunca há duas cópias dele. O passo a passo
   para publicar está no README desta pasta.
+
+  O desenho é o da biblioteca NRO UI (../ui/nro-ui.css), sempre no claro:
+  quem abre é de fora e, muitas vezes, imprime. Só o CSS desce; o que esta
+  página tem de seu está no <style> abaixo.
 -->
-<link rel="stylesheet" href="../ds/tokens.css?v=755ad85884">
+<link rel="stylesheet" href="../ui/nro-ui.css?v=fd270891b8">
 <style>
-:root{
-  --tinta:var(--sulco-medium); --texto:var(--pia-dark); --cinza:var(--sulco-light); --claro:var(--sulco-light);
-  --linha:var(--pia-medium); --linha2:var(--pia-medium); --cab:var(--pia-light); --fundo:var(--pia-light); --papel:var(--paper);
-  --ok:#1f5a34; --ok-f:#e9f2ec; --ok-b:#8fb59c; /* auditar: ok, paleta do registro formal (documento), sem token no DS */
-  --bad:#8b1d1d; --bad-f:#f7eaea; --bad-b:#c99a9a; /* auditar: ok, paleta do registro formal (documento), sem token no DS */
-  --warn:#6a4b00; --warn-f:#f7f1df; --warn-b:#cdb77a; /* auditar: ok, paleta do registro formal (documento), sem token no DS */
-  --foco:var(--cortex-primary);
-  --fd:'Archivo',sans-serif; --f:'Instrument Sans', "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif;
-  --fm:'IBM Plex Mono',monospace;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html{-webkit-text-size-adjust:100%}
-body{font-family:var(--f);font-size:15px;line-height:1.55;color:var(--texto);background:var(--fundo);min-height:100vh;
-  display:flex;flex-direction:column}
-a{color:var(--foco)}
-:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
-.w{width:100%;max-width:860px;margin:0 auto;padding:0 16px}
-/* a faixa institucional, como nos portais de governo */
-.faixa{background:var(--tinta);color:#e6e6e8;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase} /* auditar: ok, paleta do registro formal (documento), sem token no DS */
-.faixa .w{display:flex;justify-content:space-between;gap:12px;padding-top:7px;padding-bottom:7px;flex-wrap:wrap}
-.faixa a{color:#e6e6e8;text-decoration:none} /* auditar: ok, paleta do registro formal (documento), sem token no DS */
-.faixa a:hover{text-decoration:underline}
-.topo{background:var(--papel);border-bottom:3px double var(--linha)}
-.topo .w{display:flex;align-items:center;gap:18px;padding-top:22px;padding-bottom:20px}
-.topo .logo{height:34px;width:auto;flex:none}
-.topo .logo-tx{font-weight:700;font-size:19px;letter-spacing:-.01em;color:var(--tinta);flex:none}
-.topo .sep{width:1px;align-self:stretch;background:var(--linha2);flex:none}
-.topo h1{font-size:21px;line-height:1.2;color:var(--tinta)}
-.topo p{font-size:13px;color:var(--cinza);margin-top:3px}
-@media (max-width:560px){.topo .w{flex-wrap:wrap;gap:10px}.topo .sep{display:none}}
-main.w{flex:1;padding-top:26px;padding-bottom:40px}
-.bloco{background:var(--papel);border:1px solid var(--linha);margin-bottom:18px}
-.bloco>h2{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta);
-  background:var(--cab);border-bottom:1px solid var(--linha);padding:8px 14px}
-.bloco>.corpo{padding:16px 16px 18px}
-.bloco p+p{margin-top:8px}
-.form{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:14px}
-@media (max-width:640px){.form{grid-template-columns:1fr}}
-.campo label{display:block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--cinza);margin-bottom:5px}
-.campo label span{font-weight:400;text-transform:none;letter-spacing:0}
-.campo input{width:100%;font-family:var(--fd);font-size:18px;font-weight:700;letter-spacing:.08em;color:var(--tinta);
-  background:var(--paper);border:1px solid var(--linha);border-radius:0;padding:9px 10px;text-transform:uppercase}
-.campo input::placeholder{color:#b0b0b4;font-weight:400;letter-spacing:.04em} /* auditar: ok, paleta do registro formal (documento), sem token no DS */
-.campo input:focus{border-color:var(--foco);outline:1px solid var(--foco)}
-button,.botao{font-family:var(--f);font-size:14px;font-weight:700;color:var(--paper);background:var(--tinta);border:1px solid var(--tinta);
-  border-radius:0;padding:11px 22px;cursor:pointer;text-decoration:none;display:inline-block;line-height:1.3}
-button:hover,.botao:hover{background:var(--void)}
-button:disabled{opacity:.55;cursor:default}
-button.sec,.botao.sec{background:var(--paper);color:var(--tinta)}
-button.sec:hover,.botao.sec:hover{background:var(--fundo)}
-.dica{font-size:12.5px;color:var(--cinza);margin-top:10px}
-.erro-campo{font-size:13px;color:var(--bad);margin-top:8px;min-height:1px}
-/* o resultado */
-.selo{border:1px solid;padding:14px 16px;display:flex;gap:14px;align-items:flex-start}
-.selo .marca{width:34px;height:34px;flex:none;border:2px solid currentColor;display:grid;place-items:center;font-weight:700;font-size:18px;line-height:1}
-.selo h3{font-size:16px;letter-spacing:.06em;text-transform:uppercase}
-.selo p{font-size:13.5px;margin-top:3px;color:var(--texto)}
-.selo.ok{color:var(--ok);background:var(--ok-f);border-color:var(--ok-b)}
-.selo.bad{color:var(--bad);background:var(--bad-f);border-color:var(--bad-b)}
-.selo.warn{color:var(--warn);background:var(--warn-f);border-color:var(--warn-b)}
-.ficha{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
-.ficha th,.ficha td{border:1px solid var(--linha);padding:7px 10px;text-align:left;vertical-align:top}
-.ficha th{width:34%;background:var(--fundo);font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--cinza)}
-.ficha td{color:var(--tinta)}
-.ficha .mono{font-family:var(--fm);font-weight:700;letter-spacing:.06em}
-.ficha .confere{display:block;font-size:12.5px;font-weight:700;margin-top:3px}
-.ficha .confere.ok{color:var(--ok)} .ficha .confere.bad{color:var(--bad)}
-@media (max-width:560px){.ficha th,.ficha td{display:block;width:100%;border-top:0}.ficha tr:first-child th{border-top:1px solid var(--linha)}}
-.declarado{margin-top:16px}
-.declarado h4,.tabela-t{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--cinza);margin:16px 0 6px}
-.declarado blockquote{border-left:3px solid var(--linha);padding:4px 0 4px 14px;font-size:15px;line-height:1.65;text-align:left;color:var(--tinta)}
-.tabela{width:100%;border-collapse:collapse;font-size:13px}
-.tabela th{background:var(--cab);font-weight:700;text-align:left;padding:6px 8px;border:1px solid var(--linha)}
-.tabela td{padding:6px 8px;border:1px solid var(--linha);vertical-align:top}
-.tabela-w{overflow-x:auto}
-.vazio{font-size:13px;color:var(--cinza);font-style:italic}
-.acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.consultado{font-size:12px;color:var(--claro);margin-top:14px}
-.carregando{font-size:14px;color:var(--cinza);padding:6px 0}
-.sobre ol{padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
-.sobre .pq{font-size:13px;color:var(--cinza);margin-top:12px}
-footer{background:var(--papel);border-top:1px solid var(--linha);font-size:12px;color:var(--cinza)}
-footer .w{padding-top:16px;padding-bottom:20px;display:flex;flex-direction:column;gap:4px}
-footer b{color:var(--tinta)}
+@layer telas{
+.va{width:min(100%,800px);margin-inline:auto;padding:clamp(20px,5svh,56px) var(--margem) var(--e6)}
+.va-marca{display:block;width:max-content;margin:0 0 var(--e6)}
+.va-marca img{height:24px;width:auto;filter:brightness(0)}
+.va h1{font-size:var(--t-1)}
+.va>header p{margin:var(--e2) 0 var(--e5);color:var(--tinta-3)}
+.va>section{margin:0 0 var(--vao)}
+.va h2{font-size:var(--t-4);font-weight:450;margin:0 0 var(--e4)}
+.va-form{--alvo:44px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:0 var(--e3);align-items:start}
+.va-form .fld{margin:0}
+.va-form input{min-height:44px;font-family:var(--f-codigo);letter-spacing:.04em;text-transform:uppercase} /* auditar: ok, o código do documento é escrito em maiúsculas */
+.va-form input::placeholder{text-transform:none}
+.va-form .btn{margin-top:24px}
+@media (max-width:640px){.va-form{grid-template-columns:minmax(0,1fr);gap:var(--e4)}.va-form .btn{margin-top:0;width:100%;justify-content:center}}
+#res>:last-child{margin-bottom:0}
+.selo{margin:0 0 var(--e4)}
+.selo h3{font-size:var(--t-4);font-weight:450;margin:0 0 4px}
+/* a ficha: o que foi impresso, em linhas que se leem e se imprimem */
+.ficha{font-variant-numeric:tabular-nums}
+.ficha :is(th,td){padding:10px 0;border-bottom:1px solid var(--linha);text-align:left;vertical-align:baseline;line-height:1.45}
+.ficha th{width:34%;padding-right:var(--e4);font-size:var(--t-menor);font-weight:400;color:var(--tinta-3)}
+.ficha td{overflow-wrap:anywhere}
+.ficha .mono{font-family:var(--f-codigo);font-size:var(--t-menor)} /* auditar: ok, o código dentro da ficha */
+.confere{display:block;font-size:var(--t-menor);color:var(--ok)}
+.confere.erro{color:var(--erro)}
+@media (max-width:520px){.ficha,.ficha tbody,.ficha tr,.ficha th,.ficha td{display:block;width:auto}.ficha tr{padding:9px 0;border-bottom:1px solid var(--linha)}.ficha :is(th,td){padding:0;border:0}}
+#declarado h3{font-size:var(--t-base);font-weight:550;letter-spacing:0;margin:var(--e5) 0 var(--e2)}
+#declarado blockquote{padding:var(--e4);border-radius:var(--raio-m);background:var(--miolo);line-height:1.6;max-width:none}
+.n-rola .n-tabela{min-width:560px}
+#res .n-acoes{margin-top:var(--e5)}
+.va-pe{margin-top:var(--e3)}
+.va details summary{display:flex;align-items:center;min-height:44px;margin:-8px 0;font-weight:550;cursor:pointer}
+.va summary::-webkit-details-marker{display:none}
+.va summary::after{content:'';width:7px;height:7px;margin:-4px 0 0 auto;border:solid var(--tinta-3);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform var(--medio) var(--curva)}
+.va details[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.va details ol{display:grid;gap:var(--e3);margin:var(--e3) 0 0;padding-left:20px;list-style:decimal;max-width:var(--w-leitura);color:var(--tinta-2)}
+.va footer{margin-top:var(--e5);font-size:var(--t-menor);line-height:1.5;color:var(--tinta-3)}
+.va footer b{color:var(--tinta)}
 .so-impresso{display:none}
 @media print{
-  body{background:var(--paper);font-size:12px}
-  .faixa,.no-print,#f-bloco,.sobre,footer .links{display:none!important}
-  .bloco{border-color:#999;break-inside:avoid} /* auditar: ok, paleta do registro formal (documento), sem token no DS */
-  .so-impresso{display:block}
-  main{padding:10px 0}
-  a{color:inherit;text-decoration:none}
+  body{background:none;font-size:12px}
+  .va{width:auto;padding:0}
+  #f-bloco,.va details,.va .n-acoes,.va footer .links{display:none!important}
+  .n-superficie{padding:0;background:none} /* auditar: ok, no papel, a superfície sai */
+  .ficha tr,#declarado blockquote{break-inside:avoid}
+  .n-rola .n-tabela{min-width:0}
+  .so-impresso{display:block;margin-top:var(--e4)}
 }
-input,button{border-radius:11px}h1,h2,h3,label,dt{font-family:var(--fd)}
+}
 </style>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 </head>
 <body>
-<div class="faixa"><div class="w"><span>NeuroDynamics PD&amp;I, Instituição de Ciência e Tecnologia, UFMG</span>
-  <a href="https://neurodynamics.dev" rel="noopener">neurodynamics.dev</a></div></div>
-<header class="topo"><div class="w">
-  <img class="logo" id="logo" alt="NeuroDynamics" src="https://raw.githubusercontent.com/matheusmarcondes1/nro/refs/heads/main/imagotipo%20preto.png"
-    onerror="this.replaceWith(Object.assign(document.createElement('span'), { className:'logo-tx', textContent:'NeuroDynamics' }))">
-  <span class="sep" aria-hidden="true"></span>
-  <div><h1>Validação de documentos</h1>
-    <p>Conferência da autenticidade dos documentos emitidos eletronicamente pelo SOMA, o sistema de gestão da NeuroDynamics PD&amp;I.</p></div>
-</div></header>
+<main class="va">
+  <a class="va-marca" href="https://neurodynamics.dev" rel="noopener"><img src="../ui/marca/auth.svg" alt="NeuroDynamics Auth" width="171" height="24"></a>
+  <header><h1>Validação de documentos</h1>
+    <p>Documentos emitidos eletronicamente pela NeuroDynamics PD&amp;I.</p></header>
 
-<main class="w">
-  <section class="bloco" id="f-bloco">
-    <h2>1. Consultar documento</h2>
-    <div class="corpo">
-      <p>Informe o <b>código verificador</b> impresso no rodapé do documento, ou leia o QR Code com a câmera do celular, que
-        abre esta página com o código já preenchido. Para a conferência completa, informe também o <b>código de controle</b>.</p>
-      <form class="form" id="f" autocomplete="off" novalidate>
-        <div class="campo"><label for="c">Código verificador</label>
-          <input id="c" name="c" maxlength="16" placeholder="XXXX-XXXX-XXXX" spellcheck="false" autocapitalize="characters"
-            aria-describedby="c-dica c-erro" required></div>
-        <div class="campo"><label for="k">Código de controle <span>(opcional)</span></label>
-          <input id="k" name="k" maxlength="8" placeholder="8 caracteres" spellcheck="false" autocapitalize="characters"></div>
-        <div><button type="submit" id="b">Validar</button></div>
-      </form>
-      <p class="dica" id="c-dica">O código verificador tem 12 caracteres, em três grupos de quatro. As letras I, L, O e U não são usadas.</p>
-      <p class="erro-campo" id="c-erro" role="alert"></p>
-    </div>
+  <section class="n-superficie" id="f-bloco">
+    <form class="va-form" id="f" autocomplete="off" novalidate>
+      <div class="fld"><label for="c">Código verificador</label>
+        <input id="c" name="c" maxlength="16" placeholder="XXXX-XXXX-XXXX" spellcheck="false" autocapitalize="characters" aria-describedby="c-dica c-erro" required>
+        <p class="n-ajuda" id="c-dica">No rodapé do documento, 12 caracteres. I, L, O e U não são usadas.</p>
+        <p class="n-erro" id="c-erro" role="alert"></p></div>
+      <div class="fld"><label for="k">Código de controle <span class="n-opcional">opcional</span></label>
+        <input id="k" name="k" maxlength="8" placeholder="8 caracteres" spellcheck="false" autocapitalize="characters"></div>
+      <button type="submit" class="btn solid" id="b">Validar</button>
+    </form>
   </section>
 
-  <section class="bloco" id="res-bloco" hidden aria-live="polite">
-    <h2>2. Resultado da consulta</h2>
-    <div class="corpo" id="res"></div>
+  <section class="n-superficie" id="res-bloco" hidden aria-live="polite">
+    <h2>Resultado</h2>
+    <div id="res"></div>
   </section>
 
-  <section class="bloco sobre">
-    <h2>Sobre a validação</h2>
-    <div class="corpo">
+  <section class="n-superficie">
+    <details><summary>Sobre a validação</summary>
       <ol>
-        <li>Os documentos emitidos pelo SOMA dispensam assinatura: a autenticidade se confere aqui, pelo código verificador.</li>
-        <li>Esta página mostra o que foi impresso no documento na data da emissão. Qualquer diferença entre o papel e a tela indica
-          que o documento foi alterado depois de emitido.</li>
-        <li>O código de controle é calculado sobre o conteúdo do documento: se o informado não confere, o documento não é o que foi emitido.</li>
-        <li>Um documento pode ser revogado depois de emitido, por exemplo quando o registro que o originou é corrigido. A consulta
-          informa a revogação e o motivo.</li>
+        <li>Os documentos emitidos pelo SOMA, o sistema de gestão da NeuroDynamics PD&amp;I, dispensam assinatura: a autenticidade se confere aqui.</li>
+        <li>O resultado mostra o que foi impresso na data da emissão. Qualquer diferença entre o papel e a tela indica alteração posterior.</li>
+        <li>O código de controle é calculado sobre o conteúdo: se o informado não confere, o documento não é o que foi emitido.</li>
+        <li>Um documento revogado depois de emitido aparece com a data e o motivo da revogação.</li>
+        <li>O CPF aparece parcialmente mascarado (Lei nº 13.709/2018). Ficam guardados o que foi impresso, o código e a data, e não o arquivo.</li>
       </ol>
-      <p class="pq">Por proteção de dados pessoais (Lei nº 13.709/2018), o CPF aparece parcialmente mascarado.
-        A NeuroDynamics PD&amp;I não guarda cópia dos arquivos emitidos: guarda o que foi impresso, o código e a data.</p>
-    </div>
+    </details>
   </section>
   <p class="so-impresso" id="impresso"></p>
+  <noscript><div class="n-nota atencao">Ative o JavaScript neste navegador e recarregue a página.</div></noscript>
+
+  <footer>
+    <p><b>NeuroDynamics PD&amp;I</b>, Laboratório de Engenharia Biomédica e Laboratório de Bioengenharia, Escola de Engenharia da Universidade Federal de Minas Gerais, Belo Horizonte, MG.</p>
+    <p class="links">Dúvidas sobre um documento: procure quem o apresentou, ou a equipe em <a href="https://neurodynamics.dev" rel="noopener">neurodynamics.dev</a>.</p>
+  </footer>
 </main>
-
-<footer><div class="w">
-  <span><b>NeuroDynamics PD&amp;I</b>, Laboratório de Engenharia Biomédica e Laboratório de Bioengenharia, Escola de Engenharia da
-    Universidade Federal de Minas Gerais, Belo Horizonte, MG</span>
-  <span class="links">Dúvidas sobre um documento: procure quem o apresentou, ou a NeuroDynamics PD&amp;I em
-    <a href="https://neurodynamics.dev" rel="noopener">neurodynamics.dev</a>.</span>
-</div></footer>
-
-<noscript><div class="w" style="padding-bottom:20px"><p>Esta página precisa de JavaScript para consultar o documento.</p></div></noscript>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
@@ -210,7 +149,7 @@ $('#c').addEventListener('input', e => {
   const el = e.target, cru = el.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 12);
   const fmt = cru.replace(/(.{4})(?=.)/g, '$1-');
   if (fmt !== el.value) el.value = fmt;
-  $('#c-erro').textContent = '';
+  $('#c-erro').textContent = ''; el.removeAttribute('aria-invalid');
 });
 $('#k').addEventListener('input', e => { const v = e.target.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 8); if (v !== e.target.value) e.target.value = v; });
 $('#f').addEventListener('submit', e => { e.preventDefault(); validar(); });
@@ -236,21 +175,21 @@ function momento(ts){
   return `${p.day}/${p.month}/${p.year}, às ${p.hour}h${p.minute} (horário de Brasília)`;
 }
 const horas = n => { const t = Math.round(Number(n || 0) * 60), h = Math.floor(t / 60), m = t % 60; return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`; };
-const minutos = n => n ? horas(n / 60) : '—';
+const minutos = n => n ? horas(n / 60) : '';
 const periodo = (a, b) => b && b !== a ? `${dataBR(a)} a ${dataBR(b)}` : dataBR(a);
 
 async function validar(){
   const cod = normaliza($('#c').value);
   if (!cod){
-    $('#c-erro').textContent = 'O código verificador tem 12 caracteres (letras e números), em três grupos de quatro. Confira a digitação.';
-    $('#c').focus(); return;
+    $('#c-erro').textContent = 'O código verificador tem 12 caracteres. Confira a digitação.';
+    $('#c').setAttribute('aria-invalid', 'true'); $('#c').focus(); return;
   }
   $('#c').value = cod;
   const k = $('#k').value.trim().toUpperCase();
   const url = new URL(location.href); url.searchParams.set('c', cod); url.searchParams.delete('k');
   history.replaceState(null, '', url.pathname + url.search);
   const box = $('#res'); $('#res-bloco').hidden = false;
-  box.innerHTML = '<p class="carregando">Consultando…</p>';
+  box.innerHTML = '<p class="n-ajuda">Consultando.</p>';
   $('#b').disabled = true;
   try{
     if (!sb) throw new Error('sem conexão com o SOMA');
@@ -258,26 +197,24 @@ async function validar(){
     if (error) throw error;
     desenhar(data, cod, k);
   }catch(e){
-    box.innerHTML = `<div class="selo warn"><span class="marca" aria-hidden="true">!</span><div><h3>Não foi possível consultar agora</h3>
-      <p>A consulta não chegou ao SOMA (${esc(e.message || 'erro de rede')}). Tente de novo em instantes.</p></div></div>`;
+    box.innerHTML = selo('atencao', 'Não foi possível consultar', 'Confira a conexão e valide de novo.');
   }finally{
     $('#b').disabled = false;
     $('#res-bloco').scrollIntoView({ behavior:'smooth', block:'start' });
   }
 }
 
+/* o veredito, no alto: autêntico, revogado, não confere, não existe */
+const selo = (tipo, titulo, html) => `<div class="n-nota selo ${tipo}"><h3>${titulo}</h3><p>${html}</p></div>`;
 function desenhar(d, cod, k){
   const box = $('#res');
   ultimo = null;
   if (!d || d.status === 'invalido'){
-    box.innerHTML = `<div class="selo warn"><span class="marca" aria-hidden="true">!</span><div><h3>Código inválido</h3>
-      <p>O código verificador tem 12 caracteres, em três grupos de quatro. Confira a digitação.</p></div></div>`;
+    box.innerHTML = selo('atencao', 'Código inválido', 'O código verificador tem 12 caracteres. Confira a digitação.');
     return;
   }
   if (d.status === 'nao_encontrado'){
-    box.innerHTML = `<div class="selo bad"><span class="marca" aria-hidden="true">×</span><div><h3>Nenhum documento com este código</h3>
-      <p>O SOMA não emitiu documento com o código verificador <b>${esc(cod)}</b>. Confira a digitação — as letras I, L, O e U não são
-        usadas. Se o código está correto, o documento apresentado não é autêntico.</p></div></div>`;
+    box.innerHTML = selo('erro', 'Nenhum documento com este código', `Nenhum documento foi emitido com o código <b>${esc(cod)}</b>. Confira a digitação. Se o código está correto, o documento apresentado não é autêntico.`);
     impresso(cod, 'nenhum documento encontrado');
     return;
   }
@@ -287,24 +224,18 @@ function desenhar(d, cod, k){
   const dd = d.dados || {}, ev = dd.evento || {}, aac = d.tipo === 'aproveitamento';
   const est = dd.estudante || {}, pr = dd.professor || {};
   const prof = /^prof(a\b|\.?ª|essora)/i.test(String(pr.titulo || '').trim()) ? 'Professora orientadora' : 'Professor orientador';
-  const selo = rev
-    ? `<div class="selo bad"><span class="marca" aria-hidden="true">×</span><div><h3>Documento revogado</h3>
-        <p>Este documento foi emitido pelo SOMA, mas foi <b>revogado</b> em ${esc(momento(d.revogado_em))}${d.revogado_motivo
-          ? `. Motivo: ${esc(d.revogado_motivo)}` : ''}. Ele não vale mais.</p></div></div>`
+  const veredito = rev
+    ? selo('erro', 'Documento revogado', `Emitido pelo SOMA e <b>revogado</b> em ${esc(momento(d.revogado_em))}${d.revogado_motivo ? `. Motivo: ${esc(String(d.revogado_motivo).trim().replace(/[.;,]+$/, ''))}` : ''}. O documento não vale mais.`)
     : confere === false
-      ? `<div class="selo bad"><span class="marca" aria-hidden="true">×</span><div><h3>O código de controle não confere</h3>
-          <p>Existe um documento emitido com este código verificador, mas o código de controle informado (<b>${esc(k)}</b>) não é o
-            dele. O documento apresentado foi alterado. Compare-o com os dados abaixo.</p></div></div>`
-      : `<div class="selo ok"><span class="marca" aria-hidden="true">✓</span><div><h3>Documento autêntico</h3>
-          <p>Documento emitido pelo SOMA e válido${confere ? ', com o código de controle conferido' : ''}. Confira se o que está
-            impresso corresponde ao que se vê abaixo.</p></div></div>`;
+      ? selo('erro', 'O código de controle não confere', `Existe um documento com este código verificador, mas o código de controle informado (<b>${esc(k)}</b>) não é o dele. O documento apresentado foi alterado: compare com os dados abaixo.`)
+      : selo('ok', 'Documento autêntico', `Emitido pelo SOMA e válido${confere ? ', com o código de controle conferido' : ''}. Compare o que está impresso com os dados abaixo.`);
   const linhas = [
     ['Documento', `<span class="mono">${esc(d.documento)}</span>${d.revisao ? ' Rev. ' + esc(d.revisao) : ''}`],
     ['Espécie', esc(d.titulo || '')],
     ['Emitente', `NeuroDynamics PD&amp;I${d.emissor ? ', ' + esc(d.emissor) : ''}`],
     [d.tipo === 'participacao' ? 'Participante' : aac ? 'Estudante' : 'Titular', esc(String(d.titular || dd.nome || '').toUpperCase())],
     ...(aac ? [['Curso', `${esc(est.curso || '')}${est.matricula ? `, matrícula ${esc(est.matricula)}` : ''}`],
-      ['Pedido', `${esc(dd.pedido || '')}, relatório versão ${esc((dd.relatorio || {}).versao || 1)} (${esc((dd.relatorio || {}).paginas || '')} páginas)`],
+      ['Solicitação', `${esc(dd.pedido || '')}, relatório versão ${esc((dd.relatorio || {}).versao || 1)} (${esc((dd.relatorio || {}).paginas || '')} páginas)`],
       [prof, `${esc(pr.titulo || '')} ${esc(pr.nome || '')}${[pr.departamento, pr.unidade].filter(Boolean).length
         ? `<br>${esc([pr.departamento, pr.unidade].filter(Boolean).join(', '))}` : ''}${pr.email ? `<br>${esc(pr.email)}` : ''}`],
       ['Nota', `${esc(String(pr.nota == null ? '' : pr.nota).replace('.', ','))} de 100, conceito ${esc(pr.conceito || '')}`]] : []),
@@ -313,20 +244,20 @@ function desenhar(d, cod, k){
       ['Período', esc(periodo(ev.data_inicio, ev.data_fim))], ['Horas', esc(horas(dd.horas))]] : []),
     ['Emitido em', esc(momento(d.emitido_em))],
     ['Código verificador', `<span class="mono">${esc(d.codigo)}</span>`],
-    ['Código de controle', `<span class="mono">${esc(d.controle)}</span>${confere === true ? '<span class="confere ok">✓ confere com o informado</span>'
-      : confere === false ? `<span class="confere bad">× não confere com o informado (${esc(k)})</span>` : ''}`],
-    ['Situação', rev ? `<b style="color:var(--bad)">Revogado</b> em ${esc(momento(d.revogado_em))}` : '<b style="color:var(--ok)">Válido</b>']
+    ['Código de controle', `<span class="mono">${esc(d.controle)}</span>${confere === true ? '<span class="confere">Confere com o informado</span>'
+      : confere === false ? `<span class="confere erro">Não confere com o informado (${esc(k)})</span>` : ''}`],
+    ['Situação', rev ? `Revogado em ${esc(momento(d.revogado_em))}` : 'Válido']
   ];
-  box.innerHTML = `${selo}
+  box.innerHTML = `${veredito}
     <table class="ficha"><tbody>${linhas.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table>
-    <div class="declarado" id="declarado"></div>
-    <div class="acoes no-print">
-      ${d.segunda_via && !rev ? '<button type="button" id="via" onclick="segundaVia()">Baixar a segunda via (PDF)</button>' : ''}
-      ${aac && !rev ? '<button type="button" id="via" onclick="segundaVia()">Baixar a folha de aprovação (PDF)</button>' : ''}
-      <button type="button" class="sec" onclick="window.print()">Imprimir o comprovante da consulta</button>
-      <button type="button" class="sec" onclick="novaConsulta()">Nova consulta</button>
+    <div id="declarado"></div>
+    <div class="n-acoes">
+      ${d.segunda_via && !rev ? '<button type="button" class="btn solid" id="via" onclick="segundaVia()">Baixar segunda via</button>' : ''}
+      ${aac && !rev ? '<button type="button" class="btn solid" id="via" onclick="segundaVia()">Baixar folha de aprovação</button>' : ''}
+      <button type="button" class="btn ghost" onclick="window.print()">Imprimir comprovante</button>
+      <button type="button" class="btn" onclick="novaConsulta()">Nova consulta</button>
     </div>
-    <p class="consultado">Consulta feita em ${esc(momento(new Date().toISOString()))}.</p>`;
+    <p class="n-ajuda va-pe">Consulta feita em ${esc(momento(new Date().toISOString()))}.</p>`;
   impresso(cod, rev ? 'documento revogado' : confere === false ? 'código de controle não confere' : 'documento autêntico');
   conteudo(d);
 }
@@ -343,44 +274,44 @@ async function conteudo(d){
       : d.tipo === 'aproveitamento' ? DocNRO.textoAproveitamento(dd, d.documento) : DocNRO.textoVinculo(dd);
     frase = partes.map(p => p.b ? `<b>${esc(p.t)}</b>` : esc(p.t)).join('');
   }catch(e){ frase = ''; }
-  let h = frase ? `<h4>O que o documento declara</h4><blockquote>${frase}</blockquote>` : '';
+  let h = frase ? `<h3>Texto do documento</h3><blockquote>${frase}</blockquote>` : '';
   if (d.tipo === 'vinculo'){
     const tre = dd.treinamentos || [], evs = dd.eventos || [];
-    h += `<p class="tabela-t">Treinamentos concluídos (${tre.length})</p>${tre.length ? `<div class="tabela-w"><table class="tabela"><thead><tr>
+    h += `<h3>Treinamentos concluídos (${tre.length})</h3>${tre.length ? `<div class="n-rola"><table class="n-tabela"><thead><tr>
       <th>Código</th><th>Treinamento</th><th>Rev.</th><th>Carga horária</th><th>Conclusão</th></tr></thead><tbody>${tre.map(t => `<tr>
-      <td>${esc(t.codigo)}</td><td>${esc(t.titulo)}</td><td>${esc(t.revisao || '—')}</td><td>${esc(minutos(t.carga_horaria_min))}</td>
-      <td>${esc(dataBR(t.concluido_em))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum até a data de emissão.</p>'}
-      <p class="tabela-t">Participação em eventos (${evs.length})</p>${evs.length ? `<div class="tabela-w"><table class="tabela"><thead><tr>
+      <td>${esc(t.codigo)}</td><td>${esc(t.titulo)}</td><td>${esc(t.revisao || '')}</td><td>${esc(minutos(t.carga_horaria_min))}</td>
+      <td>${esc(dataBR(t.concluido_em))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="n-ajuda">Nenhum até a data de emissão.</p>'}
+      <h3>Participação em eventos (${evs.length})</h3>${evs.length ? `<div class="n-rola"><table class="n-tabela"><thead><tr>
       <th>Código</th><th>Evento</th><th>Período</th><th>Função</th><th>Horas</th></tr></thead><tbody>${evs.map(v => `<tr>
       <td>${esc(v.codigo)}</td><td>${esc(v.nome)}</td><td>${esc(periodo(v.data_inicio, v.data_fim))}</td>
-      <td>${esc(v.papel || 'Participante')}</td><td>${esc(horas(v.horas))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum até a data de emissão.</p>'}`;
+      <td>${esc(v.papel || 'Participante')}</td><td>${esc(horas(v.horas))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="n-ajuda">Nenhum até a data de emissão.</p>'}`;
   }
   if (d.tipo === 'aproveitamento'){
     /* a folha de aprovação: as etapas da equipe, o barema e o parecer */
     const ap = dd.aprovacoes || [], bar = (dd.professor || {}).barema || [], pr = dd.professor || {};
     const v = n => String(n == null ? '' : n).replace('.', ',');
     const fem = /^prof(a\b|\.?ª|essora)/i.test(String(pr.titulo || '').trim());
-    h += `<p class="tabela-t">Aprovações da equipe (${ap.length})</p>${ap.length ? `<div class="tabela-w"><table class="tabela"><thead><tr>
+    h += `<h3>Aprovações da equipe (${ap.length})</h3>${ap.length ? `<div class="n-rola"><table class="n-tabela"><thead><tr>
       <th>Etapa</th><th>Aprovado por</th><th>Em</th></tr></thead><tbody>${ap.map(a => `<tr><td>${esc(a.etapa)}. ${esc(a.rotulo)}</td>
       <td>${esc(a.nome)}</td><td>${esc(momento(a.em))}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <p class="tabela-t">Barema ${fem ? 'da professora orientadora' : 'do professor orientador'}</p>${bar.length ? `<div class="tabela-w"><table class="tabela"><thead><tr>
+      <h3>Barema ${fem ? 'da professora orientadora' : 'do professor orientador'}</h3>${bar.length ? `<div class="n-rola"><table class="n-tabela"><thead><tr>
       <th>Critério</th><th>Peso</th><th>Nota (0 a 10)</th><th>Pontos</th></tr></thead><tbody>${bar.map(b => `<tr><td>${esc(b.nome)}</td>
       <td>${esc(b.peso)}</td><td>${esc(v(b.nota))}</td><td>${esc(v(b.pontos))}</td></tr>`).join('')}
       <tr><td><b>Nota final</b></td><td>100</td><td></td><td><b>${esc(v(pr.nota))}</b></td></tr></tbody></table></div>` : ''}
-      ${pr.parecer ? `<p class="tabela-t">Parecer</p><blockquote>${esc(pr.parecer)}</blockquote>` : ''}`;
+      ${pr.parecer ? `<h3>Parecer</h3><blockquote>${esc(pr.parecer)}</blockquote>` : ''}`;
   }
   el.innerHTML = h;
 }
 
 async function segundaVia(){
   const b = $('#via'); if (!ultimo || !b) return;
-  b.disabled = true; b.textContent = 'Gerando o PDF…';
+  b.parentElement.querySelector('.n-erro')?.remove(); b.disabled = true; b.textContent = 'Gerando o PDF';
   try{
     await precisaDocNRO();
     await DocNRO.precisa({ selo: ultimo.tipo === 'aproveitamento' });
     DocNRO.baixar(ultimo.tipo === 'aproveitamento' ? DocNRO.folhaAprovacaoAacc(ultimo) : DocNRO.declaracaoParticipacao(ultimo));
-  }catch(e){ alert('Não foi possível gerar o PDF agora: ' + (e.message || 'erro') + '. Tente de novo em instantes.'); }
-  finally{ b.disabled = false; b.textContent = ultimo && ultimo.tipo === 'aproveitamento' ? 'Baixar a folha de aprovação (PDF)' : 'Baixar a segunda via (PDF)'; }
+  }catch(e){ b.insertAdjacentHTML('afterend', '<span class="n-erro" role="alert">Não foi possível gerar o PDF. Confira a conexão e tente de novo.</span>'); }
+  finally{ b.disabled = false; b.textContent = ultimo && ultimo.tipo === 'aproveitamento' ? 'Baixar folha de aprovação' : 'Baixar segunda via'; }
 }
 function novaConsulta(){
   ultimo = null; $('#res-bloco').hidden = true; $('#c').value = ''; $('#k').value = '';

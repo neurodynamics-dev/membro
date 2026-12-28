@@ -1,35 +1,28 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="escuro">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Painel de entrada | LABBIO</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ds/tokens.css?v=755ad85884">
-<link rel="stylesheet" href="ds/neuro.css?v=755ad85884">
-<link rel="stylesheet" href="quiosque.css?v=755ad85884">
+<link rel="stylesheet" href="ui/nro-ui.css?v=fd270891b8">
+<link rel="stylesheet" href="quiosque.css?v=fd270891b8">
 </head>
-<body class="layout-a fase-dia">
-<div class="fundo" aria-hidden="true"><div class="blob axon"></div><div class="blob hora"></div></div>
-
+<body class="quiosque layout-a fase-dia">
 <div id="app">
   <header class="topo">
-    <span class="marca">LABBIO</span><span class="sub">SOMA, Painel de entrada</span>
-    <span class="vivo" id="vivo"><i></i><span id="vivotxt">ao vivo</span></span>
+    <span class="lb-logo" role="img" aria-label="LABBIO"></span>
+    <span class="vivo" id="vivo" role="status" hidden><span id="vivotxt"></span></span>
   </header>
   <main id="palco">
     <section class="widget agora" aria-label="Agora">
-      <header><span class="w-rot">Agora</span></header>
       <div class="w-corpo">
         <div><div class="relogio"><span id="hhmm">--:--</span><span class="s" id="ss"></span></div><div class="data" id="data"></div></div>
         <div class="tempo"><span id="wicone"></span><span class="t" id="wtemp">--°</span>
-          <span class="m"><b id="wdesc">Tempo</b><br>Sensação <span id="wfeel">--°</span>, precip. <span id="wprec">--</span><br>Máx <span id="wmax">--°</span>, mín <span id="wmin">--°</span>, Campus UFMG</span></div>
+          <span class="m"><b id="wdesc">Tempo</b><br>Máx. <span id="wmax">--°</span>, mín. <span id="wmin">--°</span></span></div>
         <div class="sol"><svg id="solarsvg" viewBox="0 0 400 130" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
-          <div class="pontas"><span><span class="rot">Nascer</span><b id="nascer">--:--</b></span><span class="msg" id="solmsg"></span><span style="text-align:right"><span class="rot">Poente</span><b id="poente">--:--</b></span></div></div>
+          <div class="pontas"><b id="nascer" aria-label="Nascer do sol">--:--</b><span class="msg" id="solmsg"></span><b id="poente" aria-label="Pôr do sol">--:--</b></div></div>
       </div>
     </section>
     <section class="widget r1" id="r1" aria-live="off"></section>
@@ -37,34 +30,33 @@
     <div class="coluna">
       <section class="widget qr" aria-label="Check-in">
         <header><span class="w-rot">Check-in</span></header>
-        <div id="qrwrap"><div class="corpo"><div id="qrbox"></div><div><div class="n" id="presn">0</div><div>no laboratório agora,<br>nas últimas 4 horas</div></div></div>
-          <div class="qr-trilha" style="margin-top:1rem"><i id="qrfill"></i></div>
-          <p class="cta" style="margin:.8rem 0 0">Aponte a câmera para registrar a chegada. O código gira a cada 40 segundos.</p></div>
-        <div class="qr-off" id="qroff"><b>Sistema temporariamente offline.</b><br>O código volta sozinho quando a conexão retornar.</div>
+        <div id="qrwrap"><div class="corpo"><div id="qrbox"></div><div><div class="n" id="presn">0</div><div class="n-rotulo">check-ins nas últimas 4 horas</div></div></div>
+          <div class="qr-trilha"><i id="qrfill"></i></div>
+          <p class="cta">Aponte a câmera do celular para registrar a chegada.</p></div>
+        <div class="qr-off" id="qroff"><b>Sem conexão</b><br>O código volta quando a rede voltar.</div>
       </section>
-      <section class="widget" style="flex:1;min-height:0" aria-label="Últimos check-ins">
+      <section class="widget chegadas" aria-label="Últimos check-ins">
         <header><span class="w-rot">Últimos check-ins</span></header>
-        <div class="ultimos" id="ultimos"><div class="vazio-w">Nenhum check-in hoje ainda.</div></div>
+        <div class="ultimos" id="ultimos"><div class="vazio-w">Nenhum check-in hoje.</div></div>
       </section>
     </div>
   </main>
 </div>
 
-<div id="chegada" role="status" aria-live="polite"></div>
+<div id="chegada" class="noite" role="status" aria-live="polite"></div>
 
 <div id="entrar">
   <form class="painel" id="form-entrar">
-    <h1>Quiosque do LABBIO</h1>
-    <p>Entre com a conta do quiosque. A sessão fica neste aparelho; você faz isso uma vez.</p>
-    <div class="fld"><label for="q-email">E-mail</label><input id="q-email" type="email" autocomplete="username" placeholder="quiosque@neurodynamics.dev" required></div>
+    <h1>Painel de entrada</h1>
+    <div class="fld"><label for="q-email">E-mail da conta do quiosque</label><input id="q-email" type="email" autocomplete="username" required></div>
     <div class="fld"><label for="q-senha">Senha</label><input id="q-senha" type="password" autocomplete="current-password" required></div>
-    <div class="erro" id="q-erro" role="alert"></div>
-    <button class="btn solid" type="submit" id="q-ok">Entrar</button>
+    <p class="n-erro" id="q-erro" role="alert"></p>
+    <button class="btn solid grande" type="submit" id="q-ok">Entrar</button>
   </form>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="quiosque.js?v=755ad85884"></script>
+<script src="quiosque.js?v=fd270891b8"></script>
 </body>
 </html>

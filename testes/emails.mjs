@@ -1,7 +1,7 @@
 /* Os e-mails da equipe (v30): o Full mailer em tela inteira, o envio
    programado e as pílulas de conhecimento.
    Confere, com asserção (sai com código 1 se algo falhar):
-     Escrever    — o tile de Relatórios leva à tela (não a uma janela); a
+     Escrever    — a linha de Relatórios leva à tela (não a uma janela); a
                    prévia usa o nome de quem escreve; as redes vêm de Studio
                    › Configurações › Contas (link salvo, ou montado pelo
                    usuário) e saem ao desmarcar; o botão para uma tela do
@@ -45,7 +45,7 @@ async function abrir({ vp = { width:1440, height:960 }, hash = '#/', stub = stub
     r.fulfill({ path: new URL('../mailer/' + r.request().url().split('/').pop(), import.meta.url).pathname }));
   await p.addInitScript(() => { try { localStorage.setItem('nd.menu', 'aberto'); } catch(e){} });
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   await p.waitForTimeout(1100);
   return { ctx, p, erros };
 }
@@ -55,6 +55,11 @@ const escritas = (p, tabela) => p.evaluate(t => (window.__escritas || []).filter
 const texto = async (p, sel) => { const l = p.locator(sel).first();
   return (await l.count()) ? ((await l.textContent()) || '').replace(/\s+/g, ' ').trim() : ''; };
 const aviso = async p => ((await p.locator('.toast').last().textContent().catch(() => '')) || '').trim();
+/* 3.0: as ações da linha da tabela e as do cartão ficam no menu */
+const noMenu = async (p, dono, nome) => { await dono.locator('[data-n-acoes], .ml-rot-bts .n-bic').first().click();
+  await p.getByRole('menu').getByRole('menuitem', { name:nome, exact:true }).click(); };
+const naFila = (p, assunto) => p.locator('#n-tab-ml-fila-t tbody tr[data-l]', { hasText:assunto });
+const erroDe = (p, id) => texto(p, `#${id}-er`);
 const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 /* o documento da prévia: o srcdoc do iframe */
 const previa = p => p.evaluate(() => document.getElementById('ml-prev')?.srcdoc || '');
@@ -65,14 +70,14 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
 {
   console.log('\nEscrever');
   const { ctx, p, erros } = await abrir({ hash:'#/admin/relatorios' });
-  await p.waitForSelector('#sec-relatorios .tile');
-  await p.click('button:has-text("Full mailer")'); await p.waitForTimeout(1200);
-  confere('o tile de Relatórios leva à tela inteira, não a uma janela',
+  /* 3.0.0: Relatórios é uma lista, e o que leva a outra tela é um link */
+  await p.click('#sec-relatorios a.n-item:has-text("Full mailer")'); await p.waitForTimeout(1200);
+  confere('a linha de Relatórios leva à tela inteira, não a uma janela',
     await p.evaluate(() => location.hash) === '#/admin/emails' && await p.locator('.ml-tela').count() === 1
     && await p.locator('#modal.open').count() === 0);
   confere('as seções: Escrever, Comunidade, Programados e Pílulas',
-    (await p.locator('#sec-emails .nav1 a').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim()).join('|') === 'Escrever|Comunidade|Programados 1|Pílulas de conhecimento',
-    await p.locator('#sec-emails .nav1 a').allTextContents());
+    (await p.locator('#sec-emails .n-secoes a').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim()).join('|') === 'Escrever|Comunidade|Programados 1|Pílulas de conhecimento',
+    await p.locator('#sec-emails .n-secoes a').allTextContents());
   confere('a prévia ocupa a altura da janela', await p.evaluate(() => document.getElementById('ml-prev').getBoundingClientRect().height) >= 800);
 
   let h = await previa(p);
@@ -154,27 +159,27 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('a marca do nome vai preservada, para cada pessoa receber o seu',
     prog?.html.includes('Olá, {{primeiro_nome}}.') && prog?.texto.includes('Olá, {{primeiro_nome}}.'));
   confere('depois de programar, a tela vai para a fila', await p.evaluate(() => location.hash) === '#/admin/emails/programados'
-    && (await texto(p, '.ml-tab')).includes('Rascunho que não pode sumir'));
+    && (await texto(p, '#n-tab-ml-fila-t')).includes('Rascunho que não pode sumir'));
 
   /* ---------- programados ---------- */
   console.log('\nProgramados');
   confere('na fila, em ordem, com a contagem no seletor',
-    (await p.locator('.ml-tab').first().locator('tbody tr').count()) === 2 && (await texto(p, '.nav1 a[href="#/admin/emails/programados"] .n')) === '2');
-  confere('o histórico mostra o enviado, com quantos', (await texto(p, '#ml-historico .ml-tab')).includes('2 enviado(s)'));
-  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button[title="Reagendar"]').click(); await p.waitForTimeout(700);
+    (await p.locator('#n-tab-ml-fila-t tbody tr[data-l]').count()) === 2 && (await texto(p, '#sec-emails .n-secoes a[href="#/admin/emails/programados"] .n')) === '2');
+  confere('o histórico mostra o enviado, com quantos', (await texto(p, '#n-tab-ml-hist')).includes('2 enviados'));
+  await noMenu(p, naFila(p, 'Assunto PIL-02'), 'Reagendar'); await p.waitForTimeout(700);
   confere('reagendar abre com a data e o destino que estavam', (await texto(p, '#modal.open h3')) === 'Reagendar envio'
-    && await p.evaluate(() => document.querySelector('#mp-modo button.on').textContent) === 'Equipe toda');
+    && await p.evaluate(() => document.querySelector('#mp-modo button[aria-pressed="true"]').textContent) === 'Equipe toda');
   await p.fill('#mp-quando', dia(5) + 'T09:00'); await p.click('#mp-ok'); await p.waitForTimeout(1000);
   const re = (await rpcs(p, 'email_programar')).at(-1);
   confere('reagendar edita o mesmo programado', re?.id === 'e1' && re?.todos === true && new Date(re.enviar_em).getDate() === new Date(dia(5) + 'T09:00').getDate(), re);
-  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button[title="Ver o e-mail"]').click(); await p.waitForTimeout(600);
+  await noMenu(p, naFila(p, 'Assunto PIL-02'), 'Ver o e-mail'); await p.waitForTimeout(600);
   confere('ver mostra o e-mail com o nome de quem olha', await p.evaluate(() => document.querySelector('#modal .ml-ver').srcdoc.includes('Olá, Ana.')));
   await p.click('#modal button:has-text("Fechar")');
-  await p.locator('.ml-tab tbody tr', { hasText:'Assunto PIL-02' }).locator('button[title="Cancelar o envio"]').click(); await p.waitForTimeout(400);
-  await p.click('#modal button:has-text("Cancelar o envio")'); await p.waitForTimeout(1000);
+  await noMenu(p, naFila(p, 'Assunto PIL-02'), 'Cancelar o envio'); await p.waitForTimeout(400);
+  await p.click('.modal.open button:has-text("Cancelar o envio"), dialog[open] button:has-text("Cancelar o envio")'); await p.waitForTimeout(1000);
   confere('cancelar tira da fila e passa ao histórico',
     JSON.stringify(await rpcs(p, 'email_programado_cancelar')) === '[{"p_id":"e1"}]'
-    && (await texto(p, '#ml-historico .ml-tab')).includes('Cancelado'));
+    && (await texto(p, '#n-tab-ml-hist')).includes('Cancelado'));
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();
 }
@@ -187,10 +192,10 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('as pílulas, cada uma com quem assina', (await p.locator('.ml-rot').count()) === 9
     && (await texto(p, '.ml-rot:nth-child(2) .ml-rem')) === 'Leadership' && (await texto(p, '.ml-rot:nth-child(4) .ml-rem')) === 'Relações Institucionais');
   confere('para quem vai: os grupos da pílula, ou a equipe toda',
-    (await texto(p, '.ml-rot:nth-child(3)')).includes('Para: NRO_PROJECTS') && (await texto(p, '.ml-rot:nth-child(1)')).includes('Para: Equipe toda'));
+    (await texto(p, '.ml-rot:nth-child(3)')).includes('Destino: NRO_PROJECTS') && (await texto(p, '.ml-rot:nth-child(1)')).includes('Destino: Equipe toda'));
   confere('o último envio e o que está na fila',
     (await texto(p, '.ml-rot:nth-child(1)')).includes('Último envio') && (await texto(p, '.ml-rot:nth-child(2)')).includes('Na fila'));
-  confere('grupo que não existe mais vira aviso', (await texto(p, '.ml-rot:nth-child(7)')).includes('grupo inexistente: Grupo Antigo'));
+  confere('grupo que não existe mais vira aviso', (await texto(p, '.ml-rot:nth-child(7)')).includes('Grupo inexistente: Grupo Antigo'));
   confere('fora da série fica apagada', await p.locator('.ml-rot.off').count() === 1);
 
   await p.click('button:has-text("Programar série")'); await p.waitForTimeout(700);
@@ -199,8 +204,8 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('o que já está na fila vem desmarcado; a fora da série nem aparece',
     !(await p.isChecked('.se-rt[value="r-PIL-02"]')) && await p.locator('.se-rt[value="r-PIL-07"]').count() === 0);
   confere('as datas comemorativas não entram na série', await p.locator('.se-rt[value="r-FES-01"], .se-rt[value="r-FES-02"]').count() === 0);
-  confere('a pílula de grupo extinto fica de fora, com aviso', (await texto(p, '#se-prev tr.ml-fora')).includes('fica de fora')
-    && (await texto(p, '#se-ok')) === 'Programar 4 e-mail(s)', await texto(p, '#se-ok'));
+  confere('a pílula de grupo extinto fica de fora, com aviso', (await texto(p, '#se-prev tr.apagada')).includes('fica de fora')
+    && (await texto(p, '#se-ok')) === 'Programar 4 e-mails', await texto(p, '#se-ok'));
   await p.fill('#se-ini', dia(1)); await p.fill('#se-hora', '08:30'); await p.waitForTimeout(300);
   await p.click('#se-ok'); await p.waitForTimeout(1200);
   const serie = (await rpcs(p, 'email_programar')).at(-1)?.itens || [];
@@ -215,7 +220,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('e o e-mail pronto, com as cores da área e o botão para o portal',
     serie[2].html.includes('background:#E0E6FC') && serie[2].html.includes('https://membro.neurodynamics.dev/#/agenda') && serie[2].texto.includes('Texto da pílula PIL-05'));
   confere('depois, a fila', await p.evaluate(() => location.hash) === '#/admin/emails/programados'
-    && (await p.locator('.ml-tab').first().locator('tbody tr').count()) === 5);
+    && (await p.locator('#n-tab-ml-fila-t tbody tr[data-l]').count()) === 5);
 
   /* as datas comemorativas (2.40.0) */
   await ir(p, '#/admin/emails/pilulas', 1100);
@@ -223,9 +228,9 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('a data que se aproxima sem envio vira aviso', (await texto(p, '.ml-datas-aviso')).includes(`Feliz ${ano + 1}`), await texto(p, '.ml-datas-aviso'));
   const fes = await texto(p, '.ml-rot:has-text("FES-01")');
   confere('o cartão da data troca {{ano}} pelo ano da data e diz que falta programar',
-    fes.includes(`Feliz ${ano + 1}`) && fes.includes(`Boas festas de ${ano}`) && fes.includes('ainda não programada') && !fes.includes('{{'), fes);
+    fes.includes(`Feliz ${ano + 1}`) && fes.includes(`Boas festas de ${ano}`) && fes.includes('sem envio programado') && !fes.includes('{{'), fes);
   await p.click('button:has-text("Programar as datas do ano")'); await p.waitForTimeout(600);
-  confere('as datas do ano vêm marcadas', await p.locator('.dt-rt:checked').count() === 2 && (await texto(p, '#dt-ok')) === 'Programar 2 e-mail(s)');
+  confere('as datas do ano vêm marcadas', await p.locator('.dt-rt:checked').count() === 2 && (await texto(p, '#dt-ok')) === 'Programar 2 e-mails');
   await p.click('#dt-ok'); await p.waitForTimeout(1200);
   const dts = (await rpcs(p, 'email_programar')).at(-1)?.itens || [];
   const q0 = new Date(dts[0]?.enviar_em), alvo = new Date(Date.now() + 10 * 864e5);
@@ -241,21 +246,21 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   confere('data nova vem com código FES e a Leadership assinando', (await p.inputValue('#rt-cod')) === 'FES-03' && (await p.inputValue('#rt-rem')) === 'leadership');
   await p.fill('#rt-assunto', 'Dia da equipe'); await p.fill('#rt-tit', 'Dia da equipe'); await p.fill('#rt-data', '13-40');
   await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(400);
-  confere('data anual inválida é recusada', (await aviso(p)).includes('MM-DD'));
+  confere('data anual inválida é recusada', (await erroDe(p, 'rt-data')).includes('MM-DD'));
   await p.fill('#rt-data', '08-15'); await p.fill('#rt-hora', '11:00'); await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(800);
   const nd = (await escritas(p, 'email_roteiros')).at(-1);
   confere('salvar grava a data e a hora', nd?.op === 'insert' && nd.dados.data_anual === '08-15' && nd.dados.hora_anual === '11:00', nd?.dados);
 
   await ir(p, '#/admin/emails/pilulas', 1100);
-  await p.locator('.ml-rot', { hasText:'PIL-07' }).locator('button[title="Pôr na série"]').click(); await p.waitForTimeout(800);
+  await noMenu(p, p.locator('.ml-rot', { hasText:'PIL-07' }), 'Adicionar à série'); await p.waitForTimeout(800);
   const at = (await escritas(p, 'email_roteiros')).at(-1);
   confere('pôr na série grava o ativo', at?.op === 'update' && at.dados.ativo === true, at);
   confere('e a tela volta com ela na série', await p.locator('.ml-rot.off').count() === 0);
 
-  await p.locator('.ml-rot', { hasText:'PIL-05' }).locator('button[title="Editar"]').click(); await p.waitForTimeout(600);
+  await noMenu(p, p.locator('.ml-rot', { hasText:'PIL-05' }), 'Editar'); await p.waitForTimeout(600);
   confere('editar traz o texto e os grupos', (await p.inputValue('#rt-cod')) === 'PIL-05' && (await p.inputValue('#rt-rem')) === 'ri');
   await p.fill('#rt-link', 'javascript:alert(1)'); await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(400);
-  confere('link de botão que não é https:// nem #/ é recusado', (await aviso(p)).includes('começa com https:// ou #/')
+  confere('link de botão que não é https:// nem #/ é recusado', (await erroDe(p, 'rt-link')).includes('comece com https:// ou #/')
     && await p.locator('#modal.open').count() === 1);
   await p.fill('#rt-link', '#/servicos/eventos/novo'); await p.check('.rt-gp[value="NRO_MANAGERS"]');
   await p.click('#modal button:has-text("Salvar")'); await p.waitForTimeout(800);
@@ -268,7 +273,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
     (await p.inputValue('#rt-cod')) === 'PIL-100' && (await p.inputValue('#rt-corpo')).startsWith('Olá, {{primeiro_nome}}.'));
   await p.click('#modal button:has-text("Cancelar")');
 
-  await p.locator('.ml-rot', { hasText:'PIL-06' }).locator('button[title="Abrir no mailer"]').click(); await p.waitForTimeout(1200);
+  await noMenu(p, p.locator('.ml-rot', { hasText:'PIL-06' }), 'Abrir para escrever'); await p.waitForTimeout(1200);
   confere('abrir no mailer leva a pílula para o formulário', await p.evaluate(() => location.hash) === '#/admin/emails'
     && (await p.inputValue('#ml-rem')) === 'leadership' && (await p.inputValue('#ml-chamada')) === 'Os OKRs agora se leem como um mapa'
     && (await p.inputValue('#ml-ctaurl')) === '#/agenda');
@@ -300,7 +305,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   console.log('\nPapéis');
   let { ctx, p, erros } = await abrir({ hash:'#/admin/emails', stub: stubDe('selecao') });
   confere('o Comitê de Seleção escreve e copia', await p.locator('.ml-tela').count() === 1 && await p.locator('button:has-text("Copiar e-mail")').count() === 1);
-  confere('mas não programa nem vê as pílulas', await p.locator('#sec-emails .nav1').count() === 0
+  confere('mas não programa nem vê as pílulas', await p.locator('#sec-emails .n-secoes').count() === 0
     && await p.locator('button:has-text("Programar envio")').count() === 0);
   await ir(p, '#/admin/emails/pilulas', 900);
   confere('nem pelo endereço', await p.locator('.ml-rot').count() === 0 && await p.locator('.ml-tela').count() === 1);

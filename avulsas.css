@@ -1,0 +1,36 @@
+/* As páginas avulsas: abrem de um link, fora do portal e, quase sempre, no
+   celular (rsvp.html, noticia.html, descadastrar.html, admin.html). Uma coluna,
+   a marca em cima e uma superfície com a única coisa a fazer. O resto vem da
+   biblioteca (ui/nro-ui.css). */
+@layer telas{
+.av{width:min(100%,520px);margin-inline:auto;padding:clamp(20px,9svh,96px) var(--margem) var(--e7)}
+.av-marca{display:block;width:max-content;margin:0 0 var(--e5)}
+.av-marca img{height:24px;width:auto}
+:root[data-tema="escuro"] .av-marca img{filter:invert(1)}
+.av h1{font-size:var(--t-2);overflow-wrap:anywhere}
+.av h1+p{margin-top:var(--e2)}
+.av .n-superficie>:last-child{margin-bottom:0}
+.av .btn.grande{width:100%;justify-content:center}
+.av :is(.n-pares,.n-nota){margin-top:var(--e4)}
+.av .n-nota{margin-bottom:0}
+.av-faz{margin-top:var(--e5)}
+.av-riscado{text-decoration:line-through;text-decoration-thickness:1px;color:var(--tinta-3)}
+.av-pe{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:var(--e4);padding-inline:4px;font-size:var(--t-menor);color:var(--tinta-3)}
+.av-pe :is(a,button){display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}
+.av-pe :is(a,button):hover{color:var(--tinta)}
+
+/* rsvp.html: três respostas do mesmo tamanho, a dada fica cheia */
+.av-resp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.av-resp .btn{min-height:56px;padding-inline:8px;font-size:var(--t-guia);justify-content:center}
+
+/* noticia.html: a reação é dado (o banco só aceita estas seis) */
+.av-capa{width:100%;height:auto;border-radius:var(--raio-m);margin:0 0 var(--e4)}
+.reacoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.reacao{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 10px;border:1px solid var(--linha-2);border-radius:var(--raio);background:var(--folha);font-size:22px;line-height:1;transition:border-color var(--rapido),background var(--rapido)}
+button.reacao:hover{border-color:var(--tinta)}
+.reacao[aria-pressed="true"]{border-color:var(--acento);background:var(--acento-fundo);color:var(--acento)}
+.reacao .n{font-size:var(--t-base);font-weight:550;font-variant-numeric:tabular-nums}
+span.reacao{min-height:36px;border-color:transparent;background:var(--miolo);font-size:18px}
+.av-entrar{margin-top:var(--e5);padding-top:var(--e5);border-top:1px solid var(--linha)}
+.av-entrar h2{font-size:var(--t-4);margin:0 0 var(--e4)}
+}

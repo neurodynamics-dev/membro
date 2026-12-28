@@ -1,0 +1,85 @@
+/* ============ GESTÃO: os painéis de Configurações ============ */
+@layer telas{
+.adm-dupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e5);align-items:start}
+.adm-dupla.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.adm-dupla .cheia{grid-column:1/-1}
+#a-valor-wrap,#a-devento-wrap{grid-column:1/-1;max-width:calc(50% - var(--e5)/2)}
+#av-form .check+.adm-dupla{margin-top:var(--e4)}
+@media (max-width:640px){.adm-dupla,.adm-dupla.tres{grid-template-columns:minmax(0,1fr)}#a-valor-wrap,#a-devento-wrap{max-width:none}#av-form .n-decisao p{display:none}}
+/* ouvidoria: a mensagem inteira, com as quebras de quem escreveu */
+.adm-msg .n-item-tx span,.adm-msg small span{display:block;white-space:pre-line;max-width:70ch;overflow-wrap:anywhere}
+.adm-ag-erro{display:block;margin-top:2px;max-width:46ch;color:var(--erro);font-size:var(--t-nota);white-space:normal}
+
+/* ---------- quadro de avisos ---------- */
+/* a prévia fica à vista enquanto se escreve: grudada no alto, sobre a mesa */
+.av-previa{position:sticky;top:var(--alto);z-index:5;margin:0 0 var(--vao);padding:var(--e2) 0 var(--vao);background:var(--fundo)}
+.av-previa-topo,.av-lista .n-sup-topo{display:flex;align-items:center;justify-content:space-between;gap:var(--e3)}
+.av-previa-topo{margin-bottom:var(--e2)}
+.av-previa-topo h2{font:500 var(--t-4)/1.3 var(--f-titulo)}
+#a-preview .board{pointer-events:none}
+.av-celular{display:block;width:390px;max-width:100%;height:220px;margin:0 auto;border:0;border-radius:var(--raio-g);background:transparent}
+.av-celular-corpo{margin:0;padding:0 10px;background:transparent;min-height:0;overflow:hidden}
+html:has(>.av-celular-corpo){scrollbar-gutter:auto}
+.av-duas{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:var(--vao);align-items:start}
+.av-duas>.av-lista{margin:0}
+.av-fora .n-quadro{opacity:.5}
+#av-form>:is(section,.n-superficie):last-of-type{margin-bottom:var(--vao)}
+.av-cor{margin:var(--e5) 0 var(--e3);font:500 var(--t-menor)/1.3 var(--f-texto);color:var(--tinta-2)}
+/* cada modelo é o aviso de verdade, reduzido: --k vem da largura do botão */
+#av-form .lay-opcoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--vao)}
+#av-form .lay{display:flex;flex-direction:column;gap:2px;padding:6px 6px 10px;border:0;border-radius:var(--raio-m);background:var(--miolo);color:var(--tinta);text-align:left;box-shadow:inset 0 0 0 1px transparent;transition:box-shadow var(--rapido),background var(--rapido)}
+#av-form .lay:hover{background:var(--toque-2)}
+#av-form .lay.on{box-shadow:inset 0 0 0 2px var(--acento)}
+#av-form .lay b,#av-form .lay small{padding:0 6px}
+#av-form .lay b{margin-top:6px;font:500 var(--t-menor)/1.35 var(--f-texto)}#av-form .lay small{font-size:var(--t-nota);color:var(--tinta-3);line-height:1.4}
+.lay-arte{position:relative;display:block;overflow:hidden;border-radius:var(--raio);height:calc(178px*var(--k,.24));background:var(--superficie)}
+.lay-tela{position:absolute;top:0;left:0;display:grid;width:860px;height:178px;transform-origin:0 0;transform:scale(var(--k,.24));pointer-events:none;font-size:var(--t-base);color:var(--tinta);line-height:normal}
+.lay-tela *{animation:none!important;transition:none!important} /* auditar: ok, doze miniaturas paradas */
+#av-form .fam-opcoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}
+#av-form .fam-bt{height:auto;min-height:var(--alvo);padding:0 10px;border:0;border-radius:var(--raio);background:var(--miolo);color:var(--tinta-2);font-size:var(--t-menor);justify-content:flex-start}
+#av-form .fam-bt:hover{background:var(--toque-2);color:var(--tinta)}
+#av-form .fam-bt.on{color:var(--tinta);box-shadow:inset 0 0 0 2px var(--acento)}
+#av-form .fam-bt i{width:16px;height:16px;border-radius:var(--raio-p);background:var(--tc,var(--linha-2));flex:none}
+@media (max-height:720px){.av-previa{position:static}}
+@media (max-width:1100px){.av-duas{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.lay-tela{width:390px;height:210px}.lay-arte{height:calc(210px*var(--k,.24))}#av-form .lay-opcoes{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e2)}.av-previa{position:static;padding-top:0}#av-form .fam-opcoes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- importar e links ---------- */
+#imp-resumo .n-acoes{margin-top:var(--e4)}
+h3+.fld:has(#lk-tit){margin-top:var(--e4)}
+.imp-solta{display:grid;justify-items:start;gap:var(--e3);padding:var(--e5);border-radius:var(--raio-m);background:var(--miolo);transition:box-shadow var(--rapido)}
+.imp-solta p{margin:0;max-width:64ch}.imp-solta.sobre{box-shadow:inset 0 0 0 2px var(--acento)}
+.imp-solta:has(input:focus-visible) .btn{outline:2px solid var(--acento);outline-offset:2px}
+
+/* ---------- site institucional (mod-site.js) ---------- */
+.adm-grade{display:grid;grid-template-columns:320px minmax(0,1fr);gap:var(--vao);align-items:start}
+.adm-item{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:6px;padding:11px 13px;border:0;border-radius:var(--raio-m);background:var(--miolo);text-align:left}
+.adm-item:hover{background:var(--toque-2)}.adm-item.on{box-shadow:inset 0 0 0 2px var(--acento)}
+.adm-item .ordem{flex:none;min-width:22px;font-size:var(--t-nota);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.adm-item .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.adm-item .nm{font-weight:500;font-size:var(--t-menor)}.adm-item .sl,.adm-item .off{font-size:var(--t-nota);color:var(--tinta-3)}
+.site-tab{table-layout:fixed}.site-tab th:nth-child(1){width:170px}
+.site-tab td.site-n{color:var(--tinta);font-variant-numeric:tabular-nums;white-space:normal}.site-tab td.site-rot{white-space:normal;line-height:1.45}
+.site-fonte{display:block;margin-top:3px;font-size:var(--t-nota);color:var(--tinta-3);white-space:normal}
+.site-sub{margin:20px 0 10px;font-weight:500;font-size:var(--t-menor);color:var(--tinta-2)}
+.site-previa{min-height:22px;margin-top:4px;color:var(--tinta-2);line-height:1.5}.site-previa b{margin-right:6px;font-weight:500;color:var(--tinta)}
+.site-no-pj{margin-top:16px}
+@media (max-width:900px){.adm-grade{grid-template-columns:minmax(0,1fr)}}
+}
+
+/* Escolher pessoas numa janela: Projetos, Trabalhos e Arquivo ainda usam. */
+@layer antigo{
+.gr-pessoas{max-height:360px;overflow-y:auto}
+.gr-pessoa{display:flex;align-items:center;gap:11px;padding:8px 2px;border-top:1px solid var(--linha)}
+.gr-cands{max-height:300px;overflow-y:auto;border-radius:var(--raio-m);padding:2px 12px;background:var(--miolo)}
+.gr-cand,.fld label.gr-cand{display:flex;align-items:center;gap:10px;padding:7px 0;margin:0;border-top:1px solid var(--linha);font-family:inherit;font-size:var(--t-menor);font-weight:400;color:var(--tinta);cursor:pointer}
+.gr-pessoa:first-child,.gr-cand:first-child{border-top:0}
+.gr-cand input{width:18px;height:18px;flex:none;accent-color:var(--acento)}
+.gr-pessoa .tx,.gr-cand .tx{flex:1;min-width:0}
+.gr-pessoa .nm,.gr-cand .nm{display:block;font-size:var(--t-menor);font-weight:500;color:var(--tinta)}
+.gr-pessoa .cg,.gr-cand .cg{display:block;font-size:var(--t-nota);color:var(--tinta-3)}
+.gr-cand .ja{color:var(--info)}
+.gr-via{font-size:var(--t-nota);color:var(--tinta-2);border-radius:var(--raio-p);padding:2px 9px;background:var(--toque-2);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.gr-limpa{font-size:var(--t-nota);color:var(--tinta-3);text-decoration:underline}.gr-limpa:hover{color:var(--tinta)}
+.pj-resumo{grid-template-columns:repeat(2,1fr)}
+}

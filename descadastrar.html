@@ -1,9 +1,43 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Descadastro | NeuroDynamics</title>
-<link rel="stylesheet" href="ds/tokens.css?v=755ad85884"><link rel="stylesheet" href="ds/neuro.css?v=755ad85884">
-<style>body{padding:24px;font:16px var(--f);background:var(--bg);color:var(--ink)}main{max-width:600px;margin:15vh auto}button{padding:12px;border-radius:var(--r-sm);background:var(--syn);color:var(--cortex);border:0;cursor:pointer}</style>
-<main><h1>Descadastro da newsletter</h1><p id="status">Confirme para interromper os boletins da comunidade.</p><button id="confirmar">Confirmar descadastro</button></main>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#E8EDEB"> <!-- auditar: ok, theme-color exige valor literal -->
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050807"> <!-- auditar: ok, theme-color exige valor literal -->
+<title>Descadastro | NeuroDynamics</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<!-- o tema escolhido no portal; fora dele, o do aparelho -->
+<script>try{ var t = localStorage.getItem('nd.tema'); }catch(e){} document.documentElement.dataset.tema = t === 'claro' || t === 'escuro' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';</script>
+<link rel="stylesheet" href="ui/nro-ui.css?v=fd270891b8">
+<link rel="stylesheet" href="avulsas.css?v=fd270891b8">
+<!-- O link do pé do boletim: ?t=<token de uma pessoa>. Uma ação só, sem login. -->
+</head>
+<body>
+<main class="av">
+  <a class="av-marca" href="https://neurodynamics.dev"><img src="marca/logo-imagotipo-black.svg" alt="NeuroDynamics" width="169" height="24"></a>
+  <section class="n-superficie">
+    <h1 id="titulo" tabindex="-1">Descadastro da newsletter</h1>
+    <p id="status" role="status">Os boletins da comunidade deixam de ser enviados para este e-mail.</p>
+    <p class="av-faz" id="faz"><button type="button" class="btn solid grande" id="confirmar">Confirmar descadastro</button></p>
+  </section>
+  <noscript><div class="n-nota atencao">Ative o JavaScript neste navegador e recarregue a página.</div></noscript>
+</main>
 <script>
-const token=new URLSearchParams(location.search).get('t'), status=document.getElementById('status'),botao=document.getElementById('confirmar');
-if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token||'')){status.textContent='Link inválido.';botao.hidden=true;}
-botao.onclick=async()=>{botao.disabled=true;try{const r=await fetch('https://rxzmkyjttzzpwtodqkve.supabase.co/rest/v1/rpc/comunidade_descadastrar',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_MJFR-aaQqTS1BthxYJG2kg_5XGhs9wg'},body:JSON.stringify({p_token:token})});if(!r.ok)throw Error('Tente novamente.');status.textContent='Descadastro concluído.';botao.hidden=true;}catch(e){status.textContent='Não foi possível concluir o descadastro: '+e.message;botao.disabled=false;}};
-</script></html>
+const token = new URLSearchParams(location.search).get('t'), el = id => document.getElementById(id), botao = el('confirmar');
+const diz = (titulo, texto) => { el('titulo').textContent = titulo; el('status').textContent = texto; el('faz').hidden = true; };
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token || '')) diz('Link inválido', 'Abra de novo o link no fim do último boletim recebido.');
+botao.onclick = async () => {
+  botao.disabled = true;
+  try {
+    const r = await fetch('https://rxzmkyjttzzpwtodqkve.supabase.co/rest/v1/rpc/comunidade_descadastrar', { method:'POST',
+      headers:{ 'Content-Type':'application/json', apikey:'sb_publishable_MJFR-aaQqTS1BthxYJG2kg_5XGhs9wg' }, body:JSON.stringify({ p_token:token }) });
+    if (!r.ok) throw Error(r.status);
+    diz('Descadastro concluído', 'Nenhum boletim novo será enviado para este e-mail.'); el('titulo').focus();
+  } catch (e) { el('status').textContent = 'Não foi possível concluir o descadastro. Confira a conexão e tente de novo.'; botao.disabled = false; }
+};
+</script>
+</body>
+</html>

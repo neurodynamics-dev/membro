@@ -24,7 +24,7 @@ async function abrir(hash, { init, bloqueia = false } = {}){
   await p.addInitScript(() => { window.__teste = { biometria:{ etapa:'rascunho' } }; });
   if (init) await p.addInitScript(init);
   await p.goto('http://localhost:8765/index.html' + hash, { waitUntil:'domcontentloaded' });
-  await p.waitForSelector('#hd:not([hidden])');
+  await p.waitForSelector('#topo:not([hidden])');
   return { ctx, p, erros };
 }
 const fim = async ({ ctx, erros }) => { confere('sem erro de página', erros.length === 0, erros); await ctx.close(); };

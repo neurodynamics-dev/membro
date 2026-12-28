@@ -1,0 +1,44 @@
+/* O termo de sigilo do LABBIO: baixar, assinar, enviar, e o painel do Pessoal. */
+@layer telas{
+.termo-passo>.etapas{margin-bottom:var(--e5)}
+.termo-passo .etapas :is(a,.r){color:inherit;font:inherit;display:flex;align-items:center;min-width:0;min-height:36px;width:100%}
+.termo-passo>h2{font-size:var(--t-3);letter-spacing:-.02em;margin-bottom:var(--e2)}
+.termo-lead{max-width:var(--medida);color:var(--tinta-2);line-height:1.55}
+.termo-antigo{margin-top:var(--e3)}
+.termo-pe{margin-top:var(--e5);align-items:center}
+/* o espaço antes do botão de quem terminou: falta em .n-feito, na biblioteca */
+.n-feito .n-acoes{margin-top:var(--e4)}
+:is(.termo-passo,.termo-ja) p a,.termo-passos a,.termo-nota a{color:var(--acento);text-decoration:underline;text-underline-offset:.25em}
+.termo-ja p{line-height:1.55;color:var(--tinta-2)}
+.termo-ja .n-acoes,.termo-foto .n-acoes{margin-top:var(--e4)}
+.termo-foto p{line-height:1.5;color:var(--tinta-2)}
+/* a ordem importa: uma lista numerada de verdade, com o número no quadro */
+.termo-passos{list-style:none;counter-reset:p;margin:var(--e4) 0 0;padding:0;display:grid;gap:var(--e4);max-width:var(--medida)}
+.termo-passos li{counter-increment:p;position:relative;padding:2px 0 0 44px;line-height:1.55;color:var(--tinta-2)}
+.termo-passos li::before{content:counter(p);position:absolute;left:0;top:0;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--raio);background:var(--acento-fundo);color:var(--acento);font-weight:550;font-size:var(--t-menor)}
+.termo-passos b{color:var(--tinta);font-weight:550}
+.termo-qual{margin:var(--e2) 0 var(--e4)}
+.termo-qual button:disabled{opacity:.5;cursor:not-allowed}
+.termo-drop{position:relative;display:flex;align-items:center;justify-content:center;min-height:148px;margin-top:var(--e4);border:1px dashed var(--linha-campo);border-radius:var(--raio-m);background:var(--miolo);cursor:pointer;text-align:center;transition:background var(--rapido)}
+.termo-drop:hover{background:var(--toque-2)}
+.termo-drop:focus-within{outline:2px solid var(--acento);outline-offset:2px}
+.termo-drop input{position:absolute;width:1px;height:1px;opacity:0}
+.termo-drop span{display:flex;flex-direction:column;align-items:center;gap:4px}
+.termo-drop svg{color:var(--acento);margin-bottom:4px}
+.termo-drop b{font-weight:550}.termo-drop small{font-size:var(--t-menor);color:var(--tinta-3)}
+.termo-arquivo{margin-top:var(--e3);font-size:var(--t-menor);overflow-wrap:anywhere}
+.termo-arquivo:empty{display:none}
+.termo-arquivo.ok{color:var(--ok)}.termo-arquivo.erro{color:var(--erro)}
+/* o painel do Pessoal */
+.termo-nota{margin:0 0 var(--e3)}
+.termo-motivo{display:block;margin-top:4px}
+@media (max-width:640px){.termo-qual{display:flex}.termo-qual button{flex:1;justify-content:center;text-align:center;padding-inline:8px}.termo-pe .btn{width:100%;justify-content:center}}
+}
+/* a coluna do termo na lista da equipe (mod-gestao) */
+@layer antigo{
+.termo-col{text-align:center}
+.termo-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--raio);color:var(--dim)}
+.termo-ic .ic{width:15px;height:15px}
+button.termo-ic{cursor:pointer;border:1px solid transparent} button.termo-ic:hover{border-color:var(--line2);background:rgba(var(--tom),.05)}
+.termo-ic.ok{color:var(--ok-tx)} .termo-ic.info{color:var(--info-tx)} .termo-ic.err{color:var(--bad-tx)} .termo-ic.warn{color:var(--warn-tx)}
+}

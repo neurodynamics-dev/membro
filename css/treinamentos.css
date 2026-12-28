@@ -1,0 +1,245 @@
+/* Treinamentos: o texto de um módulo, o player, a verificação, o editor e
+   o certificado. Lista, seção, campo e tabela vêm da biblioteca.
+   .tre-probs e .tre-pronto aparecem também em mod-formularios.js. O palco
+   do vídeo é escuro e o papel do certificado é claro nos dois temas. */
+@layer telas{
+.tre-cod,.tre-mono{font-family:var(--f-codigo);font-size:.92em;letter-spacing:0} /* auditar: ok, o código acompanha o texto em volta, do título à linha */
+.tre-nada{color:var(--tinta-3)}
+.tre-conta{flex:none;font-size:var(--t-menor);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.tre-obr{background:var(--atencao-fundo);color:var(--atencao)}
+.tre-a{color:var(--acento);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+.tre-conta-a{display:inline-flex;align-items:center;justify-content:flex-end;min-width:var(--alvo);min-height:var(--alvo);margin-block:-8px}
+.tre-a:hover{text-decoration-thickness:2px}
+.tre-dois,.tre-tres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--e4);align-items:end}
+:is(.tre-dois,.tre-tres) .fld>label{margin-bottom:0}
+.tre-tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:700px){.tre-tres{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.tre-dois{grid-template-columns:minmax(0,1fr)}}
+
+/* a lista de quem faz */
+.tre-item-r{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;max-width:var(--medida)}
+.tre-item-m{display:block;margin-top:2px;color:var(--tinta-3)}
+.n-lateral .tre-item-r{display:none}
+.tre-linha{display:flex;align-items:center;gap:12px;min-width:0}
+.tre-linha b{display:block;font-weight:500;line-height:1.3}
+.tre-linha small{display:block;max-width:52ch;font-size:var(--t-menor);line-height:1.4;color:var(--tinta-3);white-space:normal}
+@media (max-width:760px){.tre-linha-r{display:none}}
+.tre-grupos{display:flex;flex-wrap:wrap;gap:4px}
+
+/* o programa */
+.tre-prog{display:grid;gap:8px;margin-bottom:var(--e4)}
+.tre-prog>span{font-size:var(--t-menor);color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.tre-mods{list-style:none;margin:0 -10px;padding:0}
+.tre-mods a{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 10px;border-radius:var(--raio-m);text-decoration:none}
+.tre-mods a:hover{background:var(--toque)}
+.tre-mods .n{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:var(--raio);background:var(--miolo);font-size:var(--t-menor);font-variant-numeric:tabular-nums;color:var(--tinta-2)}
+.tre-mods .n svg{width:17px;height:17px}
+.tre-mods .feito .n{background:var(--ok-fundo);color:var(--ok)}
+.tre-mods .prox .n{background:var(--acento);color:var(--superficie)}
+.tre-mods .tx{flex:1;min-width:0}
+.tre-mods .tt{display:block;font-weight:500;line-height:1.35}
+.tre-mods small{display:block;font-size:var(--t-menor);color:var(--tinta-3)}
+.tre-mods .agora{flex:none;font-size:var(--t-menor);color:var(--acento)}
+.tre-mods.mini a{min-height:var(--alvo);gap:10px;padding:5px 10px}
+.tre-mods.mini .n{width:24px;height:24px;font-size:var(--t-nota)}
+.tre-mods.mini .n svg{width:14px;height:14px}
+.tre-mods.mini .tt{font-size:var(--t-menor);font-weight:400;color:var(--tinta-2)}
+.tre-mods.mini .atual a{background:var(--toque-2)}
+.tre-mods.mini .atual .tt{font-weight:500;color:var(--tinta)}
+
+/* um módulo: os vizinhos ao lado, o texto no meio */
+.tre-player{display:grid;grid-template-columns:264px minmax(0,1fr);gap:var(--vao);align-items:start}
+.tre-lado{position:sticky;top:calc(var(--topo,0px) + var(--vao))}
+.tre-conteudo{display:grid;gap:var(--vao);min-width:0}
+.tre-conteudo>*{margin:0}
+.tre-conteudo .tre-md,.tre-links{max-width:var(--medida)}
+@media (max-width:980px){.tre-player{grid-template-columns:minmax(0,1fr)}.tre-lado{position:static}.tre-lado .tre-mods{display:none}.tre-lado .tre-prog{margin:0}}
+.tre-passos{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tre-passos .btn{min-width:0;max-width:min(100%,340px)}
+.tre-passos .tre-vai{margin-left:auto}
+.tre-corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media (max-width:560px){.tre-passos .btn{flex:1 1 100%;max-width:none}.tre-passos .btn.solid{order:-1}}
+
+/* o texto em Markdown */
+.tre-md{font-size:var(--t-base);line-height:1.65;overflow-wrap:anywhere}
+.tre-md>*+*{margin-top:14px}
+.tre-md h2{margin-top:32px;font-size:var(--t-3);font-weight:500;line-height:1.25;letter-spacing:-.015em}
+.tre-md h3{margin-top:24px;font-size:var(--t-guia);font-weight:550}
+.tre-md h4{margin-top:20px;font-size:var(--t-base);font-weight:550}
+.tre-md>:is(h2,h3,h4):first-child{margin-top:0}
+.tre-md :is(ul,ol){display:flex;flex-direction:column;gap:6px;margin-bottom:0;padding-left:22px}
+.tre-md ul{list-style:disc}.tre-md ol{list-style:decimal}
+.tre-md li>:is(ul,ol),.tre-md li>p+p{margin-top:6px}
+.tre-md li::marker{color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.tre-md li.tarefa{list-style:none;margin-left:-20px}
+.tre-md li.tarefa::before{content:'';display:inline-block;width:13px;height:13px;margin-right:9px;border:1.5px solid var(--linha-campo);border-radius:3px;vertical-align:-1px}
+.tre-md li.tarefa.feita::before{border-color:var(--acento);background:var(--acento)}
+.tre-md strong{font-weight:600}
+.tre-md code{padding:1px 5px;border-radius:var(--raio-p);background:var(--toque-2);font-family:var(--f-codigo);font-size:var(--t-menor)}
+.tre-code{max-width:100%;padding:14px 16px;overflow-x:auto;border-radius:var(--raio-m);background:var(--miolo);font-family:var(--f-codigo);font-size:var(--t-menor);line-height:1.6;white-space:pre}
+.tre-md .tre-code code{padding:0;background:none;font-size:inherit}
+.tre-md blockquote{padding:2px 0 2px 16px;border-left:2px solid var(--linha-2);color:var(--tinta-2)}
+.tre-md hr{margin:28px 0;border:0;border-top:1px solid var(--linha-2)}
+.tre-link-ruim{text-decoration:underline wavy var(--erro);text-underline-offset:3px}
+.tre-img{display:block;max-width:100%;border-radius:var(--raio-m)}
+.tre-tabela{overflow-x:auto}
+.tre-tabela table{width:100%;border-collapse:collapse;font-size:var(--t-menor);line-height:1.5}
+.tre-tabela :is(th,td){padding:10px 14px 10px 0;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top;overflow-wrap:normal}
+.tre-tabela th{font-weight:550;color:var(--tinta-2)}
+.tre-tabela tr:last-child td{border-bottom:0}
+.tre-caixa{padding:12px 16px;border-radius:var(--raio-m);background:var(--acento-fundo);line-height:1.55}
+.tre-caixa>*+*{margin-top:8px}
+.tre-caixa-t{display:block;font-size:var(--t-menor);font-weight:550;color:var(--acento)}
+.tre-caixa-t+*{margin-top:2px}
+.tre-caixa.atencao{background:var(--atencao-fundo)}.tre-caixa.atencao .tre-caixa-t{color:var(--atencao)}
+.tre-caixa.importante{background:var(--erro-fundo)}.tre-caixa.importante .tre-caixa-t{color:var(--erro)}
+.tre-caixa:is(.nota,.exemplo){background:var(--info-fundo)}.tre-caixa:is(.nota,.exemplo) .tre-caixa-t{color:var(--info)}
+.tre-links{margin-top:28px}
+.tre-links h2{margin-bottom:6px;font-size:var(--t-guia);font-weight:550}
+.tre-link .go{color:var(--tinta-3)}
+
+/* o vídeo: a legenda fica embaixo do palco */
+.tre-video{margin:22px 0;overflow:hidden;border-radius:var(--raio-m);background:var(--miolo)}
+.tre-vstage{position:relative;aspect-ratio:16/9;background:#070c0a} /* auditar: ok, o palco do vídeo é escuro nos dois temas */
+.tre-vcapa{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tre-vframe{position:absolute;inset:0}
+.tre-vframe :is(iframe,div){position:absolute;inset:0;display:block;width:100%;height:100%;border:0}
+.tre-vgate{position:absolute;inset:0;display:grid;place-items:center;width:100%;border:0;background:rgb(4 7 6/.34);color:#fff;cursor:pointer} /* auditar: ok, sobre a capa do vídeo */
+.tre-vgate i{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:rgb(7 12 10/.78);transition:transform var(--medio) var(--curva)} /* auditar: ok, sobre a capa do vídeo */
+.tre-vgate:hover i{transform:scale(1.06)}
+.tre-vgate:focus-visible{outline:2px solid var(--acento);outline-offset:-4px}
+.tre-vgate svg{width:28px;height:28px;margin-left:3px}
+.tre-video.tocando :is(.tre-vgate,.tre-vcapa){display:none}
+.tre-vbar{height:2px;background:var(--linha)}
+.tre-vbar i{display:block;width:0;height:100%;background:var(--acento);transition:width var(--medio) linear}
+.tre-vinfo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 10px 10px 16px}
+.tre-vinfo :is(.no,.src){font-size:var(--t-menor);color:var(--tinta-3)}
+.tre-vinfo .ttl{font-weight:500;line-height:1.35}
+.tre-vinfo .vacts{margin-left:auto}
+.tre-vmini{display:block;width:160px;margin-bottom:var(--e4);border-radius:var(--raio)}
+
+/* a verificação */
+.tre-qs{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.tre-q{padding:16px 18px}
+.tre-q-en{display:flex;gap:12px;font-weight:500;line-height:1.5}
+.tre-q-en>div{flex:1;min-width:0}
+.tre-q-en .n{flex:none;min-width:14px;color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.tre-q-res{flex:none}
+.tre-q-dica{display:block;margin-top:2px;font-size:var(--t-menor);font-weight:400;color:var(--tinta-3)}
+.tre-ops{display:grid;gap:4px;margin:12px 0 0 26px}
+.tre-op,.tre-vf{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:var(--raio);background:var(--folha);line-height:1.45}
+.tre-op>span:first-of-type,.tre-vf .tx{flex:1;min-width:0}
+label.tre-op{cursor:pointer}
+label.tre-op:hover{border-color:var(--linha-2)}
+.tre-op:has(input:checked){border-color:var(--acento);background:var(--acento-fundo)}
+.tre-op:has(input:focus-visible){outline:2px solid var(--acento);outline-offset:1px}
+.tre-op.e-certa,.tre-vf.e-certa{border-color:var(--ok);background:var(--ok-fundo)}
+.tre-op.e-errada,.tre-vf.e-errada{border-color:var(--erro);background:var(--erro-fundo)}
+.tre-ops .era{flex:none;font-size:var(--t-menor);color:var(--tinta-2)}
+.tre-ops .era:empty{display:none}
+.tre-q-exp{margin:12px 0 0 26px;font-size:var(--t-menor);line-height:1.55;color:var(--tinta-2);max-width:var(--medida)}
+.tre-envio{display:flex;flex-wrap:wrap;align-items:center;gap:var(--e3);margin-top:var(--e4)}
+.tre-res{flex:1 1 280px}
+.tre-res .n-nota{margin:0}
+.tre-envio .n-acoes{margin:0 0 0 auto}
+@media (max-width:560px){.tre-ops,.tre-q-exp{margin-left:0}.tre-vf{flex-wrap:wrap}.tre-vf .tx{flex:1 1 100%}.tre-q{padding:14px}}
+
+/* o fim, e o certificado */
+.tre-fim{text-align:center}
+.tre-fim .n-quadro{margin:4px auto 14px}
+.tre-fim h3{margin-bottom:6px}
+.tre-conferir .btn{width:100%}
+.tre-verif-cert h2{margin:14px 0 6px;font-size:var(--t-2);font-weight:500;letter-spacing:-.02em}
+.tre-verif-cert .n-pares{margin-top:var(--e5);padding:0;background:none} /* auditar: ok, os pares dentro do certificado, sem segundo fundo */
+.tre-cert-previa{aspect-ratio:297/210;max-width:760px;overflow:hidden;border-radius:var(--raio-m);background:var(--miolo)}
+.tre-cert-previa canvas{display:block;width:100%;height:auto}
+
+/* criar e importar */
+#modal h3+p:has(+.fld),.tre-novo-cod{margin-bottom:var(--e4)}
+.tre-novo-modo{margin-bottom:var(--vao)}
+.tre-imp-passos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:var(--e5)}
+.tre-imp-passos label:focus-within{outline:2px solid var(--acento);outline-offset:2px}
+.tre-imp-txt{font-family:var(--f-codigo);font-size:var(--t-menor);line-height:1.6}
+.tre-imp-res{margin-bottom:var(--e5);padding:16px 18px}
+.tre-imp-cab small{display:block;font-size:var(--t-menor);color:var(--tinta-3)}
+.tre-imp-mods{margin:10px 0 0;padding-left:20px;list-style:decimal;font-size:var(--t-menor);line-height:1.6;color:var(--tinta-2)}
+.tre-imp-mods small{color:var(--tinta-3)}
+.tre-imp-res .n-nota{margin:12px 0 0}
+.tre-probs{display:flex;flex-direction:column;gap:5px;margin:0;padding-left:18px;list-style:disc;font-size:var(--t-menor);line-height:1.5}
+.n-nota .tre-probs{margin-top:6px}
+.tre-pronto{display:flex;align-items:center;gap:6px;color:var(--ok)}
+.tre-pronto svg{width:16px;height:16px}
+
+/* o editor */
+.tre-ed-status{font-size:var(--t-menor);color:var(--tinta-3)}
+.tre-ed-status.sujo{color:var(--atencao)}
+.tre-ed-mod{padding-block:12px}
+.tre-ed-mod-hd{display:flex;align-items:center;gap:8px}
+.tre-ed-mod-hd .n{flex:none;color:var(--tinta-3);font-variant-numeric:tabular-nums}
+.tre-ed-mod-hd small{flex:none;font-size:var(--t-menor);color:var(--tinta-3)}
+.tre-ed-mod-hd .bts,.tre-ed-q-hd .bts{display:flex;flex:none;gap:2px;margin-left:auto}
+.tre-ed-abre{margin-left:-8px}
+.tre-ed-abre svg{transition:transform var(--rapido)}
+.tre-ed-mod.aberto .tre-ed-abre svg{transform:rotate(90deg)}
+#tre-ed-mods .tre-ed-tit{flex:1;min-width:0;padding-inline:8px;border-color:transparent;background:none;font-size:var(--t-guia);font-weight:500}
+#tre-ed-mods .tre-ed-tit:hover{border-color:var(--linha-2)}
+#tre-ed-mods .tre-ed-tit:focus{border-color:var(--acento);background:var(--folha)}
+.tre-ed-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 8px}
+.tre-readme-ed .tre-ed-barra{justify-content:space-between;margin-top:0}
+.tre-ed-ferr{display:flex;flex-wrap:wrap;gap:2px}
+.tre-ed-ajuda{margin-left:auto;font-size:var(--t-menor)}
+.tre-ed-corpo,.tre-readme-txt{width:100%;font-family:var(--f-codigo);font-size:var(--t-menor);line-height:1.65}
+.tre-ed-corpo{min-height:240px}
+.tre-ed-previa{min-height:120px;padding:18px 20px}
+.tre-ed-sub{margin-top:var(--e6)}
+.tre-ed-sub h3{margin-bottom:10px;font-size:var(--t-base);font-weight:550}
+.tre-ed-sub h3 .n-opcional{font-size:var(--t-menor)} /* auditar: ok, ao lado de um h3 */
+.tre-ed-link{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr) auto;gap:6px;align-items:center;margin-bottom:8px}
+.tre-ed-q{display:grid;gap:8px;margin-bottom:8px;padding:12px 16px 16px}
+.tre-ed-q-hd{display:flex;align-items:center;gap:12px}
+.tre-ed-q-hd b{font-weight:550}
+.tre-ed-q-hd select{width:auto;max-width:210px}
+.tre-ed-q textarea{min-height:64px}
+.tre-ed-ops{display:grid;gap:6px;justify-items:start}
+.tre-ed-op{display:flex;align-items:center;gap:6px;width:100%}
+.tre-ed-op input{flex:1;min-width:0}
+.tre-ed-marca,.tre-ed-vf{display:grid;place-items:center;flex:none;min-width:var(--alvo);height:var(--alvo);border:1px solid var(--linha-campo);border-radius:var(--raio);background:none;color:var(--tinta-3);cursor:pointer}
+.tre-ed-marca svg{width:18px;height:18px;opacity:0}
+.tre-ed-marca:is(:hover,:focus-visible) svg{opacity:.6}
+.tre-ed-marca[aria-pressed=true]{border-color:var(--ok);background:var(--ok-fundo);color:var(--ok)}
+.tre-ed-marca[aria-pressed=true] svg{opacity:1}
+.tre-ed-vf{min-width:96px;font-size:var(--t-menor);font-weight:500}
+.tre-ed-vf.v{border-color:var(--ok);background:var(--ok-fundo);color:var(--ok)}
+.tre-ed-vf.f{border-color:var(--erro);background:var(--erro-fundo);color:var(--erro)}
+.tre-ed-addq{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:760px){
+  .tre-ed-mod-hd{flex-wrap:wrap}.tre-ed-mod-hd small{order:5;flex:1 0 100%;padding-left:36px}.tre-ed-mod-hd .bts{order:4}
+  .tre-ed-link{grid-template-columns:minmax(0,1fr) auto}.tre-ed-link input{grid-column:1}.tre-ed-link .n-bic{grid-column:2;grid-row:1}
+  .tre-ed-ajuda{margin-left:0}
+}
+.tre-atr{max-height:380px;margin:0 -8px;padding:0 8px;overflow:auto}
+.tre-atr-l{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;min-height:var(--alvo);padding-left:calc(var(--prof)*16px)}
+.tre-atr-l .check{font-size:var(--t-menor)} /* auditar: ok, lista densa de pessoas */
+.tre-atr-l.on .check{font-weight:550}
+.tre-atr-l .n-recorte{margin-left:26px}
+.tre-revs{display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.tre-revs div{display:flex;align-items:center;gap:8px}
+.tre-revs b{font-weight:550}
+.tre-revs small{font-size:var(--t-menor);color:var(--tinta-3)}
+.tre-revs p{font-size:var(--t-menor);line-height:1.5;color:var(--tinta-2)}
+#modal .check small{display:block;margin-top:2px;font-size:var(--t-menor);color:var(--tinta-3)}
+.tre-arq-lista{max-height:50dvh;margin-top:var(--e4);overflow:auto}
+.tre-arq{display:flex;align-items:center;gap:14px;width:100%;min-height:var(--alvo);padding:6px 10px;border-radius:var(--raio);text-align:left}
+.tre-arq:hover{background:var(--toque)}
+.tre-arq .tre-cod{flex:none;min-width:112px;color:var(--tinta-3)}
+.tre-previa-abas{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 var(--e5)}
+.tre-previa-tt{margin-bottom:14px;font-size:var(--t-2);font-weight:500;letter-spacing:-.02em}
+.tre-previa :is(.tre-md,.tre-links){max-width:var(--medida)}
+.tre-previa .tre-verif{margin-top:var(--e6)}
+.tre-previa .tre-verif h2{margin-bottom:10px;font-size:var(--t-guia);font-weight:550}
+
+/* o README */
+.tre-readme-txt{min-height:60dvh;max-height:none}
+.tre-readme-ver{max-width:var(--medida)}
+.tre-pedido{white-space:pre-wrap}
+}

@@ -10,20 +10,20 @@ try{for(const papel of ['admin','leitura']){
  await p.route('**/*supabase*.js',r=>r.fulfill({contentType:'application/javascript',body:stub.replace("papel:'admin'",`papel:'${papel}'`)}));
  await p.route('https://brand.neurodynamics.dev/**',r=>r.abort());await p.route('https://fonts.googleapis.com/**',r=>r.abort());
  await p.goto('http://localhost:8765/#/marca');await p.getByRole('heading',{name:'Modelos',exact:true}).waitFor();
- assert.equal(await p.locator('#main .cab .eyebrow').textContent(),'Marca');n++;
+ assert.ok((await p.locator('#main .n-secoes[aria-label="Marca"] [aria-current="page"]').textContent()).startsWith('Modelos'));n++;
  assert.equal(await p.locator('.marca-tile').count(),14);n++;
  /* o que era público saiu daqui */
  assert.equal(await p.locator('.marca-tile').getByText(/Wallpaper|desktop|Imagotipo/).count(),0);n++;
  assert.equal(await p.locator('.marca-tile button').count(),0);n++;
  await p.getByRole('button',{name:'Controlados'}).click();assert.equal(await p.locator('.marca-tile').count(),6);n++;
- await p.getByRole('button',{name:'Templates'}).click();assert.equal(await p.locator('.marca-tile').count(),8);n++;
- assert.ok(await p.getByRole('link',{name:/Abrir o manual/}).isVisible());n++;
+ await p.getByRole('button',{name:'Do dia a dia'}).click();assert.equal(await p.locator('.marca-tile').count(),8);n++;
+ assert.ok(await p.getByRole('link',{name:'Manual da marca'}).isVisible());n++;
  assert.equal(await p.locator('#main .btn.solid').count(),1);n++;
  await p.evaluate(()=>location.hash='#/marca/assinatura');await p.locator('#marca-sig-nome').waitFor();assert.equal(await p.locator('#marca-sig-nome').inputValue(),'Ana Figueiredo');n++;
  await p.locator('#marca-sig-pronomes').fill('ela/dela');assert.ok((await p.locator('#marca-sig-previa').getAttribute('srcdoc')).includes('ela/dela'));n++;
  await p.getByRole('button',{name:'Resposta',exact:true}).click();assert.ok(!(await p.locator('#marca-sig-previa').getAttribute('srcdoc')).includes('Nova mensagem'));n++;
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));n++;
- await p.evaluate(()=>location.hash='#/marca/interfaces');await p.getByRole('heading',{name:'Interfaces'}).waitFor();assert.ok(await p.getByRole('link',{name:/Abrir o manual/}).isVisible());n++;
+ await p.evaluate(()=>location.hash='#/marca/interfaces');await p.getByRole('heading',{name:'Interfaces'}).waitFor();assert.ok(await p.getByRole('link',{name:'Manual da marca'}).isVisible());n++;
  await p.evaluate(()=>location.hash='#/marca/config');await p.waitForTimeout(500);
  if(papel==='admin'){assert.ok(await p.getByRole('button',{name:'Salvar vínculos'}).isVisible());n++;}else{assert.equal(await p.evaluate(()=>location.hash),'#/marca');n++;}
  assert.deepEqual(erros,[]);n++;await p.close();
@@ -49,13 +49,13 @@ for(const modo of ['ok','falha','so-en']){const falha=modo==='falha';
   assert.equal(await p.getByRole('group',{name:'Idioma'}).count(),0);n++;
   assert.ok(await p.getByRole('group',{name:'Estilo'}).isVisible());n++;
   await p.getByRole('group',{name:'Estilo'}).getByRole('button',{name:'Foto e faixa'}).click();
-  assert.deepEqual(await p.locator('.li-tile h3').allTextContents(),['Health, engineered.']);n++;
+  assert.deepEqual(await p.locator('.li-tile h2').allTextContents(),['Health, engineered.']);n++;
  }else if(falha){
-  await p.locator('.estado-erro').waitFor();assert.ok((await p.locator('.estado-erro').textContent()).includes('As capas não abriram'));n++;
+  await p.locator('#main .n-nota.erro[role="alert"]').waitFor();assert.ok((await p.locator('#main .n-nota.erro').textContent()).includes('As capas não abriram'));n++;
   assert.ok(await p.getByRole('button',{name:'Tentar de novo'}).isVisible());n++;
  }else{
   await p.locator('.li-tile').first().waitFor();
-  assert.equal(await p.locator('.nav1 a.on, .secoes a.on, [aria-current="page"]').filter({hasText:'Capas do LinkedIn'}).count()>0,true);n++;
+  assert.equal(await p.locator('#main .n-secoes [aria-current="page"]').filter({hasText:'Capas do LinkedIn'}).count()>0,true);n++;
   assert.equal(await p.locator('.li-tile').count(),3);n++;
   await p.locator('.li-tile img').first().scrollIntoViewIfNeeded();
   await p.waitForFunction(()=>{const i=document.querySelector('.li-tile img');return i&&i.complete&&i.naturalWidth>0;});
@@ -63,15 +63,17 @@ for(const modo of ['ok','falha','so-en']){const falha=modo==='falha';
   await p.getByRole('group',{name:'Idioma'}).getByRole('button',{name:'Português'}).click();assert.equal(await p.locator('.li-tile').count(),1);n++;
   await p.getByRole('group',{name:'Idioma'}).getByRole('button',{name:'Inglês'}).click();
   await p.getByRole('group',{name:'Estilo'}).getByRole('button',{name:'Foto inteira'}).click();
-  assert.deepEqual(await p.locator('.li-tile h3').allTextContents(),['Tools for health.']);n++;
-  const [d]=await Promise.all([p.waitForEvent('download'),p.locator('.li-tile').first().getByRole('button',{name:'Perfil'}).click()]);
+  assert.deepEqual(await p.locator('.li-tile h2').allTextContents(),['Tools for health.']);n++;
+  const [d]=await Promise.all([p.waitForEvent('download'),p.locator('.li-tile').first().getByRole('button',{name:'Baixar para Perfil'}).click()]);
   assert.equal(d.suggestedFilename(),'neurodynamics-linkedin-perfil-en-tools-for-health.jpg');n++;
-  const [d2]=await Promise.all([p.waitForEvent('download'),p.locator('.li-tile').first().getByRole('button',{name:'Página da empresa'}).click()]);
+  const [d2]=await Promise.all([p.waitForEvent('download'),p.locator('.li-tile').first().getByRole('button',{name:'Baixar para Página da empresa'}).click()]);
   assert.equal(d2.suggestedFilename(),'neurodynamics-linkedin-empresa-en-tools-for-health.jpg');n++;
   assert.ok(pedidos.includes('/downloads/linkedin/empresa/en-tools-for-health.jpg'));n++;
   assert.equal(await p.locator('#main .btn.solid').count(),0);n++;
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));n++;
-  assert.ok(await p.evaluate(()=>arvoreDoMenu().some(e=>(e.filhos||[]).some(f=>f.r==='marca'&&f.sub==='linkedin'&&f.rot==='Capas do LinkedIn'))));n++;
+  /* na casca nova o menu leva a Marca, e as capas são uma seção dela */
+  assert.equal(await p.locator('#main .n-secoes a[href="#/marca/linkedin"]').textContent(),'Capas do LinkedIn');n++;
+  assert.ok(await p.evaluate(()=>[...document.querySelectorAll('nav a[href="#/marca"][aria-current]')].some(a=>/Marca/.test(a.textContent))));n++;
  }
  assert.deepEqual(erros,[]);n++;await p.close();
 }

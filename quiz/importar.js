@@ -183,7 +183,7 @@
       membro_inativo: `O membro ${v} não está ativo no SOMA (desligado ou egresso).`,
       colchete_com_comentario: `O comentário entre colchetes saiu do texto: "${v}".`,
       genero: `Confira o gênero: "${v}".`,
-      kahoot_trocado: 'Troquei "Kahoot" por "NeuroQuiz".',
+      kahoot_trocado: '"Kahoot" trocado por "NeuroQuiz".',
       corretas: `${v} alternativas certas: todas valem.`,
       alternativas_iguais: 'Há alternativas iguais.',
       sem_correta: 'Nenhuma alternativa marcada como certa.',
@@ -197,7 +197,7 @@
   async function lerDocx(arquivo, JSZip) {
     const zip = await JSZip.loadAsync(arquivo);
     const doc = zip.file('word/document.xml');
-    if (!doc) throw new Error('Este arquivo não parece um .docx do Word.');
+    if (!doc) throw new Error('Este arquivo não é um .docx do Word.');
     return perguntasCruas(paragrafos(await doc.async('string')));
   }
   function revisar(cruas, membros) {

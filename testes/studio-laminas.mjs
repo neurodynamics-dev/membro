@@ -34,23 +34,17 @@ for (const toque of [false, true]){
       const li = document.querySelectorAll('.cr-lams li')[1];
       const cima = li.querySelector('.icon-btn.cima'), baixo = li.querySelector('.icon-btn.baixo');
       /* back é o chevron para a esquerda e chevron, para a direita: girando 90°, um aponta para cima e o outro para baixo */
-      return { cima: cima && cima.innerHTML.includes('15 18') || cima?.outerHTML.slice(0, 0), rc: rot(cima.querySelector('.ic')), rb: rot(baixo.querySelector('.ic')),
+      return { cima: cima && cima.innerHTML.includes('15 18') || cima?.outerHTML.slice(0, 0), rc: rot(cima.querySelector('svg')), rb: rot(baixo.querySelector('svg')),
         icCima: cima.getAttribute('onclick'), icBaixo: baixo.getAttribute('onclick') };
     });
     confere('as setas giram 90° (o chevron à esquerda vira para cima, o à direita, para baixo)', dir.rc === 90 && dir.rb === 90, dir);
+    /* o select é o do navegador: ele cabe na coluna, e a opção escolhida se lê inteira */
     const sel = await p.evaluate(() => {
-      const s = document.getElementById('cr-novo-lay'), w = s.closest('.nro-select');
-      const c = document.createElement('canvas').getContext('2d'); const b = w.querySelector('.nro-select-button');
-      c.font = getComputedStyle(b).font;
-      const maior = Math.max(...[...s.options].map(o => c.measureText(o.text).width));
-      return { w: Math.round(w.getBoundingClientRect().width), maior: Math.round(maior) };
+      const s = document.getElementById('cr-novo-lay'), e = getComputedStyle(s), c = document.createElement('canvas').getContext('2d'); c.font = e.font;
+      const r = s.getBoundingClientRect(), dentro = r.width - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight), col = s.closest('.cr-sec').getBoundingClientRect();
+      return { dentro: Math.round(dentro), texto: Math.round(c.measureText(s.selectedOptions[0].text).width), cabe: r.left >= col.left && r.right <= col.right };
     });
-    confere('o select de leiaute tem a largura da opção mais longa', sel.w >= sel.maior + 30, sel);
-    await p.click('#cr-novo-lay + .nro-select-button, .cr-add .nro-select-button'); await p.waitForTimeout(200);
-    const lista = await p.evaluate(() => { const l = document.querySelector('.nro-select-list'); const r = l.getBoundingClientRect();
-      return { cabe: [...l.querySelectorAll('button')].every(b => b.scrollWidth <= b.clientWidth + 1), dentro: r.left >= 0 && r.right <= innerWidth }; });
-    confere('a lista aberta mostra as opções inteiras, dentro da tela', lista.cabe && lista.dentro, lista);
-    await p.keyboard.press('Escape');
+    confere('o select de leiaute mostra a opção escolhida inteira, dentro da coluna', sel.cabe && sel.dentro >= sel.texto, sel);
     await p.click('.cr-lams li:nth-child(1) .icon-btn.baixo'); await p.waitForTimeout(300);
     confere('o botão "para baixo" troca com a de baixo', JSON.stringify(await ordem()) === JSON.stringify([antes[1], antes[0], antes[2]]), await ordem());
     await p.click('.cr-lams li:nth-child(2) .icon-btn.cima'); await p.waitForTimeout(300);

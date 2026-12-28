@@ -14,11 +14,11 @@
 (() => {
   'use strict';
 
-  const PROD = { url: 'https://rxzmkyjttzzpwtodqkve.supabase.co', key: 'sb_publishable_MJFR-aaQqTS1BthxYJG2kg_5XGhs9wg' };
   // só em localhost a página aceita outro banco (o ambiente de teste); no ar, nunca
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.NQ_LOCAL && window.NQ_LOCAL.url ? window.NQ_LOCAL : null;
-  const CFG = LOCAL || PROD;
-  const sb = window.supabase ? window.supabase.createClient(CFG.url, CFG.key) : null;
+  // 'implicit': o link do e-mail abre em qualquer aparelho, não só no que o pediu
+  const sb = !window.supabase ? null : LOCAL ? window.supabase.createClient(LOCAL.url, LOCAL.key)
+    : window.NROSSO ? NROSSO.cliente({ fluxo: 'implicit' }) : null;
   const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
   const FOTO_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
   const ENDERECO = 'membro.neurodynamics.dev/quiz';
@@ -29,9 +29,11 @@
     '<svg class="forma" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/></svg>',
     '<svg class="forma" viewBox="0 0 100 100" aria-hidden="true"><path d="M36 7h28v29h29v28H64v29H36V64H7V36h29z"/></svg>'];
   const NOME_FORMA = ['quadrado', 'triângulo', 'círculo', 'cruz'];
+  const { ic } = UI;
   const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const XIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const TIPO = { classica: 'Clássica', quem: 'Quem é quem', whatsapp: 'Mensagem' };
+  const TENTE = 'Confira a internet e tente de novo.';
 
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -96,6 +98,7 @@
     if (window.NQSom) NQSom.parar();
     fechaDlg();
     document.body.classList.remove('na-tv');
+    document.body.classList.add('noite');   // o jogo é na noite; o editor segue o tema da pessoa
   }
   const aoSair = f => limpezas.push(f);
   function intervalo(f, ms) { const id = setInterval(f, ms); aoSair(() => clearInterval(id)); return id; }
@@ -115,22 +118,11 @@
   }
   const pin3 = p => String(p || '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
   const tamTexto = t => (t || '').length > 110 ? 'muito' : (t || '').length > 70 ? 'longo' : '';
-  function toast(msg, tipo = 'ok') {
-    const box = $('#toast'); if (!box) return;
-    const el = document.createElement('div');
-    el.className = 'toast ' + tipo; el.innerHTML = `<span class="dt"></span><span>${esc(msg)}</span>`;
-    box.appendChild(el); setTimeout(() => el.remove(), 4200);
-  }
-  function abreDlg(html, cls = '') {
-    fechaDlg();
-    const veu = document.createElement('div'); veu.className = 'veu open'; veu.id = 'nq-veu';
-    const dlg = document.createElement('div'); dlg.className = 'dlg open nq-dlg ' + cls; dlg.id = 'nq-dlg';
-    dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.innerHTML = html;
-    veu.addEventListener('click', fechaDlg);
-    document.body.append(veu, dlg);
-    return dlg;
-  }
-  function fechaDlg() { $('#nq-veu')?.remove(); $('#nq-dlg')?.remove(); }
+  const toast = (msg, erro) => NRO.recado(msg, { erro: !!erro });
+  /* a janela da vez: a folha da biblioteca, uma por vez */
+  let dlgAtual = null;
+  function abreDlg(op) { fechaDlg(); const d = NRO.folha({ ...op, aoFechar: () => { if (dlgAtual === d) dlgAtual = null; } }); dlgAtual = d; return d; }
+  function fechaDlg() { const d = dlgAtual; dlgAtual = null; if (d) { d.close(); d.remove(); } }   // sai na hora: a próxima usa os mesmos ids
 
   /* ============================================================
      A ENTRADA: a conta do SOMA
@@ -138,8 +130,7 @@
   function centro(html) { sair(); app.innerHTML = `<main class="nq-centro">${html}</main>`; }
   const MARCA = '<div class="nq-marca">Neuro<b>Quiz</b></div>';
   function telaLogin(msg) {
-    centro(`${MARCA}<h1>Entre com a sua conta do SOMA</h1>
-      <p class="nota">O NeuroQuiz é só da equipe. Você joga com o seu nome e a sua foto do SOMA.</p>
+    centro(`${MARCA}<h1>Entrar</h1><p class="nota">Com a conta do SOMA.</p>
       <form class="nq-form" id="f-entrar" novalidate>
         <div class="fld"><label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required></div>
         <div class="fld"><label for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="current-password" required></div>
@@ -152,44 +143,44 @@
       const bt = $('#l-btn'), m = $('#l-msg'); bt.disabled = true; m.textContent = ''; m.classList.remove('ruim');
       try {
         const { error } = await sb.auth.signInWithPassword({ email: $('#l-email').value.trim(), password: $('#l-senha').value });
-        if (error) { m.classList.add('ruim'); m.textContent = /not confirmed/i.test(error.message || '') ? 'Falta confirmar o e-mail da sua conta.' : 'E-mail ou senha incorretos.'; return; }
+        if (error) { m.classList.add('ruim'); m.textContent = /not confirmed/i.test(error.message || '') ? 'O e-mail da conta ainda não foi confirmado. Abra o link que chegou nele.' : 'E-mail ou senha incorretos.'; return; }
         await portao();
-      } catch (e) { m.classList.add('ruim'); m.textContent = 'Não foi possível entrar agora. Tente de novo.'; }
+      } catch (e) { m.classList.add('ruim'); m.textContent = 'A entrada não foi concluída. ' + TENTE; }
       finally { if (document.body.contains(bt)) bt.disabled = false; }
     });
     $('#l-esqueci').addEventListener('click', async () => {
       const email = $('#l-email').value.trim(), m = $('#l-msg');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { m.classList.add('ruim'); m.textContent = 'Escreva o seu e-mail acima e toque de novo.'; return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { m.classList.add('ruim'); m.textContent = 'Escreva o e-mail acima e toque de novo.'; return; }
       try { await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' }); } catch (e) { /* responde igual */ }
-      m.classList.remove('ruim'); m.textContent = 'Se houver uma conta com este e-mail, o link para criar a senha nova chega em instantes.';
+      m.classList.remove('ruim'); m.textContent = 'Se houver uma conta com este e-mail, o link para a senha nova chega em instantes.';
     });
     $('#l-email').focus();
   }
   function telaSemAcesso(email) {
-    centro(`${MARCA}<h1>Esta conta não joga</h1>
-      <p class="nota">O NeuroQuiz é para membros ativos da NeuroDynamics${email ? `. Você entrou como ${esc(email)}` : ''}.</p>
-      <button class="btn ghost" id="l-sair">Sair e entrar com outra conta</button>`);
+    centro(`${MARCA}<h1>Conta sem acesso</h1>
+      <p class="nota">Só membros ativos participam.${email ? ` Esta conta é ${esc(email)}.` : ''}</p>
+      <button class="btn ghost" id="l-sair">Entrar com outra conta</button>`);
     $('#l-sair').addEventListener('click', sairDaConta);
   }
   function semPermissao() {
-    centro(`${MARCA}<h1>Esta tela é de quem conduz o quiz</h1>
-      <p class="nota">O editor e a TV são da gestão do SOMA (administração, Depto. de Pessoal e liderança).</p>
-      <a class="btn ghost" href="#">Jogar com um PIN</a>`);
+    centro(`${MARCA}<h1>Tela da gestão</h1>
+      <p class="nota">O editor e a TV são da administração, do Depto. de Pessoal e da liderança.</p>
+      <a class="btn ghost" href="#">Entrar com um PIN</a>`);
   }
-  async function sairDaConta() { try { await sb.auth.signOut(); } catch (e) { /* volta ao login igual */ } EU = null; telaLogin(); }
+  async function sairDaConta() { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* volta ao login igual */ } EU = null; telaLogin(); }
   function mensagem(titulo, texto, botao, acao) {
     centro(`${MARCA}<h1>${esc(titulo)}</h1><p class="nota">${esc(texto)}</p>${botao ? `<button class="btn ghost" id="m-bt">${esc(botao)}</button>` : ''}`);
     if (botao) $('#m-bt').addEventListener('click', acao);
   }
 
   async function portao() {
-    if (!sb) return mensagem('Não carregou', 'Recarregue a página.');
+    if (!sb) return mensagem('A página não carregou', 'Confira a internet e recarregue.');
     let s = null;
     try { s = (await sb.auth.getSession()).data.session; } catch (e) { s = null; }
     if (!s) return telaLogin();
     let jogar, gerir;
     try { [jogar, gerir] = await Promise.all([rpc('quiz_pode_jogar', {}, { tentativas: 4 }), rpc('quiz_pode_gerir', {}, { tentativas: 4 })]); }
-    catch (e) { return mensagem('Sem conexão', 'Não consegui falar com o SOMA. Confira a internet.', 'Tentar de novo', portao); }
+    catch (e) { return mensagem('Sem conexão', TENTE, 'Tentar de novo', portao); }
     if (!jogar) return telaSemAcesso(s.user && s.user.email);
     EU = { uid: s.user.id, email: s.user.email, gestao: !!gerir };
     sincronizar();
@@ -211,14 +202,14 @@
      O CELULAR
      ============================================================ */
   function telaPin(msg, valor) {
-    centro(`${MARCA}<h1>Digite o PIN que está na TV</h1>
+    centro(`${MARCA}<h1>Entrar na partida</h1>
       <form class="nq-form" id="f-pin" novalidate>
-        <div class="fld"><label for="pin">PIN do jogo</label>
+        <div class="fld"><label for="pin">PIN que está na TV</label>
           <input id="pin" class="nq-pin" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off" value="${esc(valor || '')}" placeholder="000 000"></div>
-        <button class="btn solid" type="submit">Entrar no jogo</button>
+        <button class="btn solid" type="submit">Entrar</button>
         <p class="nq-msg ${msg ? 'ruim' : ''}" role="status">${esc(msg || '')}</p>
       </form>
-      ${EU && EU.gestao ? '<a class="nq-link" href="#editor">Editor de perguntas e partidas</a>' : ''}`);
+      ${EU && EU.gestao ? '<a class="nq-link" href="#editor">Perguntas e partidas</a>' : ''}`);
     const inp = $('#pin');
     inp.addEventListener('input', () => { const d = inp.value.replace(/\D/g, '').slice(0, 6); inp.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d; });
     $('#f-pin').addEventListener('submit', ev => {
@@ -234,11 +225,11 @@
   async function jogador(pin) {
     sair();
     J = { pin, st: null, enviando: null, buscando: false, ultimo: 0, chave: '', ultBusca: 0 };
-    app.innerHTML = `<div class="cel"><div class="cel-corpo"><span class="spin"></span><p>Entrando no jogo…</p></div></div>`;
+    app.innerHTML = `<div class="cel"><div class="cel-corpo"><span class="spin"></span><p>Entrando na partida</p></div></div>`;
     let r;
     try { r = await rpc('quiz_entrar', { p_pin: pin }, { tentativas: 5 }); }
-    catch (e) { return telaPin('Sem conexão. Confira a internet e tente de novo.', pin3(pin)); }
-    if (!r || r.status === 'pin_invalido') return telaPin('Não achei uma partida com esse PIN.', pin3(pin));
+    catch (e) { return telaPin('Sem conexão. ' + TENTE, pin3(pin)); }
+    if (!r || r.status === 'pin_invalido') return telaPin('Nenhuma partida com este PIN. Confira o número na TV.', pin3(pin));
     if (r.status !== 'ok') return telaSemAcesso(EU && EU.email);
     aplicaJ(r);
     J.canal = ouvir(['neuroquiz:' + r.sessao.id], sinalJ);
@@ -303,12 +294,12 @@
     J.chave = chave;
     let corpo;
     const eu = J.st.eu;
-    if (sub === 'lobby') corpo = `<div class="cel-corpo">${av(eu, 'grande')}<h2>Você está dentro!</h2><p>Procure o seu nome na TV. O jogo começa já já.</p></div>`;
-    else if (sub === 'prep') corpo = `<div class="cel-corpo"><p>Pergunta ${s.rodada}</p><div class="cel-grande" id="cd">…</div><h2>Prepare-se!</h2>
+    if (sub === 'lobby') corpo = `<div class="cel-corpo">${av(eu, 'grande')}<h2>Na partida</h2><p>Procure o seu nome na TV.</p></div>`;
+    else if (sub === 'prep') corpo = `<div class="cel-corpo"><p>Pergunta ${s.rodada}</p><div class="cel-grande" id="cd"></div><h2>Prepare-se</h2>
       <div class="cel-barra" style="max-width:280px"><i id="cb"></i></div></div>`;
     else if (sub === 'botoes') {
       const p = J.st.pergunta || {}, n = p.n_alt || 4, comTexto = s.texto_no_celular && p.alternativas;
-      corpo = `${comTexto && p.texto ? `<div class="cel-corpo" style="flex:none;padding-bottom:0"><p style="color:var(--ink);font-weight:600">${esc(p.texto)}</p></div>` : ''}
+      corpo = `${comTexto && p.texto ? `<div class="cel-corpo" style="flex:none;padding-bottom:0"><p style="color:var(--tinta);font-weight:500">${esc(p.texto)}</p></div>` : ''}
         <div class="cel-barra" style="width:auto;margin:0 10px"><i id="cb"></i></div>
         <div class="cel-botoes ${n === 2 ? 'n2' : ''} ${comTexto ? 'com-texto' : ''}">${Array.from({ length: n }, (_, l) => {
           const a = comTexto ? p.alternativas[l] : null;
@@ -318,15 +309,15 @@
     } else if (sub === 'enviada') {
       const l = J.st.minha ? J.st.minha.letra : J.enviando.letra, falhou = J.enviando && J.enviando.estado === 'falhou';
       corpo = `<div class="cel-corpo"><div class="cel-escolha op${l}">${FORMA[l]}</div>
-        <h2>${falhou ? 'Não foi enviada' : J.st.minha ? 'Resposta enviada' : 'Enviando…'}</h2>
-        <p>${falhou ? 'A internet falhou. Toque para mandar de novo.' : J.st.minha ? 'Agora é com a TV.' : 'Segure aí um instante.'}</p>
-        ${falhou ? `<button class="btn solid" id="reenviar">Mandar de novo</button>` : ''}</div>`;
-    } else if (sub === 'tempo') corpo = `<div class="cel-corpo"><div class="cel-grande">0</div><h2>Tempo esgotado</h2><p>Fique de olho na TV.</p></div>`;
+        <h2>${falhou ? 'Resposta não enviada' : J.st.minha ? 'Resposta enviada' : 'Enviando'}</h2>
+        ${falhou ? '<p>Confira a internet e envie de novo.</p>' : J.st.minha ? '<p>O resultado aparece na TV.</p>' : ''}
+        ${falhou ? `<button class="btn solid" id="reenviar">Enviar de novo</button>` : ''}</div>`;
+    } else if (sub === 'tempo') corpo = `<div class="cel-corpo"><div class="cel-grande">0</div><h2>Tempo esgotado</h2><p>O resultado aparece na TV.</p></div>`;
     else if (sub === 'revelacao') corpo = resultadoJ();
-    else if (sub === 'placar') corpo = `<div class="cel-corpo"><p>Você está em</p><div class="cel-pos">${eu.posicao || '–'}º</div>
-      <p>${eu.pontos} pontos${J.st.atras_de ? `, ${J.st.atras_de.diferenca} atrás de ${esc(J.st.atras_de.curto)}` : eu.posicao === 1 ? ': na liderança!' : ''}</p></div>`;
-    else if (sub === 'fim') corpo = `<div class="cel-corpo">${eu.posicao && eu.posicao <= 3 ? `<div class="medalha p${eu.posicao}">${eu.posicao}º</div><h2>Você está no pódio!</h2>`
-      : `<div class="cel-pos">${eu.posicao || '–'}º</div><h2>Fim de jogo</h2>`}
+    else if (sub === 'placar') corpo = `<div class="cel-corpo"><p>Você está em</p><div class="cel-pos">${eu.posicao ? eu.posicao + 'º' : ''}</div>
+      <p>${eu.pontos} pontos${J.st.atras_de ? `, ${J.st.atras_de.diferenca} atrás de ${esc(J.st.atras_de.curto)}` : eu.posicao === 1 ? ', na liderança' : ''}</p></div>`;
+    else if (sub === 'fim') corpo = `<div class="cel-corpo">${eu.posicao && eu.posicao <= 3 ? `<div class="medalha p${eu.posicao}">${eu.posicao}º</div><h2>No pódio</h2>`
+      : `<div class="cel-pos">${eu.posicao ? eu.posicao + 'º' : ''}</div><h2>Fim da partida</h2>`}
       <p>${eu.pontos} pontos, ${eu.acertos} ${eu.acertos === 1 ? 'acerto' : 'acertos'} em ${s.total} perguntas.</p></div>`;
     else corpo = `<div class="cel-corpo"><span class="spin"></span></div>`;
     app.innerHTML = `<div class="cel">${topoJ()}${corpo}${peJ()}</div>`;
@@ -339,9 +330,9 @@
     const m = J.st.minha, eu = J.st.eu, corretas = J.st.corretas || [];
     const acertou = m && (m.correta != null ? m.correta : corretas.includes(m.letra));
     const pos = eu.posicao ? `Você está em <b>${eu.posicao}º</b> lugar${J.st.atras_de ? `, ${J.st.atras_de.diferenca} pontos atrás de ${esc(J.st.atras_de.curto)}` : eu.posicao === 1 ? ', na liderança' : ''}.` : '';
-    if (!m) return `<div class="cel-res nada"><div class="selo">${XIS}</div><h2>Sem resposta</h2><p>${pos || 'Fica para a próxima.'}</p></div>`;
-    if (!acertou) return `<div class="cel-res erro"><div class="selo">${XIS}</div><h2>Não foi dessa vez</h2><p>${pos}</p></div>`;
-    return `<div class="cel-res ok"><div class="selo">${CHECK}</div><h2>Correto!</h2>
+    if (!m) return `<div class="cel-res nada"><div class="selo">${XIS}</div><h2>Sem resposta</h2><p>${pos}</p></div>`;
+    if (!acertou) return `<div class="cel-res erro"><div class="selo">${XIS}</div><h2>Resposta errada</h2><p>${pos}</p></div>`;
+    return `<div class="cel-res ok"><div class="selo">${CHECK}</div><h2>Resposta certa</h2>
       ${m.pontos != null ? `<div class="pts">+${m.pontos + (m.bonus || 0)}</div>` : '<span class="spin"></span>'}
       ${m.bonus ? `<div class="seq">${eu.sequencia} acertos seguidos: +${m.bonus} de bônus</div>` : ''}<p>${pos}</p></div>`;
   }
@@ -369,8 +360,8 @@
       const r = await rpc('quiz_responder', { p_sessao: s.id, p_rodada: rodada, p_letra: l }, { tentativas: 5 });
       if (J.st.sessao.rodada !== rodada) return;
       if (r.status === 'ok' || r.status === 'ja_respondeu') { J.st.minha = { letra: r.letra, recebida_em: r.recebida_em }; J.enviando = null; }
-      else if (r.status === 'cedo') { J.enviando = null; toast('Calma: a pergunta ainda não abriu.', 'aviso'); }
-      else { J.enviando = null; J.st.minha = null; toast('Tempo esgotado: a resposta chegou depois do prazo.', 'aviso'); }
+      else if (r.status === 'cedo') { J.enviando = null; toast('A pergunta ainda não abriu.'); }
+      else { J.enviando = null; J.st.minha = null; toast('A resposta chegou depois do prazo e não vale.', true); }
     } catch (e) { if (J.enviando) J.enviando.estado = 'falhou'; }
     J.chave = ''; desenhaJ();
   }
@@ -383,7 +374,7 @@
     sair();
     document.body.classList.add('na-tv');
     T = { sid, st: null, busy: false, sub: '', fechando: false, tique: 0, podio: null };
-    app.innerHTML = `<div class="tv"><div class="carregando"><span class="spin"></span> Abrindo a partida…</div></div>`;
+    app.innerHTML = `<div class="tv"><div class="carregando"><span class="spin"></span> Abrindo a partida</div></div>`;
     await atualizaT();
     if (!T.st) return;
     T.canal = ouvir(['neuroquiz:' + sid, 'neuroquiz:' + sid + ':tv'], sinalT);
@@ -405,7 +396,7 @@
   }
   async function atualizaT() {
     try { aplicaT(await rpc('quiz_tv', { p_sessao: T.sid })); }
-    catch (e) { if (!T.st) mensagem('Sem conexão', 'Não consegui abrir a partida.', 'Tentar de novo', () => tv(T.sid)); }
+    catch (e) { if (!T.st) mensagem('Sem conexão', TENTE, 'Tentar de novo', () => tv(T.sid)); }
   }
   function aplicaT(r) {
     if (!T) return;
@@ -431,21 +422,21 @@
     if (T.st.sessao.fase === 'fim' && T.podio && T.podio.passo < 4) return pularPodio();
     T.busy = true;
     try { aplicaT(await rpc('quiz_avancar', { p_sessao: T.sid, p_seq: T.st.sessao.seq }, { tentativas: 4 })); }
-    catch (e) { toast('Não consegui falar com o banco. Tento de novo sozinho.', 'erro'); setTimeout(() => { if (T) T.fechando = false; }, 1500); }
+    catch (e) { toast('Sem conexão. A TV tenta de novo em instantes.', true); setTimeout(() => { if (T) T.fechando = false; }, 1500); }
     finally { T.busy = false; }
   }
-  function alternarSom() { NQSom.definirMudo(!NQSom.mudo()); const b = $('#tv-som'); if (b) b.textContent = NQSom.mudo() ? 'Ligar o som' : 'Som'; }
+  function alternarSom() { NQSom.definirMudo(!NQSom.mudo()); const b = $('#tv-som'); if (b) b.textContent = NQSom.mudo() ? 'Ligar som' : 'Desligar som'; }
   function telaCheia() { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) { /* sem tela cheia */ } }
 
   function topoT() {
     const s = T.st.sessao;
-    const rot = { lobby: 'Começar', pergunta: 'Encerrar a pergunta', revelacao: s.rodada >= s.total ? 'Ver o pódio' : 'Avançar', placar: 'Próxima pergunta', fim: 'Fim' }[s.fase];
+    const rot = { lobby: 'Começar', pergunta: 'Encerrar pergunta', revelacao: s.rodada >= s.total ? 'Ver pódio' : 'Avançar', placar: 'Próxima pergunta', fim: 'Fim' }[s.fase];
     return `<header class="tv-topo"><span class="marca">Neuro<b>Quiz</b></span>
       <span class="dado"><small>PIN</small> ${pin3(s.pin)}</span>
-      ${s.fase !== 'lobby' && s.fase !== 'fim' ? `<span class="dado">${s.rodada} <small>de ${s.total}</small></span>` : ''}
+      ${s.fase === 'placar' ? `<span class="dado">${s.rodada} <small>de ${s.total}</small></span>` : ''}
       <span class="sep"></span><span class="dado" id="tv-jog">${T.st.jogadores_n} <small>${T.st.jogadores_n === 1 ? 'jogador' : 'jogadores'}</small></span>
-      <div class="tv-ctl"><button class="btn ghost" id="tv-som">${NQSom.mudo() ? 'Ligar o som' : 'Som'}</button>
-        <button class="btn ghost" id="tv-tela">Tela cheia</button>
+      <div class="tv-ctl"><button class="btn ghost" id="tv-som">${NQSom.mudo() ? 'Ligar som' : 'Desligar som'}</button>
+        <button class="btn ghost" id="tv-tela">Tela inteira</button>
         ${s.fase !== 'fim' ? `<button class="btn solid" id="tv-av">${rot}</button>` : `<a class="btn ghost" href="#editor/partidas">Editor</a>`}</div></header>`;
   }
   function ligaTopo() {
@@ -457,7 +448,7 @@
     const s = T.st.sessao;
     const corpo = { lobby: lobbyT, pergunta: perguntaT, revelacao: revelacaoT, placar: placarT, fim: podioT }[s.fase]();
     const prox = (s.fase === 'revelacao' || s.fase === 'placar') ? '<div class="tv-dica tv-proxima" id="prox"></div>' : '';
-    app.innerHTML = `<div class="tv">${topoT()}<main class="tv-corpo">${corpo}</main>${s.fase === 'lobby' ? '<div class="tv-dica"><kbd>Espaço</kbd> começa · <kbd>M</kbd> som · <kbd>F</kbd> tela cheia</div>' : prox}</div>`;
+    app.innerHTML = `<div class="tv">${topoT()}<main class="tv-corpo">${corpo}</main>${s.fase === 'lobby' ? '<div class="tv-dica"><span><kbd>Espaço</kbd> começar</span><span><kbd>M</kbd> som</span><span><kbd>F</kbd> tela inteira</span></div>' : prox}</div>`;
     T.proxTxt = '';
     ligaTopo();
     somT(antes);
@@ -494,7 +485,7 @@
     const tam = n > 30 ? 'calc(var(--u)*2.2)' : n > 16 ? 'calc(var(--u)*2.6)' : '';
     return `<div class="lobby-jog" id="lobby-jog"><h2><b>${n}</b> ${n === 1 ? 'jogador' : 'jogadores'}</h2>
       ${n ? `<div class="jogs" ${tam ? `style="font-size:${tam}"` : ''}>${js.map(j => `<span class="jog" ${tam ? `style="font-size:${tam}"` : ''}>${av(j)}${esc(j.curto)}</span>`).join('')}</div>`
-          : '<p class="lobby-vazio">Esperando a primeira pessoa entrar…</p>'}</div>`;
+          : '<p class="lobby-vazio">Nenhum jogador na partida.</p>'}</div>`;
   }
   function lobbyT() {
     const s = T.st.sessao, url = `https://${ENDERECO}/#${s.pin}`;
@@ -509,9 +500,9 @@
     const a = p.autor || {}, nome = a.rotulo || a.curto || a.nome || '?';
     const certa = revelado && (p.alternativas || []).find(x => (T.st.corretas || []).includes(x.letra));
     const hora = (p.extra && p.extra.hora) || horaFalsa(p.id);
-    const grupo = (p.extra && p.extra.grupo) || 'Equipe NRO 🧠';
+    const grupo = (p.extra && p.extra.grupo) || 'Equipe NRO';
     const base = esc(String(p.mensagem || '').replace(/…$/, ''));
-    return `<div class="zap"><div class="zap-topo"><span class="grupo-ic">🧠</span><span class="g">${esc(grupo)}<small>${T.st.jogadores_n + 5} participantes</small></span></div>
+    return `<div class="zap"><div class="zap-topo"><span class="grupo-ic">${ic('pessoas')}</span><span class="g">${esc(grupo)}<small>${T.st.jogadores_n + 5} participantes</small></span></div>
       <div class="zap-msgs">${av(a)}<div class="balao"><div class="quem">${esc(nome)}</div>
         <div class="msg">${base}${certa ? ` <span class="cont destrava">${esc(certa.texto)}</span>` : '<span class="reticencias">…</span>'}</div>
         <div class="hora">${esc(hora)}</div></div></div></div>`;
@@ -523,7 +514,7 @@
   }
   function cabT(p) {
     return `<div class="perg-cab"><span>Pergunta ${p.ordem} de ${T.st.sessao.total}</span><span class="tipo">${TIPO[p.tipo] || ''}</span>
-      ${p.pontos === 2000 ? '<span class="tipo" style="background:var(--lumen-primary);color:var(--void)">Pontos em dobro</span>' : p.pontos === 0 ? '<span class="tipo">Sem pontos</span>' : ''}</div>`;
+      ${p.pontos === 2000 ? '<span class="tipo" style="background:var(--lumen);color:var(--void)">Pontos em dobro</span>' : p.pontos === 0 ? '<span class="tipo">Sem pontos</span>' : ''}</div>`;
   }
   function opsHTML(p, revelado) {
     const corretas = T.st.corretas || [], cont = T.st.contagem || [];
@@ -552,7 +543,7 @@
   function revelacaoT() {
     const p = T.st.pergunta, corretas = T.st.corretas || [], cont = T.st.contagem || [];
     const max = Math.max(1, ...cont);
-    const faixa = corretas.length === (p.alternativas || []).length && corretas.length > 1 ? '<div class="todas">Todas valiam!</div>'
+    const faixa = corretas.length === (p.alternativas || []).length && corretas.length > 1 ? '<div class="todas">Todas valiam</div>'
       : corretas.length > 1 ? `<div class="todas">${corretas.length} alternativas valiam</div>` : '';
     const grafico = `<div class="grafico">${(p.alternativas || []).map(a => {
       const n = cont[a.letra] || 0, certa = corretas.includes(a.letra);
@@ -568,16 +559,16 @@
   function placarT() {
     const linhas = (T.st.placar || []).slice(0, 5);
     return `<div class="placar"><h1>Placar</h1>${linhas.map((j, i) => {
-      const subiu = j.posicao_anterior && j.posicao_anterior > j.posicao ? `<span class="seta">▲ ${j.posicao_anterior - j.posicao}</span>` : '';
+      const subiu = j.posicao_anterior && j.posicao_anterior > j.posicao ? `<span class="seta">subiu ${j.posicao_anterior - j.posicao}</span>` : '';
       return `<div class="linha-p ${j.posicao === 1 ? 'primeiro' : ''}" style="animation-delay:${(linhas.length - i) * 120}ms"><span class="pos">${j.posicao}</span>${av(j)}<span class="nome">${esc(j.curto)}</span>${subiu}<span>${j.pontos}</span></div>`;
-    }).join('') || '<p class="lobby-vazio" style="text-align:center">Ninguém pontuou ainda.</p>'}</div>`;
+    }).join('') || '<p class="lobby-vazio" style="text-align:center">Nenhum ponto na partida.</p>'}</div>`;
   }
   function podioT() {
     const pl = T.st.placar || [], de = p => pl.find(j => j.posicao === p);
-    const degrau = p => { const j = de(p); return `<div class="degrau p${p}" id="dg${p}">${j ? `${av(j)}<div class="nome">${esc(j.curto)}</div><div class="pts">${j.pontos} pts</div>` : ''}<div class="bloco">${p}</div></div>`; };
+    const degrau = p => { const j = de(p); return `<div class="degrau p${p}" id="dg${p}">${j ? `${av(j)}<div class="nome">${esc(j.curto)}</div><div class="pts">${j.pontos} pontos</div>` : ''}<div class="bloco">${p}</div></div>`; };
     const resto = pl.filter(j => j.posicao > 3);
-    return `<div class="podio"><h1 id="pd-t">E o pódio é de…</h1><div class="podio-grade">${degrau(2)}${degrau(1)}${degrau(3)}</div>
-      <div class="podio-resto" id="pd-r">${resto.map(j => `<span><b>${j.posicao}º</b> ${esc(j.curto)} · ${j.pontos}</span>`).join('')}</div></div>`;
+    return `<div class="podio"><h1 id="pd-t">Pódio</h1><div class="podio-grade">${degrau(2)}${degrau(1)}${degrau(3)}</div>
+      <div class="podio-resto" id="pd-r">${resto.map(j => `<span><b>${j.posicao}º</b> ${esc(j.curto)}, ${j.pontos}</span>`).join('')}</div></div>`;
   }
   function animaPodio() {
     if (T.podio && T.podio.seq === T.st.sessao.seq && T.podio.passo >= 4) { mostraPodio(4); return; }
@@ -592,7 +583,7 @@
     T.podio.passo = passo;
     if (passo >= 1) $('#dg3')?.classList.add('on');
     if (passo >= 2) $('#dg2')?.classList.add('on');
-    if (passo >= 3) { $('#dg1')?.classList.add('on'); const t = $('#pd-t'); if (t) t.textContent = 'Pódio'; }
+    if (passo >= 3) { $('#dg1')?.classList.add('on'); }
     if (passo === 3) NQSom.efeito('fanfarra');
     if (passo >= 4) $('#pd-r')?.classList.add('on');
     if (passo < 3) NQSom.efeito('revela');
@@ -625,11 +616,11 @@
     const ultima = s.fase === 'revelacao' && s.rodada >= s.total;
     const destino = ultima ? 'o pódio' : (s.fase === 'revelacao' && s.placar_cada > 0 && s.rodada % s.placar_cada === 0) ? 'o placar' : 'a próxima pergunta';
     let txt;
-    if (!iv) txt = `<kbd>Espaço</kbd> ${destino}`;
-    else if (T.pausado) txt = `Pausado · <kbd>P</kbd> continua · <kbd>Espaço</kbd> ${destino}`;
+    if (!iv) txt = `<span><kbd>Espaço</kbd> ${destino}</span>`;
+    else if (T.pausado) txt = `<span>Pausado</span><span><kbd>P</kbd> continuar</span><span><kbd>Espaço</kbd> ${destino}</span>`;
     else {
       const resta = Math.max(0, Math.ceil((Date.parse(s.mudou_em) + iv * 1000 - agora()) / 1000));
-      txt = `${destino[0].toUpperCase() + destino.slice(1)} em <b>${resta}</b> · <kbd>P</kbd> pausa`;
+      txt = `<span>${destino[0].toUpperCase() + destino.slice(1)} em <b>${resta}</b></span><span><kbd>P</kbd> pausar</span>`;
       if (resta <= 0 && !T.busy && !T.fechando) { T.fechando = true; avancar(); }
     }
     if (el && txt !== T.proxTxt) { el.innerHTML = txt; T.proxTxt = txt; }
@@ -639,95 +630,88 @@
      O EDITOR
      ============================================================ */
   let E = null;
-  const IC = {
-    sobe: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>', desce: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
-    editar: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
-    copiar: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
-    lixo: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'
-  };
   const PROB = {
     sem_alternativas: 'Menos de duas alternativas', sem_correta: 'Nenhuma alternativa certa', alternativa_vazia: 'Alternativa vazia',
     quem_sem_membro: 'Alternativa sem membro', whatsapp_sem_autor: 'Mensagem sem autor', whatsapp_sem_mensagem: 'Mensagem vazia',
-    marcador_no_texto: 'Sobrou um marcador [ ] no texto', membro_inativo: 'Membro que não está ativo', alternativas_iguais: 'Alternativas iguais'
+    marcador_no_texto: 'Marcador [ ] no texto', membro_inativo: 'Membro inativo', alternativas_iguais: 'Alternativas iguais'
   };
   const BLOQ = ['sem_alternativas', 'sem_correta', 'alternativa_vazia', 'quem_sem_membro', 'whatsapp_sem_autor', 'whatsapp_sem_mensagem', 'marcador_no_texto'];
 
   async function editor(aba) {
     sair();
     E = { aba: aba === 'partidas' ? 'partidas' : 'perguntas', lista: [], membros: [], sessoes: [] };
-    app.innerHTML = `<div class="ed"><div class="ed-cab">${MARCA}<nav class="seg" aria-label="Seções">
+    document.body.classList.remove('noite');
+    app.innerHTML = `<div class="ed"><div class="ed-cab"><h1>NeuroQuiz</h1><nav class="seg" aria-label="Seções">
         <button data-aba="perguntas">Perguntas</button><button data-aba="partidas">Partidas</button></nav><span class="sep"></span>
         <button class="btn ghost" id="ed-importar">Importar docx</button><button class="btn ghost" id="ed-nova">Nova pergunta</button>
-        <button class="btn solid" id="ed-partida">Nova partida</button></div><div id="ed-corpo"><div class="carregando"><span class="spin"></span> Carregando…</div></div></div>`;
+        <button class="btn solid" id="ed-partida">Nova partida</button></div><div id="ed-corpo">${UI.esqueleto(5)}</div></div>`;
     app.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => { location.hash = 'editor/' + b.dataset.aba; }));
     $('#ed-importar').addEventListener('click', importar);
     $('#ed-nova').addEventListener('click', () => formPergunta(null));
     $('#ed-partida').addEventListener('click', novaPartida);
     try { await Promise.all([carregaPerguntas(), carregaMembros(), carregaSessoes()]); }
-    catch (e) { $('#ed-corpo').innerHTML = `<p class="nota">Não consegui carregar: ${esc(e.message || e)}</p>`; return; }
+    catch (e) { $('#ed-corpo').innerHTML = UI.vazio('As perguntas não carregaram. Confira a internet e recarregue a página.'); return; }
     desenhaEd();
   }
   async function carregaPerguntas() { const r = await rpc('quiz_perguntas_lista'); E.lista = r.perguntas || []; }
   async function carregaMembros() { const r = await rpc('quiz_membros'); E.membros = r.membros || []; }
   async function carregaSessoes() { const r = await rpc('quiz_sessoes_lista'); E.sessoes = r.sessoes || []; }
   function desenhaEd() {
-    app.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('on', b.dataset.aba === E.aba));
+    app.querySelectorAll('[data-aba]').forEach(b => b.setAttribute('aria-pressed', b.dataset.aba === E.aba));
     $('#ed-corpo').innerHTML = E.aba === 'partidas' ? partidasHTML() : perguntasHTML();
     ligaEd();
   }
   function perguntasHTML() {
     const at = E.lista.filter(q => q.ativa).length, prob = E.lista.filter(q => (q.problemas || []).some(p => BLOQ.includes(p))).length;
-    if (!E.lista.length) return `<div class="vazio" style="padding:60px 0;text-align:center"><p class="nota" style="margin-bottom:16px">Nenhuma pergunta ainda.</p>
-      <button class="btn solid" id="vz-imp">Importar o docx</button></div>`;
-    return `<p class="ed-resumo">${E.lista.length} perguntas · ${at} ativas · ${prob ? `<b style="color:var(--bad-tx)">${prob} com problema</b>` : 'nenhuma com problema'} · uns ${Math.round(E.lista.filter(q => q.ativa).reduce((s, q) => s + q.tempo_s + 13, 0) / 60)} min de jogo</p>
-      <div class="ed-lista">${E.lista.map((q, i) => linhaQ(q, i)).join('')}</div>`;
+    if (!E.lista.length) return `<section class="n-superficie">${UI.vazio('Nenhuma pergunta.', '<button class="btn ghost" id="vz-imp">Importar docx</button>')}</section>`;
+    const min = Math.round(E.lista.filter(q => q.ativa).reduce((s, q) => s + q.tempo_s + 13, 0) / 60);
+    return `<p class="ed-resumo">${E.lista.length} ${E.lista.length === 1 ? 'pergunta' : 'perguntas'}, ${at} ${at === 1 ? 'ativa' : 'ativas'}, cerca de ${min} min de partida${prob ? `. <b>${prob} com problema</b>` : ''}</p>
+      <section class="n-superficie ed-lista">${E.lista.map((q, i) => linhaQ(q, i)).join('')}</section>`;
   }
   function altChip(a) {
-    const nome = a.membro ? (a.texto || a.membro.curto) : (a.texto || (a.registro ? 'registro ' + a.registro : '—'));
-    return `<span class="alt op${a.letra} ${a.correta ? 'ok' : ''}"><span class="sw">${LETRA[a.letra]}</span>${a.membro ? av(a.membro, '') : ''}${esc(nome)}</span>`;
+    const nome = a.membro ? (a.texto || a.membro.curto) : (a.texto || (a.registro ? 'registro ' + a.registro : 'sem texto'));
+    return `<span class="alt op${a.letra} ${a.correta ? 'ok' : ''}"><span class="sw">${LETRA[a.letra]}</span>${a.membro ? av(a.membro, '') : ''}${esc(nome)}${a.correta ? CHECK + '<span class="n-so-leitor">certa</span>' : ''}</span>`;
   }
+  const problema = (texto, bloqueia) => UI.estado(bloqueia ? 'recusado' : 'espera', texto);
   function linhaQ(q, i) {
-    const probs = q.problemas || [];
-    return `<div class="ed-q ${q.ativa ? '' : 'inativa'}" data-id="${q.id}">
-      <div class="ord"><button class="icbtn sm" data-sobe aria-label="Subir" ${i ? '' : 'disabled'}>${IC.sobe}</button><span>${String(i + 1).padStart(2, '0')}</span>
-        <button class="icbtn sm" data-desce aria-label="Descer" ${i < E.lista.length - 1 ? '' : 'disabled'}>${IC.desce}</button></div>
-      <div class="meio"><div class="linha1"><span class="tipo-chip">${TIPO[q.tipo]}</span><span class="meta">${q.tempo_s} s · ${q.pontos === 2000 ? 'dobro' : q.pontos === 0 ? 'sem pontos' : '1000 pts'}${q.origem ? ' · ' + esc(q.origem) : ''}</span></div>
-        <div class="tit">${esc(q.texto)}</div>
+    const probs = q.problemas || [], pts = q.pontos === 2000 ? 'pontos em dobro' : q.pontos === 0 ? 'sem pontos' : '1000 pontos';
+    return `<div class="ed-q ${q.ativa ? '' : 'inativa'}" data-id="${q.id}"><span class="ord">${i + 1}</span>
+      <div class="meio"><div class="tit">${esc(q.texto)}</div>
+        <div class="meta">${esc([TIPO[q.tipo], q.tempo_s + ' s', pts, q.origem].filter(Boolean).join(', '))}</div>
         ${q.tipo === 'whatsapp' ? `<div class="zapmini">${esc((q.autor && (q.autor.rotulo || q.autor.curto)) || 'sem autor')}: “${esc(q.mensagem || '')}”</div>` : ''}
         <div class="alts">${(q.alternativas || []).map(altChip).join('')}</div>
-        ${q.nota ? `<div class="pills"><span class="pp" style="background:rgba(var(--info-rgb),.12);color:var(--info-tx)">Nota para a TV: ${esc(q.nota)}</span></div>` : ''}
-        ${probs.length ? `<div class="pills">${probs.map(p => `<span class="pp ${BLOQ.includes(p) ? 'bloq' : ''}">${esc(PROB[p] || p)}</span>`).join('')}</div>` : ''}</div>
-      <div class="acoes"><button class="interruptor ${q.ativa ? 'on' : ''}" data-ativa role="switch" aria-checked="${q.ativa}" aria-label="Ativa" title="${q.ativa ? 'Ativa' : 'Desativada'}"></button>
-        <button class="icbtn" data-editar aria-label="Editar" title="Editar">${IC.editar}</button>
-        <button class="icbtn" data-dup aria-label="Duplicar" title="Duplicar">${IC.copiar}</button>
-        <button class="icbtn" data-del aria-label="Excluir" title="Excluir">${IC.lixo}</button></div></div>`;
+        ${q.nota ? `<div class="meta">Nota na TV: ${esc(q.nota)}</div>` : ''}
+        ${probs.map(p => problema(PROB[p] || p, BLOQ.includes(p))).join('')}</div>
+      <div class="acoes"><input type="checkbox" class="n-chave" role="switch" data-ativa ${q.ativa ? 'checked' : ''} aria-label="Ativa" data-dica="${q.ativa ? 'Ativa' : 'Desativada'}">
+        <button class="btn ghost mini" data-editar>Editar</button>
+        <button class="n-bic" data-mais aria-label="Ações da pergunta ${i + 1}">${ic('opcoes')}</button></div></div>`;
   }
   function partidasHTML() {
-    const FASE = { lobby: 'No lobby', pergunta: 'Pergunta aberta', revelacao: 'Revelação', placar: 'Placar', fim: 'Encerrada' };
-    if (!E.sessoes.length) return `<p class="nota" style="padding:40px 0;text-align:center">Nenhuma partida ainda. Use “Nova partida”.</p>`;
-    return `<div class="ed-lista">${E.sessoes.map(s => `<div class="sess"><div><div class="t">${esc(s.titulo)} · PIN ${pin3(s.pin)}</div>
-      <div class="m">${FASE[s.fase]}${s.fase !== 'lobby' ? ` · ${s.rodada} de ${s.total}` : ` · ${s.total} perguntas`} · ${s.jogadores_n} jogadores · ${new Date(s.criada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${s.criada_por_nome ? ' · ' + esc(s.criada_por_nome) : ''}</div></div>
-      <div class="acts">${s.fase !== 'fim' ? `<a class="btn solid" href="#tv/${s.id}">Abrir na TV</a><button class="btn ghost" data-encerrar="${s.id}">Encerrar</button>` : `<a class="btn ghost" href="#tv/${s.id}">Ver o pódio</a>`}</div></div>`).join('')}</div>`;
+    const FASE = { lobby: 'Aguarda jogadores', pergunta: 'Pergunta aberta', revelacao: 'Revelação', placar: 'Placar', fim: 'Encerrada' };
+    if (!E.sessoes.length) return `<section class="n-superficie">${UI.vazio('Nenhuma partida.')}</section>`;
+    return `<section class="n-superficie">${E.sessoes.map(s => `<div class="sess"><div><div class="t">${esc(s.titulo)}</div>
+      <div class="m">${esc(['PIN ' + pin3(s.pin), FASE[s.fase], s.fase !== 'lobby' ? `${s.rodada} de ${s.total}` : `${s.total} perguntas`, `${s.jogadores_n} ${s.jogadores_n === 1 ? 'jogador' : 'jogadores'}`,
+        new Date(s.criada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), s.criada_por_nome].filter(Boolean).join(', '))}</div></div>
+      <div class="n-acoes">${s.fase !== 'fim' ? `<button class="btn" data-encerrar="${s.id}">Encerrar</button><a class="btn ghost" href="#tv/${s.id}">Abrir na TV</a>` : `<a class="btn ghost" href="#tv/${s.id}">Ver pódio</a>`}</div></div>`).join('')}</section>`;
   }
   function ligaEd() {
     $('#vz-imp')?.addEventListener('click', importar);
     app.querySelectorAll('.ed-q').forEach(el => {
       const id = el.dataset.id, q = E.lista.find(x => x.id === id), i = E.lista.indexOf(q);
       el.querySelector('[data-editar]').addEventListener('click', () => formPergunta(q));
-      el.querySelector('[data-dup]').addEventListener('click', () => acaoEd('quiz_pergunta_duplicar', { p_id: id }, 'Duplicada (desativada, logo abaixo).'));
-      el.querySelector('[data-del]').addEventListener('click', () => {
-        abreDlg(`<h3>Excluir a pergunta?</h3><p>${esc(q.texto)}</p><div class="acts"><button class="btn ghost" id="d-n">Cancelar</button><button class="btn danger" id="d-s">Excluir</button></div>`);
-        $('#d-n').addEventListener('click', fechaDlg);
-        $('#d-s').addEventListener('click', () => { fechaDlg(); acaoEd('quiz_pergunta_excluir', { p_id: id }, 'Excluída.'); });
-      });
-      el.querySelector('[data-ativa]').addEventListener('click', async () => {
-        const r = await rpc('quiz_pergunta_ativar', { p_id: id, p_ativa: !q.ativa });
-        if (r.status === 'com_problema') toast('Corrija os problemas antes de ativar.', 'aviso');
+      const mover = d => { const ids = E.lista.map(x => x.id); ids.splice(i + d, 0, ids.splice(i, 1)[0]); acaoEd('quiz_perguntas_ordenar', { p_ids: ids }); };
+      const excluir = async () => { if (await NRO.perguntar({ titulo: 'Excluir esta pergunta?', texto: q.texto, botao: 'Excluir', perigo: true })) acaoEd('quiz_pergunta_excluir', { p_id: id }, 'Pergunta excluída.'); };
+      const mais = el.querySelector('[data-mais]');
+      mais.addEventListener('click', () => NRO.menu(mais, [
+        i > 0 && { texto: 'Subir', icone: 'cima', fazer: () => mover(-1) },
+        i < E.lista.length - 1 && { texto: 'Descer', icone: 'baixo', fazer: () => mover(1) },
+        { texto: 'Duplicar', icone: 'copiar', fazer: () => acaoEd('quiz_pergunta_duplicar', { p_id: id }, 'Pergunta duplicada, desativada.') },
+        { texto: 'Excluir', icone: 'excluir', perigo: true, fazer: excluir }].filter(Boolean)));
+      el.querySelector('[data-ativa]').addEventListener('change', async () => {
+        try { const r = await rpc('quiz_pergunta_ativar', { p_id: id, p_ativa: !q.ativa }); if (r.status === 'com_problema') toast('Corrija os problemas antes de ativar.', true); }
+        catch (e) { toast('A pergunta não mudou. ' + TENTE, true); }
         await carregaPerguntas(); desenhaEd();
       });
-      const mover = d => { const ids = E.lista.map(x => x.id); ids.splice(i + d, 0, ids.splice(i, 1)[0]); acaoEd('quiz_perguntas_ordenar', { p_ids: ids }); };
-      el.querySelector('[data-sobe]').addEventListener('click', () => mover(-1));
-      el.querySelector('[data-desce]').addEventListener('click', () => mover(1));
     });
     app.querySelectorAll('[data-encerrar]').forEach(b => b.addEventListener('click', async () => {
       await rpc('quiz_sessao_encerrar', { p_sessao: b.dataset.encerrar }); await carregaSessoes(); desenhaEd(); toast('Partida encerrada.');
@@ -735,7 +719,7 @@
   }
   async function acaoEd(fn, args, msg) {
     try { const r = await rpc(fn, args); if (r && r.status && r.status !== 'ok') throw new Error(r.status); if (msg) toast(msg); }
-    catch (e) { toast('Não deu: ' + (e.message || e), 'erro'); }
+    catch (e) { toast('A mudança não foi salva. ' + TENTE, true); }
     await carregaPerguntas(); desenhaEd();
   }
 
@@ -748,28 +732,28 @@
     const f = q ? JSON.parse(JSON.stringify(q)) : { tipo: 'classica', texto: '', tempo_s: 8, pontos: 1000, ativa: true, extra: {},
       alternativas: [0, 1, 2, 3].map(l => ({ letra: l, texto: '', correta: l === 0 })) };
     while ((f.alternativas || []).length < 2) f.alternativas.push({ letra: f.alternativas.length, texto: '', correta: false });
+    let redesenho = false;
     const desenha = () => {
-      const dlg = abreDlg(`<h3>${q ? 'Editar a pergunta' : 'Nova pergunta'}</h3>
-        <form class="ed-form" id="fq">
-          <div><span class="lb">Tipo</span><div class="seg" id="fq-tipo">${Object.entries(TIPO).map(([k, v]) => `<button type="button" data-t="${k}" class="${f.tipo === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
-          <div class="fld"><label for="fq-texto">${f.tipo === 'whatsapp' ? 'O que a TV pergunta' : 'Pergunta'}</label><textarea id="fq-texto" rows="2" maxlength="300">${esc(f.texto || (f.tipo === 'whatsapp' ? 'Complete a mensagem' : ''))}</textarea></div>
-          ${f.tipo === 'whatsapp' ? `<div class="duas"><div class="fld"><label for="fq-autor">Quem mandou</label><select id="fq-autor">${opcoesMembros(f.autor_registro)}</select></div>
-            <div class="fld"><label for="fq-hora">Horário no balão</label><input id="fq-hora" maxlength="5" placeholder="21:47" value="${esc((f.extra || {}).hora || '')}"></div></div>
-            <div class="fld"><label for="fq-msg">A mensagem, cortada no “…”</label><textarea id="fq-msg" rows="2" maxlength="300">${esc(f.mensagem || '')}</textarea></div>` : ''}
-          <div><span class="lb">Alternativas (marque a certa; mais de uma vale)</span><div style="display:flex;flex-direction:column;gap:8px">${f.alternativas.map((a, i) => `
+      const dlg = abreDlg({ titulo: q ? 'Editar pergunta' : 'Nova pergunta', larga: true, corpoHtml: `<form class="ed-form" id="fq">
+          <fieldset class="ed-grupo"><legend class="n-rot">Tipo</legend><div class="seg" id="fq-tipo">${Object.entries(TIPO).map(([k, v]) => `<button type="button" data-t="${k}" aria-pressed="${f.tipo === k}">${v}</button>`).join('')}</div></fieldset>
+          <div class="fld"><label for="fq-texto">${f.tipo === 'whatsapp' ? 'Pergunta na TV' : 'Pergunta'}</label><textarea id="fq-texto" rows="2" maxlength="300">${esc(f.texto || (f.tipo === 'whatsapp' ? 'Complete a mensagem' : ''))}</textarea></div>
+          ${f.tipo === 'whatsapp' ? `<div class="duas"><div class="fld"><label for="fq-autor">Autor da mensagem</label><select id="fq-autor">${opcoesMembros(f.autor_registro)}</select></div>
+            <div class="fld"><label for="fq-hora">Horário no balão <span class="n-opcional">opcional</span></label><input id="fq-hora" maxlength="5" placeholder="21:47" value="${esc((f.extra || {}).hora || '')}"></div></div>
+            <div class="fld"><label for="fq-msg">Mensagem, cortada nas reticências</label><textarea id="fq-msg" rows="2" maxlength="300">${esc(f.mensagem || '')}</textarea></div>` : ''}
+          <fieldset class="ed-grupo"><legend class="n-rot">Alternativas</legend><p class="n-ajuda" style="margin-bottom:12px">Marque a certa. Mais de uma pode valer.</p><div class="alt-lista">${f.alternativas.map((a, i) => `
             <div class="alt-ed op${i}"><span class="sw">${LETRA[i]}</span>
-              ${f.tipo === 'quem' ? `<select data-reg="${i}">${opcoesMembros(a.registro)}</select>` : `<input data-txt="${i}" maxlength="120" value="${esc(a.texto || '')}" placeholder="Alternativa ${LETRA[i]}">`}
-              <label><input type="checkbox" data-ok="${i}" ${a.correta ? 'checked' : ''}> certa</label>
-              <button type="button" class="icbtn" data-tira="${i}" aria-label="Tirar" ${f.alternativas.length <= 2 ? 'disabled' : ''}>${IC.lixo}</button></div>`).join('')}</div>
-            ${f.alternativas.length < 4 ? '<button type="button" class="btn ghost" id="fq-mais" style="margin-top:8px">Mais uma alternativa</button>' : ''}</div>
+              ${f.tipo === 'quem' ? `<select data-reg="${i}" aria-label="Membro da alternativa ${LETRA[i]}">${opcoesMembros(a.registro)}</select>` : `<input data-txt="${i}" maxlength="120" value="${esc(a.texto || '')}" aria-label="Alternativa ${LETRA[i]}">`}
+              <label class="ed-marca"><input type="checkbox" data-ok="${i}" ${a.correta ? 'checked' : ''}> Certa</label>
+              <button type="button" class="n-bic" data-tira="${i}" aria-label="Remover a alternativa ${LETRA[i]}" ${f.alternativas.length <= 2 ? 'disabled' : ''}>${ic('fechar')}</button></div>`).join('')}</div>
+            ${f.alternativas.length < 4 ? '<button type="button" class="btn mini" id="fq-mais" style="margin-top:8px">Nova alternativa</button>' : ''}</fieldset>
           <div class="duas"><div class="fld"><label for="fq-tempo">Tempo</label><select id="fq-tempo">${[...new Set([5, 8, 10, 15, 20, 30, 60, 90, 120, 240, f.tempo_s])].sort((a, b) => a - b).map(t => `<option value="${t}" ${f.tempo_s === t ? 'selected' : ''}>${t} segundos</option>`).join('')}</select></div>
-            <div class="fld"><label for="fq-pontos">Pontos</label><select id="fq-pontos"><option value="1000" ${f.pontos === 1000 ? 'selected' : ''}>Padrão (até 1000)</option>
-              <option value="2000" ${f.pontos === 2000 ? 'selected' : ''}>Dobro (até 2000)</option><option value="0" ${f.pontos === 0 ? 'selected' : ''}>Sem pontos</option></select></div></div>
-          <div class="fld"><label for="fq-nota">Nota para quem conduz (aparece na TV)</label><input id="fq-nota" maxlength="300" value="${esc(f.nota || '')}"></div>
-          <label style="display:flex;gap:8px;align-items:center;font-size:var(--fs-sm)"><input type="checkbox" id="fq-ativa" ${f.ativa ? 'checked' : ''}> Ativa (entra nas próximas partidas)</label>
-          <p class="nq-msg ruim" id="fq-msg-erro"></p>
-          <div class="acts"><button type="button" class="btn ghost" id="fq-cancela">Cancelar</button><button type="submit" class="btn solid">Salvar</button></div>
-        </form>`);
+            <div class="fld"><label for="fq-pontos">Pontos</label><select id="fq-pontos"><option value="1000" ${f.pontos === 1000 ? 'selected' : ''}>Até 1000</option>
+              <option value="2000" ${f.pontos === 2000 ? 'selected' : ''}>Em dobro, até 2000</option><option value="0" ${f.pontos === 0 ? 'selected' : ''}>Sem pontos</option></select></div></div>
+          <div class="fld"><label for="fq-nota">Nota na TV <span class="n-opcional">opcional</span></label><input id="fq-nota" maxlength="300" value="${esc(f.nota || '')}"></div>
+          <label class="ed-marca"><input type="checkbox" id="fq-ativa" ${f.ativa ? 'checked' : ''}> Ativa nas próximas partidas</label>
+          <p class="n-erro" id="fq-msg-erro" role="alert"></p>
+        </form>`, peHtml: '<button type="button" class="btn dir" id="fq-cancela">Cancelar</button><button type="submit" form="fq" class="btn solid">Salvar</button>' });
+      if (redesenho) dlg.style.animation = 'none'; redesenho = true;
       const ler = () => {
         f.texto = $('#fq-texto').value; f.tempo_s = +$('#fq-tempo').value; f.pontos = +$('#fq-pontos').value; f.nota = $('#fq-nota').value; f.ativa = $('#fq-ativa').checked;
         if (f.tipo === 'whatsapp') { f.autor_registro = +$('#fq-autor').value || null; f.mensagem = $('#fq-msg').value; f.extra = Object.assign({}, f.extra, { hora: $('#fq-hora').value || undefined }); }
@@ -784,13 +768,15 @@
       $('#fq-cancela').addEventListener('click', fechaDlg);
       $('#fq').addEventListener('submit', async ev => {
         ev.preventDefault(); ler();
-        const r = await rpc('quiz_pergunta_salvar', { p: { id: q && q.id, tipo: f.tipo, texto: f.texto, autor_registro: f.autor_registro, mensagem: f.mensagem,
+        let r;
+        try { r = await rpc('quiz_pergunta_salvar', { p: { id: q && q.id, tipo: f.tipo, texto: f.texto, autor_registro: f.autor_registro, mensagem: f.mensagem,
           extra: f.extra || {}, tempo_s: f.tempo_s, pontos: f.pontos, nota: f.nota, ativa: f.ativa,
-          alternativas: f.alternativas.map(a => ({ texto: a.texto, registro: a.registro, correta: a.correta })) } });
-        if (r.status !== 'ok') { $('#fq-msg-erro').textContent = 'Confira o campo: ' + (r.campo || r.status); return; }
+          alternativas: f.alternativas.map(a => ({ texto: a.texto, registro: a.registro, correta: a.correta })) } }); }
+        catch (e) { $('#fq-msg-erro').textContent = 'A pergunta não foi salva. ' + TENTE; return; }
+        if (r.status !== 'ok') { $('#fq-msg-erro').textContent = 'Confira o campo ' + (r.campo || r.status) + '.'; return; }
         fechaDlg();
         const bloq = (r.problemas || []).filter(p => BLOQ.includes(p));
-        toast(bloq.length ? `Salva, mas desativada: ${bloq.map(p => PROB[p]).join(', ')}.` : 'Salva.', bloq.length ? 'aviso' : 'ok');
+        toast(bloq.length ? `Pergunta salva, desativada: ${bloq.map(p => PROB[p]).join(', ')}.` : 'Pergunta salva.', bloq.length);
         await carregaPerguntas(); desenhaEd();
       });
     };
@@ -803,20 +789,19 @@
     return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = '../vendor/jszip-3.10.1.min.js'; s.onload = () => ok(window.JSZip); s.onerror = erro; document.head.appendChild(s); });
   }
   function importar() {
-    const dlg = abreDlg(`<h3>Importar o docx</h3><p>Cada pergunta numerada, com as alternativas em lista logo abaixo e a certa marcada com ✅.
-      Os membros entram pelo registro (“membro 30”, “[membro 9]”) ou pelo nome. Nada é gravado antes da revisão.</p>
-      <div class="fld"><label for="imp-arq">Arquivo .docx</label><input type="file" id="imp-arq" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
-      <p class="nq-msg" id="imp-msg"></p><div class="acts"><button class="btn ghost" id="imp-c">Cancelar</button></div>`);
+    const dlg = abreDlg({ titulo: 'Importar docx', corpoHtml: `<div class="fld"><span class="n-rot">Arquivo .docx${UI.info('Perguntas numeradas, com as alternativas em lista logo abaixo e a certa marcada com o emoji de visto. Os membros entram pelo registro (“membro 30”) ou pelo nome. A revisão vem antes de gravar.', 'Sobre o arquivo')}</span>
+        <input type="file" id="imp-arq" aria-label="Arquivo .docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+      <p class="n-erro" id="imp-msg" role="status"></p>`, peHtml: '<button class="btn" id="imp-c">Cancelar</button>' });
     $('#imp-c').addEventListener('click', fechaDlg);
     $('#imp-arq').addEventListener('change', async ev => {
       const arq = ev.target.files[0]; if (!arq) return;
-      $('#imp-msg').textContent = 'Lendo…';
+      $('#imp-msg').textContent = '';
       try {
         const JSZip = await precisaJSZip();
         const cruas = await NQImport.lerDocx(await arq.arrayBuffer(), JSZip);
-        if (!cruas.length) { $('#imp-msg').textContent = 'Não achei perguntas numeradas neste arquivo.'; return; }
+        if (!cruas.length) { $('#imp-msg').textContent = 'O arquivo não tem perguntas numeradas.'; return; }
         revisaoImport(NQImport.revisar(cruas, E.membros), arq.name);
-      } catch (e) { $('#imp-msg').classList.add('ruim'); $('#imp-msg').textContent = 'Não consegui ler: ' + (e.message || e); }
+      } catch (e) { $('#imp-msg').textContent = /docx/.test(e.message || '') ? e.message : 'O arquivo não abriu. Salve de novo no Word como .docx e importe outra vez.'; }
     });
     void dlg;
   }
@@ -828,30 +813,24 @@
   }
   function revisaoImport(qs, nome) {
     const prontas = qs.filter(q => !q.problemas.length).length, comAviso = qs.filter(q => q.avisos.length).length;
-    const dlg = abreDlg(`<h3>Revisão: ${esc(nome)}</h3>
-      <div class="rev-cab"><span class="rev-n">${qs.length} perguntas</span><span class="pp" style="background:rgba(var(--ok-rgb),.12);color:var(--ok-tx)">${prontas} prontas</span>
-        ${qs.length - prontas ? `<span class="pp bloq">${qs.length - prontas} entram desativadas</span>` : ''}${comAviso ? `<span class="pp">${comAviso} com algo a conferir</span>` : ''}</div>
-      <p>Os nomes em destaque vieram do SOMA pelo registro. As desativadas precisam de correção no editor antes de jogar.</p>
-      <div class="ed ed-lista" style="padding:0;max-height:52vh;overflow:auto">${qs.map(q => `<div class="ed-q ${q.problemas.length ? 'inativa' : ''}" style="grid-template-columns:auto 1fr">
-        <div class="ord"><span>${q.numero}</span></div><div class="meio"><div class="linha1"><span class="tipo-chip">${TIPO[q.tipo]}</span>${q.nota ? `<span class="meta">nota: ${esc(q.nota)}</span>` : ''}</div>
-        <div class="tit">${marcar(q.texto, q.trocas)}</div>
-        ${q.tipo === 'whatsapp' ? `<div class="zapmini">${q.autor ? `<mark>${esc(q.autor.curto)}</mark>` : '?'}: “${marcar(q.mensagem || '', q.trocas)}”</div>` : ''}
-        <div class="alts">${q.alternativas.map((a, i) => `<span class="alt op${i} ${a.correta ? 'ok' : ''}"><span class="sw">${LETRA[i]}</span>${a.membro ? av(a.membro) + `<mark>${esc(a.membro.curto)}</mark>` : marcar(a.texto || a.original || '—', q.trocas)}</span>`).join('')}</div>
-        ${q.problemas.length || q.avisos.length ? `<div class="pills">${q.problemas.map(p => `<span class="pp bloq">${esc(NQImport.explicar(p))}</span>`).join('')}${q.avisos.map(p => `<span class="pp">${esc(NQImport.explicar(p))}</span>`).join('')}</div>` : ''}
-        </div></div>`).join('')}</div>
-      ${E.lista.length ? `<label style="display:flex;gap:8px;align-items:center;font-size:var(--fs-sm);margin-top:14px"><input type="checkbox" id="imp-subst"> Substituir as ${E.lista.length} perguntas que já estão no editor</label>` : ''}
-      <p class="nq-msg ruim" id="imp-erro"></p>
-      <div class="acts"><button class="btn ghost" id="imp-c">Cancelar</button><button class="btn solid" id="imp-ok">Importar ${qs.length} perguntas</button></div>`, 'largo');
+    const dlg = abreDlg({ titulo: 'Revisão da importação', subtitulo: nome, larga: true, corpoHtml: `<p class="ed-resumo">${qs.length} perguntas, ${prontas} prontas${qs.length - prontas ? `, ${qs.length - prontas} entram desativadas` : ''}${comAviso ? `, ${comAviso} a conferir` : ''}</p>
+      <div class="ed-lista">${qs.map(q => `<div class="ed-q previa"><span class="ord">${q.numero}</span><div class="meio">
+        <div class="tit">${marcar(q.texto, q.trocas)}</div><div class="meta">${esc(TIPO[q.tipo])}${q.nota ? `, nota na TV: ${esc(q.nota)}` : ''}</div>
+        ${q.tipo === 'whatsapp' ? `<div class="zapmini">${q.autor ? `<mark>${esc(q.autor.curto)}</mark>` : 'sem autor'}: “${marcar(q.mensagem || '', q.trocas)}”</div>` : ''}
+        <div class="alts">${q.alternativas.map((a, i) => `<span class="alt op${i} ${a.correta ? 'ok' : ''}"><span class="sw">${LETRA[i]}</span>${a.membro ? av(a.membro) + `<mark>${esc(a.membro.curto)}</mark>` : marcar(a.texto || a.original || 'sem texto', q.trocas)}${a.correta ? CHECK : ''}</span>`).join('')}</div>
+        ${q.problemas.map(p => problema(NQImport.explicar(p), true)).join('')}${q.avisos.map(p => problema(NQImport.explicar(p))).join('')}</div></div>`).join('')}</div>
+      ${E.lista.length ? `<label class="ed-marca" style="margin-top:16px"><input type="checkbox" id="imp-subst"> Substituir as ${E.lista.length} perguntas do editor</label>` : ''}
+      <p class="n-erro" id="imp-erro" role="alert"></p>`, peHtml: `<button class="btn dir" id="imp-c">Cancelar</button><button class="btn solid" id="imp-ok">Importar ${qs.length} perguntas</button>` });
     $('#imp-c').addEventListener('click', fechaDlg);
     $('#imp-ok').addEventListener('click', async () => {
       const bt = $('#imp-ok'); bt.disabled = true;
       try {
         const r = await rpc('quiz_importar', { p_lista: qs.map(NQImport.paraBanco), p_substituir: !!($('#imp-subst') && $('#imp-subst').checked) });
-        if (r.status === 'partida_aberta') { $('#imp-erro').textContent = 'Há uma partida aberta. Encerre-a em Partidas antes de substituir.'; bt.disabled = false; return; }
+        if (r.status === 'partida_aberta') { $('#imp-erro').textContent = 'Uma partida está aberta. Encerre em Partidas antes de substituir.'; bt.disabled = false; return; }
         if (r.status !== 'ok') throw new Error(r.status);
         fechaDlg(); toast(`${r.importadas} perguntas importadas, ${r.ativas} ativas.`);
         await carregaPerguntas(); location.hash = 'editor/perguntas'; desenhaEd();
-      } catch (e) { $('#imp-erro').textContent = 'Não deu: ' + (e.message || e); bt.disabled = false; }
+      } catch (e) { $('#imp-erro').textContent = 'As perguntas não foram importadas. ' + TENTE; bt.disabled = false; }
     });
     void dlg;
   }
@@ -859,26 +838,29 @@
   /* uma partida nova: a TV abre com o PIN */
   function novaPartida() {
     const at = E.lista.filter(q => q.ativa).length;
-    abreDlg(`<h3>Nova partida</h3><p>${at} perguntas ativas. A TV abre com o PIN e o QR. Quando todos respondem, a revelação vem na hora; depois, a TV avança sozinha (o espaço avança antes, o P pausa).</p>
-      <form class="ed-form" id="fp">
+    const seg = (id, rotulo, l, padrao, sobre) => `<fieldset class="ed-grupo"><legend class="n-rot">${rotulo}${sobre ? UI.info(sobre, 'Sobre ' + rotulo) : ''}</legend><div class="seg" id="${id}">${l.map(([v, t]) => `<button type="button" data-v="${v}" class="${v === padrao ? 'on' : ''}" aria-pressed="${v === padrao}">${t}</button>`).join('')}</div></fieldset>`;
+    const marca = (id, rotulo, on, sobre) => `<div class="ed-marca"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><label for="${id}">${rotulo}</label>${sobre ? UI.info(sobre, 'Sobre ' + rotulo) : ''}</div>`;
+    abreDlg({ titulo: 'Nova partida', subtitulo: `${at} ${at === 1 ? 'pergunta ativa' : 'perguntas ativas'}`, corpoHtml: `<form class="ed-form" id="fp">
         <div class="fld"><label for="fp-t">Título</label><input id="fp-t" maxlength="80" value="NeuroQuiz de integração"></div>
-        <div><span class="lb">Placar parcial</span><div class="seg" id="fp-placar">${[[1, 'A cada pergunta'], [3, 'A cada 3'], [5, 'A cada 5'], [0, 'Só no fim']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === 3 ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-        <div><span class="lb">Da revelação para a próxima pergunta</span><div class="seg" id="fp-intervalo">${[[3, '3 s'], [5, '5 s'], [8, '8 s'], [0, 'Só no espaço']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === 5 ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-        <div><span class="lb">Leitura antes das alternativas</span><div class="seg" id="fp-leitura">${[0, 3, 5, 8].map(v => `<button type="button" data-v="${v}" class="${v === 5 ? 'on' : ''}">${v} s</button>`).join('')}</div></div>
-        <label style="display:flex;gap:8px;align-items:center;font-size:var(--fs-sm)"><input type="checkbox" id="fp-aleatoria" checked> Ordem aleatória (desmarcado: a ordem do editor)</label>
-        <label style="display:flex;gap:8px;align-items:center;font-size:var(--fs-sm)"><input type="checkbox" id="fp-bonus" checked> Bônus de sequência (+100 por acerto seguido, até +500)</label>
-        <label style="display:flex;gap:8px;align-items:center;font-size:var(--fs-sm)"><input type="checkbox" id="fp-texto"> Mostrar a pergunta e as alternativas também no celular</label>
-        <p class="nq-msg ruim" id="fp-erro"></p>
-        <div class="acts"><button type="button" class="btn ghost" id="fp-c">Cancelar</button><button type="submit" class="btn solid" ${at ? '' : 'disabled'}>Abrir a partida na TV</button></div></form>`);
+        ${seg('fp-placar', 'Placar', [[1, 'A cada pergunta'], [3, 'A cada 3'], [5, 'A cada 5'], [0, 'Só no fim']], 3)}
+        ${seg('fp-intervalo', 'Intervalo entre perguntas', [[3, '3 s'], [5, '5 s'], [8, '8 s'], [0, 'Manual']], 5, 'Depois da revelação, a TV avança sozinha. Espaço avança antes e P pausa.')}
+        ${seg('fp-leitura', 'Leitura antes das alternativas', [0, 3, 5, 8].map(v => [v, v + ' s']), 5)}
+        ${marca('fp-aleatoria', 'Ordem aleatória', true, 'Desmarcada, a partida segue a ordem do editor.')}
+        ${marca('fp-bonus', 'Bônus de sequência', true, 'Mais 100 pontos por acerto seguido, até 500.')}
+        ${marca('fp-texto', 'Pergunta e alternativas também no celular')}
+        <p class="n-erro" id="fp-erro" role="alert"></p></form>`,
+      peHtml: `<button type="button" class="btn dir" id="fp-c">Cancelar</button><button type="submit" form="fp" class="btn solid" ${at ? '' : 'disabled'}>Abrir na TV</button>` });
     ['#fp-placar', '#fp-leitura', '#fp-intervalo'].forEach(sel => $(sel).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      $(sel).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); })));
+      $(sel).querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); })));
     $('#fp-c').addEventListener('click', fechaDlg);
     $('#fp').addEventListener('submit', async ev => {
       ev.preventDefault();
-      const r = await rpc('quiz_sessao_criar', { p: { titulo: $('#fp-t').value, placar_cada: +$('#fp-placar .on').dataset.v, leitura_s: +$('#fp-leitura .on').dataset.v,
+      let r;
+      try { r = await rpc('quiz_sessao_criar', { p: { titulo: $('#fp-t').value, placar_cada: +$('#fp-placar .on').dataset.v, leitura_s: +$('#fp-leitura .on').dataset.v,
         bonus_sequencia: $('#fp-bonus').checked, texto_no_celular: $('#fp-texto').checked,
-        aleatoria: $('#fp-aleatoria').checked, intervalo_s: +$('#fp-intervalo .on').dataset.v } });
-      if (r.status !== 'ok') { $('#fp-erro').textContent = r.status === 'sem_perguntas' ? 'Nenhuma pergunta ativa.' : 'Confira: ' + (r.campo || r.status); return; }
+        aleatoria: $('#fp-aleatoria').checked, intervalo_s: +$('#fp-intervalo .on').dataset.v } }); }
+      catch (e) { $('#fp-erro').textContent = 'A partida não foi criada. ' + TENTE; return; }
+      if (r.status !== 'ok') { $('#fp-erro').textContent = r.status === 'sem_perguntas' ? 'Nenhuma pergunta ativa. Ative uma no editor.' : 'Confira o campo ' + (r.campo || r.status) + '.'; return; }
       fechaDlg(); location.hash = 'tv/' + r.id;
     });
   }

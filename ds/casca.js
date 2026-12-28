@@ -1,4 +1,4 @@
-/* NRO DS 3.0.0, gerado de brand/design-system/casca.js. Não edite aqui: edite no brand e rode scripts/distribuir.mjs. */
+/* NRO DS 3.0.1, gerado de brand/design-system/casca.js. Não edite aqui: edite no brand e rode scripts/distribuir.mjs. */
 /* ============================================================
    NeuroDynamics · Casca dos sites
    Cabeçalho flutuante, menu do celular e rodapé, iguais nos sites
@@ -32,8 +32,8 @@
       nome: { pt: 'Manual da marca', en: 'Brand manual', fr: 'Charte de marque' },
       desc: { pt: 'Logos, cores e recursos', en: 'Logos, colours and assets', fr: 'Logos, couleurs et ressources' } },
     { k: 'soma', href: 'https://membro.neurodynamics.dev',
-      nome: { pt: 'SOMA', en: 'SOMA', fr: 'SOMA' },
-      desc: { pt: 'Área da equipe', en: 'Team workspace', fr: 'Espace de l’équipe' } }
+      nome: { pt: 'Portal do membro', en: 'Member portal', fr: 'Portail des membres' },
+      desc: { pt: 'SOMA, a área da equipe', en: 'SOMA, the team workspace', fr: 'SOMA, l’espace de l’équipe' } }
   ];
 
   var TEXTOS = {
@@ -100,6 +100,22 @@
       }).join('') + '</div>';
   }
 
+  /* item com lista suspensa: o link continua levando ao índice; a seta abre a lista.
+     Cada entrada aceita { href, rotulo, icone (svg/html confiável), nota }. */
+  function suspenso(l, a, tx) {
+    var id = 'nd-sub-' + esc(l.chave || 'x');
+    return '<div class="nd-cab-drop" data-nd-drop>' + a +
+      '<button class="nd-cab-seta" type="button" aria-expanded="false" aria-controls="' + id + '" aria-label="' + esc(l.rotuloSub || l.rotulo) + '">' +
+        '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.8 5 6.8 8 3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      '<div class="nd-cab-painel" id="' + id + '" role="region" aria-label="' + esc(l.rotuloSub || l.rotulo) + '"><ul>' +
+        l.sub.map(function (s) {
+          return '<li><a href="' + esc(s.href) + '"' + alvo(s.href) + '>' + (s.icone || '') +
+            '<span class="t"><span class="r">' + esc(s.rotulo) + '</span>' + (s.nota ? '<span class="d">' + esc(s.nota) + '</span>' : '') + '</span></a></li>';
+        }).join('') + '</ul>' +
+        (l.todos ? '<a class="nd-cab-todos" href="' + esc(l.href) + '">' + esc(l.todos) + ' →</a>' : '') +
+      '</div></div>';
+  }
+
   function cabecalho(c) {
     var lang = c.lang || 'pt', tx = t(lang), links = c.links || [];
     var logo = c.logo || BASE + 'marca/imagotipo-branco.webp';
@@ -108,15 +124,19 @@
     var lista = links.map(function (l, i) {
       var n = (i + 1 < 10 ? '0' : '') + (i + 1);
       return '<li><a href="' + esc(l.href) + '"' + alvo(l.href) + atual(l) + ' data-nd-link="' + esc(l.chave || l.href) + '">' +
-        '<span class="n">' + n + '</span><span class="r">' + esc(l.rotulo) + (externo(l.href) ? ' ↗' : '') + '</span></a></li>';
+        '<span class="n">' + n + '</span><span class="r">' + esc(l.rotulo) + (externo(l.href) ? ' ↗' : '') + '</span></a>' +
+        (l.sub && l.sub.length ? '<ul class="nd-menu-sub">' + l.sub.map(function (s) {
+          return '<li><a href="' + esc(s.href) + '"' + alvo(s.href) + '>' + (s.icone || '') + '<span>' + esc(s.rotulo) + '</span></a></li>';
+        }).join('') + '</ul>' : '') + '</li>';
     }).join('');
     return '<header class="nd-cab" data-nd-cab>' +
       '<a class="nd-cab-marca" href="' + esc(c.inicio || '/') + '" aria-label="NeuroDynamics, ' + esc(tx.inicio) + '">' +
         '<img src="' + esc(logo) + '" alt="NeuroDynamics" width="105" height="18">' + tag + '</a>' +
       '<nav class="nd-cab-nav" aria-label="' + esc(tx.navegacao) + '">' +
         links.map(function (l) {
-          return '<a href="' + esc(l.href) + '"' + alvo(l.href) + atual(l) + ' data-nd-link="' + esc(l.chave || l.href) + '">' +
+          var a = '<a href="' + esc(l.href) + '"' + alvo(l.href) + atual(l) + ' data-nd-link="' + esc(l.chave || l.href) + '">' +
             esc(l.rotulo) + (externo(l.href) ? ' ↗' : '') + '</a>';
+          return l.sub && l.sub.length ? suspenso(l, a, tx) : a;
         }).join('') + '</nav>' +
       '<div class="nd-cab-dir">' + idiomaHTML(c, 'no-cab') + cta +
         '<button class="nd-menu-bt" type="button" aria-expanded="false" aria-controls="nd-menu" aria-label="' + esc(tx.menu) + '"' +
@@ -141,28 +161,28 @@
     }).join('') + '</ul>';
   }
 
+  /* o rodapé simples: uma linha com os links do site e o portal do membro, outra com o resto */
   function rodape(c) {
     var lang = c.lang || 'pt', tx = t(lang), email = c.email || EMAIL;
     var links = (c.links || []).map(function (l) {
       return '<li><a href="' + esc(l.href) + '"' + alvo(l.href) + atual(l) + ' data-nd-link="' + esc(l.chave || l.href) + '">' +
-        esc(l.rotulo) + (externo(l.href) ? ' ↗' : '') + '</a></li>';
+        esc(l.rotulo) + '</a></li>';
+    }).join('');
+    var soma = ECOSSISTEMA.filter(function (e) { return e.k === 'soma'; })[0];
+    var membro = c.site === 'soma' ? '' : '<a class="nd-rod-membro" href="' + soma.href + '" target="_blank" rel="noopener">' +
+      esc(soma.nome[lang]) + ' <span aria-hidden="true">↗</span></a>';
+    var eco = ECOSSISTEMA.filter(function (e) { return e.k !== c.site && e.k !== 'soma'; }).map(function (e) {
+      return '<li><a href="' + e.href + '" target="_blank" rel="noopener">' + esc(e.nome[lang]) + '</a></li>';
     }).join('');
     var ano = c.ano || new Date().getFullYear();
-    return '<footer class="nd-rod" data-nd-rod>' +
-      '<div class="nd-rod-in"><div class="nd-rod-topo">' +
-        '<div class="nd-rod-marca"><p class="nd-rod-frase">' + esc(c.frase || tx.frase) + '</p>' +
-          '<p class="nd-rod-desc">' + esc(c.desc || tx.desc) + '</p></div>' +
-        '<nav class="nd-rod-col" aria-label="' + esc(tx.navegacao) + '"><h2 class="nd-rod-rot">' + esc(tx.navegacao) + '</h2><ul>' + links + '</ul></nav>' +
-        '<nav class="nd-rod-col" aria-label="' + esc(tx.eco) + '"><h2 class="nd-rod-rot">' + esc(tx.eco) + '</h2>' + ecossistema(c.site, lang) + '</nav>' +
-        '<div class="nd-rod-col"><h2 class="nd-rod-rot">' + esc(tx.contato) + '</h2>' +
-          '<div class="nd-mail"><a href="mailto:' + esc(email) + '">' + esc(email) + '</a>' +
-            '<button class="nd-copiar" type="button" data-nd-copiar="' + esc(email) + '" aria-label="' + esc(tx.copiar) + '" title="' + esc(tx.copiar) + '">' + ICONE.copiar + '</button></div>' +
-          '<address>' + esc(tx.local[0]) + '<br>' + esc(tx.local[1]) + '</address>' +
-          '<p class="nd-hora"><span class="pt" aria-hidden="true"></span><time data-nd-hora>--:--</time> ' + esc(tx.hora) + '</p>' +
-        '</div>' +
-      '</div>' +
-      '<div class="nd-rod-base"><span>' + esc(tx.direitos.replace('{a}', ano)) + '</span><span>' + esc(tx.org) + '</span>' +
-        '<span>' + GEO + '</span><div class="dir">' + idiomaHTML(c, 'no-rod') +
+    return '<footer class="nd-rod nd-rod-leve nd-rod-simples" data-nd-rod>' +
+      '<div class="nd-rod-in">' +
+      '<div class="nd-rod-linha"><nav aria-label="' + esc(tx.navegacao) + '"><ul>' + links + '</ul></nav>' + membro + '</div>' +
+      '<div class="nd-rod-base"><span>' + esc(tx.direitos.replace('{a}', ano)) + '</span>' +
+        '<span class="nd-mail"><a href="mailto:' + esc(email) + '">' + esc(email) + '</a>' +
+          '<button class="nd-copiar" type="button" data-nd-copiar="' + esc(email) + '" aria-label="' + esc(tx.copiar) + '" title="' + esc(tx.copiar) + '">' + ICONE.copiar + '</button></span>' +
+        '<nav class="nd-rod-eco" aria-label="' + esc(tx.eco) + '"><ul>' + eco + '</ul></nav>' +
+        '<div class="dir">' + idiomaHTML(c, 'no-rod') +
         '<button class="nd-topo-bt" type="button" data-nd-topo>' + esc(tx.topo) + ' <span aria-hidden="true">↑</span></button></div></div>' +
       '<p class="nd-aviso" role="status" aria-live="polite"></p>' +
       '</div></footer>';
@@ -209,6 +229,11 @@
       doc.addEventListener('click', function (e) {
         var bt = e.target.closest('.nd-menu-bt');
         if (bt) return menu();
+        var seta = e.target.closest('.nd-cab-seta');
+        doc.querySelectorAll('[data-nd-drop].aberto').forEach(function (d) {
+          if (!seta || d !== seta.parentNode) { d.classList.remove('aberto'); d.querySelector('.nd-cab-seta').setAttribute('aria-expanded', 'false'); }
+        });
+        if (seta) { var dr = seta.parentNode, ab = !dr.classList.contains('aberto'); dr.classList.toggle('aberto', ab); seta.setAttribute('aria-expanded', String(ab)); return; }
         if (e.target.closest('[data-nd-menu] a')) return menu(false);
         var cp = e.target.closest('[data-nd-copiar]');
         if (cp) return copiar(cp);
@@ -222,11 +247,24 @@
         if (id && NDCasca.aoIdioma) NDCasca.aoIdioma(id.dataset.ndIdioma);
       });
       doc.addEventListener('keydown', function (e) {
+        var dAb = e.key === 'Escape' && doc.querySelector('[data-nd-drop].aberto');
+        if (dAb) { dAb.classList.remove('aberto'); var sb = dAb.querySelector('.nd-cab-seta'); sb.setAttribute('aria-expanded', 'false'); sb.focus(); return; }
         if (e.key === 'Escape' && doc.documentElement.classList.contains('nd-menu-aberto')) {
           menu(false); var bt = doc.querySelector('.nd-menu-bt'); if (bt) bt.focus();
         }
       });
-      var rolou = function () { var c = doc.querySelector('[data-nd-cab]'); if (c) c.classList.toggle('rolou', window.scrollY > 8); };
+      /* a barra recolhe ao descer e volta ao subir (nunca com o menu aberto ou com o foco nela) */
+      var ultimoY = window.scrollY;
+      var rolou = function () {
+        var c = doc.querySelector('[data-nd-cab]'); if (!c) return;
+        var y = Math.max(0, window.scrollY), d = y - ultimoY;
+        c.classList.toggle('rolou', y > 8);
+        if (y < 90 || doc.documentElement.classList.contains('nd-menu-aberto') || c.contains(doc.activeElement) && doc.activeElement !== doc.body) c.classList.remove('recolhido');
+        else if (d > 6) c.classList.add('recolhido');
+        else if (d < -6) c.classList.remove('recolhido');
+        if (Math.abs(d) > 6) ultimoY = y;
+      };
+      doc.addEventListener('focusin', function (e) { var c = doc.querySelector('[data-nd-cab]'); if (c && c.contains(e.target)) c.classList.remove('recolhido'); });
       window.addEventListener('scroll', rolou, { passive: true }); rolou();
       if (typeof matchMedia !== 'undefined') matchMedia('(min-width: 961px)').addEventListener('change', function (m) { if (m.matches) menu(false); });
       doc.addEventListener('visibilitychange', function () { if (!doc.hidden) hora(); });

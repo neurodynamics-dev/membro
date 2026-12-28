@@ -1,20 +1,22 @@
 /* ============================================================
-   2.19.2: Relações institucionais › Financiamento — os editais e o
-   acompanhamento de cada submissão. Só NRO_RELAC e NRO_COORD_OFFICE.
-     #/ri/financiamento            os editais (cartões, por situação)
-     #/ri/financiamento/importar   colar ou abrir um .md e ver o cartão antes de criar
-     #/ri/financiamento/<id>       o cartão de um edital: prazo, cronograma,
-                                   checklist, arranjo, descrição
+   RELAÇÕES INSTITUCIONAIS: FINANCIAMENTO (2.19.2, telas da 3.0)
+     #/ri/financiamento            os editais, com prazo e checklist à vista
+     #/ri/financiamento/importar   colar ou abrir um .md e conferir antes de criar
+     #/ri/financiamento/<id>       um edital: prazo, cronograma, checklist,
+                                   arranjo e descrição
    Cada edital nasce de um texto em Markdown, do jeito dos Treinamentos e do
    Studio: um agente (ou alguém) lê o edital e escreve no formato abaixo
-   (FIN_README); o portal monta o cartão. "Editar texto" devolve o mesmo
+   (FIN_README); o portal monta a página. "Editar texto" devolve o mesmo
    formato, com o que já foi marcado. O banco é db/2.19.2_ri.sql (ri_edital_*).
+
+   Desce pela rota (mod-ri.js) e usa de lá: riCarregar, riTopo, riFalhou,
+   riEspera, riJanela.
    ============================================================ */
 const FIN_TIPOS = [['pesquisa', 'Pesquisa'], ['inovacao', 'Inovação'], ['subvencao', 'Subvenção econômica'], ['bolsa', 'Bolsas'],
   ['infraestrutura', 'Infraestrutura e equipamentos'], ['evento', 'Eventos'], ['premio', 'Prêmio'], ['aceleracao', 'Aceleração'], ['outro', 'Outro']];
 const FIN_STATUS = [['radar', 'No radar'], ['avaliando', 'Avaliando'], ['preparando', 'Preparando a proposta'], ['submetido', 'Submetido'],
   ['aprovado', 'Aprovado'], ['nao_aprovado', 'Não aprovado'], ['execucao', 'Em execução'], ['prestacao', 'Prestação de contas'],
-  ['encerrado', 'Encerrado'], ['descartado', 'Não vamos submeter']];
+  ['encerrado', 'Encerrado'], ['descartado', 'Descartado']];
 const FIN_PROPONENTES = [['coordenador', 'O coordenador'], ['fundacao', 'A fundação de apoio'], ['ufmg', 'A UFMG (pró-reitoria ou CTIT)'],
   ['outro_grupo', 'O coordenador de outro grupo'], ['empresa', 'A empresa parceira'], ['nro', 'A NeuroDynamics'], ['outro', 'Outro']];
 const FIN_GRUPOS = [
@@ -25,12 +27,12 @@ const FIN_GRUPOS = [
 const finRot = (l, k) => (l.find(x => x[0] === k) || [k, k])[1];
 const finMoeda = v => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { style:'currency', currency:'BRL', maximumFractionDigits:0 });
 const finDias = d => d ? Math.round((new Date(d + 'T12:00:00') - new Date(hojeISO() + 'T12:00:00')) / 864e5) : null;
-const FIN = { lista:null, equipe:[], f:{ q:'', status:'', financiador:'' } };
+const FIN = { lista:null };
 
 /* ---------- o formato de texto (o que o agente escreve e o portal lê) ---------- */
 const FIN_README = `# Editais no SOMA: o formato do texto
 
-Guia para transformar um edital de financiamento num cartão de **Relações institucionais › Financiamento**. Vale para quem escreve à mão e, principalmente, para agentes de IA: entregue este arquivo junto com o edital (PDF ou link). O texto que voltar é colado em **Financiamento › Importar edital**; o portal mostra o cartão antes de criar.
+Guia para transformar um edital de financiamento num texto que o SOMA lê, em **Relações institucionais, Financiamento**. Vale para quem escreve à mão e para agentes de IA: entregue este arquivo com o edital (PDF ou link). O texto que voltar é colado em **Importar edital**; o SOMA mostra a prévia antes de criar.
 
 ## Quem somos
 
@@ -115,7 +117,7 @@ Um parágrafo de resumo: o que o edital financia e por que interessa à NRO.
 - **Cronograma**: uma etapa por linha, \`- dd/mm/aaaa: etapa\`. Inclua as etapas internas que o edital pede (anuência, assinatura da fundação) com a data-limite que faz sentido.
 - **Checklist**: tudo o que precisa ser providenciado, \`- [ ] item\`. Documentos, cadastros, cartas, assinaturas.
 - **Arranjo**: as regras que mudam de edital para edital, \`- Regra: valor\`. Ex.: exige CNPJ, TRL mínimo, quantos coordenadores, se aceita bolsista, se a empresa precisa ser de MG.
-- Qualquer outra seção (\`## Elegibilidade\`, \`## O que financia\`, \`## Critérios de avaliação\`, \`## Itens não financiáveis\`) vira a descrição do cartão.
+- Qualquer outra seção (\`## Elegibilidade\`, \`## O que financia\`, \`## Critérios de avaliação\`, \`## Itens não financiáveis\`) vira a descrição do edital.
 
 ## Regras
 
@@ -124,7 +126,7 @@ Um parágrafo de resumo: o que o edital financia e por que interessa à NRO.
 - Português do Brasil, frases curtas, sem emoji.
 - A resposta é **só o texto**, começando pelo \`---\` do cabeçalho.
 `;
-const FIN_PEDIDO = `Você vai transformar um edital de financiamento num cartão do portal da NeuroDynamics.
+const FIN_PEDIDO = `Você vai transformar um edital de financiamento num texto que o SOMA, sistema da NeuroDynamics, lê.
 Siga à risca o README anexo (README-editais.md): o cabeçalho, as seções Cronograma, Checklist e Arranjo, e as regras.
 
 Edital: [anexe o PDF ou cole o link]
@@ -237,20 +239,20 @@ function finLerTexto(bruto){
   p.resumo = resumo.join('\n').trim().slice(0, 1200) || null;
   p.corpo = corpo.join('\n').trim() || null;
   p.cronograma.sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'));
-  if (!p.titulo) avisos.unshift('Falta o título: ponha "titulo:" no cabeçalho.');
-  if (!p.prazo) avisos.push('Sem prazo de submissão ("prazo:"): o cartão não vai contar os dias.');
-  if (!p.checklist.length) avisos.push('Sem "## Checklist": nada para acompanhar ainda.');
+  if (!p.titulo) avisos.unshift('Falta o título. Inclua "titulo:" no cabeçalho.');
+  if (!p.prazo) avisos.push('Sem prazo de envio. Inclua "prazo:" no cabeçalho.');
+  if (!p.checklist.length) avisos.push('Sem "## Checklist".');
   /* nomes que viram ligações: o responsável e a equipe (membros), os contatos (Conexões) */
   if (nomes.responsavel){ const m = (state.membros || []).find(x => norm(x.nome).includes(norm(nomes.responsavel))); if (m) p.responsavel = m.registro; else avisos.push(`Responsável "${nomes.responsavel}" não é um membro.`); }
   p.equipe = nomes.equipe.map(n => (state.membros || []).find(x => norm(x.nome).includes(norm(n)))?.registro).filter(Boolean);
-  if (p.equipe.length < nomes.equipe.length) avisos.push('Alguém da equipe não foi achado entre os membros.');
+  if (p.equipe.length < nomes.equipe.length) avisos.push('Alguém da equipe não foi encontrado entre os membros.');
   const contatos = typeof RI !== 'undefined' && RI.d ? RI.d.contatos : [];
   p.contatos = nomes.contatos.map(n => contatos.find(c => norm(c.nome) === norm(n))?.id).filter(Boolean);
-  if (p.contatos.length < nomes.contatos.length) avisos.push('Algum contato não está em Conexões; cadastre-o e ligue depois.');
+  if (p.contatos.length < nomes.contatos.length) avisos.push('Algum contato não está em Conexões. Registre o contato e edite o texto depois.');
   if (p.financiador){ const o = contatos.find(c => c.natureza === 'organizacao' && norm(c.nome) === norm(p.financiador)); if (o) p.financiador_id = o.id; }
   return { p, avisos };
 }
-/* o caminho de volta: o cartão em texto, já com o que foi marcado */
+/* o caminho de volta: o edital em texto, já com o que foi marcado */
 function finParaTexto(e){
   const d = x => x ? x.split('-').reverse().join('/') : '';
   const s = (k, v) => v == null || v === '' ? '' : `${k}: ${v}\n`;
@@ -267,11 +269,6 @@ function finParaTexto(e){
     + `## Arranjo\n${(e.arranjo || []).map(a => `- ${a.rotulo}: ${a.valor}`).join('\n')}\n\n`
     + (e.corpo ? e.corpo + '\n' : '');
 }
-function finBaixar(nome, texto){
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([texto], { type:'text/markdown;charset=utf-8' })); a.download = nome;
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-}
 
 /* ---------- a rota ---------- */
 async function pageRIFin(sub){
@@ -279,191 +276,142 @@ async function pageRIFin(sub){
   if (/^\d+$/.test(sub || '')) return finEdital(+sub);
   return finLista();
 }
-const finCab = (x = {}) => cabecalho({ espaco:'Relações institucionais', titulo:'Financiamento', voltar:['Relações institucionais', '#/ri'], ...x });
-
-/* ---------- a lista: cartões por situação ---------- */
-async function finLista(){
-  $('#main').innerHTML = finCab() + estado.carregando();
-  const { data, error } = await sb.rpc('ri_editais_listar');
-  if (error || data?.status !== 'ok') return data?.status === 'sem_permissao' ? riSemPermissao() : riErro(error || { message:data?.status });
-  FIN.lista = data.editais; FIN.equipe = data.equipe;
-  const financiadores = [...new Set(FIN.lista.map(e => e.financiador).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
-  $('#main').innerHTML = finCab({ lead:'Editais de financiamento e o acompanhamento de cada submissão: prazos, cronograma, checklist e o arranjo de cada um.',
-      acoes:`<a class="btn ghost" href="#/ri/financiamento/importar" id="fin-importar">${ic('doc')} Importar edital</a>` }) + `
-    <div class="ri-barra">
-      <div class="fld busca ri-q"><label for="fin-q" class="sr">Buscar</label><input id="fin-q" type="search" placeholder="Buscar por título, financiador ou tema" autocomplete="off" value="${esc(FIN.f.q)}"></div>
-      <div class="fld"><label for="fin-fin" class="sr">Financiador</label><select id="fin-fin"><option value="">Todos os financiadores</option>${financiadores.map(f => `<option${FIN.f.financiador === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
-      <span class="ri-total" id="fin-total"></span>
-    </div>
-    <div id="fin-grupos"></div>`;
-  $('#fin-q').addEventListener('input', e => { FIN.f.q = e.target.value; finDesenharLista(); });
-  $('#fin-fin').addEventListener('change', e => { FIN.f.financiador = e.target.value; finDesenharLista(); });
-  finDesenharLista();
-}
-function finDesenharLista(){
-  const q = norm(FIN.f.q);
-  const l = FIN.lista.filter(e => (!FIN.f.financiador || e.financiador === FIN.f.financiador)
-    && (!q || [e.titulo, e.financiador, e.chamada, e.codigo, ...(e.temas || [])].some(x => norm(x).includes(q))));
-  $('#fin-total').innerHTML = `<b>${l.length}</b> de ${FIN.lista.length}`;
-  if (!FIN.lista.length){
-    $('#fin-grupos').innerHTML = estado.vazio({ texto:'Nenhum edital ainda. Importe o primeiro a partir de um texto em Markdown.',
-      acao:'<a class="btn ghost mini" href="#/ri/financiamento/importar">Importar edital</a>' }); return;
-  }
-  $('#fin-grupos').innerHTML = FIN_GRUPOS.map(([t, sts]) => {
-    const g = l.filter(e => sts.includes(e.status)); if (!g.length) return '';
-    return `<h2 class="srv-bloco">${t} <span class="n">${g.length}</span></h2><div class="fin-cards">${g.map(finCartao).join('')}</div>`;
-  }).join('') || estado.vazio({ texto:'Nenhum edital passa nesse filtro.' });
-}
+const FIN_VOLTAR = ['Financiamento', '#/ri/financiamento'];
+const FIN_ABERTO = ['radar', 'avaliando', 'preparando'];
+const FIN_ESTADO = { radar:'aberto', avaliando:'andamento1', preparando:'andamento2', submetido:'espera', aprovado:'aprovado', execucao:'andamento3', prestacao:'andamento3', nao_aprovado:'recusado', encerrado:'cancelado', descartado:'cancelado' };
+const finGrupo = e => (FIN_GRUPOS.find(([, l]) => l.includes(e.status)) || FIN_GRUPOS[0])[0];
+const finSubmete = e => e.responsavel_submissao || finRot(FIN_PROPONENTES, e.proponente);
+/* quanto falta, só enquanto o edital está em aberto; depois, a data */
 function finPrazo(e){
   const n = finDias(e.prazo);
-  if (n == null) return '<span class="dim">Sem prazo</span>';
-  if (!['radar', 'avaliando', 'preparando'].includes(e.status)) return `<span class="dim">Prazo ${fmtD(e.prazo)}</span>`;
-  if (n < 0) return `<span class="fin-prazo passou">Prazo passou (${fmtD(e.prazo)})</span>`;
-  return `<span class="fin-prazo${n <= 7 ? ' urgente' : n <= 30 ? ' perto' : ''}">${n === 0 ? 'Prazo hoje' : n === 1 ? 'Falta 1 dia' : `Faltam ${n} dias`}</span> <span class="dim">${fmtD(e.prazo)}</span>`;
+  if (n == null) return '<span class="n-ajuda">Sem prazo</span>';
+  if (!FIN_ABERTO.includes(e.status)) return `<span class="n-ajuda">${esc(UI.dataCurta(e.prazo))}</span>`;
+  const t = n < 0 ? 'Prazo encerrado' : n === 0 ? 'Prazo hoje' : n === 1 ? 'Falta 1 dia' : `Faltam ${n.toLocaleString('pt-BR')} dias`;
+  return `${n < 0 ? UI.estado('vencido', t) : n <= 30 ? UI.estado('espera', t, { tom:n <= 7 ? 'erro' : 'atencao' }) : `<b class="fin-falta">${t}</b>`} <span class="n-ajuda">${esc(UI.dataCurta(e.prazo))}</span>`;
 }
-function finCartao(e){
-  const pct = e.checklist_total ? Math.round(e.checklist_feitos / e.checklist_total * 100) : 0;
-  return `<a class="fin-card" href="#/ri/financiamento/${e.id}">
-    <span class="fin-card-cab"><span class="fin-cod">${esc(e.codigo || '')}</span><span class="pill fin-st ${e.status}">${esc(finRot(FIN_STATUS, e.status))}</span></span>
-    <b class="fin-tit">${esc(e.titulo)}</b>
-    <span class="sub">${esc([e.financiador, finRot(FIN_TIPOS, e.tipo)].filter(Boolean).join(', '))}</span>
-    <span class="fin-linha">${finPrazo(e)}</span>
-    ${e.valor_maximo ? `<span class="fin-linha"><span class="dim">Até</span> ${finMoeda(e.valor_maximo)}</span>` : ''}
-    <span class="fin-linha"><span class="dim">Submete:</span> ${esc(e.responsavel_submissao || finRot(FIN_PROPONENTES, e.proponente))}</span>
-    ${e.proxima_etapa ? `<span class="fin-linha"><span class="dim">Próxima etapa:</span> ${esc(e.proxima_etapa.etapa)}, ${fmtD(e.proxima_etapa.data)}</span>` : ''}
-    ${e.checklist_total ? `<span class="fin-prog" role="img" aria-label="Checklist: ${e.checklist_feitos} de ${e.checklist_total}"><i style="width:${pct}%"></i></span>
-      <span class="fin-linha dim">Checklist ${e.checklist_feitos} de ${e.checklist_total}</span>` : ''}
-  </a>`;
+const finProgresso = (feitos, total) => total ? `<span class="fin-prog"><span class="n-prog" aria-hidden="true"><i style="--p:${Math.round(feitos / total * 100)}%"></i></span>${feitos} de ${total}</span>` : '';
+
+/* ---------- a lista ---------- */
+async function finLista(){
+  const topo = () => riTopo('financiamento', '<a class="btn solid" href="#/ri/financiamento/importar" id="fin-importar">Importar edital</a>');
+  const aqui = riEspera(topo());
+  const [{ data, error }] = await Promise.all([sb.rpc('ri_editais_listar'), riCarregar().catch(() => null)]);
+  if (!aqui()) return;
+  if (error || data?.status !== 'ok') return riFalhou(error, data);
+  FIN.lista = data.editais;
+  const linhas = FIN_GRUPOS.flatMap(([g]) => FIN.lista.filter(e => finGrupo(e) === g).sort((a, b) => (a.prazo || '9999').localeCompare(b.prazo || '9999')));
+  const financiadores = [...new Set(linhas.map(e => e.financiador).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
+  $('#main').innerHTML = topo() + UI.tabela({ id:'ri-editais', rotulo:'Editais', linhas, conta:['edital', 'editais'], nomeDe:e => e.titulo, href:e => '#/ri/financiamento/' + e.id, grupo:finGrupo,
+    busca:{ exemplo:'Título, financiador ou tema', texto:e => [e.titulo, e.financiador, e.chamada, e.codigo, ...(e.temas || [])].filter(Boolean).join(' ') },
+    filtros:[{ chave:'status', nome:'Situação', todos:'Todas', opcoes:FIN_STATUS.filter(([k]) => linhas.some(e => e.status === k)), valor:e => e.status }, { chave:'financiador', nome:'Financiador', todos:'Todos', opcoes:financiadores.map(f => [f, f]), valor:e => e.financiador || '' }],
+    colunas:[
+      { chave:'titulo', nome:'Edital', cel:'nome', ordena:false, valor:e => e.titulo, html:e => `${esc(e.titulo)}<small>${esc([e.financiador, finRot(FIN_TIPOS, e.tipo), e.codigo].filter(Boolean).join(', '))}</small>` },
+      { chave:'prazo', nome:'Prazo', ordena:false, valor:e => e.prazo || '', html:finPrazo },
+      { chave:'status', nome:'Situação', ordena:false, valor:e => finRot(FIN_STATUS, e.status), html:e => UI.estado(FIN_ESTADO[e.status], finRot(FIN_STATUS, e.status)) },
+      { chave:'etapa', nome:'Próxima etapa', cel:'rot', ordena:false, valor:e => e.proxima_etapa?.etapa || '', html:e => e.proxima_etapa ? `${esc(e.proxima_etapa.etapa)} <span class="n-ajuda">${esc(UI.dataCurta(e.proxima_etapa.data))}</span>` : '' },
+      { chave:'checklist', nome:'Checklist', cel:'rot', ordena:false, valor:e => e.checklist_total ? `${e.checklist_feitos} de ${e.checklist_total}` : '', html:e => finProgresso(e.checklist_feitos, e.checklist_total) },
+      { chave:'valor', nome:'Valor máximo', num:true, cel:'rot', ordena:false, valor:e => e.valor_maximo ?? '', html:e => esc(finMoeda(e.valor_maximo)) },
+      { chave:'submete', nome:'Quem envia', cel:'rot', ordena:false, valor:finSubmete },
+      { chave:'chamada', nome:'Chamada', escondida:true, valor:e => e.chamada || '' }, { chave:'responsavel', nome:'Responsável', escondida:true, valor:e => e.responsavel_nome || '' }, { chave:'temas', nome:'Temas', escondida:true, valor:e => (e.temas || []).join(', ') }, { chave:'link', nome:'Página', escondida:true, valor:e => e.link || '' }],
+    csv:'editais-ri.csv', vazio:{ titulo:'Nenhum edital registrado.', acaoHtml:'<a class="btn solid" href="#/ri/financiamento/importar">Importar edital</a>' } });
 }
 
-/* ---------- importar: colar ou abrir o .md, ver o cartão, criar ---------- */
+/* ---------- importar: colar ou abrir o .md, conferir, criar ---------- */
 async function finImportar(){
-  const voltar = ['Financiamento', '#/ri/financiamento'];
-  $('#main').innerHTML = cabecalho({ espaco:'Relações institucionais', titulo:'Importar edital', voltar }) + estado.carregando();
-  try { await riCarregar(); } catch(e){ return e.message === 'sem_permissao' ? riSemPermissao() : riErro(e); }
-  $('#main').innerHTML = cabecalho({ espaco:'Relações institucionais', titulo:'Importar edital', voltar,
-      lead:'Cole o texto do edital no formato do SOMA (ou abra um arquivo .md). O cartão aparece ao lado, com os avisos, antes de criar.' }) + `
-    <div class="card fin-agente">
-      <div><b>Peça a um agente de IA.</b> Entregue o README junto com o edital (PDF ou link) e o pedido abaixo; cole aqui o texto que voltar.</div>
-      <div class="fin-agente-bts"><button type="button" class="btn ghost mini" id="fin-readme">${ic('doc')} Baixar o README</button>
-        <button type="button" class="btn ghost mini" id="fin-pedido">${ic('copy')} Copiar o pedido</button></div>
-    </div>
-    <div class="fin-imp">
-      <div class="fin-imp-txt">
-        <div class="fld"><label for="fin-texto">Texto do edital</label>
-          <label class="btn ghost mini fin-abrir">${ic('doc')} Abrir arquivo .md<input type="file" id="fin-arq" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden></label>
-          <textarea id="fin-texto" rows="24" spellcheck="false" placeholder="---&#10;titulo: …&#10;financiador: …&#10;prazo: dd/mm/aaaa&#10;---&#10;&#10;## Cronograma&#10;- dd/mm/aaaa: …&#10;&#10;## Checklist&#10;- [ ] …"></textarea></div>
-      </div>
-      <div class="fin-imp-prev" id="fin-prev"><p class="dim">O cartão aparece aqui.</p></div>
-    </div>
-    <p class="aviso-box err" id="fin-erro" hidden></p>
-    <div class="ri-form-pe"><span></span><button type="button" class="btn solid" id="fin-criar" disabled>Criar o edital</button></div>`;
-  const ler = () => finPrevia($('#fin-texto').value);
+  const cab = () => UI.cab({ titulo:'Importar edital', voltar:FIN_VOLTAR });
+  const aqui = riEspera(cab());
+  try { await riCarregar(); } catch(e){ return aqui() && riFalhou(e); }
+  if (!aqui()) return;
+  $('#main').innerHTML = cab() + `<div class="fin-imp"><div>${UI.secao({ titulo:'Texto do edital', info:'O texto segue o formato do README. Para gerar com um agente de IA, entregue o README, o edital e as instruções, e cole aqui a resposta.',
+      acaoHtml:`<label class="btn ghost mini fin-abrir">Abrir arquivo<input type="file" id="fin-arq" class="sr" accept=".md,.markdown,.txt,text/markdown,text/plain"></label>`,
+      corpoHtml:UI.campo({ id:'fin-texto', rotulo:'Texto em Markdown', linhas:22, exemplo:'---\ntitulo: Programa Centelha\nfinanciador: FAPEMIG\nprazo: 30/11/2026\n---', extra:{ spellcheck:'false', class:'fin-mono' } })
+        + `<div class="n-acoes"><button type="button" class="btn ghost mini" id="fin-readme">Baixar README</button><button type="button" class="btn ghost mini" id="fin-pedido">Copiar instruções para IA</button></div>` })}</div>
+      <div>${UI.secao({ titulo:'Prévia', corpoHtml:`<div id="fin-prev" aria-live="polite"></div><p class="n-erro" id="fin-erro" role="alert"></p><div class="n-acoes"><button type="button" class="btn solid" id="fin-criar" disabled>Criar edital</button></div>` })}</div></div>`;
+  const ler = () => finPrevia($('#fin-texto').value); ler();
   $('#fin-texto').addEventListener('input', ler);
-  $('#fin-arq').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; $('#fin-texto').value = await f.text(); ler(); });
-  $('#fin-readme').addEventListener('click', () => finBaixar('README-editais.md', FIN_README));
-  $('#fin-pedido').addEventListener('click', () => { navigator.clipboard?.writeText(FIN_PEDIDO); toast('Pedido copiado. Anexe o README e o edital.'); });
-  $('#fin-criar').addEventListener('click', async () => {
-    const texto = $('#fin-texto').value, { p } = finLerTexto(texto);
+  $('#fin-arq').addEventListener('change', async e => { const f = e.target.files?.[0]; if (!f) return; $('#fin-texto').value = await f.text(); e.target.value = ''; ler(); });
+  $('#fin-readme').addEventListener('click', () => NRO.baixar('README-editais.md', FIN_README, 'text/markdown;charset=utf-8'));
+  $('#fin-pedido').addEventListener('click', () => { navigator.clipboard?.writeText(FIN_PEDIDO); toast('Instruções copiadas.'); });
+  $('#fin-criar').addEventListener('click', e => NRO.ocupado(e.currentTarget, async () => {
+    const texto = $('#fin-texto').value, { p } = finLerTexto(texto); $('#fin-erro').textContent = '';
     if (!p.titulo) return;
     p.fonte_md = texto;
-    $('#fin-criar').disabled = true;
     const { data, error } = await sb.rpc('ri_edital_salvar', { p });
-    if (error || data?.status !== 'ok'){ $('#fin-criar').disabled = false; $('#fin-erro').textContent = 'Não foi possível criar' + (data?.campo ? ': confira "' + data.campo + '"' : '') + '.'; $('#fin-erro').hidden = false; return; }
+    if (error || data?.status !== 'ok'){ $('#fin-erro').textContent = data?.campo ? `O edital não foi criado. Confira "${data.campo}" no texto.` : motivoRPC(data, error, 'Não foi possível criar o edital'); return; }
     toast('Edital criado.'); location.replace('#/ri/financiamento/' + data.id);
-  });
+  }));
 }
+const finAvisos = avisos => avisos.length ? UI.nota('atencao', `<b>${riConta(avisos.length, 'aviso', 'avisos')}</b><ul class="fin-avisos">${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`) : '';
 function finPrevia(texto){
-  const prev = $('#fin-prev');
-  if (!texto.trim()){ prev.innerHTML = '<p class="dim">O cartão aparece aqui.</p>'; $('#fin-criar').disabled = true; return; }
-  const { p, avisos } = finLerTexto(texto);
-  const e = { ...p, codigo:'novo', status:p.status || 'radar', proponente:p.proponente || 'coordenador', tipo:p.tipo || 'pesquisa',
-    checklist_total:p.checklist.length, checklist_feitos:p.checklist.filter(c => c.feito).length,
-    proxima_etapa:p.cronograma.find(c => !c.feito && c.data) || null };
-  prev.innerHTML = `${avisos.length ? `<div class="aviso-box warn"><b>${avisos.length} ${avisos.length === 1 ? 'aviso' : 'avisos'}</b><ul>${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '<div class="aviso-box ok">Texto lido sem avisos.</div>'}
-    ${p.titulo ? `<div class="fin-cards um">${finCartao(e).replace('<a class="fin-card" href', '<div class="fin-card" data-href').replace(/<\/a>\s*$/, '</div>')}</div>
-      <p class="small dim">${p.cronograma.length} etapas no cronograma, ${p.arranjo.length} regras no arranjo${p.corpo ? ', e a descrição' : ''}.</p>` : ''}`;
-  $('#fin-criar').disabled = !p.titulo;
+  const prev = $('#fin-prev'), bt = $('#fin-criar');
+  if (!texto.trim()){ prev.innerHTML = riNada('Nenhum texto colado.'); bt.disabled = true; return; }
+  const { p, avisos } = finLerTexto(texto), e = { ...p, status:p.status || 'radar', proponente:p.proponente || 'coordenador', tipo:p.tipo || 'pesquisa' };
+  prev.innerHTML = finAvisos(avisos) + (p.titulo ? `<h3 class="fin-tit">${esc(p.titulo)}</h3>${UI.pares([['Financiador', esc(e.financiador || '')], ['Tipo', esc(finRot(FIN_TIPOS, e.tipo))], ['Situação', UI.estado(FIN_ESTADO[e.status], finRot(FIN_STATUS, e.status))], ['Prazo', finPrazo(e)],
+      ['Valor máximo', esc(finMoeda(e.valor_maximo))], ['Quem envia', esc(finSubmete(e))], ['Cronograma', riConta(p.cronograma.length, 'etapa', 'etapas')], ['Checklist', riConta(p.checklist.length, 'item', 'itens')], ['Arranjo', riConta(p.arranjo.length, 'regra', 'regras')], ['Descrição', p.corpo ? 'Incluída' : '']])}` : '');
+  bt.disabled = !p.titulo;
 }
 
-/* ---------- o cartão de um edital ---------- */
-async function finEdital(id){
-  const voltar = ['Financiamento', '#/ri/financiamento'];
-  $('#main').innerHTML = cabecalho({ espaco:'Relações institucionais', titulo:'Edital', voltar }) + estado.carregando();
-  try { await riCarregar(); } catch(e){ return e.message === 'sem_permissao' ? riSemPermissao() : riErro(e); }
-  const { data, error } = await sb.rpc('ri_edital_ler', { p_id:id });
-  if (error || data?.status !== 'ok'){ $('#main').innerHTML = cabecalho({ espaco:'Relações institucionais', titulo:'Edital', voltar }) + estado.vazio({ texto:'Este edital não existe (ou foi excluído).' }); return; }
-  const e = data.edital, hoje = hojeISO();
-  const feitos = e.checklist.filter(c => c.feito).length, pct = e.checklist.length ? Math.round(feitos / e.checklist.length * 100) : 0;
-  const sn = v => v == null ? '' : v ? 'Sim' : 'Não';
-  const principal = `
-    <section class="card ri-sec fin-prazo-box"><div>${finPrazo(e)}</div>
-      ${e.proxima_etapa ? `<p class="small">Próxima etapa: <b>${esc(e.proxima_etapa.etapa)}</b>, ${fmtD(e.proxima_etapa.data)}</p>` : ''}</section>
-    ${e.resumo ? `<section class="card ri-sec"><h2>Em resumo</h2><p class="ri-texto">${esc(e.resumo)}</p></section>` : ''}
-    <section class="card ri-sec"><h2>Cronograma <span class="n">${e.cronograma.length}</span></h2>
-      ${e.cronograma.length ? `<ol class="fin-crono">${e.cronograma.map((c, i) => `<li class="${c.feito ? 'feito' : c.data && c.data < hoje ? 'atrasado' : ''}">
-        <label><input type="checkbox" data-marca="cronograma" data-i="${i}"${c.feito ? ' checked' : ''}>
-          <span class="d">${c.data ? fmtD(c.data) : 'Sem data'}</span><span class="t">${esc(c.etapa)}</span>
-          ${!c.feito && c.data && c.data < hoje ? '<span class="ri-frio">atrasada</span>' : ''}</label></li>`).join('')}</ol>`
-        : '<p class="dim">Sem cronograma. Edite o texto e acrescente "## Cronograma".</p>'}</section>
-    <section class="card ri-sec"><div class="ri-sec-cab"><h2>Checklist <span class="n">${feitos} de ${e.checklist.length}</span></h2></div>
-      ${e.checklist.length ? `<span class="fin-prog" aria-hidden="true"><i style="width:${pct}%"></i></span>
-        <ul class="fin-check">${e.checklist.map((c, i) => `<li><label><input type="checkbox" data-marca="checklist" data-i="${i}"${c.feito ? ' checked' : ''}> <span>${esc(c.item)}</span></label></li>`).join('')}</ul>`
-        : '<p class="dim">Sem checklist. Edite o texto e acrescente "## Checklist".</p>'}</section>
-    ${e.arranjo.length ? `<section class="card ri-sec"><h2>Arranjo deste edital</h2>${spec(e.arranjo.map(a => [a.rotulo, esc(a.valor)]))}</section>` : ''}
-    ${e.corpo ? `<section class="card ri-sec fin-corpo">${md(e.corpo)}</section>` : ''}
-    ${e.notas ? `<section class="card ri-sec"><h2>Notas</h2><p class="ri-texto">${esc(e.notas)}</p></section>` : ''}`;
-  const lateral = `
-    <div class="fld"><label for="fin-status">Situação</label><select id="fin-status">${FIN_STATUS.map(([k, l]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-    ${spec([['Financiador', e.financiador_id ? `<a href="#/ri/${e.financiador_id}">${esc(e.financiador)}</a>` : esc(e.financiador || '')],
-      ['Chamada', esc(e.chamada || '')], ['Tipo', esc(finRot(FIN_TIPOS, e.tipo))],
-      ['Valor máximo', finMoeda(e.valor_maximo)], ['Solicitado', finMoeda(e.valor_solicitado)], ['Aprovado', finMoeda(e.valor_aprovado)],
-      ['Contrapartida', esc(e.contrapartida || '')], ['Abertura', e.abertura ? fmtD(e.abertura) : ''], ['Prazo', e.prazo ? fmtD(e.prazo) : ''],
-      ['Resultado', e.resultado ? fmtD(e.resultado) : ''], ['Duração', e.duracao_meses ? e.duracao_meses + ' meses' : ''],
-      ['Quem submete', esc(finRot(FIN_PROPONENTES, e.proponente))], ['Quem envia', esc(e.responsavel_submissao || '')],
-      ['Pela UFMG', sn(e.pela_ufmg)], ['Outro grupo', esc(e.outro_grupo || 'Não')], ['Empresa', esc(e.empresa || 'Não')],
-      ['Responsável na NRO', esc(e.responsavel_nome || '')], ['Equipe', esc((e.equipe_nomes || []).map(m => m.nome).join(', '))],
-      ['Atualizado', `${fmtD(e.atualizado_em)}${e.atualizado_por_nome ? ', ' + esc(e.atualizado_por_nome) : ''}`]])}
-    ${e.link ? `<a class="btn ghost fin-link" href="${esc(e.link)}" target="_blank" rel="noopener">Abrir o edital ↗</a>` : ''}
-    ${(e.temas || []).length ? `<h3 class="ri-lat-tit">Temas</h3><div class="ri-tags">${e.temas.map(t => `<span class="ri-tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    ${(e.contatos_lista || []).length ? `<h3 class="ri-lat-tit">Contatos ligados</h3><ul class="ri-rels">${e.contatos_lista.map(c => `<li><a href="#/ri/${c.id}">${esc(c.nome)}</a></li>`).join('')}</ul>` : ''}`;
-  $('#main').innerHTML = cabecalho({ espaco:'Relações institucionais', titulo:e.titulo, voltar, codigo:e.codigo,
-      meta:[e.financiador, finRot(FIN_TIPOS, e.tipo), e.chamada].filter(Boolean).map(x => `<span>${esc(x)}</span>`),
-      acoes:`<button type="button" class="btn ghost" id="fin-editar">${ic('pencil')} Editar texto</button>` }) + layoutObjeto(principal, lateral);
+/* ---------- um edital ---------- */
+async function finEdital(id, foco){
+  const mesmo = $('#fin-edital')?.dataset.id === String(id), aqui = mesmo ? () => location.hash === '#/ri/financiamento/' + id : riEspera(UI.cab({ titulo:'Edital', voltar:FIN_VOLTAR }));
+  let e;
+  try {
+    const [, r] = await Promise.all([riCarregar(), sb.rpc('ri_edital_ler', { p_id:id })]);
+    if (!aqui()) return;
+    if (r.data?.status === 'nao_encontrado'){ $('#main').innerHTML = UI.cab({ titulo:'Edital', voltar:FIN_VOLTAR }) + UI.vazio({ titulo:'Edital não encontrado.', texto:'O link pode estar errado ou o edital foi excluído.' }); return; }
+    if (r.error || r.data?.status !== 'ok') return riFalhou(r.error, r.data);
+    e = r.data.edital;
+  } catch(x){ return aqui() && riFalhou(x); }
+  const feitos = e.checklist.filter(c => c.feito).length, atrasada = c => !c.feito && c.data && c.data < hojeISO(), sn = v => v == null ? '' : v ? 'Sim' : 'Não';
+  const marca = (lista, c, i, texto, fim) => `<li><label class="check"><input type="checkbox" data-marca="${lista}" data-i="${i}"${c.feito ? ' checked' : ''}><span class="t">${esc(texto)}</span></label>${fim || ''}</li>`;
+  const principal = UI.secao({ id:'fin-prazo', titulo:'Prazo', corpoHtml:`<p class="fin-prazo">${finPrazo(e)}</p>${e.proxima_etapa ? `<p class="n-ajuda">Próxima etapa: ${esc(e.proxima_etapa.etapa)}, ${esc(UI.dataCurta(e.proxima_etapa.data))}</p>` : ''}` })
+    + UI.secao({ titulo:'Checklist', id:'fin-checklist', acaoHtml:finProgresso(feitos, e.checklist.length), corpoHtml:e.checklist.length ? `<ul class="fin-marcas">${e.checklist.map((c, i) => marca('checklist', c, i, c.item)).join('')}</ul>` : riNada('Sem checklist no texto do edital.') })
+    + UI.secao({ titulo:'Cronograma', id:'fin-cronograma', corpoHtml:e.cronograma.length ? `<ol class="fin-marcas crono">${e.cronograma.map((c, i) => marca('cronograma', c, i, c.etapa, `<span class="fin-dt">${atrasada(c) ? UI.estado('vencido', UI.dataCurta(c.data)) : `<span class="n-ajuda">${c.data ? esc(UI.dataCurta(c.data)) : 'Sem data'}</span>`}</span>`)).join('')}</ol>` : riNada('Sem cronograma no texto do edital.') })
+    + (e.arranjo.length ? UI.secao({ titulo:'Arranjo', info:'As regras que mudam de edital para edital.', corpoHtml:UI.pares(e.arranjo.map(a => [a.rotulo, esc(a.valor)])) }) : '')
+    + (e.corpo ? UI.secao({ titulo:'Descrição', corpoHtml:`<div class="fin-corpo">${md(e.corpo)}</div>` }) : '')
+    + (e.notas ? UI.secao({ titulo:'Notas', corpoHtml:`<p class="ri-prosa">${esc(e.notas)}</p>` }) : '');
+  const data = d => d ? esc(UI.dataCurta(d)) : '';
+  const lateral = UI.secao({ corpoHtml:UI.campo({ id:'fin-status', rotulo:'Situação', valor:e.status, opcoes:FIN_STATUS }) })
+    + UI.secao({ titulo:'Dados', corpoHtml:(e.resumo ? `<p class="ri-prosa ri-resumo">${esc(e.resumo)}</p>` : '') + UI.pares([['Financiador', e.financiador_id ? `<a href="#/ri/${e.financiador_id}">${esc(e.financiador)}</a>` : esc(e.financiador || '')],
+        ['Chamada', esc(e.chamada || '')], ['Valor máximo', esc(finMoeda(e.valor_maximo))], ['Solicitado', esc(finMoeda(e.valor_solicitado))], ['Aprovado', esc(finMoeda(e.valor_aprovado))], ['Contrapartida', esc(e.contrapartida || '')],
+        ['Abertura', data(e.abertura)], ['Resultado', data(e.resultado)], ['Duração', e.duracao_meses ? riConta(e.duracao_meses, 'mês', 'meses') : ''],
+        ['Proponente', esc(finRot(FIN_PROPONENTES, e.proponente))], ['Quem envia', esc(e.responsavel_submissao || '')], ['Pela UFMG', sn(e.pela_ufmg)], ['Outro grupo', esc(e.outro_grupo || '')], ['Empresa', esc(e.empresa || '')],
+        ['Responsável', esc(e.responsavel_nome || '')], ['Equipe', esc((e.equipe_nomes || []).map(m => m.nome).join(', '))], ['Temas', (e.temas || []).map(t => `<span class="n-tag">${esc(t)}</span>`).join(' ')],
+        ['Atualizado', `${esc(UI.quando(e.atualizado_em))}${e.atualizado_por_nome ? ', por ' + esc(e.atualizado_por_nome) : ''}`]]) })
+    + ((e.contatos_lista || []).length ? UI.secao({ titulo:'Contatos', corpoHtml:UI.lista(e.contatos_lista.map(c => UI.item({ href:'#/ri/' + c.id, iconeHtml:riBola(RI.porId.get(c.id) || {}), titulo:c.nome || 'Contato excluído' }))) }) : '');
+  $('#main').innerHTML = UI.cab({ titulo:e.titulo, voltar:FIN_VOLTAR, meta:[UI.estado(FIN_ESTADO[e.status], finRot(FIN_STATUS, e.status)), ...[e.codigo, e.financiador, finRot(FIN_TIPOS, e.tipo)].filter(Boolean).map(x => `<span>${esc(x)}</span>`)],
+      acoes:[e.link ? `<a class="btn ghost" href="${esc(e.link)}" target="_blank" rel="noopener">Abrir edital</a>` : '', '<button type="button" class="btn ghost" id="fin-editar">Editar texto</button>'] })
+    + `<div class="n-objeto" id="fin-edital" data-id="${id}"><div>${principal}</div><aside class="n-lateral">${lateral}</aside></div>`;
+  if (foco) $(foco)?.focus({ preventScroll:true });
   $('#fin-status').addEventListener('change', async ev => {
-    const { data: d } = await sb.rpc('ri_edital_status', { p_id:id, p_status:ev.target.value });
-    if (d?.status === 'ok'){ toast('Situação: ' + finRot(FIN_STATUS, ev.target.value) + '.'); finEdital(id); } else toast('Não foi possível mudar agora.');
+    const novo = ev.target.value, { data:d } = await sb.rpc('ri_edital_status', { p_id:id, p_status:novo });
+    if (d?.status !== 'ok'){ ev.target.value = e.status; return toast('Não foi possível mudar a situação. Tente de novo.', true); }
+    toast('Situação: ' + finRot(FIN_STATUS, novo).toLowerCase() + '.'); finEdital(id, '#fin-status');
   });
-  $('#main').querySelectorAll('[data-marca]').forEach(cx => cx.addEventListener('change', async () => {
-    const { data: d } = await sb.rpc('ri_edital_marcar', { p_id:id, p_lista:cx.dataset.marca, p_indice:+cx.dataset.i, p_feito:cx.checked });
-    if (d?.status !== 'ok'){ cx.checked = !cx.checked; return toast('Não foi possível marcar agora.'); }
-    finEdital(id);
+  $('#fin-edital').querySelectorAll('[data-marca]').forEach(cx => cx.addEventListener('change', async () => {
+    const { data:d } = await sb.rpc('ri_edital_marcar', { p_id:id, p_lista:cx.dataset.marca, p_indice:+cx.dataset.i, p_feito:cx.checked });
+    if (d?.status !== 'ok'){ cx.checked = !cx.checked; return toast('Não foi possível marcar. Tente de novo.', true); }
+    finEdital(id, `[data-marca="${cx.dataset.marca}"][data-i="${cx.dataset.i}"]`);
   }));
   $('#fin-editar').addEventListener('click', () => finEditarTexto(e));
 }
 function finEditarTexto(e){
-  const texto = finParaTexto(e);
-  abreModal(`<h3>Editar o texto de ${esc(e.codigo)}</h3>
-    <p class="small muted">O texto já traz o que foi marcado. Ao salvar, o cartão é refeito a partir dele.</p>
-    <textarea id="fin-ed-txt" rows="22" spellcheck="false" class="fin-mono">${esc(texto)}</textarea>
-    <div id="fin-ed-avisos"></div>
-    <div class="acts" style="justify-content:space-between">
-      <button type="button" class="btn ghost" id="fin-excluir">${ic('trash')} Excluir o edital</button>
-      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" onclick="fechaModal()">Cancelar</button>
-        <button type="button" class="btn solid" id="fin-ed-salvar">Salvar</button></span></div>`, 'imenso', true);
-  const avisar = () => { const { avisos } = finLerTexto($('#fin-ed-txt').value);
-    $('#fin-ed-avisos').innerHTML = avisos.length ? `<div class="aviso-box warn"><ul>${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''; };
+  const d = riJanela({ titulo:'Texto do edital', info:'Ao salvar, a página do edital é refeita com este texto. O que já foi marcado vem com [x].', tamanho:'imensa', persistente:true,
+    extraHtml:'<button type="button" class="btn perigo" id="fin-excluir">Excluir</button>',
+    corpoHtml:UI.campo({ id:'fin-ed-txt', rotulo:`Texto de ${e.codigo || e.titulo}`, linhas:20, valor:finParaTexto(e), extra:{ spellcheck:'false', class:'fin-mono' } }) + '<div id="fin-ed-avisos" aria-live="polite"></div>',
+    aoSalvar:async () => {
+      const t = $('#fin-ed-txt').value, { p } = finLerTexto(t);
+      if (!riConferir([['fin-ed-txt', !!p.titulo, 'Falta o título. Inclua "titulo:" no cabeçalho.']])) return false;
+      const { data, error } = await sb.rpc('ri_edital_salvar', { p:{ ...p, id:e.id, notas:e.notas, fonte_md:t } });
+      if (error || data?.status !== 'ok'){ $('#ri-jan-er').textContent = data?.campo ? `O edital não foi salvo. Confira "${data.campo}" no texto.` : motivoRPC(data, error, 'Não foi possível salvar'); return false; }
+      toast('Edital salvo.'); finEdital(e.id);
+    } });
+  const avisar = () => { $('#fin-ed-avisos').innerHTML = finAvisos(finLerTexto($('#fin-ed-txt').value).avisos); };
   $('#fin-ed-txt').addEventListener('input', avisar); avisar();
-  $('#fin-ed-salvar').addEventListener('click', async () => {
-    const t = $('#fin-ed-txt').value, { p } = finLerTexto(t);
-    if (!p.titulo) return toast('Falta o título.');
-    const { data } = await sb.rpc('ri_edital_salvar', { p:{ ...p, id:e.id, notas:e.notas, fonte_md:t } });
-    if (data?.status !== 'ok') return toast('Não foi possível salvar' + (data?.campo ? ': confira "' + data.campo + '"' : '') + '.');
-    fechaModal(); toast('Edital atualizado.'); finEdital(e.id);
-  });
-  $('#fin-excluir').addEventListener('click', async () => {
-    if (!confirm(`Excluir ${e.codigo}, ${e.titulo}? O cartão, o cronograma e o checklist somem.`)) return;
-    const { data } = await sb.rpc('ri_edital_excluir', { p_id:e.id });
-    if (data?.status === 'ok'){ fechaModal(); toast('Edital excluído.'); location.replace('#/ri/financiamento'); }
+  d.querySelector('#fin-excluir').addEventListener('click', async () => {
+    if (!await NRO.perguntar({ titulo:`Excluir ${e.titulo}?`, texto:'O cronograma, o checklist e a descrição somem de vez.', botao:'Excluir', perigo:true })) return;
+    const { data, error } = await sb.rpc('ri_edital_excluir', { p_id:e.id });
+    if (error || data?.status !== 'ok') return toast(motivoRPC(data, error, 'Não foi possível excluir'), true);
+    d.close(); toast('Edital excluído.'); location.replace('#/ri/financiamento');
   });
 }

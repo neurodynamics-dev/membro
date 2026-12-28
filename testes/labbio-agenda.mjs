@@ -40,28 +40,28 @@ try{
   await evento(p,'ev1').getByRole('button',{name:'Conflito',exact:true}).click();
   const antes=(await rpcs(p,'labbio_consulta_decidir')).length;
   await p.getByRole('button',{name:'Apontar conflito',exact:true}).click();
-  confere('sem motivo não chama a RPC',await p.locator('#lb-ag-motivo-erro').innerText()==='Informe o motivo do conflito.'&&(await rpcs(p,'labbio_consulta_decidir')).length===antes);
+  confere('sem motivo não chama a RPC',await p.locator('#lb-ag-motivo-er').innerText()==='Informe o motivo do conflito.'&&(await rpcs(p,'labbio_consulta_decidir')).length===antes);
   await p.fill('#lb-ag-motivo','A sala estará em manutenção');await p.getByRole('button',{name:'Apontar conflito',exact:true}).click();
   await evento(p,'ev1').getByText('A sala estará em manutenção',{exact:true}).waitFor();
   confere('conflito envia o motivo e atualiza a situação',(await rpcs(p,'labbio_consulta_decidir')).at(-1).p.p_disponivel===false&&await evento(p,'ev1').locator('.lb-ag-sit').textContent()==='Conflito');
   await evento(p,'ev3').getByRole('button',{name:'Disponível',exact:true}).click();
-  await evento(p,'ev3').locator('.lb-ag-sit.lb-ok').waitFor();
+  await evento(p,'ev3').locator('.lb-ag-sit .n-estado.ok').waitFor();
   confere('Disponível envia a decisão positiva',(await rpcs(p,'labbio_consulta_decidir')).at(-1).p.p_disponivel===true);
-  await p.getByRole('button',{name:'Cadastrar tablet',exact:true}).click();
-  await p.locator('#lb-modal').getByRole('button',{name:'Cadastrar tablet',exact:true}).click();
-  confere('cadastro exige rótulo',!(await rpcs(p,'labbio_dispositivo_criar')).length&&await p.locator('#lb-ag-tablet-erro').innerText().then(s=>s.includes('rótulo')));
+  await p.click('#lb-ag-cadastrar');
+  await p.locator('dialog[open]').getByRole('button',{name:'Cadastrar tablet',exact:true}).click();
+  confere('cadastro exige rótulo',!(await rpcs(p,'labbio_dispositivo_criar')).length&&await p.locator('#lb-ag-rotulo-er').innerText().then(s=>s.includes('nome do tablet')));
   await p.selectOption('#lb-ag-sala','1');await p.fill('#lb-ag-rotulo','Porta da sala de reuniões');
-  await p.locator('#lb-modal').getByRole('button',{name:'Cadastrar tablet',exact:true}).click();await p.locator('#lb-ag-endereco').waitFor();
+  await p.locator('dialog[open]').getByRole('button',{name:'Cadastrar tablet',exact:true}).click();await p.locator('#lb-ag-endereco').waitFor();
   const endereco=await p.inputValue('#lb-ag-endereco');
-  confere('endereço completo e aviso de uso único',endereco==='http://localhost:8765/sala.html?d='+'ab'.repeat(24)&&await p.locator('#lb-modal').innerText().then(s=>s.includes('Este endereço só aparece agora.')));
+  confere('endereço completo e aviso de uso único',endereco==='http://localhost:8765/sala.html?d='+'ab'.repeat(24)&&await p.locator('dialog[open]').innerText().then(s=>s.includes('Este endereço só aparece agora.')));
   await p.keyboard.press('Escape');confere('modal persistente não fecha por Escape',await p.locator('#lb-ag-endereco').isVisible());
   await p.getByRole('button',{name:'Copiar',exact:true}).click();confere('Copiar usa o endereço exibido',await p.evaluate(()=>window.__copiado)===endereco);
   await p.getByRole('button',{name:'Fechar',exact:true}).click();
   confere('fechar apaga o token do DOM',!await p.content().then(s=>s.includes('sala.html?d=')));
   await p.evaluate(()=>{location.hash='#/';});await p.locator('#lb-h1').filter({hasText:'Início'}).waitFor();
   await p.evaluate(()=>{location.hash='#/agenda';});await p.locator('[data-tablet="d2"]').waitFor();
-  confere('reabrir lista o tablet sem repetir o endereço',!await p.content().then(s=>s.includes('sala.html?d='))&&await p.locator('[data-tablet="d2"]').innerText().then(s=>s.includes('Porta da sala de reuniões')&&s.includes('—')));
-  await p.getByRole('button',{name:'Revogar Porta da sala de reuniões',exact:true}).click();await p.locator('#lb-modal').getByRole('button',{name:'Revogar',exact:true}).click();
+  confere('reabrir lista o tablet sem repetir o endereço',!await p.content().then(s=>s.includes('sala.html?d='))&&await p.locator('[data-tablet="d2"]').innerText().then(s=>s.includes('Porta da sala de reuniões')&&s.includes('Nunca')));
+  await p.getByRole('button',{name:'Revogar Porta da sala de reuniões',exact:true}).click();await p.locator('dialog[open]').getByRole('button',{name:'Revogar',exact:true}).click();
   await p.locator('[data-tablet="d2"]').getByText('Revogado',{exact:true}).waitFor();
   confere('revogar usa o id correto',(await rpcs(p,'labbio_dispositivo_revogar')).at(-1).p.p_id==='d2');await fechar(t);
  }
@@ -69,7 +69,7 @@ try{
   const t=await abrir(),{p}=t;
   await p.evaluate(()=>{const rpc=sb.rpc.bind(sb);sb.rpc=async(n,a)=>{if(n==='labbio_consulta_decidir')return {data:{status:'invalidada'},error:null};return rpc(n,a);};});
   const antes=(await rpcs(p,'labbio_agenda')).length;
-  await evento(p,'ev1').getByRole('button',{name:'Disponível',exact:true}).click();await p.getByText('O evento mudou; recarregue.',{exact:true}).waitFor();
+  await evento(p,'ev1').getByRole('button',{name:'Disponível',exact:true}).click();await p.getByText('O evento mudou e a resposta não valeu. Confira de novo.',{exact:true}).waitFor();
   confere('consulta invalidada avisa e recarrega',(await rpcs(p,'labbio_agenda')).length===antes+1);await fechar(t);
  }
  for(const leitura of [false,true]){
@@ -78,7 +78,7 @@ try{
   confere(`${leitura?'leitura':'organizador'}: informa consulta sem resposta e só o horário sobreposto`,texto.includes('sem resposta')&&texto.includes('das 10:30 às 11:30')&&!texto.includes('Banca'));
   confere('o portal usa o evento correto',(await rpcs(p,'labbio_consulta_do_evento')).at(-1).p.p_evento==='ev1');
   await p.evaluate(()=>{window.__lbEv[0].consulta={situacao:'conflito',motivo:'Bancada indisponível'};return agConsultaLabbioCarregar(agenda.ev);});
-  confere('conflito preserva o evento marcado',await p.locator('#ag-labbio-consulta').innerText().then(s=>s.includes('O LABBIO apontou conflito: Bancada indisponível.')&&s.includes('O evento continua marcado; ajuste se precisar.')));
+  confere('conflito preserva o evento marcado',await p.locator('#ag-labbio-consulta').innerText().then(s=>s.includes('Conflito apontado pelo LABBIO: Bancada indisponível.')&&s.includes('O evento continua marcado.')));
   await p.evaluate(()=>{window.__lbEv[0].consulta={situacao:'disponivel'};return agConsultaLabbioCarregar(agenda.ev);});
   confere('disponível aparece como resposta consultiva',await p.locator('#ag-labbio-consulta').innerText().then(s=>s.includes('LABBIO: disponível.')));await fechar(t);
  }

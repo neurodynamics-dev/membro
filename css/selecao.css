@@ -1,0 +1,76 @@
+/* Seleção: só o que a biblioteca não tem. Módulos mod-selecao*.js */
+@layer telas{
+.ps-barra{display:flex;align-items:center;justify-content:space-between;gap:var(--vao);flex-wrap:wrap;margin-bottom:var(--vao)}
+.ps-barra .n-recorte{max-width:100%}
+.ps-metricas .n-metricas{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.ps-metricas>.n-metricas{margin-bottom:var(--vao)}
+.ps-form{margin-top:var(--e4)}
+.ps-form>.n-acoes{justify-content:flex-end;margin-top:var(--e4)}
+.n-secao .ps-form{margin-top:0}
+.n-secao .ps-form>.n-acoes{justify-content:flex-start}
+.n-janela>.n-ajuda{margin-top:6px}
+.n-janela .n-tit>h3{font-size:var(--t-3);letter-spacing:-.03em;line-height:1.15;font-weight:400}
+.ps-junto{display:flex;gap:8px;align-items:stretch}
+.ps-junto input{flex:1;min-width:0}
+.ps-junto .btn{flex:none}
+.ps-nota{font-weight:550;font-variant-numeric:tabular-nums}
+
+/* a ficha: a leitura no meio, a decisão no pé */
+.ps-ficha-sub{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-top:8px;color:var(--tinta-2)}
+.ps-ficha-barra{display:flex;align-items:center;justify-content:space-between;gap:8px var(--e4);flex-wrap:wrap;margin-bottom:var(--e4)}
+.ps-feito{display:flex;align-items:center;justify-content:space-between;gap:8px var(--e4);flex-wrap:wrap;margin:0 0 var(--e4);padding:8px 8px 8px 14px;border-radius:var(--raio-m);background:var(--miolo);color:var(--tinta-2)}
+.ps-fila-nav{display:flex;align-items:center;gap:4px;font-size:var(--t-menor);color:var(--tinta-3)}
+.ps-fila-nav>span{margin-right:4px}
+.ps-prosa{max-width:var(--medida);white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere}
+.ps-ficha .n-secao-topo h3{margin:0;font-family:var(--f-titulo);font-size:var(--t-4);font-weight:550;letter-spacing:-.018em}
+.ps-ficha #ps-ficha-parte>*+*{margin-top:var(--e4)}
+.ps-pe-fim{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.ps-avaliar{margin-bottom:var(--e4)}
+.ps-comp{margin-top:var(--e4)}
+#comp-corpo{margin-bottom:var(--e4)}
+.ps-comp .n-rot{margin:0 0 6px}
+
+/* a avaliação: um critério por linha, a nota de 1 a 5 na ponta */
+.ps-crits{margin-bottom:var(--e4)}
+.ps-crit{display:flex;align-items:center;justify-content:space-between;gap:6px var(--e4);flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--linha)}
+.ps-crit .n-escolhas{flex:none}
+.ps-crit.geral{border-bottom:0;min-height:44px}
+.ps-crit output{font-size:var(--t-3);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ps-rec,.ps-tr-grupos{border:0;padding:0;margin:0;min-width:0}
+.ps-rec .n-rot,.ps-tr-grupos .n-rot{margin-bottom:6px}
+
+/* a agenda */
+/* também na janela da entrevista, em mod-agenda.js */
+.ps-slot-info{display:flex;flex-direction:column;gap:8px;margin:0 0 var(--e4);padding:12px 14px;border-radius:var(--raio-m);background:var(--miolo);font-size:var(--t-menor);color:var(--tinta-2)}
+.ps-slot-info>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ps-slot-info :is(.ic,.n-ic){width:16px;height:16px;flex:none}
+.ps-slot-info a:not(.btn){color:var(--tinta);overflow-wrap:anywhere}
+.ps-previa{margin:0 0 var(--e3);color:var(--tinta-2)}
+.ps-previa b{color:var(--tinta);font-weight:550}
+.ps-agend+.ps-agend{border-top:1px solid var(--linha)}
+.ps-agend .n-item{border-bottom:0} /* auditar: ok, um item só, sem linha embaixo */
+.ps-agend-pe{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 0 12px 48px}
+.ps-reag{display:flex;flex-direction:column;gap:var(--e4);max-height:min(340px,44dvh);overflow:auto;margin:0 -4px var(--e4);padding:4px}
+.ps-reag .n-rot{display:block;margin-bottom:6px}
+
+/* a dinâmica */
+.ps-soma{margin-bottom:10px;color:var(--tinta-2)}
+.ps-soma b{color:var(--tinta);font-size:var(--t-3);font-weight:400;letter-spacing:-.02em}
+.ps-volta{border:0;background:none;margin-bottom:var(--vao);cursor:pointer}
+.ps-sala{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--e4);flex-wrap:wrap;margin-bottom:var(--e3)}
+.ps-codigo{display:block;margin-top:4px;font-family:var(--f-codigo);font-size:var(--t-1);font-weight:500;letter-spacing:.12em;line-height:1.1}
+.ps-mesa-q{margin-bottom:8px;width:100%}
+.ps-mesa{max-height:44dvh;overflow:auto;margin-top:8px}
+.ps-mesa-p{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 0;cursor:pointer;border-bottom:1px solid var(--linha)}
+
+/* a admissão de trainees: uma parte por pessoa */
+.ps-tr-p+.ps-tr-p{margin-top:var(--e4);padding-top:var(--e4);border-top:1px solid var(--linha)}
+.ps-tr-p h4{margin:0 0 var(--e3);font-size:var(--t-4);font-weight:550;letter-spacing:-.018em}
+.ps-tr-grupos .n-escolhas{max-height:132px;overflow:auto}
+@media (max-width:640px){
+  .ps-pe-fim{margin-left:0;flex:1 1 auto}
+  .ps-junto{flex-wrap:wrap}.ps-junto input{flex:1 1 100%}
+  .ps-agend-pe{padding-left:0}
+  .ps-crit:not(.geral)>:first-child{flex:1 1 100%}
+}
+}

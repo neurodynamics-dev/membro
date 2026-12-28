@@ -5,7 +5,7 @@
    carimbo na query (?v=…), qualquer mudança em qualquer arquivo muda o endereço
    de todos, e o navegador baixa tudo de novo.
 
-   node scripts/carimbar.mjs             atualiza os .html e o CARIMBO do index.html
+   node scripts/carimbar.mjs             atualiza os .html e o CARIMBO de nucleo/config.js
    node scripts/carimbar.mjs --conferir  só confere (sai com erro se estiver velho)
 
    Rode antes de cada commit que mexe em CSS ou JS. testes/carimbo.mjs confere. */
@@ -28,7 +28,8 @@ const carimbo = h.digest('hex').slice(0, 10);
 
 const conferir = process.argv.includes('--conferir');
 const velhos = [];
-for (const f of arquivos.filter(f => f.endsWith('.html'))) {
+/* os .html (a query de cada arquivo) e o nucleo/config.js (o CARIMBO que os módulos sob demanda usam) */
+for (const f of arquivos.filter(f => f.endsWith('.html') || f === 'nucleo/config.js')) {
   const antes = readFileSync(join(RAIZ, f), 'utf8');
   const depois = antes
     .replace(/(<(?:link|script)\b[^>]*\b(?:href|src)=")(?!https?:|\/\/|data:)([^"?#]+\.(?:css|js))(?:\?v=[^"]*)?"/g, `$1$2?v=${carimbo}"`)

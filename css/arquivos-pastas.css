@@ -1,0 +1,55 @@
+@layer telas{
+/* ============ ARQUIVOS EM PASTAS ============
+   A pasta: o fundo com a aba, na cor do emissor (uma família da marca,
+   chapada), a folha que aparece por cima e a frente. O arquivo é uma
+   folha com o desenho do formato e a etiqueta da extensão; o template é
+   molde: só o contorno, sem cor de emissor.
+   --fam-* vem de estiloFamilia(), em nucleo/acervo.js. */
+.arq-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px 8px}
+.pasta-it,.arq-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 12px;min-width:0;
+  border-radius:var(--raio-m);color:var(--tinta);text-align:center;transition:background var(--rapido)}
+.pasta-it:hover,.arq-item:hover{background:var(--toque)}
+.pasta-it .nm,.arq-item .nm{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%}
+.pasta-it .cd,.arq-item .cd{font-family:var(--fm);font-size:var(--t-nota);color:var(--tinta-3)}
+.pasta-it .tt,.arq-item .tt{font-size:var(--t-menor);font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.pasta-it .sub,.arq-item .st{font-size:var(--t-nota);color:var(--tinta-3);line-height:1.35}
+.arq-item .st{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.arq-item .st svg{width:12px;height:12px}
+.pasta{position:relative;display:block;width:min(100%,112px);aspect-ratio:1.28}
+.pasta .fundo{position:absolute;left:3%;right:3%;top:12%;bottom:4%;border-radius:var(--raio);background:color-mix(in srgb,var(--fam-p) 72%,var(--fam-d))}
+.pasta .fundo::before{content:'';position:absolute;left:0;top:-11%;width:44%;height:22%;border-radius:var(--raio) var(--raio) 0 0;background:inherit;
+  clip-path:polygon(0 0,74% 0,100% 100%,0 100%)}
+.pasta .papel{position:absolute;left:12%;right:12%;top:19%;height:36%;border-radius:var(--raio-p);background:#fff;
+  display:flex;flex-direction:column;gap:4px;padding:7px 8px;text-align:left;transition:transform var(--medio) var(--curva)}
+.pasta .papel b{display:block;height:2px;border-radius:1px;background:var(--fam-m)}
+.pasta .papel b:nth-of-type(2){width:72%}
+.pasta .papel b:nth-of-type(3){width:48%}
+.pasta .frente{position:absolute;left:3%;right:3%;bottom:4%;height:56%;border-radius:var(--raio);background:var(--fam-p)}
+.pasta-it .pend{position:absolute;right:calc(50% - 64px);top:10px;min-width:22px;height:22px;padding:0 6px;border-radius:var(--raio-p);
+  font-size:var(--t-nota);font-weight:550;line-height:22px;background:var(--atencao-fundo);color:var(--atencao);box-shadow:0 0 0 2px var(--superficie)}
+.pasta-it:hover .pasta .papel{transform:translateY(-8%)}
+.arqv{position:relative;display:inline-block;height:var(--h,64px);aspect-ratio:.8;flex:none;line-height:0}
+.arqv svg{position:relative;width:100%;height:100%;overflow:visible}
+.arqv .folha{fill:var(--fam-l);stroke:var(--fam-p);stroke-width:1.2}
+.arqv .dobra{fill:var(--fam-m);stroke:var(--fam-p);stroke-width:1.2}
+.arqv .glifo{stroke:var(--fam-d)}
+.arqv .ext{position:absolute;left:4%;bottom:12%;padding:2px 4px;border-radius:3px;font-family:var(--fm);font-size:max(7px,calc(var(--h) * .13));
+  font-weight:500;line-height:1.15;background:var(--fam-d);color:var(--fam-l)}
+.arqv.vidro .folha{fill:var(--miolo);stroke:var(--tinta-3);stroke-dasharray:3 2.4}
+.arqv.vidro .dobra{fill:var(--folha);stroke:var(--tinta-3)}
+.arqv.vidro .glifo{stroke:var(--tinta-3)}
+.arqv.vidro .ext{background:var(--tinta-2);color:var(--superficie)}
+.arqv.link{display:grid;place-items:center;border-radius:var(--raio);background:var(--miolo);color:var(--tinta-2)}
+.arqv.link svg{width:24px;height:24px}
+/* os documentos de um trabalho usam a mesma grade (mod-trabalhos) */
+.trb-doc-x{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:var(--raio);display:grid;place-items:center;color:var(--tinta-2);
+  background:var(--folha);border:0;opacity:0;transition:opacity var(--rapido)}
+.trb-doc-x svg{width:14px;height:14px}
+.arq-item:hover .trb-doc-x,.trb-doc-x:focus-visible{opacity:1}
+.trb-doc-x:hover{color:var(--erro)}
+@media (hover:none){.trb-doc-x{opacity:1}}
+.trd-op{width:100%;text-align:left;border:0;background:transparent;cursor:pointer}
+.trd-op .arqv{--h:30px}
+@media (max-width:640px){.arq-grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}}
+}
