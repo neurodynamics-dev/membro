@@ -28,6 +28,11 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.2.2', data:'2026-12-29', titulo:'Registro automático do assistente', itens:[
+    ['melhoria', 'O assistente conectado ao SOMA entra sozinho em **Agentes registrados** ([#/acessos/agentes](#/acessos/agentes)), no nome de quem conectou, para uso geral e com as permissões que a pessoa tem. Conectar de novo renova o prazo.'],
+    ['melhoria', 'Revogar um assistente o desconecta na hora.'],
+    ['aviso', 'Precisa da `db/3.2.2_registro_automatico_do_conector.sql`.'],
+  ] },
   { v:'3.2.1', data:'2026-12-29', titulo:'Presença no LABBIO pelo assistente', itens:[
     ['novo', 'O assistente responde **quem está no LABBIO agora**, pelos check-ins das últimas 4 horas, e **quem planeja ir**, pelos intervalos marcados em Presença e pelos confirmados nos eventos com sala.'],
     ['novo', '**Acessos, Agentes** ([#/acessos/agentes](#/acessos/agentes)), agora no menu de todo membro, mostra o que a integração faz, o que não faz, como conectar cada assistente (Claude e Duet, ChatGPT e Dot, Muse e outros) e em quais canais ele conversa, como o Muse no WhatsApp e o Dot no Slack.'],

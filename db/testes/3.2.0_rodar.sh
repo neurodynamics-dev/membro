@@ -62,15 +62,28 @@ $P <<'SQL'
 create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid, oauth_client_id uuid, created_at timestamptz default now(), updated_at timestamptz, refreshed_at timestamp, not_after timestamptz, aal text, user_agent text, ip inet);
 create table if not exists auth.oauth_consents (id uuid primary key default gen_random_uuid(), user_id uuid, client_id uuid, granted_at timestamptz default now(), revoked_at timestamptz);
 create table if not exists contas_bloqueadas (conta uuid primary key, motivo text);
-create table if not exists agentes_ia (id uuid primary key default gen_random_uuid(), dono integer, conector_id text, situacao text default 'ativo', corte_geral boolean default false, vence_em timestamptz default now() + interval '90 days');
 create or replace function conta_externa() returns boolean language sql stable as $$ select false $$;
 create or replace function conta_quiosque() returns boolean language sql stable as $$ select false $$;
 create or replace function conector_nome(p_id text) returns text language sql stable as $$ select client_name from auth.oauth_clients where id::text = p_id $$;
 alter table evento_participantes add column if not exists resposta text;
 do $$ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if; end $$;
 SQL
+sed -n '/^create table if not exists public.agentes_ia/,/^create index if not exists agentes_conector/p' 3.0.0_6_contas.sql | sed 's/para_que    text not null/para_que    text not null default $$$$/;s/nome        text not null/nome        text not null default $$$$/;s/vence_em    timestamptz not null/& default now() + interval $$90 days$$/' | $P
 { fn 3.0.0_6_contas.sql sessoes_de; fn 3.0.0_6_contas.sql conector_cortado; fn 3.0.0_6_contas.sql conta_impedida; fn 2.18.0_soma.sql notificacao_categorias; fn 3.1.0_6_avisos_e_rotina.sql notificacao_categoria; } | $P
 sed -n '/^create or replace function public.api_pre_request/,/^end \$\$;/p' 2.19.1_labbio_base.sql | $P
 $P -c "create or replace function conta_ativa() returns boolean language sql stable as 'select not public.conta_impedida(auth.uid())'"
 $P -f 3.2.0_5_conexao_e_avisos_do_assistente.sql 2>/dev/null; $P -f 3.2.0_5_conexao_e_avisos_do_assistente.sql 2>/dev/null
 $P -f testes/3.2.0_5_conexao.sql
+# 3.2.2: o registro automático, com a tela dos agentes da 3.0.0
+$P <<'SQL'
+create or replace function eh_cuidador() returns boolean language sql stable as $$ select false $$;
+create or replace function pessoa_json(p_reg integer) returns jsonb language sql stable as $$ select jsonb_build_object('registro', p_reg) $$;
+create or replace function vence_no_dia(p_dias integer, p_critico boolean default false) returns timestamptz language sql stable as $$ select now() + make_interval(days => p_dias) $$;
+create table if not exists registro_eventos (id bigserial primary key, tipo text, texto text);
+create or replace function registrar_ato(p_tipo text, p_acao text, p_texto text, p_registro integer default null, p_item uuid default null, p_sol uuid default null, p_dados jsonb default '{}'::jsonb) returns void language sql as $$
+  insert into registro_eventos (tipo, texto) values (p_tipo, p_texto) $$;
+SQL
+{ fn 3.0.0_6_contas.sql agente_vejo; fn 3.0.0_6_contas.sql agente_situacao_hoje; } | $P
+$P -c "create or replace function agente_uso(a agentes_ia) returns timestamptz language sql stable as 'select null::timestamptz'; create or replace function agente_salvar(p jsonb) returns jsonb language sql as 'select null::jsonb'"
+$P -f 3.2.2_registro_automatico_do_conector.sql 2>/dev/null; $P -f 3.2.2_registro_automatico_do_conector.sql 2>/dev/null
+$P -f testes/3.2.2_registro.sql

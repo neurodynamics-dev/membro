@@ -70,13 +70,13 @@ try {
     await fechar(t);
   }
 
-  console.log('Liderança com Studio, e aplicativo com responsável');
+  console.log('Liderança com Studio, e o responsável');
   {
-    const t = await abrir('?authorization_id=a1', { rpc:{ email_rascunho_pode:true, studio_pode_acessar:true, feed_pode_propor:true, agentes_lista:{ status:'ok', agentes:[{ conector_id:'cli-1', situacao:'ativo', dono:{ registro:3, nome:'Dora Alves' } }] } } }), { p } = t;
+    const t = await abrir('?authorization_id=a1', { rpc:{ email_rascunho_pode:true, studio_pode_acessar:true, feed_pode_propor:true } }), { p } = t;
     await titulo(p, 'Conectar Muse');
     const faz = (await secao(p, 'Ações em seu nome').allInnerTexts()).join();
     confere('lista o e-mail e a arte', await secao(p, 'Ações em seu nome').count() === 10 && faz.includes('sem enviar') && faz.includes('Studio') && faz.includes('mesa editorial'), faz);
-    confere('diz quem responde por ele', /Responsável no SOMA: Dora Alves/.test(await p.locator('#passo').innerText()));
+    confere('diz quem responde por ele', /registrado em seu nome, para uso geral\. Quem permite responde/.test(await p.locator('#passo').innerText()));
     await fechar(t);
   }
 
