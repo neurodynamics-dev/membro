@@ -170,6 +170,7 @@ psql -X -v ON_ERROR_STOP=1 -d t219 -f testes/2.19.0.sql
 | `3.2.0_4_feed_e_sinalizacao_pelo_conector.sql` | histórias e reportagens escritas pelo assistente, que caem na mesa editorial com as fontes, a trava que impede conector de publicar no feed e o rastro da sinalização. Redefine `feed_editorial` |
 | `3.2.0_5_conexao_e_avisos_do_assistente.sql` | a conexão do assistente vale 60 dias e cai com a conta, o modo só leitura, os avisos e o resumo. Redefine `api_pre_request`, `conector_cortado`, `sessoes_apagar` e `rotina_acessos`. Antes de publicar `mcp` e `notificar-email` |
 | `3.2.2_registro_automatico_do_conector.sql` | o assistente é registrado sozinho em `agentes_ia`, no nome de quem conectou, para uso geral, com as permissões e o prazo da conexão; revogar desconecta. Redefine `conector_estado`, `agente_salvar`, `agente_situacao` e `agentes_lista`. Depois da 3.2.0_5 |
+| `3.3.0_agentes_com_nome.sql` | cada pessoa cria os seus agentes, com nome, instruções e endereço de conector próprios; o que o agente grava sai com o nome dele, e `agente_feitos` guarda a lista. Redefine `conector_estado`, `conector_registrar`, `conector_barrado`, `conector_rotulo`, `agente_salvar`, `agentes_lista`, `agente_uso` e `registro_buscar`. Depois da 3.2.2 e antes de publicar `mcp` 1.4.0 |
 
 A ordem é essa: primeiro o recadastro, depois o termo. Ligar o recadastro de
 2026/2 com o termo: Administração › Recadastro, marcar "Incluir o termo de

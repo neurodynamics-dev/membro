@@ -28,6 +28,12 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.3.0', data:'2026-12-29', titulo:'Agentes com nome', itens:[
+    ['novo', '**Criar agente**, em Acessos, Agentes ([#/acessos/agentes](#/acessos/agentes)): cada membro cria os seus, com nome, finalidade, instruções e endereço de conexão próprios. Há modelos para secretaria, editais, parceiros, atas, conteúdo, redes sociais e documentação.'],
+    ['novo', 'O que um agente grava sai **assinado com o nome dele**, e o Histórico do agente lista o que ele fez. Só a pessoa responsável lê essa lista.'],
+    ['correcao', 'A conexão geral refeita volta ao mesmo registro, e o corte feito pela administração vale também para ela.'],
+    ['aviso', 'Precisa da `db/3.3.0_agentes_com_nome.sql` e, depois dela, da nova publicação da função `mcp`.'],
+  ] },
   { v:'3.2.2', data:'2026-12-29', titulo:'Registro automático do assistente', itens:[
     ['melhoria', 'O assistente conectado ao SOMA entra sozinho em **Agentes registrados** ([#/acessos/agentes](#/acessos/agentes)), no nome de quem conectou, para uso geral e com as permissões que a pessoa tem. Conectar de novo renova o prazo.'],
     ['melhoria', 'Revogar um assistente o desconecta na hora.'],

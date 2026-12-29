@@ -77,16 +77,19 @@
     if (await chamar('conta_ativa') === false)
       return desenhar(`Conectar ${nome} ao SOMA`, nota('erro', 'Esta conta não pode conectar aplicativos: o vínculo foi encerrado, é sob demanda ou é de fora da equipe.') + `<div class="cs-acoes">${bt('Recusar', 'recusar')}</div>`);
     /* o rascunho de e-mail é só do NRO_LEADERSHIP e as peças, de quem entra no Studio: quem decide é o banco */
-    const [email, studio, feed, pr] = await Promise.all([chamar('email_rascunho_pode'), chamar('studio_pode_acessar'), chamar('feed_pode_propor'), chamar('conector_preferencias_minhas')]);
+    const [email, studio, feed, pr, ped] = await Promise.all([chamar('email_rascunho_pode'), chamar('studio_pode_acessar'), chamar('feed_pode_propor'), chamar('conector_preferencias_minhas'), chamar('conector_pedido', { p_autorizacao:ID })]);
+    /* o endereço de um agente só serve a quem o criou (db/3.3.0) */
+    if (/^agente_/.test(ped?.status || '')) return desenhar('Agente indisponível', nota('erro', ped.status === 'agente_de_outra_pessoa' ? 'Este endereço é do agente de outra pessoa. Crie o seu no SOMA.' : 'Este agente foi revogado ou não existe. Crie outro no SOMA.') + `<div class="cs-acoes"><a class="btn ghost grande cheio" href="${PORTAL}#/acessos/agentes">Ver agentes</a>${bt('Recusar', 'recusar')}</div>`);
+    const agente = ped?.agente || null;
     const faz = [...FAZ, ...(email === true ? ['Deixar rascunhos de e-mail na sua Caixa, sem enviar, porque você está no NRO_LEADERSHIP'] : []), ...(studio === true ? ['Criar ideias, publicações e peças da marca, porque você tem acesso ao Studio'] : []), ...(feed === true ? ['Escrever histórias e reportagens para a mesa editorial do feed'] : [])];
     modo = pr?.status === 'ok' ? (pr.conectores || []).find(c => c.conector_id === cliente.id)?.so_leitura === true : null;
     /* as listas e o endereço ficam à vista: são a decisão da pessoa, não explicação */
-    desenhar(`Conectar ${nome} ao SOMA`, `
+    desenhar(agente ? `Conectar ${nome} como ${agente.nome}` : `Conectar ${nome} ao SOMA`, `
       ${guia(`Endereço de volta: <b>${esc(host)}</b>. O nome é o que o aplicativo informou.`)}
       <h2>Leitura</h2>${lista(LE)}
       <h2>Ações em seu nome</h2>${lista(faz)}
       <h2>Não incluído no conector</h2>${lista(NAO)}
-      <p class="cs-nota">O assistente é registrado em seu nome, para uso geral. Quem permite responde pelo que for feito, marcado como <b>via ${esc(nome)}</b>.</p>
+      <p class="cs-nota">${agente ? `O agente <b>${esc(agente.nome)}</b> é seu.` : 'O assistente é registrado em seu nome, para uso geral.'} Quem permite responde pelo que for feito, marcado como <b>via ${esc(agente?.nome || nome)}</b>.</p>
       <p class="cs-nota">O que for lido passa pelo serviço de ${esc(nome)}.${escopos.length ? ` Dados da conta incluídos: ${esc(escopos.join(', '))}.` : ''}</p>
       <p class="cs-nota">Para revogar: <a href="./">Aplicativos conectados</a>. A conexão vale 60 dias.</p>
       ${modo === null ? '' : `<label class="n-marca"><input type="checkbox" id="so-leitura" ${modo ? 'checked' : ''}> Só leitura, sem as ações em seu nome</label>`}

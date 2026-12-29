@@ -76,7 +76,8 @@ $P -f 3.2.0_5_conexao_e_avisos_do_assistente.sql 2>/dev/null; $P -f 3.2.0_5_cone
 $P -f testes/3.2.0_5_conexao.sql
 # 3.2.2: o registro automático, com a tela dos agentes da 3.0.0
 $P <<'SQL'
-create or replace function eh_cuidador() returns boolean language sql stable as $$ select false $$;
+create or replace function ato_humano() returns boolean language sql stable as $$ select conector_atual() is null $$;
+create or replace function eh_cuidador() returns boolean language sql stable as $$ select coalesce(current_setting('teste.cuida', true), '') = '1' $$;
 create or replace function pessoa_json(p_reg integer) returns jsonb language sql stable as $$ select jsonb_build_object('registro', p_reg) $$;
 create or replace function vence_no_dia(p_dias integer, p_critico boolean default false) returns timestamptz language sql stable as $$ select now() + make_interval(days => p_dias) $$;
 create table if not exists registro_eventos (id bigserial primary key, tipo text, texto text);
@@ -87,3 +88,12 @@ SQL
 $P -c "create or replace function agente_uso(a agentes_ia) returns timestamptz language sql stable as 'select null::timestamptz'; create or replace function agente_salvar(p jsonb) returns jsonb language sql as 'select null::jsonb'"
 $P -f 3.2.2_registro_automatico_do_conector.sql 2>/dev/null; $P -f 3.2.2_registro_automatico_do_conector.sql 2>/dev/null
 $P -f testes/3.2.2_registro.sql
+# 3.3.0: os agentes com nome
+$P <<'SQL'
+alter table registro_eventos add column if not exists conector_id text, add column if not exists autor integer, add column if not exists criado_em timestamptz default now();
+create table if not exists portal_solicitacoes (id uuid primary key default gen_random_uuid(), protocolo text, titulo text);
+create table if not exists solicitacao_eventos (id bigserial primary key, solicitacao_id uuid, autor integer, conector_id text, criado_em timestamptz default now());
+create table if not exists auth.oauth_authorizations (authorization_id text, user_id uuid, resource text);
+SQL
+$P -f 3.3.0_agentes_com_nome.sql 2>/dev/null; $P -f 3.3.0_agentes_com_nome.sql 2>/dev/null
+$P -f testes/3.3.0_agentes.sql

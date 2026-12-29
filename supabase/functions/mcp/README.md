@@ -262,6 +262,11 @@ O Muse abre o login do SOMA; depois de *Permitir acesso*, as ferramentas
 aparecem no conector. Vale o mesmo endereço no Claude (Settings › Connectors),
 no ChatGPT e em outros clientes MCP.
 
+**Agente com nome** (db/3.3.0): cada pessoa cria os seus em Acessos, Agentes, e
+cada um tem o próprio endereço, `.../functions/v1/mcp/a/<chave>`. Quem entra por
+ele recebe o nome, a finalidade e as instruções do agente, e o que grava sai
+assinado com o nome dele. A chave não é segredo: só entra quem criou o agente.
+
 > O suporte do Muse a conectores MCP personalizados com OAuth vem de relatos
 > de quem já integrou; a Meta ainda não documentou o recurso. Se o Muse mudar
 > o fluxo, a função continua servindo os outros clientes.

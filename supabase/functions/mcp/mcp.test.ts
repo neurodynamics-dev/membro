@@ -974,6 +974,26 @@ function bancoTracker() {
   ok("gancho.ts é igual nas duas funções", readFileSync(new URL("gancho.ts", dir), "utf8") === readFileSync(new URL("../notificar-email/gancho.ts", dir), "utf8"));
 }
 
+/* ---------------- agente com nome: o próprio endereço ---------------- */
+{
+  const URL_AG = `${URL_MCP}/a/editais-3fa2b1`, pedir = (corpo: unknown, tk: string | null = TOKEN) => m.servir(new Request(URL_AG, { method: "POST", headers: { "Content-Type": "application/json", ...(tk ? { Authorization: `Bearer ${tk}` } : {}) }, body: JSON.stringify(corpo) }));
+  const md = await (await m.servir(new Request(URL_AG + "/.well-known/oauth-protected-resource"))).json();
+  ok("agente: os metadados são do endereço dele", md.resource === URL_AG, md);
+  ok("agente: o 401 aponta para eles", ((await pedir({ jsonrpc: "2.0", id: 1, method: "ping" }, null)).headers.get("WWW-Authenticate") ?? "").includes(`"${URL_AG}/.well-known/oauth-protected-resource"`));
+  const antes = cenario; chamadas = [];
+  cenario = { ...antes, estado: { status: "ok", agente: { nome: "Editais", para_que: "Encontrar editais", instrucoes: "Só fontes oficiais." } } };
+  const i = await (await pedir({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })).json();
+  ok("agente: a chave vai ao banco", chamadas.some((c) => JSON.stringify(c).includes("conector_estado") && JSON.stringify(c).includes("editais-3fa2b1")), chamadas);
+  ok("agente: o assistente recebe nome, finalidade e instruções", /agente "Editais"/.test(i.result.instructions) && /Só fontes oficiais/.test(i.result.instructions) && i.result.serverInfo.title === "SOMA, Editais", i.result?.serverInfo);
+  ok("agente: a conexão geral não fala em agente", m.instrucoesDoAgente(undefined) === "");
+  cenario = { ...antes, estado: { status: "agente_de_outra_pessoa" } };
+  const o = await pedir({ jsonrpc: "2.0", id: 1, method: "ping" }); ok("agente de outra pessoa: 403, com o motivo", o.status === 403 && /outra pessoa/.test(JSON.stringify(await o.json())));
+  cenario = { ...antes, estado: null };
+  ok("sem a migração, o endereço do agente não vira a conexão geral", (await pedir({ jsonrpc: "2.0", id: 1, method: "ping" })).status === 403);
+  cenario = antes;
+  ok("chave: só no lugar dela", m.chaveDoAgente("/mcp/a/X_1") === null && m.chaveDoAgente("/mcp/a/atas-01ab23") === "atas-01ab23" && m.chaveDoAgente("/mcp/a/atas-01ab23/.well-known/oauth-protected-resource") === "atas-01ab23" && m.chaveDoAgente("/mcp") === null);
+}
+
 /* ---------------- utilidades ---------------- */
 
 ok("hojeSP no fuso de São Paulo", m.hojeSP(new Date("2026-12-17T01:30:00Z")) === "2026-12-16");

@@ -70,6 +70,16 @@ try {
     await fechar(t);
   }
 
+  console.log('Agente com nome');
+  {
+    const t = await abrir('?authorization_id=a1', { rpc:{ conector_pedido:{ status:'ok', agente:{ nome:'Editais', para_que:'Encontrar editais' } } } }), { p } = t;
+    confere('o título diz qual agente', await titulo(p, 'Conectar Muse como Editais') === true); confere('e a marca é a dele', /via Editais/.test(await p.locator('#passo').innerText()));
+    await fechar(t);
+    const u = await abrir('?authorization_id=a1', { rpc:{ conector_pedido:{ status:'agente_de_outra_pessoa' } } });
+    confere('agente de outra pessoa: não permite', await titulo(u.p, 'Agente indisponível') === true && await u.p.getByRole('button', { name:'Permitir' }).count() === 0);
+    await fechar(u);
+  }
+
   console.log('Liderança com Studio, e o responsável');
   {
     const t = await abrir('?authorization_id=a1', { rpc:{ email_rascunho_pode:true, studio_pode_acessar:true, feed_pode_propor:true } }), { p } = t;

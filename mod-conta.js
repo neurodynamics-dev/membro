@@ -192,7 +192,7 @@ function ctaAssistentes(){
   const g = ctaM.grants;
   if (!g || g.error) return `<p class="n-ajuda">${g ? 'Não foi possível carregar os assistentes. Recarregue a página.' : 'Lista indisponível.'}</p>`;
   const l = g.data || [];
-  return UI.lista(l.map(x => { const a = ctaM.agentes.find(y => y.conector_id === x.client?.id), c = ctaM.conectores.find(y => y.conector_id === x.client?.id && y.vale_ate), nome = x.client?.name || 'Assistente sem nome';
+  return UI.lista(l.map(x => { const a = ctaM.agentes.find(y => y.conector_id === x.client?.id), c = ctaM.conectores.find(y => y.conector_id === x.client?.id && y.vale_ate), nome = a?.chave ? `${a.nome}, no ${x.client?.name || 'assistente'}` : x.client?.name || 'Assistente sem nome';
     return UI.item({ iconeHtml:UI.quadro('agente'), titulo:nome, detalhe:[a?.para_que, `Autorizado em ${fmtD(x.granted_at)}`, a?.ultimo_uso ? `usado ${UI.quando(a.ultimo_uso)}` : null, c ? `vale até ${fmtD(c.vale_ate)}` : null, c?.so_leitura ? 'só leitura' : null].filter(Boolean).join(', '),
       fimHtml:`${c ? `<button type="button" class="btn ghost mini" onclick="ctaAjustarAssistente('${esc(c.conector_id)}', '${esc(nome.replace(/[\\'"]/g, ''))}')" aria-label="Ajustar ${esc(nome)}">Ajustar</button>` : ''}<button type="button" class="btn ghost mini" data-cliente="${esc(x.client?.id)}" data-nome="${esc(nome)}" onclick="ctaTirarAssistente(this)" aria-label="Revogar ${esc(nome)}">Revogar</button>` }); }),
     '<p class="n-ajuda">Nenhum assistente autorizado.</p>');

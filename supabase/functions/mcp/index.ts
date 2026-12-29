@@ -68,7 +68,7 @@ const env = (nome: string): string =>
 const URL_BASE = env("SUPABASE_URL").replace(/\/+$/, "");
 const CHAVE_ANON = env("SUPABASE_ANON_KEY");
 
-export const VERSAO = "1.3.1";
+export const VERSAO = "1.4.0";
 export { FAMILIAS, forcaDaLuz }; // moram em cartao.ts, com o resto do desenho
 /** As versões do protocolo MCP que este servidor fala, da mais nova à mais velha. */
 export const PROTOCOLOS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -86,12 +86,14 @@ const CORS = {
 
 /* ---------------- endereços ---------------- */
 
-export const urlRecurso = () => `${URL_BASE}/functions/v1/mcp`;
-export const urlMetadados = () => `${urlRecurso()}/.well-known/oauth-protected-resource`;
+// cada agente com nome tem o próprio endereço, .../mcp/a/<chave> (db/3.3.0); a chave não é segredo
+export const chaveDoAgente = (caminho: string): string | null => /\/a\/([a-z0-9-]{3,60})(?=\/|$)/.exec(caminho)?.[1] ?? null;
+export const urlRecurso = (agente: string | null = null) => `${URL_BASE}/functions/v1/mcp${agente ? `/a/${agente}` : ""}`;
+export const urlMetadados = (agente: string | null = null) => `${urlRecurso(agente)}/.well-known/oauth-protected-resource`;
 
-export function metadadosRecurso() {
+export function metadadosRecurso(agente: string | null = null) {
   return {
-    resource: urlRecurso(),
+    resource: urlRecurso(agente),
     authorization_servers: [`${URL_BASE}/auth/v1`],
     bearer_methods_supported: ["header"],
     scopes_supported: ["openid", "email", "profile"],
@@ -107,10 +109,10 @@ function json(corpo: unknown, status = 200, extra: Record<string, string> = {}):
   });
 }
 
-function naoAutorizado(motivo: string): Response {
+function naoAutorizado(motivo: string, agente: string | null = null): Response {
   return json({ error: "invalid_token", error_description: motivo }, 401, {
     "WWW-Authenticate":
-      `Bearer resource_metadata="${urlMetadados()}", error="invalid_token", error_description="${motivo}"`,
+      `Bearer resource_metadata="${urlMetadados(agente)}", error="invalid_token", error_description="${motivo}"`,
   });
 }
 
@@ -170,7 +172,7 @@ export interface Pessoa {
   estado?: Estado;        // a conexão, como o banco a vê (conector_estado)
 }
 
-interface Estado { status: string; so_leitura?: boolean; avisos?: boolean; resumo?: "nao" | "diario" | "semanal"; vale_ate?: string | null }
+interface Estado { status: string; so_leitura?: boolean; avisos?: boolean; resumo?: "nao" | "diario" | "semanal"; vale_ate?: string | null; agente?: { nome: string; para_que: string; instrucoes: string | null } }
 
 /** Lê o payload do JWT sem conferir a assinatura (quem confere é o /auth/v1/user). */
 export function payloadJwt(token: string): Record<string, unknown> | null {
@@ -186,19 +188,19 @@ export function payloadJwt(token: string): Record<string, unknown> | null {
   }
 }
 
-export async function identificar(req: Request): Promise<Pessoa | Response> {
+export async function identificar(req: Request, agente: string | null = null): Promise<Pessoa | Response> {
   const cabecalho = req.headers.get("Authorization") ?? "";
   const token = cabecalho.replace(/^Bearer\s+/i, "").trim();
-  if (!token || token === cabecalho) return naoAutorizado("Entre com a conta da NeuroDynamics.");
+  if (!token || token === cabecalho) return naoAutorizado("Entre com a conta da NeuroDynamics.", agente);
   const carga = payloadJwt(token);
-  if (!carga || carga.role !== "authenticated") return naoAutorizado("Token inválido.");
+  if (!carga || carga.role !== "authenticated") return naoAutorizado("Token inválido.", agente);
 
   const r = await fetch(`${URL_BASE}/auth/v1/user`, {
     headers: { apikey: CHAVE_ANON, Authorization: `Bearer ${token}` },
   });
-  if (!r.ok) return naoAutorizado("Sessão expirada ou revogada. Conecte de novo.");
+  if (!r.ok) return naoAutorizado("Sessão expirada ou revogada. Conecte de novo.", agente);
   const u = await r.json() as { id?: string; email?: string };
-  if (!u.id) return naoAutorizado("Token inválido.");
+  if (!u.id) return naoAutorizado("Token inválido.", agente);
   return {
     token,
     usuario: u.id,
@@ -368,7 +370,7 @@ const FERRAMENTAS_LEITURA: Ferramenta[] = [
     title: "Quem sou eu no SOMA",
     description:
       "CHAME PRIMEIRO. A conta conectada: nome, registro, cargo, gestor, a data de hoje, se é membro ativo e o que pode: criar peças " +
-      "(Studio), ter rascunho de e-mail (NRO_LEADERSHIP). Com membro_ativo falso, pare e diga o motivo. Com pode_criar falso, não crie " +
+      "(Studio), ter rascunho de e-mail (NRO_LEADERSHIP). Se vier voce_e, você é esse agente: siga a finalidade e as instruções. Com membro_ativo falso, pare e diga o motivo. Com pode_criar falso, não crie " +
       "publicações, documentos, apresentações nem vídeos na marca.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     rodar: async (cx, _a, pessoa) => {
@@ -397,6 +399,7 @@ const FERRAMENTAS_LEITURA: Ferramenta[] = [
         papeis: Array.isArray(papeis) ? papeis : [],
         hoje: hojeSP(),
         fuso: "America/Sao_Paulo",
+        ...(pessoa.estado?.agente ? { voce_e: { agente: pessoa.estado.agente.nome, finalidade: pessoa.estado.agente.para_que, instrucoes: pessoa.estado.agente.instrucoes ?? null } } : {}),
         ...(pessoa.estado?.vale_ate ? { conexao: { so_leitura: pessoa.estado.so_leitura === true, avisos: pessoa.estado.avisos !== false, resumo: pessoa.estado.resumo ?? "nao", reconectar_ate: pessoa.estado.vale_ate } } : {}),
       };
     },
@@ -2971,8 +2974,8 @@ export async function atender(p: Pedido, pessoa: Pessoa): Promise<Record<string,
       return ok({
         protocolVersion: negociarProtocolo(p.params?.protocolVersion),
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, events: {} },
-        serverInfo: { name: "soma", title: "SOMA · NeuroDynamics", version: VERSAO },
-        instructions: INSTRUCOES,
+        serverInfo: { name: "soma", title: pessoa.estado?.agente ? `SOMA, ${pessoa.estado.agente.nome}` : "SOMA · NeuroDynamics", version: VERSAO },
+        instructions: INSTRUCOES + instrucoesDoAgente(pessoa.estado?.agente),
       });
     case "ping":
       return ok({});
@@ -3059,18 +3062,28 @@ export async function atender(p: Pedido, pessoa: Pessoa): Promise<Record<string,
   }
 }
 
+/** O agente com nome: quem escreveu foi a própria pessoa conectada, no portal. */
+export const instrucoesDoAgente = (a?: Estado["agente"]) => !a ? "" :
+  ` Nesta conexão você é o agente "${a.nome}", e tudo o que gravar sai assinado com esse nome. Finalidade: ${a.para_que}.` +
+  (a.instrucoes ? ` Instruções da pessoa: ${a.instrucoes}` : "") + " Se houver outra conexão do SOMA nesta conversa, use só a deste agente para o trabalho dele.";
+const MSG_AGENTE: Record<string, string> = {
+  agente_nao_encontrado: "Este endereço não vale mais: o agente foi revogado ou não existe. Crie outro em membro.neurodynamics.dev/agentes.",
+  agente_de_outra_pessoa: "Este endereço é do agente de outra pessoa. Crie o seu em membro.neurodynamics.dev/agentes.",
+  agente_trocado: "Este agente está conectado em outro lugar, ou esta conexão já é de outro agente. Remova o conector e adicione de novo.",
+};
+
 /* ---------------- a porta HTTP ---------------- */
 
 export async function servir(req: Request): Promise<Response> {
   const url = new URL(req.url);
-  const caminho = url.pathname.replace(/\/+$/, "");
+  const caminho = url.pathname.replace(/\/+$/, ""), agente = chaveDoAgente(caminho);
 
 
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
   if (/\/(\.well-known\/)?oauth-protected-resource(\/.*)?$/.test(caminho)) {
     if (req.method !== "GET") return json({ error: "método não permitido" }, 405, { Allow: "GET" });
-    return json(metadadosRecurso(), 200, { "Cache-Control": "public, max-age=3600" });
+    return json(metadadosRecurso(agente), 200, { "Cache-Control": "public, max-age=3600" });
   }
 
   if (req.method !== "POST") {
@@ -3078,19 +3091,20 @@ export async function servir(req: Request): Promise<Response> {
     return json({ error: "Use POST com JSON-RPC." }, 405, { Allow: "POST, OPTIONS" });
   }
 
-  const pessoa = await identificar(req);
+  const pessoa = await identificar(req, agente);
   if (pessoa instanceof Response) return pessoa;
 
   // quem saiu da equipe, conta bloqueada, quiosque ou gestor externo do LABBIO: nada. Conexão de mais de 60 dias: de novo
   const cx = { token: pessoa.token };
   try {
-    const e = await rpc<Estado>(cx, "conector_estado").catch(async (x): Promise<Estado> => {
+    const e = await rpc<Estado>(cx, "conector_estado", agente ? { p_agente: agente } : {}).catch(async (x): Promise<Estado> => {
       if (!faltaNoBanco(x)) throw x;
       return { status: await rpc<boolean>(cx, "conta_ativa") === false ? "desativado" : "sem_migracao" };
     });
-    if (e?.status === "reconectar" || e?.status === "sem_sessao") return naoAutorizado("A conexão venceu. Conecte de novo.");
+    if (e?.status === "reconectar" || e?.status === "sem_sessao") return naoAutorizado("A conexão venceu. Conecte de novo.", agente);
     if (e?.status === "ok") pessoa.estado = e;
-    else if (e?.status !== "sem_migracao") return json(erro(null, -32001, "Esta conta não tem acesso ao SOMA pelo conector."), 403);
+    // sem a migração não há agente com nome: o endereço dele não vira a conexão geral
+    else if (e?.status !== "sem_migracao" || agente) return json(erro(null, -32001, MSG_AGENTE[e?.status] ?? "Esta conta não tem acesso ao SOMA pelo conector."), 403);
   } catch (e) {
     console.error("[mcp] conector_estado:", e);
     return json(erro(null, -32603, "Não foi possível conferir a conta."), 502);
