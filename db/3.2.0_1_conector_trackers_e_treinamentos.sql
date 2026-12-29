@@ -258,3 +258,7 @@ end $$;
 
 revoke execute on function public.treinamento_proposta_salvar(jsonb), public.treinamento_propostas(uuid), public.treinamento_proposta_enviar(uuid) from public, anon;
 grant execute on function public.treinamento_proposta_salvar(jsonb), public.treinamento_propostas(uuid), public.treinamento_proposta_enviar(uuid) to authenticated;
+
+insert into public.migracoes (id, descricao) values ('3.2.0_1_conector_trackers_e_treinamentos',
+  'SOMA 3.2.0: os trackers do conector de IA, com o bucket das imagens, e a proposta de treinamento de qualquer membro')
+on conflict (id) do nothing;
