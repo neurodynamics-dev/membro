@@ -120,7 +120,7 @@ await parte('Agentes de IA', {}, async () => {
   await ir('#/acessos/agentes'); const antes = await n('#main .acs-ag'); ok(antes >= 3 && /Ações não permitidas/.test(await t()), 'os agentes, com o responsável e as ações não permitidas');
   ok(await n('#main .n-cab-acoes .btn.solid') === 1 && /Recursos/.test(await t()) && /Rascunho de e-mail/.test(await t()), 'a página diz o que a integração faz e o que não faz');
   await clica('#main .n-cab-acoes button', 'Copiar endereço'); ok((await p.evaluate(() => navigator.clipboard.readText())).endsWith('/functions/v1/mcp'), 'o endereço do conector vai para a área de transferência');
-  await clica('#acs-ia-qual button', 'Dot'); ok(/Create as a plugin/.test(await t('#acs-ia-passos')) && !/Duet/.test(await t('#acs-ia-passos')), 'cada assistente tem o próprio passo a passo');
+  await clica('#acs-ia-qual button', 'Dot'); ok(/Create as a plugin/.test(await t('#acs-ia-passos')) && /No ChatGPT/.test(await t('#acs-ia-passos')) && !/Duet/.test(await t('#acs-ia-passos')), 'cada assistente tem o próprio passo a passo');
   ok(/Canais/.test(await t()) && /WhatsApp/.test(await t()) && /Slack, Teams/.test(await t()), 'a página diz em quais canais cada assistente conversa');
   if (process.env.CAPTURAS) for (const [l, a, tema] of [[1440, 900, 'claro'], [390, 844, 'claro'], [1440, 900, 'escuro']]){ await p.setViewportSize({ width:l, height:a }); await p.evaluate(x => { document.documentElement.dataset.tema = x; }, tema); await p.waitForTimeout(250); await p.screenshot({ path:`${process.env.CAPTURAS}/agentes-${l}-${tema}.png`, fullPage:true }); }
   await p.setViewportSize({ width:1280, height:900 }); await p.evaluate(() => { document.documentElement.dataset.tema = 'claro'; });
