@@ -28,6 +28,14 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.3.0', data:'2026-12-29', titulo:'Evento com escalas', itens:[
+    ['novo', '**Evento com escalas** na agenda, para feiras, mostras e estandes: escolha o predefinido em [#/agenda/novo](#/agenda/novo) e informe os dias, os horários e quantas pessoas cada estande, sala ou grupo precisa, inclusive de um projeto.'],
+    ['novo', 'A **escala** mostra, hora a hora, quem está, onde falta alguém e onde não há ninguém. Clique ou arraste para escolher horários e confirme a sua presença ou a de um colega.'],
+    ['novo', 'Ao confirmar um colega, a lista começa por quem está livre na agenda compartilhada e completa o que falta.'],
+    ['novo', 'Cada pessoa recebe **um e-mail com os horários confirmados**, com as mudanças seguidas reunidas num só.'],
+    ['novo', '**Registrar participação**, na escala, abre o registro do evento já preenchido com as pessoas e as horas de cada uma.'],
+    ['aviso', 'Precisa da `db/3.3.0_evento_com_escalas.sql` e da nova publicação da função `notificar-email`.'],
+  ] },
   { v:'3.2.2', data:'2026-12-29', titulo:'Registro automático do assistente', itens:[
     ['melhoria', 'O assistente conectado ao SOMA entra sozinho em **Agentes registrados** ([#/acessos/agentes](#/acessos/agentes)), no nome de quem conectou, para uso geral e com as permissões que a pessoa tem. Conectar de novo renova o prazo.'],
     ['melhoria', 'Revogar um assistente o desconecta na hora.'],

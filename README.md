@@ -43,6 +43,15 @@ e inclua os `.html` alterados no commit. `node testes/carimbo.mjs` acusa o carim
   processo seletivo que você conduz (comitê de seleção), as suas tarefas
   com prazo, as suas publicações do Studio e os treinamentos que vencem.
   Atalhos de teclado do Google Agenda: T, D, S, M, J/K, C.
+  O predefinido **Evento com escalas** (3.3.0, `mod-escala.js`) troca a
+  data por dias e horários e por colunas (estandes, salas ou grupos), cada
+  uma com quantas pessoas precisa e de quais grupos. A página do evento
+  vira a grade de quem está em cada horário: clicar ou arrastar escolhe, e
+  a pessoa confirma a própria presença ou a de um colega, com quem está
+  livre na agenda compartilhada em primeiro. Nada é bloqueado nem cobrado:
+  a escala muda à vontade, e cada mudança de horário vira um e-mail só,
+  com as seguidas reunidas (`escala_avisos`). **Registrar participação**
+  leva a `#/servicos/eventos/novo/<id>`, já preenchido.
   Ver [Agenda](#agenda).
 - **Equipe** — o Org Explorer (estilo Microsoft Teams): cadeia de gestão,
   colegas de equipe e liderados, com busca; o quadro de pessoal; o
@@ -1270,6 +1279,7 @@ navegador; o membro copia o endereço e cola na janela de horários.
 |----------------|---------|
 | `index.html`   | A casca e o plano do membro (`#/`, `#/equipe`, `#/servicos`, `#/servicos/pedidos`), o rodapé e o que as telas dividem |
 | `mod-agenda.js` | A agenda no modelo do Google: dia, semana, mês, a página do evento e as configurações (`#/agenda`, `#/agenda/evento/<id>`, `#/agenda/config`) |
+| `mod-escala.js` | O evento com escalas: a grade de quem está em cada horário, a cobertura, a confirmação própria e de colegas, e os dias e as colunas no formulário. Carregado pela agenda |
 | `mod-presenca.js` | Equipe › Presença: no LABBIO agora, placar, status do dia, intervalos e folhas de check-in (`#/equipe/presenca`) |
 | `rsvp.html` | A resposta a um convite pelo link do e-mail, sem login |
 | `mod-atividades.js` | O quadro de trabalho de cada grupo (`#/atividades`) |

@@ -717,7 +717,9 @@
     { id:'pd1', nome:'Reunião geral', titulo:null, duracao_min:120, dia_inteiro:false, hora_inicio:'09:00:00', local:null, espaco_id:1, meet_url:null,
       descricao:'Pauta no Drive.', visibilidade:'equipe', cor:'#2DD4BF', todos:true, grupos:[], convidados:[], lembretes:[1440, 60], recorrencia:'Única', ordem:10, ativo:true },
     { id:'pd2', nome:'Reunião de gerência', titulo:null, duracao_min:60, dia_inteiro:false, hora_inicio:null, local:null, espaco_id:null, meet_url:'https://meet.google.com/ger-enc-ia',
-      descricao:null, visibilidade:'convidados', cor:'#CEDC00', todos:false, grupos:[6], convidados:[4], lembretes:[30], recorrencia:'Semanal', ordem:20, ativo:true }
+      descricao:null, visibilidade:'convidados', cor:'#CEDC00', todos:false, grupos:[6], convidados:[4], lembretes:[30], recorrencia:'Semanal', ordem:20, ativo:true },
+    { id:'pd3', nome:'Evento com escalas', titulo:null, duracao_min:480, dia_inteiro:false, hora_inicio:null, local:null, espaco_id:null, meet_url:null,
+      descricao:null, visibilidade:'equipe', cor:'#7FA7F2', todos:false, grupos:[], convidados:[], lembretes:[1440], recorrencia:'Única', ordem:35, ativo:true, escala:true }
   ];
   DADOS.agenda_preferencias = [];
   DADOS.eventos = [
@@ -736,15 +738,25 @@
       grupos:['Órtese'] },
     { id:'e5', numero:16, titulo:'CBEB 2026', tipo:'Evento', data:agDia(3), data_fim:agDia(5), hora_inicio:null, hora_fim:null,
       local:'Vitória (ES)', espaco_id:null, meet_url:null, pauta:null, status:'Preparação', owner_registro:17,
-      recorrencia:'Única', serie_id:null, visibilidade:'equipe', cor:'#F5C36A', predefinido_id:null, lembretes:[] }
+      recorrencia:'Única', serie_id:null, visibilidade:'equipe', cor:'#F5C36A', predefinido_id:null, lembretes:[] },
+    /* 3.3.0: evento com escala, dois dias com horários diferentes e dois estandes */
+    { id:'e6', numero:17, titulo:'Mostra de projetos', tipo:'Evento com escalas', data:agDia(50), data_fim:agDia(51), hora_inicio:'13:00:00', hora_fim:'12:00:00',
+      local:'Praça de Serviços', espaco_id:null, meet_url:null, pauta:'Levar os cartões e o protótipo.', status:'Preparação', owner_registro:4,
+      recorrencia:'Única', serie_id:null, visibilidade:'equipe', cor:null, predefinido_id:'pd3', lembretes:[1440] }
   ];
+  /* presenças e ajustes em minutos, como escala_ler devolve */
+  DADOS.escalas = { e6:{ passo:60, janelas:[{ data:agDia(50), de:780, ate:1020 }, { data:agDia(51), de:540, ate:720 }],
+    postos:[{ id:'po1', nome:'Estande A', minimo:1, regras:[] }, { id:'po2', nome:'Estande B', minimo:2, regras:[{ grupo:2, minimo:1 }] }],
+    ajustes:[{ posto:'po1', data:agDia(50), de:960, ate:1020, minimo:0 }],
+    presencas:[{ posto:'po1', registro:11, data:agDia(50), de:780, ate:900, por:11 }, { posto:'po2', registro:17, data:agDia(50), de:780, ate:840, por:4 }, { posto:'po2', registro:11, data:agDia(51), de:540, ate:600, por:11 }, { posto:'po2', registro:17, data:agDia(51), de:540, ate:600, por:17 }] } };
   DADOS.evento_participantes = [
     { missao_id:'e1', registro:4, papel:'obrigatorio', resposta:'vou' }, { missao_id:'e1', registro:11, papel:'obrigatorio', resposta:'vou' },
     { missao_id:'e1', registro:17, papel:'obrigatorio', resposta:'talvez' },
     { missao_id:'e2', registro:11, papel:'obrigatorio', resposta:'vou' }, { missao_id:'e2', registro:4, papel:'obrigatorio', resposta:'pendente' },
     { missao_id:'e3', registro:4, papel:'obrigatorio', resposta:'vou' },
     { missao_id:'e4', registro:4, papel:'obrigatorio', resposta:'vou' }, { missao_id:'e4', registro:11, papel:'opcional', resposta:'pendente' },
-    { missao_id:'e5', registro:17, papel:'obrigatorio', resposta:'vou' }
+    { missao_id:'e5', registro:17, papel:'obrigatorio', resposta:'vou' },
+    { missao_id:'e6', registro:4, papel:'obrigatorio', resposta:'vou' }, { missao_id:'e6', registro:11, papel:'obrigatorio', resposta:'vou' }, { missao_id:'e6', registro:17, papel:'obrigatorio', resposta:'vou' }
   ];
   DADOS.evento_externos = [{ id:'x1', missao_id:'e3', email:'contato@parceiro.com', nome:'Dra. Lima', resposta:'vou' }];
   DADOS.calendario_itens = [{ id:'m1', titulo:'Prazo UFMG: trancamento parcial', tipo:'prazo', data_inicio:agDia(4), data_fim:agDia(4), observacao:null, registro:null }];
@@ -2790,7 +2802,7 @@
             if (!e || !agVe(e)) return { data:{ status:'nao_encontrado' }, error:null };
             const nomeDe = r => DADOS.membros.find(m => m.registro === r)?.nome;
             const pode = agGestor() || e.owner_registro === agReg();
-            return { data:{ status:'ok', pode_editar:pode, minha_resposta:DADOS.evento_participantes.find(p => p.missao_id === e.id && p.registro === agReg())?.resposta || null,
+            return { data:{ status:'ok', pode_editar:pode, escala:!!DADOS.escalas[e.id], minha_resposta:DADOS.evento_participantes.find(p => p.missao_id === e.id && p.registro === agReg())?.resposta || null,
               evento:{ ...e, hora_inicio:e.hora_inicio?.slice(0, 5) || null, hora_fim:e.hora_fim?.slice(0, 5) || null, descricao:e.pauta,
                 cor:e.cor || DADOS.agenda_predefinidos.find(x => x.id === e.predefinido_id)?.cor || '#2DD4BF', cor_propria:e.cor || null,
                 organizador:nomeDe(e.owner_registro), cancelado:e.status === 'Cancelado', serie_ate:null },
@@ -2832,6 +2844,41 @@
             const mudou = antes ? [antes.data !== e.data && 'data', (antes.hora_inicio !== e.hora_inicio || antes.hora_fim !== e.hora_fim) && 'horário'].filter(Boolean) : [];
             return { data:{ status:'ok', id:e.id, numero:e.numero, convidados:DADOS.evento_participantes.filter(x => x.missao_id === e.id).length,
               entraram, mudou, eventos:1, ocorrencias:0 }, error:null };
+          }
+          /* ---- 3.3.0: o evento com escalas ---- */
+          if (/^escala_/.test(nome)){
+            const p = args?.p || {}; (window.__rpcs ||= []).push({ nome, p:args?.p ?? args });
+            if (window.__teste?.escalaErro?.[nome]) return { data:{ status:window.__teste.escalaErro[nome] }, error:null };
+            const eu = agReg(), nomeEv = r => DADOS.membros.find(m => m.registro === r)?.nome || `Pessoa ${r}`, min = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+            /* tira ou põe um trecho nas presenças (ou nos ajustes) de uma casa */
+            const juntar = l => l.sort((a, b) => a.de - b.de).reduce((s, x) => { const u = s.at(-1); if (u && x.de <= u.ate) u.ate = Math.max(u.ate, x.ate); else s.push({ ...x }); return s; }, []);
+            const tirar = (l, f) => l.flatMap(x => x.ate <= f.de || x.de >= f.ate ? [x] : [x.de < f.de && { ...x, ate:f.de }, x.ate > f.ate && { ...x, de:f.ate }].filter(Boolean));
+            if (nome === 'escala_ler'){
+              const e = DADOS.eventos.find(x => x.id === args.p_id), k = DADOS.escalas[args.p_id];
+              if (!e || !agVe(e)) return { data:{ status:'nao_encontrado' }, error:null }; if (!k) return { data:{ status:'sem_escala' }, error:null };
+              const ids = [...new Set(k.postos.flatMap(o => (o.regras || []).map(r => r.grupo)))];
+              return { data:JSON.parse(JSON.stringify({ status:'ok', id:e.id, passo:k.passo, eu, pode_editar:agGestor() || e.owner_registro === eu, pode_confirmar:e.status !== 'Cancelado', janelas:k.janelas, postos:k.postos, ajustes:k.ajustes,
+                grupos:ids.map(id => { const g = DADOS.grupos.find(x => x.id === id); return { id, nome:g.nome, pessoas:DADOS.membros.filter(m => (m.grupos || []).includes(g.nome) && m.status !== 'Desligado').map(m => m.registro) }; }),
+                presencas:k.presencas.map(x => ({ ...x, nome:nomeEv(x.registro) })) })), error:null };
+            }
+            if (nome === 'escala_evento_salvar'){
+              const s = p.escala, l = s.janelas.map(j => ({ data:j.data, de:min(j.inicio), ate:min(j.fim) || 1440 })).sort((a, b) => a.data.localeCompare(b.data) || a.de - b.de), hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+              const r = await sb.rpc('agenda_evento_salvar', { p:{ ...p.evento, data:l[0].data, data_fim:l.at(-1).data > l[0].data ? l.at(-1).data : null, hora_inicio:hm(l[0].de), hora_fim:hm(Math.min(l.at(-1).ate, 1439)) } });
+              if (r.data.status !== 'ok') return r;
+              const v = DADOS.escalas[r.data.id] || { ajustes:[], presencas:[] };
+              DADOS.escalas[r.data.id] = { ...v, passo:s.passo, janelas:l, postos:s.postos.map((o, i) => ({ ...o, id:o.id || `${r.data.id}-po${Date.now()}${i}` })) };
+              return { data:{ ...r.data, fora:v.presencas.filter(x => !l.some(j => j.data === x.data && j.de <= x.de && j.ate >= x.ate)).length }, error:null };
+            }
+            const k = DADOS.escalas[p.evento], e = DADOS.eventos.find(x => x.id === p.evento), regs = p.registros?.length ? p.registros : [eu]; if (!k) return { data:{ status:'nao_encontrado' }, error:null };
+            if (nome === 'escala_necessidade'){
+              p.faixas.forEach(f => { const e1 = x => x.posto === f.posto && x.data === f.data; k.ajustes = [...k.ajustes.filter(x => !e1(x)), ...tirar(k.ajustes.filter(e1), f), ...(p.minimo == null ? [] : [{ ...f, minimo:p.minimo }])]; });
+              return { data:{ status:'ok' }, error:null };
+            }
+            regs.forEach(r => p.faixas.forEach(f => { const e1 = x => x.posto === f.posto && x.data === f.data && x.registro === r, meus = k.presencas.filter(e1);
+              if (nome === 'escala_confirmar'){ k.presencas = [...k.presencas.filter(x => !e1(x)), ...juntar([...meus.map(x => ({ ...x, por:eu })), { ...f, registro:r, por:eu }])];
+                const q = DADOS.evento_participantes.find(x => x.missao_id === e.id && x.registro === r); if (q) q.resposta = 'vou'; else DADOS.evento_participantes.push({ missao_id:e.id, registro:r, papel:'obrigatorio', resposta:'vou' }); }
+              else k.presencas = [...k.presencas.filter(x => !e1(x)), ...tirar(meus, f)]; }));
+            return { data:{ status:'ok', pessoas:regs.length, negadas:0 }, error:null };
           }
           if (nome === 'agenda_evento_excluir'){
             const p = args?.p || {}; (window.__rpcs ||= []).push({ nome, p });

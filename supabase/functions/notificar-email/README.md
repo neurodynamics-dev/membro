@@ -540,7 +540,12 @@ baixada por `agenda_envios_baixa()`, com a mesma service role. Entram nela:
 - a **mudança** de data, horário ou local, quando quem salvou escolheu avisar;
 - o **cancelamento**;
 - os **lembretes** de cada evento (os minutos antes definidos no evento ou
-  no predefinido), gerados pelo próprio `agenda_envios_lote()` na janela certa.
+  no predefinido), gerados pelo próprio `agenda_envios_lote()` na janela certa;
+- os **horários na escala** (3.3.0, tipo `escala`): a cada pessoa que entra,
+  muda ou sai de um horário, um e-mail com todos os horários dela no evento.
+  O banco espera 2 minutos sem mudança (10 no máximo) para juntar as
+  seguidas. **Publique a função antes de usar a escala**: a versão anterior
+  mandaria esse e-mail com o texto de lembrete.
 
 Os convidados de fora recebem o convite e respondem pelo mesmo link. O aviso
 também entra nas notificações do portal, marcado como já enviado, para o
@@ -710,6 +715,7 @@ Entre elas estão os casos que mais custam caro:
   o mês e o ano), as horas, o link com o código para a validação pública, o
   nome do evento escapado, e o link do portal só para quem é membro;
 - os **e-mails da agenda**: o convite com os três links de resposta, a
-  mudança, o cancelamento e o lembrete, com o título escapado;
+  mudança, o cancelamento e o lembrete, com o título escapado, e os horários na
+  escala, por dia e coluna, com o total;
 - a **cifra do aviso no aparelho**, conferida byte a byte com o exemplo da
   RFC 8291, e o JWT da VAPID (ES256) com a assinatura verificada.

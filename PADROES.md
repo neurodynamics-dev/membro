@@ -94,7 +94,8 @@ conforme quem entra é menu que ninguém aprende.
 #/agenda                    a semana (o dia, no celular)
 #/agenda/dia|semana/<AAAA-MM-DD>
 #/agenda/mes/<AAAA-MM>
-#/agenda/evento/<id>        um evento: ver, responder, editar
+#/agenda/evento/<id>        um evento: ver, responder, editar; com escala, o painel dela
+#/agenda/editar/<id>        o formulário de um evento com escala
 #/agenda/novo[/<AAAA-MM-DD>[T<HH:MM>[~<HH:MM>]]]
 #/agenda/config[/predefinidos|google]
 #/atividades[/<grupo>]      o quadro

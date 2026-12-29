@@ -604,6 +604,8 @@ export function aaccTexto(e: EnvioAacc): string {
 
 /* ============================================================
    A AGENDA (SOMA 28.0)
+   A confirmação dos horários de uma escala (3.3.0) sai da mesma fila,
+   pelo tipo "escala": o banco junta as mudanças seguidas num e-mail só.
    Convite, alteração, cancelamento e lembrete de um evento — um
    e-mail por pessoa e por evento, qualquer que seja a preferência do
    sino (cada um desliga os e-mails da agenda em Agenda ›
@@ -613,7 +615,7 @@ export function aaccTexto(e: EnvioAacc): string {
    ============================================================ */
 export interface EnvioAgenda {
   id: number;
-  tipo: "convite" | "alteracao" | "cancelamento" | "lembrete";
+  tipo: "convite" | "alteracao" | "cancelamento" | "lembrete" | "escala";
   para_nome: string | null;
   para_email: string;
   token: string | null;
@@ -625,6 +627,8 @@ export interface EnvioAgenda {
     hora_inicio?: string | null; hora_fim?: string | null; quando?: string; local?: string | null;
     meet_url?: string | null; descricao?: string | null; recorrencia?: string; organizador?: string | null;
     href?: string; mudou?: string | null; minutos?: number;
+    /* só na escala: os horários da pessoa (minutos é o total) e quem confirmou por ela */
+    dias?: { data: string; quando: string; postos: { nome: string; horarios: string[] }[] }[]; por?: string | null;
   };
 }
 
@@ -671,7 +675,32 @@ export function agendaFrase(e: EnvioAgenda): string {
   return `Começa em ${antecedenciaTexto(d.minutos)}.`;
 }
 
+/** Os horários de uma pessoa na escala, com o total. Sem nenhum, diz isso. */
+const escalaFrase = (d: EnvioAgenda["dados"]) => !d.dias?.length ? "Você não tem mais horários nesta escala."
+  : d.por ? `${d.por} confirmou sua presença nestes horários.` : "Sua presença está confirmada nestes horários.";
+const comMaiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+function escalaHTML(e: EnvioAgenda): string {
+  const d = e.dados || {}, dias = d.dias || [];
+  const miolo = texto(`Olá, ${esc(primeiroNome(e.para_nome || ""))}. ${esc(escalaFrase(d))}`) + esp(14) + titulo(esc(d.titulo || "")) + esp(18) +
+    dias.map((x) => texto(esc(comMaiuscula(x.quando)), "#2E3533", 15) + esp(8) +
+      caixa(x.postos.map((p) => par(esc(p.nome), p.horarios.map(esc).join("<br>"), 150)).join("")) + esp(14)).join("") +
+    (dias.length ? caixa(par("Total", esc(antecedenciaTexto(d.minutos)), 150) + par("Local", esc(d.local || ""), 150) + par("Organização", esc(d.organizador || ""), 150)) + esp(20) : "") +
+    (d.href ? botao(linkDe(d.href), "Abrir a escala") : "");
+  return moldura({
+    assunto: e.assunto, categoria: "Agenda", miolo,
+    rodape: "Agenda da NeuroDynamics. Os e-mails da agenda se desligam em Agenda, Configurações.",
+  });
+}
+function escalaTexto(e: EnvioAgenda): string {
+  const d = e.dados || {}, dias = d.dias || [];
+  return `Olá, ${primeiroNome(e.para_nome || "")}. ${escalaFrase(d)}\n\n${d.titulo || ""}\n`
+    + dias.map((x) => `\n${comMaiuscula(x.quando)}\n` + x.postos.map((p) => `${p.nome}: ${p.horarios.join(", ")}\n`).join("")).join("")
+    + (dias.length ? `\nTotal: ${antecedenciaTexto(d.minutos)}\n` + (d.local ? `Local: ${d.local}\n` : "") : "")
+    + (d.href ? `\nAbrir a escala: ${linkDe(d.href)}\n` : "") + `\nAgenda da NeuroDynamics\n`;
+}
+
 export function agendaHTML(e: EnvioAgenda): string {
+  if (e.tipo === "escala") return escalaHTML(e);
   const d = e.dados || {};
   const cancelado = e.tipo === "cancelamento";
   const resp = (r: string) => {
@@ -699,6 +728,7 @@ export function agendaHTML(e: EnvioAgenda): string {
 }
 
 export function agendaTexto(e: EnvioAgenda): string {
+  if (e.tipo === "escala") return escalaTexto(e);
   const d = e.dados || {};
   const cancelado = e.tipo === "cancelamento";
   return `Olá, ${primeiroNome(e.para_nome || "")}. ${agendaFrase(e)}\n\n`

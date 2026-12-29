@@ -335,6 +335,22 @@ const convite = (tipo: EnvioAgenda["tipo"], d: Partial<EnvioAgenda["dados"]> = {
   ok("a versão em texto traz os três links e o portal", !/<[a-z]/i.test(t) && t.includes("Vou: ") && t.includes("Não vou: ") && t.includes("/#/agenda/evento/ev1"));
 }
 
+/* --- a escala (3.3.0): os horários confirmados --- */
+{
+  const dias = [{ data: "2027-01-08", quando: "sexta-feira, 8 de janeiro", postos: [{ nome: "Estande <b>A</b>", horarios: ["09:00 às 10:00", "14:00 às 16:00"] }] },
+    { data: "2027-01-09", quando: "sábado, 9 de janeiro", postos: [{ nome: "Estande B", horarios: ["10:00 às 11:00"] }] }];
+  const e = convite("escala", { titulo: "Mostra de projetos", dias, minutos: 240, por: null }, { token: null, resposta: null, assunto: "Seus horários em Mostra de projetos" });
+  const h = agendaHTML(e), t = agendaTexto(e);
+  ok("escala: os dias, os horários de cada coluna e o total", h.includes("Sua presença está confirmada nestes horários.") && h.includes("Sexta-feira, 8 de janeiro")
+     && h.includes("09:00 às 10:00<br>14:00 às 16:00") && h.includes("Sábado, 9 de janeiro") && h.includes("4 horas"));
+  ok("leva à escala, sem perguntar se vai nem mandar ao Google", h.includes("/#/agenda/evento/ev1") && !h.includes("rsvp") && !h.includes("calendar.google.com"));
+  ok("o nome da coluna é escapado", !h.includes("Estande <b>A</b>") && h.includes("Estande &lt;b&gt;A&lt;/b&gt;"));
+  ok("quando um colega confirmou, diz quem foi", agendaHTML(convite("escala", { dias, minutos: 240, por: "Carla Mendonça" })).includes("Carla Mendonça confirmou sua presença nestes horários."));
+  ok("em texto, os mesmos horários", t.includes("Estande B: 10:00 às 11:00") && t.includes("Total: 4 horas") && t.includes("/#/agenda/evento/ev1") && !t.includes("undefined"));
+  const v = convite("escala", { dias: [], minutos: 0, por: null });
+  ok("sem horários, diz isso e não mostra total", agendaHTML(v).includes("Você não tem mais horários nesta escala.") && !agendaHTML(v).includes("Total") && !agendaTexto(v).includes("Total"));
+}
+
 /* ---------- os programados (30.0) ---------- */
 {
   const html = '<p>Olá, {{primeiro_nome}}.</p><p>{{ nome }}</p>';

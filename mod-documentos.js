@@ -192,7 +192,7 @@ async function dclRevogar(codigo){
 async function pageEventosExt(sub2){
   const s = String(sub2 || '');
   const extra = String(location.hash.split('/')[4] || '');
-  if (s === 'novo') return evxFormulario(null);
+  if (s === 'novo') return evxFormulario(null, /^[0-9a-f-]{36}$/i.test(extra) ? extra : null);
   if (s === 'config') return podeGerir() ? evxConfig() : (location.hash = '#/servicos/eventos');
   if (/^ext-\d+$/i.test(s)) return extra === 'editar' ? evxFormulario(s.toUpperCase()) : evxPagina(s.toUpperCase());
   return evxLista(['aprovar', 'todos'].includes(s) ? s : 'meus');
@@ -342,10 +342,20 @@ async function evxReenviar(id){
 }
 
 /* ---------------- registrar e editar ---------------- */
-async function evxFormulario(codigo){
+/* o registro que nasce de um evento da agenda com escala: quem esteve nela, com as horas de cada pessoa */
+async function evxDaEscala(id){
+  const [a, b] = await Promise.all([sb.rpc('agenda_evento', { p_id:id }), sb.rpc('escala_ler', { p_id:id })]), e = a.data?.evento, k = b.data;
+  if (a.error || b.error || !e || k?.status !== 'ok'){ toast('Não foi possível ler a escala. Preencha os participantes.', true); return {}; }
+  const por = new Map(); k.presencas.forEach(p => { const x = por.get(p.registro) || { registro:p.registro, nome:p.nome, papel:'Expositor(a)', min:0 }; x.min += p.ate - p.de; por.set(p.registro, x); });
+  const gente = [...por.values()].map(({ min, ...x }) => ({ ...x, horas:String(Math.round(min / 6) / 10) })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')), local = e.espaco || e.local || '';
+  return { nome:e.titulo || '', modalidade:!local && e.meet_url ? 'online' : 'presencial', local, data_inicio:e.data, data_fim:e.data_fim || '', hora_inicio:e.hora_inicio || '', hora_fim:e.hora_fim || '',
+    horas:gente.length ? String(Math.max(...gente.map(x => +x.horas))) : '', ...(gente.length ? { participantes:gente } : {}) };
+}
+async function evxFormulario(codigo, daAgenda){
   const aqui = location.hash;
   let base = { nome:'', descricao:'', modalidade:'presencial', local:'', data_inicio:'', data_fim:'', hora_inicio:'', hora_fim:'', horas:'',
                participantes: state.perfil?.registro ? [{ registro: state.perfil.registro, nome: nomeDe(state.perfil.registro), papel:'', horas:'' }] : [] };
+  if (daAgenda){ docEspera('Registrar evento', EVX_VOLTAR); Object.assign(base, await evxDaEscala(daAgenda)); if (location.hash !== aqui) return; }
   if (codigo){
     docEspera(`Editar ${codigo}`, [codigo, '#/servicos/eventos/' + codigo]);
     const { data, error } = await sb.rpc('evento_ext_ler', { p_codigo: codigo });

@@ -175,7 +175,7 @@ const dia = d => { const x = new Date(); x.setDate(x.getDate() + d);
   /* os eventos predefinidos */
   await ir(p, '#/agenda/config/predefinidos', 1200);
   const pds = await p.evaluate(() => [...document.querySelectorAll('#agc-corpo tbody tr')].map(t => t.textContent.replace(/\s+/g, ' ').trim()));
-  confere('as configurações listam os predefinidos', pds.length === 2 && /Reunião geral/.test(pds[0]) && /Reunião de gerência/.test(pds[1]), pds);
+  confere('as configurações listam os predefinidos', pds.length === 3 && /Reunião geral/.test(pds[0]) && /Reunião de gerência/.test(pds[1]) && /Evento com escalas\s*Com escala/.test(pds[2]), pds);
   await p.click('#agc-corpo tbody tr:nth-child(2)'); await p.waitForTimeout(300);
   await p.fill('#pd-dur', '90'); await p.click('#modal.open button:has-text("Salvar")'); await p.waitForTimeout(700);
   const pdw = (await escritas(p, 'agenda_predefinidos')).pop();

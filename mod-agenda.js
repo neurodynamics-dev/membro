@@ -10,6 +10,7 @@
      #/agenda/dia|semana|lista/AAAA-MM-DD
      #/agenda/mes/AAAA-MM
      #/agenda/evento/<id>              um evento: ver, responder, editar
+     #/agenda/editar/<id>              o formulário de um evento com escala
      #/agenda/novo[/AAAA-MM-DD[THH:MM[~HH:MM]][@sala]]
      #/agenda/config[/predefinidos|google]
 
@@ -24,6 +25,9 @@
    agenda_evento_excluir e agenda_responder. Marcos e ausências pelas
    da 15.0 (agenda_marco_salvar, agenda_ausencia_salvar).
 
+   O evento com escalas (3.3.0): o painel e a parte do formulário que é
+   dele estão em mod-escala.js, carregado só quando o evento tem escala.
+
    Depende da casca para: sb, $, esc, norm, state, toast, abreModal,
    fechaModal, ic, ibtn, confirma, falha, motivoRPC, avatarFoto, nomeDe,
    primeiroNome, hojeISO, isoDia, isoDow, dataHora, hhmmMin, minHHMM,
@@ -33,7 +37,7 @@
    corDoItem, horaDoItem, horaAgora, ceuAgora; da biblioteca: NRO.calendario,
    NRO.calendarioMini, NRO.menu, NRO.folha, UI.pintura;
    inicioDaSemana, maiuscula, DIAS_SEMANA, MESES_LONGOS, EXPEDIENTE, DIAS_LB,
-   CONFIG, carregarTreinamentosMeus, copiar.
+   CONFIG, carregarTreinamentosMeus, copiar, carregarModulo.
    ============================================================ */
 
 const agenda = {
@@ -75,6 +79,7 @@ const agCap = maiuscula;
 async function pageAgenda(sub, sub2){
   agenda.camadas ||= agLer('camadas', {});
   if (sub === 'evento' && sub2) return agEventoPagina(sub2);
+  if (sub === 'editar' && sub2) return agEventoPagina(sub2, true);
   if (/^[0-9a-f-]{36}$/i.test(sub || '')) return agEventoPagina(sub);   /* #/agenda/<id>, o endereço antigo */
   if (sub === 'novo') return agEventoNovo(sub2);
   if (sub === 'config') return agConfig(sub2);
@@ -363,7 +368,9 @@ function agRapidoMais(){
 }
 async function agRapidoSalvar(){
   const b = $('#agr-ok'), r = agenda.rap; if (!b || b.disabled) return;
-  const pd = (agenda.predef || []).find(p => p.id === $('#agr-pd')?.value), titulo = $('#agr-tit').value.trim() || pd?.titulo || pd?.nome || '';
+  const pd = (agenda.predef || []).find(p => p.id === $('#agr-pd')?.value);
+  if (pd?.escala) return agRapidoMais();   /* os dias, os horários e as colunas são do formulário */
+  const titulo = $('#agr-tit').value.trim() || pd?.titulo || pd?.nome || '';
   if (!r.tudo && r.m1 <= r.m0) return toast('O fim precisa ser depois do início.', true);
   b.disabled = true;
   const p = { titulo, data: r.dia, ...(r.tudo ? { dia_inteiro:true, hora_inicio:'', hora_fim:'', ...(r.ate ? { data_fim:r.ate } : {}) } : { hora_inicio: minHHMM(r.m0), hora_fim: minHHMM(r.m1) }),
@@ -482,11 +489,12 @@ async function agEventoNovo(s){
   const r = agenda.rascunho; agenda.rascunho = null;
   if (r?.titulo) f.titulo = r.titulo;
   if (r?.data_fim) f.data_fim = r.data_fim;
-  if (r?.predefinido_id) agAplicarPredefinido(r.predefinido_id, true);
+  agenda.ev.comHora = !!(m && m[2] && m[3]);
+  if (r?.predefinido_id) await agAplicarPredefinido(r.predefinido_id, true);
   agEventoDesenhar();
   focarAoAbrir('#ev-tit');
 }
-async function agEventoPagina(id){
+async function agEventoPagina(id, editar){
   $('#main').innerHTML = estado.carregando();
   await agPreparar();
   const { data, error } = await sb.rpc('agenda_evento', { p_id: id });
@@ -511,17 +519,30 @@ async function agEventoPagina(id){
   agenda.ev.convOrig = JSON.stringify([...agenda.ev.conv].map(([r, v]) => [r, v.opcional]).sort());
   agenda.ev.gruposOrig = JSON.stringify([...agenda.ev.grupos].sort());
   agenda.ev.extOrig = JSON.stringify(agenda.ev.ext.map(x => x.email).sort());
+  if (data.escala){
+    const aqui = location.hash;
+    if (!await agEscalaCarregar() || location.hash !== aqui) return;
+    if (!editar || !agenda.ev.pode) return escaPainel(agenda.ev, agVolta());
+    if (!(agenda.ev.esc = await escaAbrir(id)) || location.hash !== aqui) return;
+    agenda.ev.escOrig = JSON.stringify(escaPayload());
+  }
   agEventoDesenhar();
   agConsultaLabbioCarregar(agenda.ev);
 }
+async function agEscalaCarregar(){
+  if (typeof escaPainel === 'function') return true;
+  try { await carregarModulo('escala'); return true; }
+  catch(e){ $('#main').innerHTML = UI.vazio({ titulo:'Escala não carregada', texto:'Verifique a conexão e recarregue a página.', acaoHtml:'<button type="button" class="btn ghost" onclick="location.reload()">Recarregar</button>' }); return false; }
+}
+const agVolta = () => agenda.visao ? agHref(agenda.visao, agenda.ref || new Date()) : '#/agenda';
 
 function agEventoDesenhar(){
   const ev = agenda.ev, f = ev.f;
-  const volta = agenda.visao ? agHref(agenda.visao, agenda.ref || new Date()) : '#/agenda';
+  const volta = ev.esc && !ev.novo ? `#/agenda/evento/${ev.id}` : agVolta();
   if (!ev.pode) return agEventoLeitura(volta);
   const pd = agenda.predef || [];
   $('#main').innerHTML = `<div class="evp">
-    <a class="cab-voltar" href="${volta}" data-voltar>${UI.ic('voltar', 'p')}Agenda</a>
+    <a class="cab-voltar" href="${volta}" data-voltar${ev.esc && !ev.novo ? ' data-aba="Editar"' : ''}>${UI.ic('voltar', 'p')}${ev.esc && !ev.novo ? 'Escala' : 'Agenda'}</a>
     <h1 class="sr">${ev.novo ? 'Novo evento' : esc(f.titulo || 'Evento sem título')}</h1>
     <div class="evp-topo">
       <input id="ev-tit" class="evp-tit" placeholder="Título do evento" maxlength="160" value="${esc(f.titulo)}" oninput="agenda.ev.f.titulo=this.value" aria-label="Título">
@@ -532,7 +553,7 @@ function agEventoDesenhar(){
     </div>
     <div class="evp-cols">
       <div class="n-superficie evp-det">
-    <div class="evp-quando">
+    ${ev.esc ? escaForma() : `<div class="evp-quando">
       <input type="date" id="ev-data" value="${esc(f.data)}" onchange="agEvData(this.value)" aria-label="Data">
       <span id="ev-horas" ${f.dia_inteiro ? 'hidden' : ''}><input type="time" id="ev-hi" step="900" value="${esc(f.hi)}" onchange="agEvHora('hi',this.value)" aria-label="Início">
         <span class="ate">até</span><input type="time" id="ev-hf" step="900" value="${esc(f.hf)}" onchange="agEvHora('hf',this.value)" aria-label="Fim"></span>
@@ -543,7 +564,7 @@ function agEventoDesenhar(){
         ${AG_REPETE.map(([k, l]) => `<option value="${k}" ${f.recorrencia === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span id="ev-rep-ate" ${f.recorrencia === 'Única' ? 'hidden' : ''}><span class="ate">até</span><input type="date" value="${esc(f.repetir_ate)}"
         onchange="agenda.ev.f.repetir_ate=this.value" aria-label="Repetir até"></span>
-    </div>
+    </div>`}
     <p class="n-nota atencao evp-folga" id="ev-folga" role="status" hidden></p>
         ${pd.length ? `<div class="evp-lin">${ic('agenda')}<select id="ev-pd" onchange="agAplicarPredefinido(this.value)" aria-label="Evento predefinido">
           <option value="">Sem evento predefinido</option>${pd.map(p => `<option value="${esc(p.id)}" ${f.predefinido_id === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>
@@ -563,7 +584,7 @@ function agEventoDesenhar(){
         <div class="evp-lin top">${ic('texto')}<textarea id="ev-desc" rows="6" placeholder="Descrição" oninput="agenda.ev.f.descricao=this.value" aria-label="Descrição">${esc(f.descricao)}</textarea></div>
         ${ev.novo ? '' : `<p class="evp-rodape">${ev.numero ? `EVT-${String(ev.numero).padStart(3, '0')}. ` : ''}Organização: ${esc(ev.organizador || 'não informada')}.${ev.via ? ` Última mudança ${viaConector({ via_conector: ev.via })}.` : ''}
           <a href="${esc(agLinkGoogle())}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a></p>`}
-        ${agRsvpHTML()}
+        ${ev.esc ? '' : agRsvpHTML()}
       </div>
       <aside class="n-superficie evp-conv">
         <h2>Convidados <span class="n" id="ev-conv-n"></span></h2>
@@ -571,9 +592,9 @@ function agEventoDesenhar(){
           onkeydown="if(event.key==='Enter'){event.preventDefault();agAddPrimeiro()}" aria-label="Adicionar convidados">
           <div class="evp-res" id="ev-res" hidden></div></div>
         <div id="ev-conv-lista"></div>
-        <div class="evp-disp"><div class="evp-disp-topo"><div class="n-tit"><h3>Disponibilidade</h3>${UI.info('O horário escolhido na faixa passa a ser o início do evento.', 'Sobre a disponibilidade')}</div>
+        ${ev.esc ? '' : `<div class="evp-disp"><div class="evp-disp-topo"><div class="n-tit"><h3>Disponibilidade</h3>${UI.info('O horário escolhido na faixa passa a ser o início do evento.', 'Sobre a disponibilidade')}</div>
           <button class="btn ghost mini" onclick="agProximoLivre()">Próximo horário livre</button></div>
-          <div id="ev-disp">${UI.esqueleto(2)}</div></div>
+          <div id="ev-disp">${UI.esqueleto(2)}</div></div>`}
       </aside>
     </div></div>`;
   agConvDesenhar();
@@ -662,8 +683,14 @@ function agLembretesHTML(){
       ${ibtn('x', 'Remover a notificação', `agenda.ev.f.lembretes.splice(${i},1);document.getElementById('ev-lemb').innerHTML=agLembretesHTML()`, 'sm')}</span>`).join('')
     + (l.length < 5 ? `<button type="button" class="evp-link" onclick="agenda.ev.f.lembretes.push(${l.length ? 1440 : 30});document.getElementById('ev-lemb').innerHTML=agLembretesHTML()">Adicionar notificação</button>` : '');
 }
-function agAplicarPredefinido(id, silencioso){
+async function agAplicarPredefinido(id, silencioso){
   const ev = agenda.ev, f = ev.f, pd = (agenda.predef || []).find(p => p.id === id);
+  /* a escala de um evento que já existe fica; no novo, vem e vai com o predefinido */
+  if (ev.novo && ev.esc && !pd?.escala) delete ev.esc;
+  if (pd?.escala && !ev.esc){
+    if (ev.serie){ agEventoDesenhar(); return toast('Um evento que se repete não tem escala. Crie um evento novo.', true); }
+    if (!await agEscalaCarregar() || agenda.ev !== ev) return;
+  }
   f.predefinido_id = id || '';
   if (!pd){ if (!silencioso) agEventoDesenhar(); return; }
   if (!f.titulo || (agenda.predef || []).some(p => f.titulo === (p.titulo || p.nome))) f.titulo = pd.titulo || pd.nome;
@@ -679,6 +706,7 @@ function agAplicarPredefinido(id, silencioso){
   if (pd.recorrencia && pd.recorrencia !== 'Única') f.recorrencia = pd.recorrencia;
   agConvidadosDoPredefinido(pd).obrigatorios.forEach(r => { if (!ev.conv.has(r)) ev.conv.set(r, { nome: nomeDe(r), opcional:false, resposta:'pendente' }); });
   (pd.grupos || []).forEach(id => { const g = grupoPorId(id); if (g) ev.grupos.add(g.nome); });
+  if (pd.escala && !ev.esc){ ev.esc = escaNova(f, ev.comHora || !!pd.hora_inicio || !ev.novo); escaSincronizar(); }
   if (!silencioso) agEventoDesenhar();
 }
 
@@ -840,7 +868,8 @@ async function agProximoLivre(){
 function agPayload(){
   const ev = agenda.ev, f = ev.f, o = ev.orig || {};
   const p = {};
-  const muda = k => ev.novo || JSON.stringify(f[k]) !== JSON.stringify(o[k]);
+  const deEscala = ['data', 'data_fim', 'dia_inteiro', 'hi', 'hf', 'recorrencia', 'repetir_ate'];   /* com escala, quem diz é ela */
+  const muda = k => !(ev.esc && deEscala.includes(k)) && (ev.novo || JSON.stringify(f[k]) !== JSON.stringify(o[k]));
   if (muda('titulo')) p.titulo = f.titulo.trim();
   if (muda('data')) p.data = f.data;
   if (muda('dia_inteiro') || muda('hi') || muda('hf')){
@@ -868,24 +897,27 @@ function agPayload(){
 }
 async function agEventoSalvar(){
   const ev = agenda.ev, f = ev.f;
+  const erroEscala = ev.esc && escaErro(); if (erroEscala) return toast(erroEscala, true);
   if (!f.data) return toast('Escolha a data.', true);
-  if (!f.dia_inteiro && hhmmMin(f.hf) <= hhmmMin(f.hi) && !(f.data_fim > f.data)) return toast('O fim precisa ser depois do início.', true);
+  if (!ev.esc && !f.dia_inteiro && hhmmMin(f.hf) <= hhmmMin(f.hi) && !(f.data_fim > f.data)) return toast('O fim precisa ser depois do início.', true);
   const p = agPayload();
-  if (!ev.novo && !Object.keys(p).length){ toast('Nenhuma alteração.'); return; }
+  const escMudou = ev.esc && JSON.stringify(escaPayload()) !== ev.escOrig;
+  if (!ev.novo && !Object.keys(p).length && !escMudou){ toast('Nenhuma alteração.'); return; }
   const outros = ev.conv.size + ev.ext.length > 1;
   let escolha = { aplicar:'este', notificar:true };
   if (!ev.novo){ escolha = await agPerguntarSalvar({ serie: ev.serie && !('recorrencia' in p), convidados: outros, verbo:'Salvar' }); if (!escolha) return; }
   Object.assign(p, { notificar: escolha.notificar, aplicar: escolha.aplicar });
   if (!ev.novo) p.id = ev.id;
   const b = $('#ev-salvar'); if (b){ b.disabled = true; b.textContent = 'Salvando…'; }
-  const { data, error } = await sb.rpc('agenda_evento_salvar', { p });
+  const { data, error } = ev.esc ? await sb.rpc('escala_evento_salvar', { p:{ evento:p, escala:escaPayload() } }) : await sb.rpc('agenda_evento_salvar', { p });
   if (b){ b.disabled = false; b.textContent = 'Salvar'; }
-  const msg = { data:'Escolha a data.', horario:'O fim precisa ser depois do início.', recorrencia:'Repetição inválida.', cor:'Cor inválida.' };
+  const msg = { dias:'Verifique a data e os horários de cada dia.', dias_repetidos:'Há dois horários que se cruzam no mesmo dia.', colunas:'Dê um nome a cada coluna da escala.', passo:'Escolha horários mais longos: a escala passou do limite.', data:'Escolha a data.', horario:'O fim precisa ser depois do início.', recorrencia:'Repetição inválida.', cor:'Cor inválida.' };
   if (error || data?.status !== 'ok') return toast(msg[data?.campo] || motivoRPC(data, error, 'Não foi possível salvar'), true);
+  if (ev.esc && data.fora) setTimeout(() => toast(`${data.fora} ${data.fora === 1 ? 'confirmação ficou' : 'confirmações ficaram'} fora dos horários novos.`), 3200);
   const convidou = ev.novo ? (data.convidados || 1) - 1 + ev.ext.length : (data.entraram || 0);
   toast(ev.novo ? (convidou && escolha.notificar ? `Evento criado. Convite enviado a ${convidou} pessoa${convidou === 1 ? '' : 's'}.` : 'Evento criado.')
     : data.mudou?.length && escolha.notificar && outros ? 'Evento salvo. Convidados avisados.' : 'Evento salvo.');
-    location.hash = agHref(agenda.visao || (agMovel() ? 'dia' : 'semana'), dataHora(f.data, 720));
+  location.hash = ev.esc ? `#/agenda/evento/${data.id}` : agHref(agenda.visao || (agMovel() ? 'dia' : 'semana'), dataHora(f.data, 720));
 }
 async function agEventoExcluir(){
   const ev = agenda.ev;
@@ -954,7 +986,7 @@ function agCfgPredefinidos(){
     ${lista.length ? `<div class="wrap"><table class="tabela trabalho"><thead><tr><th>Nome</th><th>Duração</th><th>Convidados</th><th>Notificações</th><th>Local</th><th></th></tr></thead>
       <tbody>${lista.map(p => `<tr class="${podeGerir() ? 'click' : ''}" ${podeGerir() ? `tabindex="0" onclick="agPdEditar('${p.id}')" onkeydown="if(event.key==='Enter')this.click()"` : ''}>
         <td class="nome"><span class="agc-pt" style="--cc:${esc(p.cor)}"></span>${esc(p.nome)}</td>
-        <td>${p.dia_inteiro ? 'Dia inteiro' : (p.duracao_min >= 60 && p.duracao_min % 60 === 0 ? p.duracao_min / 60 + ' h' : p.duracao_min + ' min')}${p.hora_inicio ? ', ' + p.hora_inicio.slice(0, 5) : ''}</td>
+        <td>${p.escala ? 'Com escala' : p.dia_inteiro ? 'Dia inteiro' : (p.duracao_min >= 60 && p.duracao_min % 60 === 0 ? p.duracao_min / 60 + ' h' : p.duracao_min + ' min')}${p.hora_inicio ? ', ' + p.hora_inicio.slice(0, 5) : ''}</td>
         <td class="quebra">${p.todos ? 'Toda a equipe' : [...grupos(p.grupos), ...(p.convidados || []).map(r => primeiroNome(nomeDe(r)))].map(esc).join(', ') || '<span class="dim">ninguém</span>'}</td>
         <td>${(p.lembretes || []).map(agRotuloLembrete).join(', ') || '<span class="dim">nenhuma</span>'}</td>
         <td>${esc((agenda.espacos || []).find(e => e.id === p.espaco_id)?.nome || p.local || 'sem local')}</td>
@@ -991,6 +1023,7 @@ function agPdEditar(id){
           onclick="agenda.pd.grupos.has(${g.id})?agenda.pd.grupos.delete(${g.id}):agenda.pd.grupos.add(${g.id});this.setAttribute('aria-pressed',agenda.pd.grupos.has(${g.id}))">${esc(g.nome)}</button>`).join('')}</div>
         <select id="pd-pessoas" multiple size="5" aria-label="Pessoas">${ativos.map(m =>
           `<option value="${m.registro}" ${agenda.pd.pessoas.has(m.registro) ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></div>
+      <div class="fld full"><span class="n-tit"><label class="check"><input type="checkbox" id="pd-escala" ${p.escala ? 'checked' : ''}> <span>Com escala</span></label>${UI.info('O evento ganha dias, horários e colunas, e a equipe confirma presença em cada horário.', 'Sobre o evento com escala')}</span></div>
       <div class="fld full"><label class="check"><input type="checkbox" id="pd-ata" ${p.gera_ata ? 'checked' : ''}> Gerar ata na série NRO-PUB-003</label></div>
       <div class="fld full"><label for="pd-desc">Descrição</label><textarea id="pd-desc" rows="3">${esc(p.descricao || '')}</textarea></div>
       <div class="fld"><label for="pd-ordem">Ordem na lista</label><input id="pd-ordem" type="number" value="${p.ordem ?? 100}"></div>
@@ -1009,7 +1042,7 @@ function agPdLembHTML(){
 async function agPdSalvar(){
   const x = agenda.pd, nome = $('#pd-nome').value.trim();
   if (!nome) return $('#pd-erro').textContent = 'Informe o nome.';
-  const d = { nome, gera_ata: $('#pd-ata').checked, titulo: $('#pd-tit').value.trim() || null, duracao_min: Math.max(5, Math.min(1440, +$('#pd-dur').value || 60)),
+  const d = { nome, gera_ata: $('#pd-ata').checked, escala: $('#pd-escala').checked, titulo: $('#pd-tit').value.trim() || null, duracao_min: Math.max(5, Math.min(1440, +$('#pd-dur').value || 60)),
     hora_inicio: $('#pd-hora').value || null, dia_inteiro: $('#pd-dia').checked, espaco_id: $('#pd-esp').value ? +$('#pd-esp').value : null,
     local: $('#pd-local').value.trim() || null, meet_url: $('#pd-meet').value.trim() || null, visibilidade: $('#pd-vis').value,
     recorrencia: $('#pd-rep').value, cor: x.cor, lembretes: [...new Set(x.lembretes)], todos: $('#pd-todos').checked,

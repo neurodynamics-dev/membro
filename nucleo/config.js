@@ -11,11 +11,11 @@ const CONFIG = {
    é a 2.16.0. Acompanha a query dos módulos carregados sob demanda, para
    um deploy não deixar módulo velho em cache, e as notas de cada versão
    moram em mod-versoes.js (#/versoes). */
-const VERSAO = '3.2.2';
+const VERSAO = '3.3.0';
 /* O carimbo dos arquivos (scripts/carimbar.mjs): um hash do conteúdo de todo
    CSS e JS. Vai na query de tudo que o portal carrega, para um deploy nunca
    misturar arquivo novo com arquivo velho em cache. */
-const CARIMBO = 'b7e36f77b3';
+const CARIMBO = 'e8195f8523';
 const LOGO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-black.png';
 const LOGO_BRANCO_URL = 'https://brand.neurodynamics.dev/assets/logo-imagotipo-white.png';
 const FOTOS_BASE = 'https://raw.githubusercontent.com/neurodynamics-dev/nro-pessoal/refs/heads/main/fotos/';
@@ -86,7 +86,11 @@ const MOTIVO_RPC = {
   nao_encontrado: 'Item não encontrado.',
   nao_encontrada: 'Item não encontrado.',
   invalido:       'Verifique os campos.',
-  duplicado:      'Valor já cadastrado.'
+  duplicado:      'Valor já cadastrado.',
+  sem_vinculo:    'Conta sem vínculo com uma ficha da equipe.',
+  tem_escala:     'Este evento tem escala. Os dias e horários mudam em Editar, na página do evento.',
+  escala_serie:   'Um evento que se repete não tem escala. Crie um evento novo.',
+  evento_cancelado: 'O evento foi cancelado.'
 };
 const motivoRPC = (data, error, padrao) =>
   error          ? `${padrao}: ${error.message}`

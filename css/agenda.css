@@ -141,6 +141,43 @@
   .evp-lin>:is(input,select,textarea,.evp-local){min-width:0;flex-basis:70%}.evp-cores button{width:36px;height:36px}
 }
 
+/* ---------- escala: o painel (a grade é o bloco NRO.escala) ---------- */
+.esca-grade .n-secao-topo{flex-wrap:wrap;gap:10px 16px}
+.esca-grade #esca-dias{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+.esca-barra[hidden]{display:none}
+.esca-dito{display:flex;flex:1 1 240px;flex-direction:column;min-width:0;font-size:var(--t-menor)}
+.esca-dito b{font-size:var(--t-base);font-weight:550}.esca-dito span{color:var(--tinta-2);overflow-wrap:anywhere}
+.esca-lados{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:var(--vao);align-items:stretch;margin-top:var(--vao)}
+.esca-lados>div{display:flex;min-width:0}.esca-lados .n-secao{flex:1;min-width:0;margin:0}
+.esca-lados .n-lista{margin-top:var(--e2)}.esca-lados .n-ajuda{margin-top:var(--e2)}
+.esca-rola{max-height:340px;overflow-y:auto;scrollbar-width:thin}.esca-rola .n-lista{margin:0}
+/* o colega */
+#esca-op{margin-top:var(--e3)}
+.esca-t{margin:var(--e4) 0 4px;font-family:var(--f-texto);font-size:var(--t-menor);font-weight:600;letter-spacing:0;color:var(--tinta-2)}.esca-t h3{margin:0;font:inherit}
+.esca-p{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 0;cursor:pointer}
+.esca-p+.esca-p{border-top:1px solid var(--linha)}
+.esca-p input{flex:none;margin:0}.esca-p>span:last-child{display:flex;flex:1;flex-direction:column;min-width:0}
+.esca-p b{font-weight:500}.esca-p small{font-size:var(--t-menor);color:var(--tinta-3);overflow-wrap:anywhere}
+/* o formulário */
+.evp-quando.esca-f{display:block}
+.esca-f h2{margin:0;font-family:var(--f-texto);font-size:var(--t-base);font-weight:550;letter-spacing:0}
+.esca-dias,.esca-postos{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.esca-dia,.esca-posto{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.esca-posto>input{flex:1 1 180px;min-width:0}
+.evp-quando .esca-f input[type=number],.esca-f .esca-posto input[type=number]{width:68px}
+.esca-num,.esca-pe label,.esca-regra{display:inline-flex;align-items:center;gap:8px;font-size:var(--t-menor);color:var(--tinta-2)}
+.esca-num{min-width:128px}
+.esca-regra{flex:1 1 100%;flex-wrap:wrap;padding-left:var(--e4)}
+.esca-posto>.evp-link{flex:1 1 100%;text-align:left;padding-left:var(--e4)}
+.esca-posto+.esca-posto{padding-top:8px;border-top:1px solid var(--linha)}
+.esca-pe{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:10px 0 var(--e4)}.esca-pe:last-child{margin-bottom:0}
+@media (max-width:700px){
+  .esca-dito{flex-basis:100%;padding-right:44px}
+  .esca-barra .n-acoes{width:100%;margin:0;gap:6px}.esca-barra .n-acoes .btn{flex:1 1 auto}.esca-barra .n-acoes .btn.confirma{flex-basis:100%}
+  .esca-barra .n-bic{position:absolute;top:8px;right:8px}
+  .esca-dia input[type=date]{flex:1 1 100%}.esca-dia input[type=time]{flex:1}
+}
+
 /* ---------- configurações ---------- */
 .agc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:var(--vao);align-items:start}
 .agc-grid.dois{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
