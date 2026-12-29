@@ -29,7 +29,7 @@
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
   { v:'3.2.0', data:'2026-12-28', titulo:'Conector de IA único', itens:[
-    ['novo', '**Trackers**: eventos, prazos, checklists e solicitações aparecem como cartões na conversa com o assistente, com contagem, itens que se marcam e resposta ao convite.'],
+    ['novo', '**Trackers**: eventos, prazos, checklists e solicitações aparecem desenhados na conversa com o assistente, com contagem, itens que se marcam e resposta ao convite.'],
     ['novo', 'Pelo assistente, todo membro **abre e acompanha solicitações** e **cria treinamentos**, que seguem para a revisão de quem gere os treinamentos.'],
     ['novo', 'Quem tem liderados **preenche o reporte semanal** **e envia**, com sinalização, depois de confirmar pela conversa cada pessoa sinalizada.'],
     ['novo', 'O assistente **escreve histórias e reportagens** para o feed, com as fontes. O texto entra na mesa editorial, e quem publica é ela.'],

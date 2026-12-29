@@ -1299,8 +1299,9 @@ async function rpc(nome: string, corpo: unknown): Promise<unknown> {
     },
     body: JSON.stringify(corpo),
   });
-  if (!r.ok) throw new Error(`${nome}: ${r.status} ${await r.text()}`);
-  return await r.json();
+  const t = await r.text();
+  if (!r.ok) throw new Error(`${nome}: ${r.status} ${t}`);
+  return t ? JSON.parse(t) : null;   // função que devolve void responde 204, sem corpo
 }
 
 /* ============================================================

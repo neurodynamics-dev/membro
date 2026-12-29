@@ -117,9 +117,10 @@ const chamou = (nome: string) => rpcs.filter((r) => r.nome === nome);
   const { enviarAssistentes } = await import("./index.ts"), dns = async (_h: string, t: string) => t === "A" ? ["93.184.216.34"] : [];
   const e = { id: "e1", assinatura_id: "sub_1", url: "https://receptor.exemplo/cb", segredo: "whsec_" + btoa("k".repeat(32)), segredo_antigo: "whsec_" + btoa("z".repeat(32)), evento: "aviso.novo", dados: { titulo: "T" }, ocorreu_em: "2026-12-28T12:00:00+00:00" };
   for (const [st, campo, valor] of [[202, "ok", "e1"], [410, "mortas", "sub_1"], [413, "recusadas", "e1"], [500, "falhas", { id: "e1", erro: "http 500" }]] as const) {
-    bancoNormal(); webhooks = []; respostaWebhook = st; banco.conector_entregas_lote = () => [e]; banco.conector_entregas_baixa = () => null;
-    await enviarAssistentes(dns);
+    bancoNormal(); webhooks = []; respostaWebhook = st; banco.conector_entregas_lote = () => [e]; banco.conector_entregas_baixa = () => new Response(null, { status: 204 });
+    const rBaixa = await enviarAssistentes(dns);
     ok(`assistente responde ${st}: ${campo}`, JSON.stringify((chamou("conector_entregas_baixa")[0]?.corpo.p as Record<string, unknown[]>)[campo]) === JSON.stringify([valor]), JSON.stringify(rpcs));
+    ok(`assistente responde ${st}: a baixa sem corpo não vira erro`, !JSON.stringify(rBaixa).includes("não deu baixa"), JSON.stringify(rBaixa));
   }
   const w = webhooks[0], c = JSON.parse(w.corpo);
   ok("o corpo segue o contrato, e o id é o mesmo do cabeçalho", c.eventId === "e1" && w.headers["webhook-id"] === "e1" && c.name === "aviso.novo" && c.data.titulo === "T" && c.cursor === null && !("type" in c), w.corpo);
