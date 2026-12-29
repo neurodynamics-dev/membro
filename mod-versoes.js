@@ -30,7 +30,7 @@
 const NOTAS_VERSAO = [
   { v:'3.2.1', data:'2026-12-29', titulo:'Presença no LABBIO pelo assistente', itens:[
     ['novo', 'O assistente responde **quem está no LABBIO agora**, pelos check-ins das últimas 4 horas, e **quem planeja ir**, pelos intervalos marcados em Presença e pelos confirmados nos eventos com sala.'],
-    ['novo', '**Acessos, Agentes** ([#/acessos/agentes](#/acessos/agentes)), agora no menu de todo membro, mostra o que a integração faz, o que não faz e como conectar cada assistente.'],
+    ['novo', '**Acessos, Agentes** ([#/acessos/agentes](#/acessos/agentes)), agora no menu de todo membro, mostra o que a integração faz, o que não faz, como conectar cada assistente e em quais canais ele conversa, como o Muse no WhatsApp e o Dot no Slack.'],
     ['correcao', 'Os trackers não ampliam mais com a pinça, que tirava o desenho do lugar.'],
     ['aviso', 'Precisa da nova publicação da função `mcp`. Sem migração.'],
   ] },
