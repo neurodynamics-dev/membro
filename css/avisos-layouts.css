@@ -92,9 +92,7 @@
   .sl-hero h2,.sl-festas h2{font-size:var(--t-3)}
   .sl-base.sl-festas{grid-template-columns:minmax(0,1fr)}.sl-festas>.festas-arte{left:62%;bottom:24px;width:74px;height:70px}
 }
-/* o editor: layouts e cores à escolha, prévia igual ao quadro */
-.board-prev{margin-bottom:14px}
-.board-prev .board{min-height:0}
+
 .lay-opcoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px}
 .lay{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--r-sm);
   background:var(--card);color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s}

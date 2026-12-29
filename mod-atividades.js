@@ -22,7 +22,7 @@
    atividades.filtro e desenhaColunas(), que monta em #kanban.
 
    Cartão que nasceu de um pedido se decide pela peça da casca:
-   abrirDecisao(protocolo, aoDecidir), em nucleo/decidir.js.
+   abrirDecisao(protocolo, aoDecidir), em mod-decidir.js.
 
    Depende da casca para: sb, $, esc, norm, state, can, toast,
    abreModal, fechaModal, confirma, copiar, fmtD, hojeISO, avatarFoto,

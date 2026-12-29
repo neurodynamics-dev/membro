@@ -42,7 +42,6 @@ function soltarAlturaDoInicio(el){
 const eventosDeHoje = () => { const h = hojeISO(); return (inicio.atuais || []).filter(i => i.de <= h && i.ate >= h && !i.dia && i.hi != null && i.resposta !== 'nao').sort((a, b) => a.hi - b.hi); };
 const convitesSemResposta = () => { const h = hojeISO(); return (inicio.atuais || []).filter(i => i.camada === 'eventos' && i.convidado && i.resposta === 'pendente' && i.ate >= h).sort((a, b) => a.de.localeCompare(b.de) || (a.hi ?? 0) - (b.hi ?? 0)); };
 const fimDoEvento = i => Math.min(i.hf ?? i.hi + 60, 1439);
-const minutosAgora = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 
 /* Cada fonte chega na sua hora. O mosaico espera um pouco pelas primeiras,
    desenha com o que há e se rearruma quando as outras chegam. */
@@ -129,7 +128,6 @@ function blocosDoInicio(){
     { id:'agenda', titulo:`${maiuscula(new Date().toLocaleDateString('pt-BR', { weekday:'long' }).replace('-feira', ''))}, ${UI.dataCurta(new Date())}`, icone:'agenda', href:'#/agenda/dia', n:null, peso:pesoAgenda(), classe:'mz-agenda' + (ceuAgora() === 'noite' ? ' noite' : ''), tom:'ion', arte:['ceu', { hora:horaAgora() }], corpo:corpoAgenda }
   ].filter(Boolean);
 }
-const horaAgora = () => minutosAgora() / 60, ceuAgora = () => { const h = horaAgora(); return h < 5 || h >= 19 ? 'noite' : 'dia'; };
 const chaveFixo = () => 'nd.inicio.fixo.' + (state.perfil?.registro || 'conta');
 function desenharPendencias(){
   const el = $('#sec-pend'); if (!el) return;
@@ -237,11 +235,6 @@ function pageHomeRestrito(){
 /* ---------- os treinamentos que esperam por você ----------
    Só aparece quando há obrigatório por fazer: o início é o seu dia, e
    treinamento em dia não é pendência. Sem a v24, não aparece nada. */
-function carregarTreinamentosMeus(){
-  if (!state.perfil?.registro) return Promise.resolve();
-  return sb.rpc('treinamentos_meus')
-    .then(r => { if (!r.error && Array.isArray(r.data)) state.treMeus = r.data; }, () => {});
-}
 
 /* "5 min atrás", "2 semanas atrás": a distância até agora, sem a data cheia (2.19.2) */
 function tempoAtras(iso){
@@ -280,7 +273,6 @@ const LINKS_PADRAO = [
   { titulo:'Processo seletivo', url:'https://selecao.neurodynamics.dev', descricao:'Inscrições e etapas', grupo:'Institucional' },
   { titulo:'GitHub', url:'https://github.com/neurodynamics-dev', descricao:'Código dos sistemas', grupo:'Ferramentas' }
 ];
-const linkSeguro = u => /^(https?:\/\/|#\/)/i.test(String(u || '').trim());
 async function carregarLinksInicio(){
   const r = state.restrito ? { data: state.restrito.links }
     : await sb.from('portal_links').select('titulo,url,descricao,grupo,ordem').eq('ativo', true).order('ordem')
@@ -301,106 +293,6 @@ async function carregarLinksInicio(){
   el.innerHTML = `<header><h2>Abrir</h2>${podeGerir() ? '<a class="ini-cfg" href="#/admin/links">Editar</a>' : ''}</header>${UI.lista(linhas, UI.vazio({ texto:'Nenhum link.' }))}`;
 }
 
-/* ---------- abertos por último ----------
-   Guardados neste navegador, por conta: a tela, o espaço e quando.
-   A agenda conta como uma tela só, seja qual for o dia ou a visão. */
-const RECENTES_MAX = 8;
-const chaveRecentes = () => 'nd.recentes.' + (state.perfil?.registro || state.perfil?.id || 'conta');
-function lerRecentes(){
-  try { const v = JSON.parse(localStorage.getItem(chaveRecentes()) || '[]'); return Array.isArray(v) ? v : []; }
-  catch(e){ return []; }
-}
-function registrarRecente(rt){
-  if (!state.perfil || rt.r === 'home') return;
-  const agendaCal = rt.r === 'agenda' && (!rt.sub || /^(dia|semana|mes)$/.test(rt.sub));
-  const h = agendaCal ? '#/agenda' : (location.hash || '').split('?')[0];
-  if (!/^#\/[\w\-\/.%]*$/.test(h)) return;
-  const no = espacosDoMenu().flatMap(b => b.itens).find(n => new RegExp(n.casa).test(caminhoAtual()));
-  const h1 = ($('#main h1')?.textContent || '').replace(/\s+/g, ' ').trim();
-  const titulo = (agendaCal ? 'Calendário' : h1 || no?.rot || rt.r).slice(0, 80);
-  const espaco = no?.rot || (rt.r === 'admin' ? 'Administração' : '');
-  const lista = [{ h, t: titulo, s: espaco === titulo ? '' : espaco, i: no?.ic || '', em: Date.now() },
-    ...lerRecentes().filter(x => x.h !== h)].slice(0, RECENTES_MAX);
-  try { localStorage.setItem(chaveRecentes(), JSON.stringify(lista)); } catch(e){}
-}
-function desenharRecentes(){
-  const el = $('#card-recentes'); if (!el) return;
-  const lista = lerRecentes().filter(x => x && /^#\//.test(x.h));
-  el.innerHTML = `<div class="head"><h3>Recentes</h3>${lista.length ? '<button class="ini-limpar" onclick="limparRecentes()">Limpar</button>' : ''}</div>
-    ${lista.length ? lista.map(x => `<a class="ini-rc" href="${esc(x.h)}">
-      <span class="ic-q">${ic(NRO_ICONES[x.i] ? x.i : 'historico')}</span>
-      <span class="tx"><b>${esc(x.t)}</b><span>${[x.s, fmtQuando(new Date(x.em).toISOString())].filter(Boolean).map(esc).join(', ')}</span></span></a>`).join('')
-      : '<p class="small muted">Nenhuma tela recente.</p>'}`;
-}
-function limparRecentes(){ try { localStorage.removeItem(chaveRecentes()); } catch(e){} desenharRecentes(); }
-
-/* ---------- o rodapé ----------
-   Fora do início: o próximo compromisso (7 dias), quem está no LABBIO
-   e a sua sequência. Lê de novo a cada 5 minutos, no máximo. */
-const rodape = { em:0, dados:null, lendo:null };
-async function atualizarRodape(rt){
-  const el = $('#ft-vivo'); if (!el) return;
-  if (rt.r === 'home' || !state.perfil || state.restrito){ el.hidden = true; return; }
-  if (!rodape.dados || Date.now() - rodape.em > 5 * 60e3){
-    rodape.lendo ||= lerRodape().finally(() => { rodape.lendo = null; });
-    await rodape.lendo;
-  }
-  if (route().r === 'home') return;
-  desenharRodape();
-}
-async function lerRodape(){
-  const agora = new Date(), hoje = hojeISO();
-  const [itens, rec, placar] = await Promise.all([
-    carregarItens(hoje, isoDia(new Date(Date.now() + 7 * 864e5))).catch(() => []),
-    sb.from('presencas').select('registro,registrado_em').gte('registrado_em', new Date(Date.now() - 4 * 36e5).toISOString())
-      .order('registrado_em', { ascending:false }).limit(100).then(x => x.data || [], () => []),
-    placarLABBIO(1)
-  ]);
-  const hm = agora.toTimeString().slice(0, 5);
-  const prox = itens.filter(i => i.origem === 'evento' && i.minha_resposta !== 'nao' && (i.sou_convidado || i.sou_dono)
-      && (i.data_inicio > hoje || (i.data_inicio === hoje && (!i.hora_inicio || (i.hora_fim || i.hora_inicio).slice(0, 5) >= hm))))
-    .sort((a, b) => a.data_inicio.localeCompare(b.data_inicio) || String(a.hora_inicio || '').localeCompare(String(b.hora_inicio || '')))[0] || null;
-  rodape.dados = { prox, agora:[...new Set(rec.map(r => r.registro))], eu: placar && !placar.erro ? placar.eu : null, placar: !!(placar && !placar.erro) };
-  rodape.em = Date.now();
-}
-function desenharRodape(){
-  const el = $('#ft-vivo'), d = rodape.dados; if (!el || !d) return;
-  const pessoas = d.agora.map(r => (state.membros || []).find(m => m.registro === r) || { registro:r, nome:'Registro ' + r });
-  const p = d.prox;
-  const quando = p ? (p.data_inicio === hojeISO() ? 'Hoje' : maiuscula(dataHora(p.data_inicio, 12*60)
-      .toLocaleDateString('pt-BR', { weekday:'short', day:'numeric', month:'short' }).replace(/\./g, '')))
-    + (p.hora_inicio ? ', ' + p.hora_inicio.slice(0, 5) : '') : '';
-  el.innerHTML = `
-    <a class="ft-t" href="${p ? '#/agenda/evento/' + esc(p.ref) : '#/agenda'}">${ic('agenda')}
-      <span class="tx"><span class="k">Próximo compromisso</span>
-        <b>${p ? esc(p.titulo || '(sem título)') : 'Nenhum nos próximos 7 dias'}</b>${p ? `<span class="q">${esc(quando)}</span>` : ''}</span></a>
-    <a class="ft-t" href="#/pessoas/presenca">${ic('local')}
-      <span class="tx"><span class="k">No LABBIO agora</span><b>${d.agora.length} ${d.agora.length === 1 ? 'pessoa' : 'pessoas'}</b></span>
-      <span class="av">${pessoas.slice(0, 4).map(m => avatarFoto(m, 24, 9)).join('')}</span></a>
-    <a class="ft-t" href="#/pessoas/presenca">${ic('fogo')}
-      <span class="tx"><span class="k">Sua sequência</span>
-        <b>${d.eu ? `${d.eu.atual} ${d.eu.atual === 1 ? 'dia útil' : 'dias úteis'}` : d.placar ? 'Sem registro' : 'Indisponível'}</b>
-        ${d.eu?.posicao ? `<span class="q">${d.eu.posicao}º no ranking do mês</span>` : ''}</span></a>`;
-  el.hidden = false;
-}
-function modalAtalhos(){
-  const k = (...ks) => `<span class="ks">${ks.map(x => `<kbd>${x}</kbd>`).join(' ou ')}</span>`;
-  abreModal(`<h3>Atalhos do teclado</h3>
-    <div class="atl">
-      <h4>Em qualquer tela</h4>
-      ${k('/', 'Ctrl K')}<span>Buscar</span>
-      ${k('Esc')}<span>Fechar a janela, o menu ou a busca</span>
-      <h4>Na agenda</h4>
-      ${k('T')}<span>Hoje</span>
-      ${k('D')}<span>Dia</span>
-      ${k('S')}<span>Semana</span>
-      ${k('M')}<span>Mês</span>
-      ${k('J', '→')}<span>Próximo período</span>
-      ${k('K', '←')}<span>Período anterior</span>
-      ${k('C')}<span>Criar evento</span>
-    </div>
-    <div class="acts"><button class="btn solid" onclick="fechaModal()">Fechar</button></div>`);
-}
 
 /* Os layouts do quadro de avisos: cada um é uma banda ou um widget do
    design system. A mesma função desenha o quadro da Início e a prévia do
@@ -570,7 +462,6 @@ function iniciarBoard(){
   state.board.timer = setInterval(()=>{ if(!document.hidden) mostrarSlide(state.board.ix+1); }, 8000);
 }
 function alternarBoard(){ try { localStorage.setItem('nd.avisos.parado', boardParado() ? '0' : '1'); } catch(e){} iniciarBoard(); }
-function pararBoard(){ if(state.board.timer){ clearInterval(state.board.timer); state.board.timer=null; } }
 function pausarBoard(){ pararBoard(); }
 function retomarBoard(){ iniciarBoard(); }
 function irBoard(i){ mostrarSlide(i); iniciarBoard(); }
@@ -674,49 +565,6 @@ async function responderConvite(id, resposta, bt){
 /* ---------- as suas tarefas ----------
    As do quadro de Atividades em que você é o responsável, ou uma das
    outras pessoas atribuídas (2.17.0), e que não estão concluídas. */
-const STATUS_TAREFA = { backlog:'Backlog', a_fazer:'A fazer', fazendo:'Em andamento', revisao:'Em revisão' };
-/* as minhas tarefas abertas: responsável ou incluída. Sem a 2.17.0 não há
-   a coluna das pessoas, e a leitura volta a ser só a de responsável. */
-function lerMinhasTarefas(eu, ajusta){
-  const aj = ajusta || (q => q);
-  const base = () => sb.from('atividades').select('id,codigo,titulo,prazo,status,prioridade')
-    .neq('status', 'concluida').eq('arquivada', false).limit(200);
-  return aj(base().or(`responsavel.eq.${eu},pessoas.cs.{${eu}}`))
-    .then(r => r.error ? aj(base().eq('responsavel', eu)) : r);
-}
-/* ---------- o placar do LABBIO ----------
-   O ranking do mês (dias com check-in) e as sequências em dias úteis
-   (labbio_placar, v29). O início e Equipe › Presença desenham o mesmo. */
-function placarLABBIO(limite){
-  return sb.rpc('labbio_placar', { p_limite: limite || 10 })
-    .then(r => r.error ? { erro: r.error } : (r.data || null), e => ({ erro: e }));
-}
-function placarHTML(p, n){
-  if (!p) return '<p class="small muted">Sem dados.</p>';
-  if (p.erro) return `<p class="small muted">${/labbio_placar/.test(p.erro.message || '')
-    ? 'Falta aplicar a migração db/v29_presenca_e_inicio.sql.' : esc(p.erro.message || 'O placar não carregou.')}</p>`;
-  const eu = state.perfil?.registro;
-  const mes = MESES_LONGOS[Number(String(p.mes || '').slice(5, 7)) - 1] || 'mês';
-  const pessoa = x => (state.membros || []).find(m => m.registro === x.registro) || { registro: x.registro, nome: x.nome || 'Registro ' + x.registro };
-  const nome = x => { const ps = String(pessoa(x).nome || '').split(' ').filter(Boolean); return ps.length > 1 ? ps[0] + ' ' + ps[ps.length - 1] : ps[0] || ''; };
-  const rk = (p.ranking || []).slice(0, n), sq = (p.sequencias || []).slice(0, n);
-  const teto = Math.max(1, p.dias_uteis_mes || 0, ...rk.map(r => r.dias));
-  const linha = (x, i, valor, barra) => `<li class="${x.registro === eu ? 'eu' : ''}">
-    <span class="pos">${i + 1}</span>${avatarFoto(pessoa(x), 26, 10)}<span class="nm">${esc(nome(x))}</span>
-    ${barra != null ? `<span class="bar"><i style="width:${barra}%"></i></span>` : ''}<span class="v">${valor}</span></li>`;
-  const me = p.eu;
-  return `${me ? `<div class="plc-eu">
-      <div><b>${me.posicao ? me.posicao + 'º' : '–'}</b><span>posição em ${esc(mes)}</span></div>
-      <div><b>${me.dias}</b><span>${me.dias === 1 ? 'dia' : 'dias'} no mês</span></div>
-      <div><b>${ic('fogo')}${me.atual}</b><span>sequência${me.recorde ? `, recorde ${me.recorde}` : ''}</span></div></div>` : ''}
-    <div class="plc-cols">
-      <div><div class="ini-grp">${ic('trofeu')} Ranking de ${esc(mes)}</div>
-        ${rk.length ? `<ol class="plc-l">${rk.map((r, i) => linha(r, i, r.dias, Math.round(100 * r.dias / teto))).join('')}</ol>`
-          : '<p class="small muted">Nenhum check-in no mês.</p>'}</div>
-      <div><div class="ini-grp">${ic('fogo')} Sequências</div>
-        ${sq.length ? `<ol class="plc-l">${sq.map((s, i) => linha(s, i, s.atual)).join('')}</ol>`
-          : '<p class="small muted">Nenhuma sequência em curso.</p>'}</div></div>`;
-}
 async function carregarPlacarInicio(){
   const [p, rec] = await Promise.all([placarLABBIO(10),
     sb.from('presencas').select('registro,registrado_em').gte('registrado_em', new Date(Date.now() - 4 * 36e5).toISOString())

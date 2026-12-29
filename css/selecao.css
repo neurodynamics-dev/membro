@@ -8,8 +8,7 @@
 .ps-form>.n-acoes{justify-content:flex-end;margin-top:var(--e4)}
 .n-secao .ps-form{margin-top:0}
 .n-secao .ps-form>.n-acoes{justify-content:flex-start}
-.n-janela>.n-ajuda{margin-top:6px}
-.n-janela .n-tit>h3{font-size:var(--t-3);letter-spacing:-.03em;line-height:1.15;font-weight:400}
+
 .ps-junto{display:flex;gap:8px;align-items:stretch}
 .ps-junto input{flex:1;min-width:0}
 .ps-junto .btn{flex:none}

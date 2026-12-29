@@ -15,7 +15,7 @@
    é um link para a tela do assunto.
 
    Os dados vêm de nucleo/caixa.js (lerCaixa) e de nucleo/avisos.js. Decidir
-   um pedido é sempre a peça de nucleo/decidir.js. Aprovar vários de baixo
+   um pedido é sempre a peça de mod-decidir.js. Aprovar vários de baixo
    risco de uma vez é pedidos_decidir, que só aprova.
    ============================================================ */
 const CX_SECOES = { decidir:['Para decidir', '#/caixa'], fazer:['Para fazer', '#/caixa/fazer'], avisos:['Avisos', '#/caixa/avisos'], resolvidos:['Encerradas', '#/caixa/resolvidos'] };
@@ -153,7 +153,7 @@ async function cxLerResolvidos(){
 
 /* ============================================================
    O DETALHE
-   Um pedido é a peça de nucleo/decidir.js, desenhada aqui ao lado: ela
+   Um pedido é a peça de mod-decidir.js, desenhada aqui ao lado: ela
    mostra, decide e diz o que aconteceu. O resto da lista se resolve na
    tela dele, e o painel diz o que é e para onde ir.
    ============================================================ */

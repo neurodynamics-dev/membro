@@ -30,7 +30,7 @@ begin
   perform ok(not (select descricao || titulo from atividades where id = q.cartao) like '%bancada%', 'o cartão não conta o que houve');
   perform ok(jsonb_array_length(como(511, 'disciplina_painel()') -> 'meus') = 1 and como(511, 'disciplina_painel()') -> 'pontos' = 'null', 'Célia vê só o que é dela');
   perform ok(jsonb_array_length(como(501, 'disciplina_painel()') -> 'equipe') = 1 and jsonb_array_length(como(522, 'disciplina_painel()') -> 'equipe') = 0, 'o gestor dela vê; outro gestor, não');
-  perform ok(st(como(501, format('disciplina_ponto_acao(%L)', jsonb_build_object('id', q.id, 'acao', 'acordo', 'texto', 'Reservar antes de usar')))) = 'ok', 'o gestor registra o acordo');
+  perform ok(st(como(501, format('disciplina_ponto_acao(%L)', jsonb_build_object('id', q.id, 'acao', 'acordo', 'texto', 'Reservar antes de usar')))) = 'encerrado', 'a advertência já nasce com a conversa: o gestor não registra outra');
   perform ok(st(como(522, format('disciplina_ponto_acao(%L)', jsonb_build_object('id', q.id, 'acao', 'acordo', 'texto', 'x')))) = 'nao_encontrado', 'outra pessoa, não');
 
   raise notice 'A contestação';

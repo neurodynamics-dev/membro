@@ -22,9 +22,26 @@ function carregarScript(src){
   _scripts.set(src, p);
   return p;
 }
+/* A folha de estilo desce com o primeiro módulo que a usa e entra no lugar
+   dela na cascata, não no fim: a tela fica igual, não importa a ordem em que
+   a pessoa abriu as outras. Folha que falha não segura a tela, e tenta de
+   novo na próxima. */
+const _folhas = new Map();
+function carregarFolha(nome){
+  if (_folhas.has(nome)) return _folhas.get(nome);
+  const lugar = n => NRO_FOLHAS.ordem.indexOf(n), l = document.createElement('link');
+  const p = new Promise(ok => { l.onload = ok; l.onerror = () => { _folhas.delete(nome); l.remove(); ok(); }; });
+  l.rel = 'stylesheet'; l.href = `css/${nome}.css?v=${CARIMBO}`;
+  const postas = [...document.querySelectorAll('link[rel=stylesheet][href*="css/"]')].filter(x => lugar(x.getAttribute('href').match(/css\/([\w-]+)\.css/)?.[1]) >= 0);
+  const antes = postas.filter(x => lugar(x.getAttribute('href').match(/css\/([\w-]+)\.css/)[1]) < lugar(nome)).at(-1);
+  if (antes) antes.after(l); else document.head.append(l);
+  _folhas.set(nome, p);
+  return p;
+}
 /* O CARIMBO vai na query para o GitHub Pages não servir módulo velho
-   depois de um deploy. */
-const carregarModulo = nome => carregarScript(`mod-${nome}.js?v=${CARIMBO}`);
+   depois de um deploy. O mapa NRO_FOLHAS está no index.html. */
+const carregarModulo = nome => Promise.all([...(NRO_FOLHAS.com[nome] || []).map(carregarModulo), ...(NRO_FOLHAS.de[nome] || []).map(carregarFolha),
+  carregarScript(`mod-${nome}.js?v=${CARIMBO}`)]);
 const carregarLib    = carregarScript;
 /* O modelo de documento da NRO (doc-nro.js): a declaração de vínculo, a
    de participação, o registro escrito no portal e a exportação do cofre

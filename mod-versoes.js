@@ -28,6 +28,12 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.2.3', data:'2026-12-29', titulo:'Ocorrências na ficha e abertura mais leve', itens:[
+    ['melhoria', 'As telas abrem com cerca de metade do estilo que baixavam, e o que cada uma usa começa a chegar antes.'],
+    ['melhoria', 'O formulário da PCM e da PERMA usa a largura da tela: a escala na linha da pergunta, e o prazo, as partes e os botões ao lado.'],
+    ['correcao', 'A conversa registrada numa sinalização vale em todos os lugares: a ocorrência passa a *Conversa registrada*, e o acordo aparece na ficha da pessoa, na linha do tempo e no relatório.'],
+    ['aviso', 'Precisa da migração `db/3.1.1_4_ocorrencias_e_ficha.sql`.'],
+  ] },
   { v:'3.2.2', data:'2026-12-29', titulo:'Registro automático do assistente', itens:[
     ['melhoria', 'O assistente conectado ao SOMA entra sozinho em **Agentes registrados** ([#/acessos/agentes](#/acessos/agentes)), no nome de quem conectou, para uso geral e com as permissões que a pessoa tem. Conectar de novo renova o prazo.'],
     ['melhoria', 'Revogar um assistente o desconecta na hora.'],

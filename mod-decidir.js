@@ -105,7 +105,7 @@ const PEDIDO = (() => {
   return { eu, nomes, primeiro, comigo, meu, ate, dias, sla, automatico, andando, desde, estado, agora, etapas, dados, icone, semFuncao, motivo, chamar };
 })();
 
-function abrirDecisao(protocolo, aoDecidir, op = {}){
+function decAbrir(protocolo, aoDecidir, op = {}){
   const d = NRO.folha({ titulo:'Solicitação', corpoHtml:UI.esqueleto(5) });
   d.classList.add('dec-folha');
   desenharDecisao(d.querySelector('.n-folha-corpo'), protocolo, aoDecidir, { ...op, folha:d });

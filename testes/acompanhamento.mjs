@@ -68,6 +68,13 @@ pesquisa:() => parte('pesquisa', { como:18 }, async ({ p, ir, como, confere, t, 
   confere('quem não é do Pessoal não vê gestão nenhuma', !/Inativa/.test(await t(F)) && await n('#main a[href*="/gestao/"], #lt-nav a[href*="/gestao/"]') === 0);
   await clica('PCM', F); await p.waitForTimeout(600); confere('a PCM abre na equipe, em três partes', /Equipe.*Gestão.*Reunião geral/.test(await t('#acp-form .n-caminho')) && /Sinto que faço parte da equipe/.test(await t('#acp-form')) && !/Meu gestor/.test(await t('#acp-form')), await t('#acp-form'));
   confere('diz como a resposta é guardada e quem lê o comentário', /sem o seu nome/.test(await t('#acp-form .n-nota')) && /Só o Depto. de Pessoal lê/.test(await t('#acp-form')));
+  const caixa = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x:r.left, y:r.top, l:r.width, dir:r.right, pe:r.bottom }; }, q), tamanho = p.viewportSize();
+  const lado = async () => { const [perg, leg, esc1, bar, main] = await Promise.all(['.acp-perg', '.acp-q legend', '.acp-q .acp-reg', '#acp-form .n-decisao', '#main'].map(caixa)); return { perg, leg, esc1, bar, main }; };
+  await p.setViewportSize({ width:1333, height:675 }); let v = await lado();
+  confere('na tela larga, o formulário ocupa a largura e a escala fica na linha da pergunta', v.bar.dir - v.perg.x > v.main.l * .9 && v.esc1.x >= v.leg.dir && Math.abs(v.esc1.y - v.leg.y) < 12, v);
+  confere('e os botões ficam ao lado, sem cobrir pergunta', v.bar.x >= v.perg.dir && v.bar.pe <= 675, v.bar);
+  await p.setViewportSize({ width:390, height:844 }); v = await lado(); confere('no celular, a escala vai para baixo da pergunta e a barra para o pé, sem rolar de lado', v.esc1.y >= v.leg.pe && v.bar.y > 600 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), v);
+  await p.setViewportSize(tamanho);
   await botao(); confere('faltando resposta, não segue e marca as perguntas', await n(falta) === 4 && await p.locator('#acp-form .n-erro', { hasText:'Escolha uma resposta.' }).count() === 4);
   await nota(0); await p.locator('#acp-form textarea').fill('Mais conversa entre os grupos.'); await botao(); confere('a segunda parte é a gestão, com o nome de quem lidera', /Ana Figueiredo/.test(await t('#acp-form')) && /Meu gestor se importa/.test(await t('#acp-form')), await t('#acp-form'));
   await clica('Voltar', '#acp-form'); confere('voltar não perde nada', await n('#acp-form input:checked') === 4 && await p.inputValue('#acp-form textarea') === 'Mais conversa entre os grupos.'); await botao();
@@ -219,7 +226,7 @@ reunioes:() => parte('reunioes', { como:21, hash:'#/acompanhamento/reunioes' }, 
   const h = await hash(); await como(12, h); confere('quem faltou vê o prazo e o botão', /Envie a justificativa até/.test(await t()) && !/Elisa Nogueira/.test(await t()), await t());
   await clica('Justificar falta'); await p.fill('#rj-texto', 'Estava em consulta médica no horário.'); await envia(); confere('a justificativa entra em análise', /Em análise/.test(await t()), await t());
   await como(21, h); await clica('Recusar', '#acr-decidir'); await p.locator(`${J} textarea, ${J} input`).first().fill('Sem comprovante.'); await envia(); confere('recusada, vira ocorrência', /recusada/.test(await linha('Fábio Lins')), await linha('Fábio Lins'));
-  await como(12, '#/acompanhamento/ocorrencias'); confere('e a pessoa vê a ocorrência', /geral/i.test(await t('#acr-minhas')) && /Válida|Em processo/.test(await t('#acr-minhas')), await t('#acr-minhas'));
+  await como(12, '#/acompanhamento/ocorrencias'); confere('e a pessoa vê a ocorrência', /geral/i.test(await t('#acr-minhas')) && /Conversa pendente|Em processo/.test(await t('#acr-minhas')), await t('#acr-minhas'));
 }),
 
 checkin:() => parte('checkin', { antes:`update reunioes_gerais set data = ${HOJE}::date, hora_inicio = (${HOJE} - interval '10 minutes')::time, hora_fim = (${HOJE} + interval '50 minutes')::time where estado = 'confirmada'`, como:21, hash:'#/acompanhamento/reunioes' }, async ({ p, ir, como, confere, t, clica }) => {
@@ -232,6 +239,29 @@ checkin:() => parte('checkin', { antes:`update reunioes_gerais set data = ${HOJE
   await p.locator('button:has-text("Ir para o portal")').click(); await p.waitForTimeout(900); confere('e a volta é para as reuniões', /Reuniões gerais/.test(await t('#main')), await t('#main'));
 }),
 
+/* a ocorrência e a ficha: a conversa registrada num lugar vale no outro */
+conversa:() => parte('conversa', { como:21, hash:'#/acompanhamento/ocorrencias', antes:"select disciplina_pontuar('falta_reuniao', 'tela-1', 31, now() - interval '4 days', 'Faltou à reunião geral de dezembro.', null); select disciplina_pontuar('sinalizacao', 'tela-2', 32, now() - interval '2 days', 'Conversamos sobre as entregas de novembro. Volta a entregar às sextas.', 11); select disciplina_pontuar('advertencia', 'tela-3', 23, now() - interval '12 days', 'Material emprestado sem registro.', 21)" }, async ({ p, ir, como, confere, t, n, clica, envia, hash, toast }) => {
+  const abre = async (onde, texto) => { await p.locator(`${onde} .n-item`, { hasText:texto }).first().click(); await p.waitForTimeout(350); }, item = (onde, texto) => p.locator(`${onde} .n-item`, { hasText:texto }).first().innerText({ timeout:4000 }).then(x => x.replace(/\s+/g, ' ')).catch(() => '');
+  confere('a falta à reunião espera a conversa', /Conversa pendente/.test(await item('#acr-todas', 'Elisa Nogueira')), await t('#acr-todas'));
+  confere('a sinalização e a advertência já vêm com ela', /Conversa registrada/.test(await item('#acr-todas', 'Rafael Moura')) && /Conversa registrada/.test(await item('#acr-todas', 'Vitor Nunes')), await t('#acr-todas'));
+  confere('a de quem saiu da equipe está entre as encerradas', !/Diego Prado/.test(await t('#acr-todas')) && /Encerrada/.test(await item('#acr-encerradas', 'Diego Prado')), await t('#acr-encerradas'));
+  await abre('#acr-todas', 'Rafael Moura'); confere('conversa registrada, sem botão para registrar de novo', /Volta a entregar às sextas/.test(await t(J)) && /Conversa.*com Bruno Tavares/.test(await t(J)) && !/Registrar (acordo|conversa)/.test(await t(J)), await t(J));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250); await ir('#/pessoas/19/ocorrencias'); await ir('#/acompanhamento/ocorrencias'); await abre('#acr-todas', 'Vitor Nunes'); await clica('Anular', J); await p.fill('#pt-texto', 'Registro em duplicidade.'); await envia();
+  await ir('#/pessoas/19/ocorrencias'); confere('o que muda em Ocorrências já está mudado na ficha aberta antes', /Anulada/.test(await item('#fic-ocorrencias', 'Advertência')), await t('#fic-ocorrencias'));
+  await ir('#/acompanhamento/ocorrencias'); await abre('#acr-todas', 'Rafael Moura'); await clica('Ver ficha', J); await p.waitForTimeout(900); confere('a janela leva à ficha, nas ocorrências', await hash() === '#/pessoas/32/ocorrencias' && /Sinalização no reporte/.test(await t('#fic-ocorrencias')) && /Volta a entregar às sextas/.test(await t('#fic-ocorrencias')) && /Conversa registrada/.test(await t('#fic-ocorrencias')), [await hash(), await t('#ficha-body')]);
+  await como(11, '#/acompanhamento/ocorrencias'); confere('o gestor vê quem lidera', /Elisa Nogueira/.test(await t('#acr-equipe')) && await n('#acr-todas') === 0, await t());
+  await ir('#/pessoas/31/ocorrencias'); confere('e a mesma ocorrência na ficha, sem as anotações do Pessoal', /Conversa pendente/.test(await item('#fic-ocorrencias', 'reunião geral')) && await n('#fic-anotacoes') === 0 && await n('#ficha-body button:has-text("Registrar ocorrência")') === 0, await t('#ficha-body'));
+  await abre('#fic-ocorrencias', 'reunião geral'); await clica('Registrar conversa', J); await p.fill('#pt-texto', 'Avisa até a véspera quando não puder ir.'); await envia();
+  confere('registrada na ficha, a ficha muda na hora', /Conversa registrada/.test(await item('#fic-ocorrencias', 'reunião geral')) && /Acordo de .*com Bruno Tavares.*Avisa até a véspera/.test(await t('#fic-ocorrencias')), [await t('#fic-ocorrencias'), await toast()]);
+  await abre('#fic-ocorrencias', 'reunião geral'); confere('quem escreveu só edita', /Editar acordo/.test(await t(J)) && !/Registrar conversa/.test(await t(J)), await t(J)); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  await ir('#/acompanhamento/ocorrencias'); confere('e Ocorrências diz o mesmo', /Conversa registrada/.test(await item('#acr-equipe', 'Elisa Nogueira')), await t('#acr-equipe'));
+  await como(31, '#/pessoas/31/ocorrencias'); confere('a própria pessoa lê o acordo na ficha dela', /Avisa até a véspera/.test(await t('#fic-ocorrencias')) && await n('#fic-anotacoes') === 0, await t('#ficha-body'));
+  await como(12, '#/pessoas/31/ocorrencias'); confere('um colega, não', !/Avisa até a véspera|Ocorrências/.test(await t()), (await t()).slice(0, 300));
+  await como(21, '#/pessoas/31/ocorrencias'); await clica('Registrar ocorrência', '#fic-ocorrencias'); confere('o Pessoal registra da ficha, com a pessoa já escolhida', await p.inputValue('#oc-quem') === '31', await t(J));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250); await clica('Anotar na ficha', '#fic-anotacoes'); confere('a anotação não oferece Advertência', !/Advertência/.test(await t(J)), await t(J)); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  await ir('#/pessoas/31/historico'); confere('a linha do tempo traz a ocorrência e a conversa, uma vez cada', /Falta à reunião geral/i.test(await t('#ficha-body')) && (await t('#ficha-body')).split('Avisa até a véspera').length === 2, (await t('#ficha-body')).slice(0, 600));
+}),
+
 ocorrencias:() => parte('ocorrencias', { como:21, hash:'#/acompanhamento/ocorrencias' }, async ({ p, ir, como, confere, t, n, clica, envia, hash }) => {
   const registra = async (reg, relato) => { await clica('Registrar ocorrência'); await p.selectOption('#oc-quem', String(reg)); await p.fill('#oc-relato', relato); };
   await registra(16, 'Deixou a bancada energizada ao sair do laboratório.'); await p.locator(`${J} .n-acoes .btn`).last().click(); await p.waitForTimeout(300);
@@ -240,7 +270,7 @@ ocorrencias:() => parte('ocorrencias', { como:21, hash:'#/acompanhamento/ocorren
   await como(14, '#/acompanhamento/ocorrencias'); confere('a pessoa vê a dela', /Advertência/.test(await t('#acr-minhas')) && await n('#acr-todas') === 0, await t());
   await clica('Advertência', '#acr-minhas'); await clica('Contestar', J); await p.fill('#pt-texto', 'A bancada estava em uso por outra pessoa.'); await envia(); confere('e contesta', /Contestada/.test(await t('#acr-minhas')), await t('#acr-minhas'));
   await como(24, '#/acompanhamento/ocorrencias'); await p.locator('#acr-todas .n-item', { hasText:'Otávio' }).first().click(); await p.waitForTimeout(300); await clica('Manter', J); await p.fill('#pt-texto', 'O registro da porta mostra a saída às 19h.'); await envia();
-  confere('o Pessoal mantém', /Otávio.*Válida/.test(await t('#acr-todas')), await t('#acr-todas'));
+  confere('o Pessoal mantém', /Otávio.*Conversa registrada/.test(await t('#acr-todas')), await t('#acr-todas'));
   await registra(14, 'Voltou a deixar a bancada energizada, desta vez à noite.'); await p.check('#oc-ouvida'); await envia();
   confere('a segunda em 60 dias abre o processo', await hash().then(h => /processo\//.test(h)) || /Otávio/.test(await t('#acr-processos')), [await hash(), (await t()).slice(0, 500)]);
   await ir('#/acompanhamento/ocorrencias'); await registra(19, 'Ameaçou um colega durante a reunião do projeto.'); await p.selectOption('#oc-tipo', 'grave'); await p.selectOption('#oc-cat', 'violencia'); await envia(); confere('conduta grave abre direto', /processo\//.test(await hash()) && /Violência/.test(await t('#acr-motivo')), [await hash(), (await t()).slice(0, 400)]);

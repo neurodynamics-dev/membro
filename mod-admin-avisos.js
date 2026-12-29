@@ -1,7 +1,7 @@
 /* ============================================================
    GESTÃO · QUADRO DE AVISOS (#/admin/avisos)
    A barra do alto do Início: a lista em ordem, o formulário e o aviso como
-   ele vai aparecer. A prévia não imita: é slideAviso (nucleo/inicio.js), a
+   ele vai aparecer. A prévia não imita: é slideAviso (mod-inicio.js), a
    mesma função do Início, com o mesmo CSS e a mesma pintura.
      No computador   na largura da própria página, como no Início
      No celular      num quadro de 390 px com página própria, porque lá as

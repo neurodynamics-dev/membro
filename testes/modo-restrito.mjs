@@ -114,7 +114,7 @@ console.log('O início do modo restrito');
   confere('e os outros serviços', await p.evaluate(() => location.hash) === '#/');
   await ir(p, '#/servicos');
   confere('Serviços leva ao aproveitamento', await p.evaluate(() => location.hash) === '#/servicos/aproveitamento');
-  confere('o rodapé vivo não aparece fora do início', !(await visivel(p, '#ft-vivo')));
+  confere('o rodapé aparece depois da tela, e não leva a lugar nenhum', await p.evaluate(() => { const f = $('#ft'); return getComputedStyle(f).visibility === 'visible' && ![...f.querySelectorAll('a[href]')].some(a => a.offsetParent); }));
   if (CAPTURAS){ await ir(p, '#/', 1400); await p.evaluate(() => document.documentElement.dataset.tema === 'escuro' || alternarTema()); await p.waitForTimeout(300); await p.screenshot({ path: join(CAPTURAS, 'restrito-escuro.png'), fullPage:true }); }
   confere('sem erro de página', erros.length === 0, erros);
   await ctx.close();

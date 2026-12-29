@@ -1,23 +1,12 @@
 /* Início: o dia, o que espera, a semana, os sistemas. */
 @layer telas{
-/* enquanto as pendências chegam, o mosaico guarda o lugar (nucleo/inicio.js) */
-#sec-pend{min-height:var(--alt,0);align-content:start}
+
 /* a agenda no mosaico */
 .mz-agenda .n-mz-n small{color:var(--tinta)}.mz-agenda .n-mz-n small a{color:inherit}.mz-agenda .n-mz-n small a:hover{text-decoration:underline;text-underline-offset:.2em}
-.mz-agenda .n-dia{margin-top:auto;padding-top:34px}.mz-tarefa .n-onda-f0{margin:0 0 var(--e3)}
-.mz-relogio{display:flex;align-items:center;gap:16px;margin-top:auto}
-.mz-relogio p{min-width:0;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.4}.mz-relogio b{display:block;font-weight:500;font-size:var(--t-base);color:var(--tinta);overflow-wrap:anywhere}
-@media (max-width:560px){.n-mz:not(.impar) .mz-relogio{flex-direction:column;align-items:flex-start;gap:10px}.mz-relogio .n-anel{--anel:104px}}
+
 .ini-dia-pe{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:var(--e3);font-size:var(--t-menor);color:var(--tinta-2)}
-.mz-tarefa .n-partes{margin-bottom:10px}.mz-tarefa .n-pontos{margin-bottom:12px}
-.mz-foto{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin-top:auto}
-.mz-foto p{margin:0;font-size:var(--t-menor);line-height:1.45;color:var(--tinta-3)}.mz-foto b{display:block;font-weight:500;color:var(--tinta)}
-.mz-foto .btn{grid-column:1/-1;justify-self:start}
-.mz-desenho{margin-top:auto;padding-top:var(--e3)}.mz-desenho+.n-mz-pe{margin-top:0}
-/* a caixa: o verbo à direita, em tinta */
-.cx-verbo{color:var(--acento);font-weight:500}
-.cx-atraso{color:var(--erro)}
-@media (max-width:640px){.n-item .cx-verbo{display:none}}
+
+.mz-desenho+.n-mz-pe{margin-top:0}
 
 /* a semana: sete recortes, um por dia; hoje é o de contorno */
 .ini-sem-topo h2{margin-right:auto!important}
@@ -57,8 +46,7 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 .ini-conv .rsvp button{min-height:30px;padding:0 13px;border:1px solid var(--linha-2);border-radius:var(--raio-p);background:var(--folha);font-size:var(--t-menor)}
 .ini-conv .rsvp button:hover{border-color:var(--tinta);background:var(--toque)}
 .ini-conv .rsvp button:disabled{opacity:.5}
-.ini-grp{display:flex;align-items:center;gap:6px;padding:14px 0 4px;font-size:var(--t-menor);color:var(--tinta-3)}
-.ini-grp svg{width:14px;height:14px}
+
 @media (max-width:760px){
   .ini-semana{grid-template-columns:minmax(0,1fr)}
   .ini-dia{display:grid;grid-template-columns:64px minmax(0,1fr);min-height:0;padding:10px 14px}
@@ -70,19 +58,6 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 /* o placar do LABBIO */
 .plc-agora{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:var(--e3)}
 .plc-agora .av{display:inline-flex;gap:3px}
-.plc-eu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:var(--e3)}
-.plc-eu>div{padding:12px 12px 13px;display:flex;flex-direction:column;gap:3px;border-radius:var(--raio-m);background:var(--miolo)}
-.plc-eu b{display:flex;align-items:center;gap:5px;font-family:var(--f-titulo);font-weight:var(--peso-numero);font-size:var(--t-2);line-height:1;letter-spacing:-.04em}
-.plc-eu b svg{width:18px;height:18px;color:var(--ritmo)}
-.plc-eu span{font-size:var(--t-nota);color:var(--tinta-3);line-height:1.3}
-.plc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 var(--e5)}
-.plc-l{display:flex;flex-direction:column}
-.plc-l li{display:flex;align-items:center;gap:10px;min-height:38px;font-size:var(--t-menor);min-width:0}
-.plc-l .pos{width:16px;color:var(--tinta-3);font-variant-numeric:tabular-nums}
-.plc-l .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plc-l .bar{width:56px;height:5px;border-radius:var(--raio-p);background:var(--toque-2);overflow:hidden}.plc-l .bar i{display:block;height:100%;border-radius:inherit;background:var(--acento)}
-.plc-l .v{min-width:20px;text-align:right;font-variant-numeric:tabular-nums}
-.plc-l li.eu .nm{font-weight:600;color:var(--acento)}
 
 /* o modo restrito: a forma do widget, sem dado nenhum, e o motivo */
 .ini-vidro{position:relative}
@@ -96,7 +71,31 @@ a.ini-ev:hover{background:color-mix(in srgb,var(--cc,var(--neutro)) 28%,var(--fo
 .ini-restrito{display:flex;flex-direction:column;align-items:flex-start}.ini-restrito p{max-width:56ch;margin:0 0 var(--e5);color:var(--tinta-2)}.ini-restrito .btn{margin-top:auto}
 .ini-vidro .selo{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--raio-p);background:var(--miolo);font-size:var(--t-menor)}
 .ini-vidro .selo svg{width:16px;height:16px}
-.modo-restrito :is(.so-equipe,#busca-abre,#busca-abre-m){display:none}
-/* sem a busca no meio, a marca é que empurra a conta para a direita */
-.modo-restrito .n-topo .n-marca{margin-right:auto}
+
+}
+@layer telas{
+/* os desenhos dos blocos do mosaico */
+.mz-agenda .n-dia{margin-top:auto;padding-top:34px}
+.mz-tarefa .n-onda-f0{margin:0 0 var(--e3)}
+.mz-relogio{display:flex;align-items:center;gap:16px;margin-top:auto}
+.mz-relogio p{min-width:0;font-size:var(--t-menor);color:var(--tinta-2);line-height:1.4}
+.mz-relogio b{display:block;font-weight:500;font-size:var(--t-base);color:var(--tinta);overflow-wrap:anywhere}
+@media (max-width:560px){.n-mz:not(.impar) .mz-relogio{flex-direction:column;align-items:flex-start;gap:10px}}
+@media (max-width:560px){.mz-relogio .n-anel{--anel:104px}}
+.mz-tarefa .n-partes{margin-bottom:10px}
+.mz-tarefa .n-pontos{margin-bottom:12px}
+.mz-foto{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin-top:auto}
+.mz-foto p{margin:0;font-size:var(--t-menor);line-height:1.45;color:var(--tinta-3)}
+.mz-foto b{display:block;font-weight:500;color:var(--tinta)}
+.mz-foto .btn{grid-column:1/-1;justify-self:start}
+.mz-desenho{margin-top:auto;padding-top:var(--e3)}
+}
+@layer antigo{
+/* o card "Últimas publicações": o título em até três linhas, e o tempo pequeno e apagado embaixo */
+.feed-ini-i{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit;min-width:0}
+.feed-ini-i:first-of-type{border-top:0}
+.feed-ini-i:hover .tt{text-decoration:underline;text-underline-offset:3px}
+.feed-ini-i .tt{font-size:var(--t-base);line-height:1.4;font-weight:500;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.feed-ini-i .dt{font-size:var(--t-nota);color:var(--dim)}
 }

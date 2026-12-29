@@ -7,7 +7,7 @@
 .rec-ov{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:var(--e5);border:0;background:none;color:var(--tinta);overflow:auto}
 .rec-ov[open]{display:flex;align-items:flex-start}
 .rec-ov::backdrop{background:var(--veu)}
-.rec-painel.modal{width:min(1180px,100%);margin:auto;padding:clamp(20px,3vw,36px);border-radius:var(--raio-g);background:var(--fundo);box-shadow:var(--sombra)}
+
 .rec-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--e4);margin-bottom:var(--e4)}
 .rec-topo h2{font-size:clamp(26px,2.8vw,36px);line-height:1.1;letter-spacing:-.03em;max-width:24ch;text-wrap:balance;margin-bottom:var(--e3)}
 .rec-anda{margin:0 0 var(--vao)}
@@ -42,7 +42,7 @@
 @media (max-width:1080px){.rec-passos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){
   .rec-ov{padding:0}
-  .rec-painel.modal{min-height:100dvh;margin:0;padding:var(--e5) var(--margem) calc(var(--e5) + env(safe-area-inset-bottom));border-radius:0;box-shadow:none}
+
   .rec-passos{grid-template-columns:minmax(0,1fr)}
   .rec-pe .btn{width:100%;justify-content:center}
 }
@@ -100,34 +100,14 @@
 
 }
 @layer antigo{
-/* o card "Últimas publicações" do início (2.19.1, F1) */
-/* 2.19.2: o título em até três linhas, e o tempo pequeno e apagado embaixo */
-.feed-ini-i{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit;min-width:0}
-.feed-ini-i:first-of-type{border-top:0}
-.feed-ini-i:hover .tt{text-decoration:underline;text-underline-offset:3px}
-.feed-ini-i .tt{font-size:var(--t-base);line-height:1.4;font-weight:500;overflow-wrap:anywhere;
-  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.feed-ini-i .dt{font-size:var(--t-nota);color:var(--dim)}
-
 /* o local do check-in pela folha (admin, Equipe > Presença) */
 .pres-local{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
 .pres-local .tx{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 280px}
 .pres-local .tx span{font-size:var(--t-menor);color:var(--muted);line-height:1.5}
 
-/* 2.19.2, no celular: a tabela de layout fixo rola na horizontal em vez de espremer as colunas (o nome sumia) */
 @media (max-width:760px){
-  .tabela.trabalho.fixa{min-width:var(--tab-min,880px)}
   .wrap{-webkit-overflow-scrolling:touch}
 }
-/* 2.19.2: sem zoom sem querer. O iOS dá zoom ao focar um campo com menos de 16 px; o toque duplo também dá. */
-html{touch-action:manipulation;-webkit-text-size-adjust:100%}
-@media (hover:none) and (pointer:coarse){
-  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{font-size:var(--t-base)}
-}
-
-/* 2.19.2: todo ícone tem um tamanho mínimo de partida. Sem isto, um ic() fora de um contêiner que lhe desse tamanho
-   saía no tamanho padrão do SVG (enorme). :where() deixa a prioridade em zero: qualquer regra específica continua valendo. */
-:where(svg.ic){width:1.2em;height:1.2em}
 
 /* a aba "Dados pessoais" da ficha, em grupos (2.19.2) */
 .pess-grupo{grid-column:1 / -1;margin:18px 0 2px;font-family:var(--fd);font-weight:500;font-size:var(--t-nota);color:var(--dim)}

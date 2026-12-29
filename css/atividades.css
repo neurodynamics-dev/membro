@@ -139,7 +139,6 @@
 .cm-acs button{font-size:var(--t-menor);color:var(--tinta-3)}.cm-acs button:hover{color:var(--tinta)}
 .cd-novo{padding:0;border:0}.cd-novo textarea{width:100%}
 .cd-novo-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
-.via-conector{display:inline-block;padding:0 6px;border:0;border-radius:var(--raio-p);background:var(--toque-2);font-family:var(--f-texto);font-size:var(--t-nota);line-height:1.6;letter-spacing:0;color:var(--tinta-3)}
 
 /* ---------- escolher pessoa ou etiqueta, e marcar com @ ---------- */
 .sel-pop,.menc-pop{position:fixed;inset:auto;z-index:130;width:min(310px,calc(100vw - 24px));max-width:none;min-width:0;margin:0;padding:6px;border:0;border-radius:var(--raio-camada);background:var(--camada);color:var(--tinta);box-shadow:var(--sombra)}
@@ -154,11 +153,6 @@
 .sel-vazio{padding:10px 8px;font-size:var(--t-menor);color:var(--tinta-3)}
 
 /* ---------- o campo de Markdown: a barra, escrever e ver ---------- */
-.md-barra{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-bottom:6px}
-.md-barra[hidden]{display:none}
-.md-bt{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 6px;border-radius:var(--raio);font-size:var(--t-menor);color:var(--tinta-2)}
-.md-bt:hover{background:var(--toque-2);color:var(--tinta)}
-.md-bt .ic{width:16px;height:16px}
-.md-dica{margin-left:auto;font-family:var(--f-texto);font-size:var(--t-nota);font-weight:400;color:var(--tinta-3)}
+
 .md-ver{min-height:90px;padding:10px 12px;border:0;border-radius:var(--raio);background:var(--miolo)}
 }

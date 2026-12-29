@@ -1,10 +1,8 @@
 @layer antigo{
 /* ============ PRESENÇA ============ */
-.pres-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-@media (max-width:900px){.pres-grid{grid-template-columns:1fr}}
+
 .st-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.pres-fma{display:flex;gap:8px;align-items:center;margin:0 0 12px}
-.pres-fma select{flex:1;min-width:0}
+
 .pres-folhas{display:flex;flex-direction:column}
 .pres-folha{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .pres-folha:first-child{border-top:none}
@@ -13,12 +11,6 @@
 .pres-folha .tx b{font-size:var(--t-menor);font-weight:500}
 .pres-folha .tx span{font-size:var(--t-nota);color:var(--muted)}
 .pres-folha.off .cod,.pres-folha.off .tx b{color:var(--dim);text-decoration:line-through}
-.int-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:var(--t-menor)}
-.int-row:first-of-type{border-top:none}
-.int-row .pt{width:9px;height:9px;border-radius:50%;flex:none;background:var(--cc,var(--idle))}
-.int-row .qd{font-family:var(--fm);font-size:var(--t-nota);color:var(--dim);margin-left:auto;white-space:nowrap}
-.int-row .rm{width:22px;height:22px;border-radius:var(--raio);color:var(--dim);font-size:var(--t-base);flex:none}
-.int-row .rm:hover{background:rgba(var(--bad-rgb),.12);color:var(--bad)}
 
 /* ============ CHECK-IN (QR da entrada) ============ */
 .ck-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;
