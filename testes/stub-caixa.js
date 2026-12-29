@@ -28,6 +28,7 @@
   const RASC = T().emails ? [{ id:'8c3d8f3e-1b2a-4c5d-9e8f-0a1b2c3d4e5f', versao:2, estado:'rascunho', assunto:'Recesso de fim de ano', remetente:'leadership', remetente_nome:'Leadership | NeuroDynamics', todos:false,
     grupos:[{ id:20, nome:'NRO_LEADERSHIP' }], pessoas:[{ registro:3, nome:'Dora Alves' }], destinatarios:9, atualizado_em:ha(2), via_conector:'Claude', dados:{},
     html:'<!DOCTYPE html><html lang="pt-BR"><body style="font-family:Arial;padding:28px"><h1>O LABBIO fecha de 24/12 a 4/1</h1><p>Olá, {{primeiro_nome}}.</p><script>parent.__invadiu = 1</' + 'script></body></html>' }] : [];
+  const PREF = { conector_id:'cli-claude', so_leitura:false, avisos:true, resumo:'nao', vale_ate:new Date(Date.now() + 40 * 864e5).toISOString(), recebe:false };
   const nota = (nome, p) => (window.__auth ||= []).push({ nome, p });
   window.supabase.createClient = function(){
     const k = base.apply(this, arguments), rpc0 = k.rpc, from0 = k.from;
@@ -35,6 +36,8 @@
     k.rpc = async (nome, a) => {
       if (/^caixa_/.test(nome) && T().caixa === 'vazia') return { data:{ status:'ok', itens:[] }, error:null };
       if (/^caixa_/.test(nome) && T().caixa === 'erro') return caiu;
+      if (nome === 'conector_preferencias_minhas') return { data:{ status:'ok', conectores:[{ ...PREF }] }, error:null };
+      if (nome === 'conector_preferencias_salvar'){ nota(nome, a.p); Object.assign(PREF, a.p); return { data:{ status:'ok' }, error:null }; }
       if (nome === 'email_rascunhos_meus'){ const l = RASC.filter(r => !a?.p_id || r.id === a.p_id); return { data:a?.p_id && !l.length ? { status:'nao_encontrado' } : { status:'ok', rascunhos:l }, error:null }; }
       if (/^email_rascunho_(enviar|excluir)$/.test(nome)){ nota(nome, a); const i = RASC.findIndex(r => r.id === a.p_id);
         if (i < 0) return { data:{ status:'nao_encontrado' }, error:null }; if (nome.endsWith('enviar') && a.p_versao !== RASC[i].versao) return { data:{ status:'conflito' }, error:null };

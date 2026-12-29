@@ -1506,7 +1506,9 @@
               { id:'f2', tipo:'topico', slug:null, titulo:'Seminário na sexta', subtitulo:'Às 14h no auditório', texto:'Aberto a todos.', autor:'Ana Figueiredo',
                 publicado_em:'2026-10-08T12:00:00Z', publico:false, estado:'publicado', imagens:[], reacoes:{}, minha_reacao:null },
               { id:'f3', tipo:'topico', slug:null, titulo:'Prêmio no congresso', subtitulo:'A equipe foi premiada', texto:'Curto.', autor:'Iara Melo',
-                publicado_em:null, publico:false, estado:'pronto', reporte_id:'r9', imagens:[], reacoes:{}, minha_reacao:null }],
+                publicado_em:null, publico:false, estado:'pronto', reporte_id:'r9', imagens:[], reacoes:{}, minha_reacao:null },
+              ...((window.__teste || {}).feedVia ? [{ id:'f4', tipo:'topico', slug:null, titulo:'Bancada nova', subtitulo:'Chegou o banco de ensaio', texto:'Curto.', autor:'Ana Figueiredo', fontes:'ORT-14\n<b>Reunião</b> de 10/12', via_conector:'Claude',
+                publicado_em:null, publico:false, estado:'pronto', imagens:[], reacoes:{}, minha_reacao:null }] : [])],
               inscritos:[], envios:[] };
             const pub = f => ({ id:f.id, tipo:f.tipo, slug:f.slug, titulo:f.titulo, subtitulo:f.subtitulo, texto:f.texto, autor:f.autor,
               publicado_em:f.publicado_em, publico:f.publico, imagens:f.imagens, reacoes:f.reacoes, minha_reacao:f.minha_reacao });
@@ -1546,7 +1548,7 @@
             if (!editor) return r(nome === 'newsletter_lista' ? [] : { status:'sem_permissao' });
             if (nome === 'feed_editorial') return r({ status:'ok', itens: FD.itens.filter(f => !args.p_estado || f.estado === args.p_estado)
               .map(f => ({ ...pub(f), estado:f.estado, reporte_id:f.reporte_id || null, criado_em:'2026-10-07T12:00:00Z', atualizado_em:'2026-10-09T12:00:00Z',
-                publicado_por: f.estado === 'publicado' ? 'Iara Melo' : null, retirado_em:null })) });
+                publicado_por: f.estado === 'publicado' ? 'Iara Melo' : null, retirado_em:null, fontes:f.fontes || null, via_conector:f.via_conector || null })) });
             if (nome === 'feed_item_salvar'){
               const p = args.p || {}, tipo = p.tipo || 'topico';
               if (!String(p.titulo || '').trim()) return r({ status:'invalido', campo:'titulo' });

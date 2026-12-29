@@ -164,7 +164,7 @@ const feedMesaTabela = () => UI.secao({ corpoHtml:UI.tabela({ id:'mesa', rotulo:
     { chave:'titulo', nome:'Publicação', largura:'38%', valor:f => f.titulo, html:f => `<b>${esc(f.titulo)}</b>${f.subtitulo ? `<small>${esc(f.subtitulo)}</small>` : ''}` },
     { chave:'tipo', nome:'Tipo', valor:f => feedTipo(f.tipo) },
     { chave:'autor', nome:'Autoria', valor:f => f.autor || '' },
-    { chave:'origem', nome:'Origem', cel:'nao', valor:f => f.reporte_id ? 'Reporte' : 'Mesa' },
+    { chave:'origem', nome:'Origem', cel:'nao', valor:f => f.reporte_id ? 'Reporte' : f.via_conector ? `Via ${f.via_conector}` : 'Mesa' },
     { chave:'situacao', nome:'Situação', valor:f => feedSituacao(f)[1], html:f => UI.estado(...feedSituacao(f)) },
     { chave:'atualizado', nome:'Atualizada', valor:f => f.atualizado_em, html:f => feedHora(f.atualizado_em) }] }) });
 function feedSituacao(f){
@@ -194,7 +194,7 @@ const FEED_ERROS_CAMPO = {
 function feedEditar(id){
   const f = id ? feed.ed.itens.find(x => x.id === id) : null;
   feed.edicao = { id:f?.id || null, tipo:f?.tipo || 'topico', titulo:f?.titulo || '', subtitulo:f?.subtitulo || '', texto:f?.texto || '',
-    slug:f?.slug || '', autor_texto:f?.autor || '', publicado: f?.estado === 'publicado', imagens:structuredClone(f?.imagens || []), enviando:0 };
+    slug:f?.slug || '', autor_texto:f?.autor || '', fontes:f?.fontes || '', publicado: f?.estado === 'publicado', imagens:structuredClone(f?.imagens || []), enviando:0 };
   feedEditorDesenha();
 }
 function feedEditorDesenha(){
@@ -213,6 +213,7 @@ function feedEditorDesenha(){
     ${UI.campo({ id:'fe-subtitulo', rotulo:'Resumo', valor:e.subtitulo, linhas:2, extra:{ maxlength:400, ...guarda('subtitulo') } })}
     ${UI.campo({ id:'fe-texto', rotulo:'Texto', valor:e.texto, linhas:8, info:'Aceita **negrito**, *itálico*, listas com - e links [texto](https://...).', extra:{ oninput:'feed.edicao.texto=this.value;feedContador()' } })}
     <p class="n-ajuda fd-cont" id="fe-cont"></p>
+    ${e.fontes ? `<div class="fld"><span class="n-rot">Fontes${UI.info('Escritas por quem propôs. Não são publicadas.', 'Fontes')}</span><p class="n-ajuda" id="fe-fontes">${esc(e.fontes).replace(/\n/g, '<br>')}</p></div>` : ''}
     ${noticia ? UI.campo({ id:'fe-slug', rotulo:'Endereço', info:e.publicado ? 'O endereço antigo continua funcionando.' : '',
       controleHtml:`<div class="fd-slug"><span>neurodynamics.dev/#/news/</span><input id="fe-slug" name="fe-slug" value="${esc(e.slug)}" placeholder="gerado do título" aria-describedby="fe-slug-er" oninput="feed.edicao.slug=this.value"></div>` }) : ''}
     ${UI.campo({ id:'fe-autor', rotulo:'Autoria', valor:e.autor_texto, opcional:true, exemplo:state.perfil?.nome || '', extra:guarda('autor_texto') })}

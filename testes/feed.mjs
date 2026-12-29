@@ -64,6 +64,17 @@ try{
     await fechar(t);
   }
 
+  console.log('Escrita pelo assistente');
+  {
+    const t = await abrir('#/servicos/feed/editorial', { teste:{ feedVia:true } }), { p } = t;
+    await p.waitForSelector('#n-tab-mesa [data-l="f4"]');
+    confere('a mesa diz por qual assistente veio', (await p.locator('#n-tab-mesa [data-l="f4"]').innerText()).includes('Via Claude'));
+    await acao(p, 'f4', 'Editar'); await p.waitForSelector('#fe-fontes');
+    if (process.env.CAPTURAS) await p.screenshot({ path:`${process.env.CAPTURAS}/fontes.png` });
+    confere('e o editor mostra as fontes, como texto', (await p.locator('#fe-fontes').innerText()) === 'ORT-14\n<b>Reunião</b> de 10/12', await p.locator('#fe-fontes').innerText());
+    await fechar(t);
+  }
+
   console.log('Mesa editorial');
   {
     const t = await abrir('#/servicos/feed/editorial'), { p } = t;

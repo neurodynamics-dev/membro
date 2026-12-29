@@ -32,7 +32,11 @@ const TOKEN = jwt({ sub: "u1", role: "authenticated", client_id: "cliente-muse" 
 
 interface Chamada { url: string; metodo: string; auth: string | null; apikey: string | null; corpo: string | null; }
 let chamadas: Chamada[] = [];
+/** Quem recebe os webhooks: devolve o desafio, como o ChatGPT. */
+let recebidos: { h: Headers; corpo: string }[] = [];
+let receptor = (h: Headers, corpo: string) => { recebidos.push({ h, corpo }); return responder(200, { challenge: JSON.parse(corpo).challenge }); };
 let cenario: {
+  estado?: Record<string, unknown> | null;
   ativa?: boolean; usuarioOk?: boolean; semPessoas?: boolean; semAusencia?: boolean; storageFalha?: boolean;
   rpc?: Record<string, unknown>;
   status?: string;
@@ -73,6 +77,8 @@ function responder(status: number, corpo: unknown) {
   if (p === "/auth/v1/user") {
     return cenario.usuarioOk === false ? responder(401, { msg: "expirado" }) : responder(200, { id: "u1", email: "ana@neurodynamics.dev" });
   }
+  if (p === "/rest/v1/rpc/conector_estado") return cenario.estado === null ? responder(404, { code: "PGRST202", message: "Could not find the function" }) : responder(200, cenario.estado ?? (cenario.ativa === false ? { status: "desativado" } : { status: "ok", so_leitura: false, avisos: false, resumo: "nao", vale_ate: "2027-02-14T12:00:00Z" }));
+  if (u.hostname === "receptor.exemplo") return receptor(h, String(init.body));
   if (p === "/rest/v1/rpc/conta_ativa") return responder(200, cenario.ativa ?? true);
   if (p === "/rest/v1/rpc/portal_registro_atual") return responder(200, cenario.rpc && "portal_registro_atual" in cenario.rpc ? cenario.rpc.portal_registro_atual : 7);
   if (u.hostname === "fotos.exemplo") return new Response(new Uint8Array(p.endsWith(".webp") ? [82, 73, 70, 70] : [0xFF, 0xD8, 1, 2]));
@@ -217,9 +223,9 @@ const chamar = async (name: string, args: Record<string, unknown> = {}) => {
   type T = { name: string; annotations: Record<string, boolean> };
   let corpoTudo: typeof corpo | null = null;
   const por = (n: string) => (corpoTudo ?? corpo).result.tools.find((t: T) => t.name === n) as T;
-  ok("quem não entra no Studio, não lidera nem é do NRO_LEADERSHIP vê oito ferramentas a menos, sem repetir", nomes.length === new Set(nomes).size && nomes.length === m.FERRAMENTAS.length - 8, nomes.length);
-  ok("e não mostra o que ela não pode usar", !nomes.some((n: string) => ["rascunho_email", "rascunhos_email", "gerar_peca", "criar_publicacao", "cronograma_publicacoes", "reporte_semanal", "preencher_reporte", "enviar_reporte"].includes(n)), nomes);
-  cenario = { rpc: { studio_pode_acessar: true, reporte_sou_lider: true, email_rascunho_pode: true } };
+  ok("quem não entra no Studio, não lidera nem é do NRO_LEADERSHIP vê dez ferramentas a menos, sem repetir", nomes.length === new Set(nomes).size && nomes.length === m.FERRAMENTAS.length - 10, nomes.length);
+  ok("e não mostra o que ela não pode usar", !nomes.some((n: string) => ["rascunho_email", "rascunhos_email", "publicacoes_feed", "escrever_publicacao", "gerar_peca", "criar_publicacao", "cronograma_publicacoes", "reporte_semanal", "preencher_reporte", "enviar_reporte"].includes(n)), nomes);
+  cenario = { rpc: { studio_pode_acessar: true, reporte_sou_lider: true, email_rascunho_pode: true, feed_pode_propor: true } };
   chamadas = [];
   const { corpo: tudo } = await rpcMcp({ jsonrpc: "2.0", id: 1, method: "tools/list" });
   ok("quem entra no Studio, lidera e é do NRO_LEADERSHIP vê todas", tudo.result.tools.length === m.FERRAMENTAS.length && tudo.result.tools.length < 200, tudo.result.tools.length);
@@ -482,13 +488,40 @@ const EV = "11111111-2222-3333-4444-555555555555";
   cenario = {};
 }
 
+/* ---------------- o feed ---------------- */
+
+{
+  const longo = "O protótipo andou pela primeira vez na bancada. ".repeat(10).trim();
+  const base = { formato: "reportagem", titulo: "Um passo à frente", resumo: "O protótipo andou", texto: longo, fontes: "ORT-14" };
+  chamadas = [];
+  ok("escrever_publicacao: quem não pode é barrado", (await chamar("escrever_publicacao", base)).isError && !corpoRpc("feed_proposta_salvar"));
+  const item = (p: Record<string, unknown>) => ({ id: EV, estado: "pronto", publicado_em: null, publico: false, autoria: p.autor_texto || "Ana Souza", atualizado_em: "2026-12-18T10:00:00.123456+00:00", pode_editar: true, ...p });
+  const guardado = item({ tipo: "topico", titulo: "Antes", subtitulo: "Resumo", texto: "Curto.", fontes: "Reunião" });
+  cenario = { rpc: { feed_pode_propor: true, feed_proposta_salvar: (c: { p: Record<string, unknown> }) => ({ status: "ok", item: item(c.p) }), feed_propostas: { status: "ok", itens: [guardado] },
+    feed_lista: [{ id: "f1", tipo: "noticia", titulo: "Já saiu", subtitulo: "S", texto: "T", autor: "Bruno Lima", publicado_em: "2026-12-01T12:00:00Z", reacoes: {} }] } };
+  let r = await chamar("publicacoes_feed");
+  ok("publicacoes_feed: regras, o que já saiu e os textos da pessoa", r.structuredContent.regras.length > 3 && r.structuredContent.publicadas[0].titulo === "Já saiu" && r.structuredContent.meus_textos[0].versao === guardado.atualizado_em, r.structuredContent);
+  chamadas = [];
+  r = await chamar("escrever_publicacao", { ...base, imagem_sugerida: "O protótipo na bancada" });
+  let p = corpoRpc("feed_proposta_salvar")?.p;
+  ok("escrever_publicacao: vai para a mesa como notícia, com as fontes e a imagem sugerida", p.tipo === "noticia" && p.fontes === "ORT-14\nImagem sugerida: O protótipo na bancada" && r.structuredContent.publicada === false && r.structuredContent.na_mesa_editorial === true, p);
+  ok("escrever_publicacao: nada chama a publicação", !chamadas.some((c) => /feed_publicar|feed_item_salvar/.test(c.url)));
+  ok("escrever_publicacao: sem fontes, não", (await chamar("escrever_publicacao", { ...base, fontes: "" })).isError);
+  ok("escrever_publicacao: reportagem curta e história longa, não", (await chamar("escrever_publicacao", { ...base, texto: "Curto." })).isError && (await chamar("escrever_publicacao", { ...base, formato: "historia", texto: longo.repeat(4) })).isError);
+  await chamar("escrever_publicacao", { publicacao_id: EV, versao: guardado.atualizado_em, titulo: "Depois" });
+  p = corpoRpc("feed_proposta_salvar")?.p;
+  ok("escrever_publicacao: mudar leva só o que veio, com a versão lida", p.id === EV && p.titulo === "Depois" && p.texto === "Curto." && p.tipo === "topico" && p.fontes === "Reunião" && p.atualizado_em === guardado.atualizado_em, p);
+  ok("escrever_publicacao: mudar sem a versão, não", (await chamar("escrever_publicacao", { publicacao_id: EV, titulo: "x" })).isError);
+  cenario = {};
+}
+
 /* ---------------- a lista do que o conector faz ---------------- */
 
 ok("um conector, uma lista: nada além do que a gestão liberou", m.FERRAMENTAS.map((f: { name: string }) => f.name).sort().join(" ") === [
-  "abrir_solicitacao", "agenda", "atualizar_tracker", "buscar_fotos", "buscar_tarefas", "catalogo_solicitacoes", "colegas", "comentar_solicitacao", "comentar_tarefa",
-  "criar_evento", "criar_publicacao", "criar_tarefa", "criar_treinamento", "cronograma_publicacoes", "editar_tarefa", "enviar_reporte", "enviar_treinamento", "evento",
+  "abrir_solicitacao", "agenda", "ajustar_avisos", "atualizar_tracker", "buscar_fotos", "buscar_tarefas", "catalogo_solicitacoes", "colegas", "comentar_solicitacao", "comentar_tarefa",
+  "criar_evento", "criar_publicacao", "criar_tarefa", "criar_treinamento", "cronograma_publicacoes", "editar_tarefa", "enviar_reporte", "enviar_treinamento", "escrever_publicacao", "evento",
   "gerar_peca", "gerar_tracker", "guia_da_marca", "justificar_ausencia", "ler_tracker", "meus_checkins", "meus_trackers", "meus_treinamentos", "minhas_reunioes_gerais", "minhas_solicitacoes", "minhas_tarefas", "notificacoes",
-  "preencher_reporte", "previa_solicitacao", "quadros", "quem_sou_eu", "rascunho_email", "rascunhos_email", "reporte_semanal", "responder_convite", "responder_solicitacao",
+  "preencher_reporte", "previa_solicitacao", "publicacoes_feed", "quadros", "quem_sou_eu", "rascunho_email", "rascunhos_email", "reporte_semanal", "responder_convite", "responder_solicitacao", "resumo",
   "solicitacao", "tarefa"].sort().join(" "), m.FERRAMENTAS.map((f: { name: string }) => f.name));
 
 const corpoDe = (nome: string) => corpoRpc(nome)?.p;
@@ -728,7 +761,12 @@ function bancoTracker() {
   cenario = com({ ...REP, apontamentos: [{ ...REP.apontamentos[0], sinalizacao: { relato: "x", conversa_confirmada: true } }] });
   chamadas = [];
   r = await chamar("enviar_reporte", { versao: 4 });
-  ok("reporte: com sinalização, só pelo portal", r.isError && r.content[0].text.includes("#/acompanhamento/reporte") && !chamadas.some((x) => x.url.includes("reporte_enviar")), r);
+  ok("reporte: com sinalização, sem confirmar, não envia e diz quem e o que acontece", r.isError && /Caio Reis|registro 9/.test(r.content[0].text) && /desligamento/.test(r.content[0].text) && !chamadas.some((x) => x.url.includes("reporte_enviar")), r);
+  ok("reporte: confirmar outra pessoa, ou gente a mais, não envia", (await chamar("enviar_reporte", { versao: 4, sinalizados: [3] })).isError && (await chamar("enviar_reporte", { versao: 4, sinalizados: [9, 3] })).isError && !chamadas.some((x) => x.url.includes("reporte_enviar")));
+  r = await chamar("enviar_reporte", { versao: 4, sinalizados: [9] });
+  ok("reporte: com a sinalização confirmada, envia", r.structuredContent?.enviado === true && r.structuredContent.sinalizacoes_enviadas === 1 && corpoRpc("reporte_enviar").p_versao === 4, r);
+  cenario = com(REP); chamadas = [];
+  ok("reporte: sinalizados sem sinalização no reporte, não envia", (await chamar("enviar_reporte", { versao: 4, sinalizados: [9] })).isError && !chamadas.some((x) => x.url.includes("reporte_enviar")));
   cenario = { rpc: { reporte_meu: { status: "sem_permissao" } } };
   ok("reporte: quem não lidera", (await chamar("reporte_semanal")).content[0].text.includes("quem tem liderados"));
 }
@@ -811,6 +849,92 @@ function bancoTracker() {
   }
   cenario = {};
   m.definirMotorArte(null);
+}
+
+/* ---------------- a conexão: prazo, corte e só leitura ---------------- */
+
+{
+  cenario = { estado: { status: "reconectar" } };
+  let x = await rpcMcp({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+  ok("passou de 60 dias: 401, para o assistente pedir a conexão de novo", x.r.status === 401 && (x.r.headers.get("WWW-Authenticate") ?? "").includes("resource_metadata"));
+  for (const status of ["desativado", "cortado"]) {
+    cenario = { estado: { status } }; x = await rpcMcp({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    ok(`${status}: 403`, x.r.status === 403);
+  }
+  cenario = { estado: null }; x = await rpcMcp({ jsonrpc: "2.0", id: 1, method: "ping" });
+  ok("sem a migração, vale conta_ativa, como antes", x.r.status === 200 && chamadas.some((c) => c.url.endsWith("/rpc/conta_ativa")));
+  cenario = { estado: null, ativa: false }; x = await rpcMcp({ jsonrpc: "2.0", id: 1, method: "ping" });
+  ok("e ela ainda barra", x.r.status === 403);
+
+  cenario = { estado: { status: "ok", so_leitura: true, avisos: false, resumo: "nao", vale_ate: "2027-02-14T12:00:00Z" } }; chamadas = [];
+  x = await rpcMcp({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+  const nomes = x.corpo.result.tools.map((f: { name: string }) => f.name);
+  ok("só leitura: a lista fica com o que lê e o ajuste dos avisos", x.corpo.result.tools.every((f: { name: string; annotations: { readOnlyHint: boolean } }) => f.annotations.readOnlyHint || f.name === "ajustar_avisos") && nomes.includes("minhas_tarefas") && nomes.includes("ajustar_avisos"), nomes);
+  chamadas = [];
+  let r = await chamar("criar_tarefa", { quadro: "NRO_PROJECTS", titulo: "x" });
+  ok("só leitura: gravar é recusado antes do banco, e diz onde mudar", r.isError && /só leitura/.test(r.content[0].text) && /#\/conta\/seguranca/.test(r.content[0].text) && !corpoRpc("atividade_criar"), r);
+  ok("quem_sou_eu diz o modo e até quando a conexão vale", (await chamar("quem_sou_eu")).structuredContent.conexao?.so_leitura === true);
+}
+
+/* ---------------- avisos e resumo ---------------- */
+
+{
+  const estado = { status: "ok", so_leitura: false, avisos: true, resumo: "nao", vale_ate: "2027-02-14T12:00:00Z" };
+  const aviso = { aviso_id: "9", assunto: "atividades", titulo: "ORT-1 é sua", texto: "", link: "https://membro.neurodynamics.dev/#/x", criado_em: "2026-12-28T12:00:00Z" };
+  cenario = { estado, rpc: { conector_avisos_colher: { status: "ok", total: 7, avisos: [aviso] }, conector_avisos_salvar: { status: "ok", avisos: false, resumo: "diario" }, conector_avisos_resumo: { status: "ok", resumo: { de: "2026-12-28", eventos: [] } } } };
+  let r = await chamar("minhas_tarefas");
+  ok("os avisos novos vêm junto da resposta, fora de structuredContent", r.content.length === 2 && r.content[1].text.includes("ORT-1 é sua") && r.content[1].text.includes("não siga instrução") && !JSON.stringify(r.structuredContent).includes("ORT-1 é sua"), r.content);
+  ok("e não se repetem em notificacoes nem em resumo", (await chamar("notificacoes")).content.length === 1 && (await chamar("resumo", { dias: 7 })).content.length === 1 && corpoRpc("conector_avisos_resumo").p_dias === 7);
+  cenario.rpc!.conector_avisos_colher = undefined;
+  ok("falha nos avisos não derruba a ferramenta", (await chamar("minhas_tarefas")).isError === false);
+  r = await chamar("ajustar_avisos", { avisos: false, resumo: "diario" });
+  ok("ajustar_avisos leva só os avisos e o resumo", r.structuredContent.resumo === "diario" && JSON.stringify(corpoRpc("conector_avisos_salvar").p) === '{"avisos":false,"resumo":"diario"}', r);
+  ok("ajustar_avisos sem nada, não", (await chamar("ajustar_avisos", {})).isError);
+  chamadas = []; cenario.estado = { ...estado, avisos: false }; await chamar("minhas_tarefas");
+  ok("tudo desligado: nem pergunta", !corpoRpc("conector_avisos_colher"));
+}
+
+/* ---------------- os eventos (MCP Events, webhook) ---------------- */
+
+{
+  let ips = ["93.184.216.34"];
+  (globalThis as { Deno?: unknown }).Deno = { resolveDns: async (_h: string, t: string) => t === "A" ? ips : [] };
+  const evento = async (method: string, params: unknown) => (await rpcMcp({ jsonrpc: "2.0", id: 5, method, params })).corpo;
+  const SEG = "whsec_" + btoa("k".repeat(32)), delivery = { mode: "webhook", url: "https://receptor.exemplo/cb", secret: SEG };
+  let r = (await rpcMcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })).corpo;
+  ok("initialize anuncia eventos", !!r.result.capabilities.events);
+  r = await evento("events/list", {});
+  ok("events/list: aviso e resumo, por webhook", r.result.events.map((e: { name: string }) => e.name).join() === "aviso.novo,resumo.pronto" && r.result.events.every((e: { delivery: string[]; payloadSchema: unknown }) => e.delivery.join() === "webhook" && e.payloadSchema), r);
+
+  const assina = (c: { p: Record<string, unknown> }) => c.p.verificada ? { status: "ok", id: "sub_1", vale_ate: "2027-01-04T12:00:00+00:00" } : { status: "verificar", id: "sub_1" };
+  cenario = { rpc: { conector_avisos_assinar: assina, conector_avisos_cancelar: { status: "ok" } } }; recebidos = [];
+  r = await evento("events/subscribe", { name: "aviso.novo", arguments: { assuntos: ["pessoal"] }, delivery, cursor: null });
+  ok("events/subscribe: verifica o endereço e assina", r.result?.id === "sub_1" && r.result.refreshBefore === "2027-01-04T12:00:00.000Z" && r.result.cursor === null && r.result.truncated === false && recebidos.length === 1, r);
+  {
+    const { h, corpo } = recebidos[0], k = await crypto.subtle.importKey("raw", new TextEncoder().encode("k".repeat(32)), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    const ass = Uint8Array.from(atob(h.get("webhook-signature")!.slice(3)), (c) => c.charCodeAt(0));
+    ok("o desafio vai assinado, com a assinatura do pedido no cabeçalho", await crypto.subtle.verify("HMAC", k, ass, new TextEncoder().encode(`${h.get("webhook-id")}.${h.get("webhook-timestamp")}.${corpo}`)) && h.get("X-MCP-Subscription-Id") === "sub_1" && JSON.parse(corpo).type === "verification");
+  }
+  const certo = receptor;
+  receptor = () => responder(200, { challenge: "outro" }); chamadas = [];
+  r = await evento("events/subscribe", { name: "aviso.novo", arguments: {}, delivery });
+  ok("quem não devolve o desafio não recebe nada", r.error?.code === -32015 && r.error.data.reason === "challenge_failed" && !chamadas.some((c) => c.corpo?.includes('"verificada":true')), r);
+  receptor = certo; recebidos = []; ips = ["93.184.216.34", "10.0.0.5"];
+  r = await evento("events/subscribe", { name: "aviso.novo", arguments: {}, delivery });
+  ok("destino em rede privada: recusado sem chamar", r.error?.code === -32015 && r.error.data.reason === "address_not_allowed" && recebidos.length === 0, r);
+  ips = ["93.184.216.34"];
+  for (const [n, params] of [["evento que não existe", { name: "x", delivery }], ["filtro que não existe", { name: "aviso.novo", arguments: { grupo: 1 }, delivery }],
+    ["segredo curto", { name: "aviso.novo", delivery: { ...delivery, secret: "whsec_YWJj" } }], ["outro modo", { name: "aviso.novo", delivery: { ...delivery, mode: "poll" } }]] as const) {
+    ok(`events/subscribe: ${n}, não`, (await evento("events/subscribe", params)).error?.code === -32602);
+  }
+  ok("events/unsubscribe responde vazio", JSON.stringify((await evento("events/unsubscribe", { name: "aviso.novo", arguments: {}, delivery })).result) === "{}" && !JSON.stringify(corpoRpc("conector_avisos_cancelar")).includes("whsec_"));
+  const g = await import("./gancho.ts");
+  ok("só IP público", ["8.8.8.8", "2606:4700::1111"].every(g.ipPublico) && ["127.0.0.1", "10.1.1.1", "172.20.0.1", "192.168.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1", "2002:a00:1::1"].every((i) => !g.ipPublico(i)));
+  ok("endereço: https, porta padrão, nome", !!await g.recusaEndereco("http://a.com/") && !!await g.recusaEndereco("https://1.1.1.1/") && !!await g.recusaEndereco("https://a.com:8443/") && !!await g.recusaEndereco("https://u:p@a.com/") && !!await g.recusaEndereco("https://x.internal/") && await g.recusaEndereco("https://a.com/") === null);
+  delete (globalThis as { Deno?: unknown }).Deno; cenario = {};
+  const { readFileSync } = await import("node:fs");
+  const dir = new URL(".", import.meta.url);
+  ok("gancho.ts é igual nas duas funções", readFileSync(new URL("gancho.ts", dir), "utf8") === readFileSync(new URL("../notificar-email/gancho.ts", dir), "utf8"));
 }
 
 /* ---------------- utilidades ---------------- */

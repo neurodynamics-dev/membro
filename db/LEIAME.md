@@ -167,6 +167,8 @@ psql -X -v ON_ERROR_STOP=1 -d t219 -f testes/2.19.0.sql
 | `3.2.0_1_conector_trackers_e_treinamentos.sql` | os trackers de cada pessoa, o bucket `conector-trackers` e o treinamento proposto por qualquer membro, que quem gere revisa e publica. Antes de publicar a função `mcp` 1.3.0 |
 | `3.2.0_2_rascunho_de_email.sql` | o rascunho de e-mail que o assistente deixa na Caixa de quem está no NRO_LEADERSHIP, o envio só no portal e a trava que recusa e-mail de conector na fila. Redefine `caixa_minha`. Depois da 3.1.0_6 |
 | `3.2.0_3_justificativa_pelo_conector.sql` | cada um vê as próprias reuniões gerais e envia a própria justificativa pelo assistente. Redefine `reuniao_justificar`. Depois da 3.1.0_3 |
+| `3.2.0_4_feed_e_sinalizacao_pelo_conector.sql` | histórias e reportagens escritas pelo assistente, que caem na mesa editorial com as fontes, a trava que impede conector de publicar no feed e o rastro da sinalização. Redefine `feed_editorial` |
+| `3.2.0_5_conexao_e_avisos_do_assistente.sql` | a conexão do assistente vale 60 dias e cai com a conta, o modo só leitura, os avisos e o resumo. Redefine `api_pre_request`, `conector_cortado`, `sessoes_apagar` e `rotina_acessos`. Antes de publicar `mcp` e `notificar-email` |
 
 A ordem é essa: primeiro o recadastro, depois o termo. Ligar o recadastro de
 2026/2 com o termo: Administração › Recadastro, marcar "Incluir o termo de
@@ -738,7 +740,7 @@ Os e-mails do NRO Docs (2.38.0) rodam num banco copiado da `tbase`: o teste cria
 
 Os conectores (2.43.0) rodam num banco copiado da `tbase` com a agenda: `testes/esqueleto_agenda.sql`, `v28_agenda.sql`, `2.31.1_agenda_grupos.sql`, `2.17.0_notas_fotos_e_cartoes.sql` e `v30_emails.sql`, nessa ordem; depois `2.43.0_conectores.sql` e `testes/2.43.0_conectores.sql`. O teste finge um `auth.oauth_clients` com o Muse e alterna o `request.jwt.claims` entre o portal (sem `client_id`) e o conector. Cobre o rastro em cada tabela e a edição do portal que o limpa, as permissões que continuam valendo, os limites (cartões, eventos, e-mails, convidados por evento, por pessoa e na hora seguinte), o e-mail (membro comum e Depto. de Pessoal barrados, Liderança na fila) e as políticas do bucket das artes com `set role authenticated` (sem Studio barrado, com Studio só na própria pasta); termina reaplicando a migração.
 
-As três partes da 3.2.0 rodam numa cópia da `tbase`, com `bash db/testes/3.2.0_rodar.sh`: aplica cada migração duas vezes e confere dono, liderança, limite, conta bloqueada, a revisão, o envio de e-mail barrado no conector e a justificativa só da própria pessoa. As funções da 3.0.0 entram como substitutos; não é uma base 3.0 inteira.
+As cinco partes da 3.2.0 rodam numa cópia da `tbase`, com `bash db/testes/3.2.0_rodar.sh`: aplica cada migração duas vezes e confere dono, liderança, limite, conta bloqueada, a revisão, o envio de e-mail barrado no conector a justificativa só da própria pessoa, a publicação no feed barrada no conector, os 60 dias, o corte, o modo só leitura e as entregas. As funções da 3.0.0 entram como substitutos; não é uma base 3.0 inteira.
 
 As ferramentas de acompanhamento (3.1.0 e 3.1.1) rodam numa cópia de um banco com as `3.0.0_*`: o roteiro aplica as nove partes duas vezes, cria as pessoas de `testes/3.1.0_gente.sql` e roda os oito testes, 477 asserções. Com o nome de um arquivo, roda só ele. `testes/3.1.0_demo.sql` enche um banco com 200 dias de uso, para ver as telas; `testes/ponte-banco.mjs` liga o portal dos testes a esse banco.
 

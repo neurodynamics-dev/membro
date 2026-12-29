@@ -120,16 +120,16 @@ async function ctaSalvarSubstituto(s){
    ============================================================ */
 async function ctaSeguranca(){
   const nada = { data:null, error:{} };
-  const [s, f, g, a] = await Promise.all([ctaRpc('sessoes_minhas'), sb.auth.mfa?.listFactors?.().then(x => x, () => nada) ?? nada, sb.auth.oauth?.listGrants?.().then(x => x, () => nada) ?? null, state.perfil.registro ? ctaRpc('agentes_lista') : null]);
+  const [s, f, g, a, pr] = await Promise.all([ctaRpc('sessoes_minhas'), sb.auth.mfa?.listFactors?.().then(x => x, () => nada) ?? nada, sb.auth.oauth?.listGrants?.().then(x => x, () => nada) ?? null, state.perfil.registro ? ctaRpc('agentes_lista') : null, ctaRpc('conector_preferencias_minhas')]);
   const el = ctaEl('seguranca'); if (!el) return;
-  ctaM.sessoes = s; ctaM.grants = g; ctaM.agentes = a?.ok ? a.d.agentes || [] : [];
+  ctaM.sessoes = s; ctaM.grants = g; ctaM.agentes = a?.ok ? a.d.agentes || [] : []; ctaM.conectores = pr?.ok ? pr.d.conectores || [] : [];
   ctaM.fatores = f.error ? null : (f.data?.all || []).filter(x => x.status === 'verified');
   const falta = s.ok && s.d.nivel?.exigido && !s.d.nivel.ok;
   el.innerHTML = `<div class="cta-col">
     ${falta ? UI.nota('atencao', `<b>Segunda etapa obrigatória para decidir e conceder.</b> Ligue a segunda etapa e entre de novo.`) : ''}
     ${UI.secao({ titulo:'Entrada', corpoHtml:ctaEntrada() })}
     ${UI.secao({ titulo:'Aparelhos', info:'Um aparelho encerrado pode levar até uma hora para sair.', id:'cta-ses', acaoHtml:'<button type="button" onclick="ctaSairDosOutros(this)">Sair dos outros aparelhos</button>', corpoHtml:ctaSessoes(s) })}
-    ${UI.secao({ titulo:'Assistentes de IA', info:'Um assistente lê e prepara em seu nome. Aprovar, conceder e revogar acesso continua só com você.', id:'cta-ia', acaoHtml:'<a href="#/acessos/agentes">Agentes</a>', corpoHtml:ctaAssistentes() })}</div>`;
+    ${UI.secao({ titulo:'Assistentes de IA', info:'Um assistente lê e prepara em seu nome. Aprovar, conceder e revogar acesso continua só com você. Cada conexão vale 60 dias; depois, conecte de novo.', id:'cta-ia', acaoHtml:'<a href="#/acessos/agentes">Agentes</a>', corpoHtml:ctaAssistentes() })}</div>`;
 }
 /* a segunda etapa se liga na entrada única, que já sabe fazer isso, e volta para cá */
 const ctaEntradaUnica = () => `auth/entrar/?nivel=aal2&voltar=${encodeURIComponent(location.origin + location.pathname + '#/conta/seguranca')}`;
@@ -192,10 +192,27 @@ function ctaAssistentes(){
   const g = ctaM.grants;
   if (!g || g.error) return `<p class="n-ajuda">${g ? 'Não foi possível carregar os assistentes. Recarregue a página.' : 'Lista indisponível.'}</p>`;
   const l = g.data || [];
-  return UI.lista(l.map(x => { const a = ctaM.agentes.find(y => y.conector_id === x.client?.id), nome = x.client?.name || 'Assistente sem nome';
-    return UI.item({ iconeHtml:UI.quadro('agente'), titulo:nome, detalhe:[a?.para_que, `Autorizado em ${fmtD(x.granted_at)}`, a?.ultimo_uso ? `usado ${UI.quando(a.ultimo_uso)}` : null].filter(Boolean).join(', '),
-      fimHtml:`<button type="button" class="btn ghost mini" data-cliente="${esc(x.client?.id)}" data-nome="${esc(nome)}" onclick="ctaTirarAssistente(this)" aria-label="Revogar ${esc(nome)}">Revogar</button>` }); }),
+  return UI.lista(l.map(x => { const a = ctaM.agentes.find(y => y.conector_id === x.client?.id), c = ctaM.conectores.find(y => y.conector_id === x.client?.id && y.vale_ate), nome = x.client?.name || 'Assistente sem nome';
+    return UI.item({ iconeHtml:UI.quadro('agente'), titulo:nome, detalhe:[a?.para_que, `Autorizado em ${fmtD(x.granted_at)}`, a?.ultimo_uso ? `usado ${UI.quando(a.ultimo_uso)}` : null, c ? `vale até ${fmtD(c.vale_ate)}` : null, c?.so_leitura ? 'só leitura' : null].filter(Boolean).join(', '),
+      fimHtml:`${c ? `<button type="button" class="btn ghost mini" onclick="ctaAjustarAssistente('${esc(c.conector_id)}', '${esc(nome.replace(/[\\'"]/g, ''))}')" aria-label="Ajustar ${esc(nome)}">Ajustar</button>` : ''}<button type="button" class="btn ghost mini" data-cliente="${esc(x.client?.id)}" data-nome="${esc(nome)}" onclick="ctaTirarAssistente(this)" aria-label="Revogar ${esc(nome)}">Revogar</button>` }); }),
     '<p class="n-ajuda">Nenhum assistente autorizado.</p>');
+}
+const CTA_RESUMO = [['nao', 'Desligado'], ['diario', 'Dias úteis, às 8h'], ['semanal', 'Segunda-feira, às 8h']];
+function ctaAjustarAssistente(id, nome){
+  const c = ctaM.conectores.find(x => x.conector_id === id); if (!c) return;
+  const marca = (campo, texto, info) => `<label class="n-marca"><input type="checkbox" id="cta-as-${campo}" ${c[campo] ? 'checked' : ''}> ${texto}${UI.info(info, texto)}</label>`;
+  const j = NRO.janela(`<h2>${esc(nome)}</h2><form id="cta-as">
+    ${marca('so_leitura', 'Só leitura', 'O assistente consulta o SOMA e não grava nada.')}
+    ${marca('avisos', 'Avisos do SOMA', 'As notificações importantes. No ChatGPT, chegam sozinhas quando você pede para acompanhar; nos outros, junto da próxima resposta. Acompanhamento e ocorrências chegam sem o conteúdo.')}
+    ${UI.campo({ id:'cta-as-resumo', rotulo:'Resumo', valor:c.resumo, opcoes:CTA_RESUMO, info:'Eventos, prazos e avisos não lidos.' })}
+    <div class="n-acoes"><button type="button" class="btn" data-fecha>Cancelar</button><button type="submit" class="btn solid">Salvar</button></div></form>`, { rotulo:`Ajustar ${nome}` });
+  j.querySelector('form').onsubmit = async ev => {
+    ev.preventDefault();
+    const p = { conector_id:id, so_leitura:$('#cta-as-so_leitura').checked, avisos:$('#cta-as-avisos').checked, resumo:$('#cta-as-resumo').value };
+    const r = await NRO.ocupado(j.querySelector('.solid'), () => ctaRpc('conector_preferencias_salvar', { p }));
+    if (!r.ok) return toast(ctaPorque(r, 'Não foi possível salvar.'), true);
+    j.close(); toast('Assistente ajustado.'); if (ctaEl('seguranca')) ctaSeguranca();
+  };
 }
 async function ctaTirarAssistente(bt){
   const { cliente, nome } = bt.dataset;

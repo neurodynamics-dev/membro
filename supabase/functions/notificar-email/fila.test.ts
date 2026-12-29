@@ -28,7 +28,8 @@ let rpcs: Chamada[] = [];
 let pushes: { url: string; headers: Record<string, string>; corpo: Uint8Array }[] = [];
 let emails: { url: string; corpo: Record<string, unknown> }[] = [];
 let banco: Record<string, (c: Record<string, unknown>, h: Record<string, string>) => unknown> = {};
-let respostaPush = 201;
+let respostaPush = 201, respostaWebhook = 202;
+let webhooks: { headers: Record<string, string>; corpo: string }[] = [];
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
 globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = {}) => {
   const url = String(entrada);
@@ -49,6 +50,10 @@ globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = 
   if (url.startsWith("https://push.exemplo/")) {
     pushes.push({ url, headers, corpo: new Uint8Array(init.body as ArrayBuffer) });
     return new Response("", { status: respostaPush });
+  }
+  if (url === "https://receptor.exemplo/cb") {
+    webhooks.push({ headers, corpo: String(init.body) });
+    return new Response("", { status: respostaWebhook });
   }
   throw new Error("fetch inesperado: " + url);
 }) as typeof fetch;
@@ -106,6 +111,22 @@ const pedir = (headers: Record<string, string>, corpo: unknown = {}) =>
   servir(new Request("https://proj.supabase.co/functions/v1/notificar-email",
     { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(corpo) }));
 const chamou = (nome: string) => rpcs.filter((r) => r.nome === nome);
+
+/* ---------- 0. os assistentes que acompanham (MCP Events) ---------- */
+{
+  const { enviarAssistentes } = await import("./index.ts"), dns = async (_h: string, t: string) => t === "A" ? ["93.184.216.34"] : [];
+  const e = { id: "e1", assinatura_id: "sub_1", url: "https://receptor.exemplo/cb", segredo: "whsec_" + btoa("k".repeat(32)), segredo_antigo: "whsec_" + btoa("z".repeat(32)), evento: "aviso.novo", dados: { titulo: "T" }, ocorreu_em: "2026-12-28T12:00:00+00:00" };
+  for (const [st, campo, valor] of [[202, "ok", "e1"], [410, "mortas", "sub_1"], [413, "recusadas", "e1"], [500, "falhas", { id: "e1", erro: "http 500" }]] as const) {
+    bancoNormal(); webhooks = []; respostaWebhook = st; banco.conector_entregas_lote = () => [e]; banco.conector_entregas_baixa = () => null;
+    await enviarAssistentes(dns);
+    ok(`assistente responde ${st}: ${campo}`, JSON.stringify((chamou("conector_entregas_baixa")[0]?.corpo.p as Record<string, unknown[]>)[campo]) === JSON.stringify([valor]), JSON.stringify(rpcs));
+  }
+  const w = webhooks[0], c = JSON.parse(w.corpo);
+  ok("o corpo segue o contrato, e o id é o mesmo do cabeçalho", c.eventId === "e1" && w.headers["webhook-id"] === "e1" && c.name === "aviso.novo" && c.data.titulo === "T" && c.cursor === null && !("type" in c), w.corpo);
+  ok("na troca de segredo, assina com os dois", w.headers["webhook-signature"].split(" ").length === 2);
+  bancoNormal(); ok("sem a migração, a passada segue", JSON.stringify(await enviarAssistentes(dns)) === "{}");
+  respostaWebhook = 202;
+}
 
 /* ---------- 1. quem pode chamar ---------- */
 {

@@ -41,3 +41,36 @@ sed -n '/^create table if not exists public.reunioes_gerais/,/^);/p;/^create tab
 $P -c "create or replace function reuniao_justificar(p jsonb) returns jsonb language sql as 'select null::jsonb'"
 $P -f 3.2.0_3_justificativa_pelo_conector.sql 2>/dev/null; $P -f 3.2.0_3_justificativa_pelo_conector.sql 2>/dev/null
 $P -f testes/3.2.0_3_justificativa.sql
+# o feed: as tabelas da 2.18.0 e da 2.19.1, tiradas delas, e substitutos de quem pode
+$P <<'SQL'
+create table if not exists reportes (id uuid primary key default gen_random_uuid(), enviado_em timestamptz);
+create table if not exists reporte_sinalizacoes (id uuid primary key default gen_random_uuid(), registro integer, relato text);
+create or replace function reporte_sou_lider() returns boolean language sql stable as $$ select current_setting('teste.lider', true) = portal_registro_atual()::text $$;
+create or replace function studio_pode_acessar() returns boolean language sql stable as $$ select current_setting('teste.studio', true) = portal_registro_atual()::text $$;
+create or replace function conta_ativa() returns boolean language sql stable as $$ select true $$;
+create or replace function grupo_por_nome(p_nome text) returns integer language sql stable as $$ select id from grupos where nome = p_nome $$;
+create or replace function feed_item_salvar(p jsonb) returns jsonb language sql as $$ select null::jsonb $$;
+SQL
+sed -n '/^create table if not exists public.feed_itens/,/;$/p' 2.18.0_soma.sql | $P
+sed -n '/^alter table public.feed_itens/,/^end \$\$;/p;/^create table if not exists public.feed_slugs/,/;$/p;/^create or replace function public.feed_editor()/,/\$\$;/p;/^create or replace function public.feed_slugificar/,/\$\$;/p' 2.19.1_feed.sql | $P
+$P -c "create or replace function feed_item_json(f feed_itens, p boolean) returns jsonb language sql stable as 'select jsonb_build_object(''id'', f.id, ''titulo'', f.titulo)'"
+$P -f 3.2.0_4_feed_e_sinalizacao_pelo_conector.sql 2>/dev/null; $P -f 3.2.0_4_feed_e_sinalizacao_pelo_conector.sql 2>/dev/null
+$P -f testes/3.2.0_4_feed.sql
+# a conexão: sessões do Supabase de mentira, e as funções da 2.18.0, 3.0.0 e 3.1.0 tiradas delas
+fn() { sed -n "/^create or replace function public.$2(/,/\\\$\\\$;/p" "$1"; }
+$P <<'SQL'
+create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid, oauth_client_id uuid, created_at timestamptz default now(), updated_at timestamptz, refreshed_at timestamp, not_after timestamptz, aal text, user_agent text, ip inet);
+create table if not exists auth.oauth_consents (id uuid primary key default gen_random_uuid(), user_id uuid, client_id uuid, granted_at timestamptz default now(), revoked_at timestamptz);
+create table if not exists contas_bloqueadas (conta uuid primary key, motivo text);
+create table if not exists agentes_ia (id uuid primary key default gen_random_uuid(), dono integer, conector_id text, situacao text default 'ativo', corte_geral boolean default false, vence_em timestamptz default now() + interval '90 days');
+create or replace function conta_externa() returns boolean language sql stable as $$ select false $$;
+create or replace function conta_quiosque() returns boolean language sql stable as $$ select false $$;
+create or replace function conector_nome(p_id text) returns text language sql stable as $$ select client_name from auth.oauth_clients where id::text = p_id $$;
+alter table evento_participantes add column if not exists resposta text;
+do $$ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if; end $$;
+SQL
+{ fn 3.0.0_6_contas.sql sessoes_de; fn 3.0.0_6_contas.sql conector_cortado; fn 3.0.0_6_contas.sql conta_impedida; fn 2.18.0_soma.sql notificacao_categorias; fn 3.1.0_6_avisos_e_rotina.sql notificacao_categoria; } | $P
+sed -n '/^create or replace function public.api_pre_request/,/^end \$\$;/p' 2.19.1_labbio_base.sql | $P
+$P -c "create or replace function conta_ativa() returns boolean language sql stable as 'select not public.conta_impedida(auth.uid())'"
+$P -f 3.2.0_5_conexao_e_avisos_do_assistente.sql 2>/dev/null; $P -f 3.2.0_5_conexao_e_avisos_do_assistente.sql 2>/dev/null
+$P -f testes/3.2.0_5_conexao.sql

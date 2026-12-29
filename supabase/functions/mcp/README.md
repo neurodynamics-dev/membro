@@ -20,8 +20,8 @@ Muse ──(1) POST /functions/v1/mcp sem token──▶ mcp: 401 + WWW-Authenti
 
 ## O que o assistente consegue fazer
 
-São 41 ferramentas, 8 delas só na lista de quem pode usar (Studio, quem tem
-liderados e NRO_LEADERSHIP). A lista é a da gestão: um teste falha se entrar uma
+São 45 ferramentas, 10 delas só na lista de quem pode usar (Studio, mesa
+editorial, quem tem liderados e NRO_LEADERSHIP). A lista é a da gestão: um teste falha se entrar uma
 ferramenta que não está nela. Toda escrita chama a **mesma função do banco que o portal
 chama**, com o token da pessoa: o assistente não pode nada que ela não possa.
 
@@ -90,14 +90,18 @@ o PNG no bucket público `conector-trackers`, na pasta dela, e devolve o link.
 | `meus_treinamentos`, `criar_treinamento`, `enviar_treinamento` | o rascunho e o envio para a revisão; publicar é de quem gere | `treinamento_proposta_*` (3.2.0) |
 | `reporte_semanal`, `preencher_reporte`, `enviar_reporte` | só quem tem liderados | `reporte_meu`, `reporte_salvar`, `reporte_enviar` |
 | `cronograma_publicacoes`, `criar_publicacao` | só quem entra no Studio | `studio_publicacoes` (RLS), `studio_publicacao_salvar` |
+| `publicacoes_feed`, `escrever_publicacao` | histórias e reportagens, com as fontes, para a mesa editorial; mesa, Studio e quem tem liderados | `feed_propostas`, `feed_proposta_salvar` (3.2.0) |
 | `guia_da_marca`, `buscar_fotos` | o guia em vigor (`marca/skill/marca.md`) e as fotos aprovadas, com crédito | `fotos_banco_publico` |
 | `gerar_peca` | PNG na marca de dezembro, em 7 formatos; só quem entra no Studio | bucket `conector-artes` |
 
 - **Aprovar, conceder e cancelar solicitação não têm ferramenta.** O banco só
   aceita esses atos de uma pessoa no portal (`ato_humano()`, `acesso_barrado()`).
 - **Ouvidoria** só devolve o link: pelo conector ela deixaria de ser anônima.
-- **Reporte com sinalização não é enviado por aqui**, porque pode abrir
-  acompanhamento ou desligamento. A pessoa confere e envia no portal.
+- **Reporte com sinalização** só vai com `sinalizados`, a lista exata das pessoas
+  que quem lidera confirmou. Sem ela, a ferramenta recusa e diz o que a sinalização
+  causa: ocorrência na ficha, aviso à pessoa, talvez acompanhamento ou desligamento.
+- **Feed: o assistente escreve, a mesa publica.** Um gatilho em `feed_itens` recusa
+  publicação vinda de conector, por qualquer função.
 - O reporte leva avaliações de pessoas para o serviço do assistente. Só quem as
   escreve chega a elas, e a descrição da ferramenta pede para não repeti-las.
 
@@ -117,6 +121,22 @@ mailer, fica em `email_rascunhos` e aparece na **Caixa** da pessoa, em
 `presencas` é aberta à equipe no portal, então o filtro pelo registro da pessoa é
 desta função. A justificativa pode falar de saúde: só o Pessoal lê e decide, e o
 assistente não recebe a de mais ninguém. O texto passa pelo serviço do assistente.
+
+### Avisos e resumo
+
+O que chega é o importante: tudo, menos mudança de etapa, comentário de atividade,
+resposta a convite e retorno de bugs (`conector_aviso_importante`). Acompanhamento e
+ocorrência chegam sem o conteúdo, só com o link (`conector_aviso_reservado`).
+
+| Assistente | Como chega |
+| --- | --- |
+| Com **MCP Events** por webhook (ChatGPT) | sozinho: a pessoa pede para acompanhar `aviso.novo` ou `resumo.pronto`; `events/subscribe` verifica o endereço, e a fila da `notificar-email` manda, assinado, com até seis tentativas |
+| Os outros (Claude na web e no computador, Muse) | junto da próxima resposta (`conector_avisos_colher`), até cinco por vez, uma vez cada |
+
+O **resumo** vem desligado. A pessoa liga em Conta, Segurança, por `ajustar_avisos`
+ou ao acompanhar `resumo.pronto`. `resumo` monta um na hora, e serve a uma tarefa
+agendada no próprio assistente. O endereço do webhook tem de ser https, com nome e
+IP públicos; `gancho.ts` é igual aqui e na `notificar-email`, e o teste confere.
 
 ### Marca: o que a skill usa
 
@@ -159,8 +179,18 @@ fechadas como no portal).
   clara. O bucket `conector-artes` tem leitura pública (o link precisa abrir
   no WhatsApp); cada arquivo tem nome aleatório e é só a arte, feita para
   circular.
+- **60 dias por conexão** (`conector_prazo()`), contados da sessão do Supabase.
+  Depois, `conta_ativa()` e `api_pre_request()` recusam o token no banco inteiro,
+  a sessão e a autorização são apagadas e esta função responde 401. Um aviso sai
+  sete dias antes. O prazo vale também para as conexões que já existem.
+- **Só leitura, por assistente.** `api_pre_request()` abre a transação como read
+  only: nenhuma função do banco grava, e o Storage recusa. As ferramentas de
+  escrita somem da lista. Só a pessoa muda, no portal.
+- **Saiu da equipe, saiu do assistente.** Mudar o status ou bloquear a conta apaga a
+  sessão, a autorização e os avisos (`sessoes_apagar`), e `conector_rotina()`
+  confere a cada 15 minutos.
 - **Conta bloqueada não entra.** Antes de qualquer coisa a função pergunta
-  `conta_ativa()`: desligado, egresso, sob demanda, a conta do quiosque e o
+  `conector_estado()`: desligado, egresso, sob demanda, a conta do quiosque e o
   gestor externo do LABBIO recebem 403. A página de consentimento nem oferece
   o botão de permitir.
 - **O token é conferido no Auth** (`/auth/v1/user`) a cada pedido: token
@@ -179,8 +209,9 @@ fechadas como no portal).
 `db/2.43.0_conectores.sql` no SQL Editor: o rastro, os limites, o
 `email_aviso_enviar` e o bucket das artes. Depois da 3.1.0,
 `db/3.2.0_1_conector_trackers_e_treinamentos.sql`: a tabela `trackers`, o bucket
-`conector-trackers` e as propostas de treinamento; a `_2`, o rascunho de e-mail; e a
-`_3`, a justificativa. Sem elas, só essas ferramentas falham. Sem a 2.43.0, as leituras funcionam, as
+`conector-trackers` e as propostas de treinamento; a `_2`, o rascunho de e-mail; a
+`_3`, a justificativa; a `_4`, o feed; e a `_5`, a conexão e os avisos, que pede também
+a nova publicação da `notificar-email`. Sem elas, só essas ferramentas falham. Sem a 2.43.0, as leituras funcionam, as
 escritas funcionam sem rastro nem limite, e as peças ficam desligadas.
 
 ### 1. Ligar o servidor OAuth do Supabase Auth (uma vez)
@@ -202,7 +233,7 @@ O servidor OAuth do Supabase está em beta (todos os planos, sem custo à parte)
 ### 2. Publicar a função
 
 Pelo painel: Edge Functions › *Deploy a new function* › **via editor**, nome
-`mcp`, com **dois arquivos**, `index.ts` e `cartao.ts`, Deploy. Depois, em Details, **desligar
+`mcp`, com **três arquivos**, `index.ts`, `cartao.ts` e `gancho.ts`, Deploy. Depois, em Details, **desligar
 "Enforce JWT verification"**: a descoberta do OAuth chega sem token e precisa
 do 401 desta função, não do gateway. A função confere o token ela mesma.
 
@@ -212,8 +243,8 @@ A primeira publicação (16/12/2026) foi feita de outro jeito: um `index.ts`
 de uma linha que importa este arquivo do GitHub **fixado num commit**
 (`raw.githubusercontent.com/neurodynamics-dev/membro/<commit>/supabase/functions/mcp/index.ts`).
 O Supabase empacota o import no deploy, então nada é buscado depois e o
-código não muda sozinho (o `./cartao.ts` vem do mesmo commit). Para atualizar,
-troque o commit ou suba os dois arquivos, como acima.
+código não muda sozinho (os outros dois arquivos vêm do mesmo commit). Para atualizar,
+troque o commit ou suba os três arquivos, como acima.
 
 `SUPABASE_URL` e `SUPABASE_ANON_KEY` já vêm do Supabase; não há segredo para
 configurar.
@@ -244,7 +275,7 @@ node --experimental-strip-types supabase/functions/mcp/mcp.test.ts
 node testes/oauth-consentimento.mjs
 ```
 
-O primeiro é o servidor, sem rede (260 conferências: descoberta, 401, conta
+O primeiro é o servidor, sem rede (299 conferências: descoberta, 401, conta
 bloqueada, o protocolo, cada ferramenta com os campos que manda ao banco, que
 toda leitura e escrita vai com o token da pessoa, os limites, a lista
 fechada de ferramentas e o rascunho de e-mail que nunca vira envio). O segundo é a página de consentimento no Chromium, com o
