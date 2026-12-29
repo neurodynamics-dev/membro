@@ -114,6 +114,11 @@
 .acs-ag.fora{color:var(--tinta-3)}
 .acs-ag-t{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .acs-ag .n-acoes{margin-top:auto}
+.acs-registrados{margin-top:var(--e5)}
+.acs-registrados>.n-tit{justify-content:space-between;margin-bottom:var(--e3)}
+.acs-passos{padding-left:20px;margin-top:var(--e4);list-style:decimal;display:grid;gap:8px;max-width:64ch}
+.acs-endereco{overflow-wrap:anywhere;white-space:normal;margin-top:var(--e4)}
+.acs-endereco+.n-acoes{margin-top:var(--e4)}
 .acs-nunca li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:7px 0;align-items:start}
 .acs-nunca svg{width:18px;height:18px;margin-top:2px;color:var(--erro)}
 

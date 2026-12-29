@@ -138,20 +138,37 @@ function acsConvitePronto(p, email, r){
    Um agente entra em nome de uma pessoa e vê só o que ela vê. O banco
    recusa dele todo ato que muda quem entra em quê; a tela diz isso antes.
    ============================================================ */
-const ACS_NUNCA = ['Aprovar ou recusar solicitação', 'Conceder, renovar ou revogar acesso', 'Convidar, vincular ou bloquear conta', 'Alterar sistema, fluxo de aprovação ou revisão'];
+const ACS_NUNCA = ['Aprovar ou recusar solicitação', 'Conceder, renovar ou revogar acesso', 'Enviar e-mail ou publicar no feed', 'Excluir atividade ou cancelar evento', 'Convidar, vincular ou bloquear conta', 'Alterar sistema, fluxo de aprovação ou revisão', 'Ver senha, e-mail pessoal ou telefone de colega'];
+/* a integração: o que o conector (função mcp) faz, para quem, e como conectar. Mudou uma ferramenta lá? Mude também aqui e em oauth/consent/ */
+const ACS_CONECTOR = 'https://rxzmkyjttzzpwtodqkve.supabase.co/functions/v1/mcp';
+const ACS_FAZ = [['Agenda', 'Consulta, eventos dos próximos 30 dias e resposta a convites'], ['Atividades', 'Criação, descrição, status e comentários, nos seus quadros'], ['Solicitações', 'Abertura, acompanhamento e resposta'], ['Treinamentos', 'Consulta e criação, com revisão de quem gere'],
+  ['Check-ins', 'Os seus, dos últimos 60 dias, e a sequência'], ['Reuniões gerais', 'As suas presenças e justificativas'], ['Presença no LABBIO', 'Quem está agora e quem planeja ir, até 14 dias'], ['Avisos e resumo', 'Os seus, com resumo diário ou semanal, se ligado'], ['Marca', 'Guia, fotos aprovadas e revisão de layout'],
+  ['Reporte semanal', 'Para quem tem liderados'], ['Feed', 'Textos para a mesa editorial, de quem edita, entra no Studio ou tem liderados'], ['Peças e cronograma', 'Para quem entra no Studio'], ['Rascunho de e-mail', 'Para quem está no NRO_LEADERSHIP']];
+const ACS_COMO = [['Conta', 'A sua. O agente vê só o que você vê'], ['Registro', 'O que ele escreve leva a marca do assistente'], ['Prazo', '60 dias por conexão, com aviso uma semana antes'], ['Só leitura', 'Opcional, ao conectar ou em Conta, Segurança'], ['Privacidade', 'O que ele lê passa pelo serviço do assistente']];
+const ACS_IAS = {
+  duet:['Duet', ['No Claude, em Customize, Connectors, adicione um conector personalizado com o endereço desta tela.', 'Entre com a conta do SOMA e escolha Permitir.', 'Abra o Duet. Ele usa os conectores da sua conta do Claude.']],
+  dot:['Dot', ['No ChatGPT, pelo navegador, abra Plugins, o botão de mais e Add custom MCP server.', 'Cole o endereço desta tela e escolha Create as a plugin.', 'Entre com a conta do SOMA e escolha Permitir.', 'No perfil do seu dot, em Customize, Plugins, ligue o SOMA.']],
+  muse:['Muse', ['Em Settings, Connectors, adicione um conector personalizado com o endereço desta tela. Sem essa opção, solicite a conexão ao Muse na conversa.', 'Entre com a conta do SOMA e escolha Permitir.']],
+  outro:['Outro', ['Adicione um servidor MCP remoto com o endereço desta tela.', 'Entre com a conta do SOMA e escolha Permitir.']] };
+const acsIaRecorte = () => UI.recorte(Object.entries(ACS_IAS).map(([k, [n]]) => [k, n]), acsC.ia || 'duet', 'acsIa', 'Assistente'), acsIaPassos = () => ACS_IAS[acsC.ia || 'duet'][1].map(p => `<li>${esc(p)}</li>`).join('');
+function acsIa(k){ acsC.ia = k; $('#acs-ia-qual').innerHTML = acsIaRecorte(); $('#acs-ia-passos').innerHTML = acsIaPassos(); document.querySelector('#acs-ia-qual [aria-pressed="true"]')?.focus(); }
+const acsIntegracao = () => `<div class="n-objeto"><div>${UI.secao({ titulo:'Conexão', info:'Conector personalizado depende do plano do assistente e de quem administra a conta. No ChatGPT, a OpenAI o oferece nos planos Business, Enterprise e Edu.', corpoHtml:`<div id="acs-ia-qual">${acsIaRecorte()}</div><div role="status"><ol class="acs-passos" id="acs-ia-passos">${acsIaPassos()}</ol></div>
+      <p class="n-cod acs-endereco">${esc(ACS_CONECTOR)}</p><div class="n-acoes"><a class="btn ghost" href="#/conta/seguranca">Assistentes conectados</a></div>` })}
+    ${UI.secao({ titulo:'Recursos', corpoHtml:UI.pares(ACS_FAZ) })}</div>
+  <aside class="n-lateral">${UI.secao({ titulo:'Funcionamento', corpoHtml:UI.pares(ACS_COMO) })}${UI.secao({ titulo:'Ações não permitidas', info:'Só uma pessoa, no portal, executa estas ações.', corpoHtml:`<ul class="acs-nunca">${ACS_NUNCA.map(t => `<li>${UI.ic('fechar')}<span>${esc(t)}</span></li>`).join('')}</ul>` })}</aside></div>`;
 const ACS_ESCOPOS = ['ler', 'ler a agenda', 'abrir pedidos', 'comentar', 'criar cartão', 'escrever atas'];   /* auditar: ok, o valor guardado no banco; na tela, acsEscopo */
 const acsEscopo = e => ({ 'abrir pedidos':'abrir solicitações', 'criar cartão':'criar atividade' }[e] || e);
 const ACS_AG_EST = { ativo:['aprovado', 'Ativo'], suspenso:['espera', 'Suspenso'], vencido:['vencido', 'Vencido'], revogado:['cancelado', 'Revogado'] };
 async function pageAcsAgentes(id){
-  const vez = acs.vez, cab = guia => UI.cab({ titulo:'Agentes de IA', guia, info:'Cada agente usa a conta de uma pessoa, que responde por ele. O agente vê só o que ela vê.', acoes:[`<button type="button" class="btn solid" onclick="acsAgenteForm()">${UI.ic('mais')}Registrar agente</button>`] });
+  const vez = acs.vez, cab = guia => UI.cab({ titulo:'Agentes de IA', guia, info:'Cada agente usa a conta de uma pessoa, que responde por ele. O agente vê só o que ela vê.', acoes:[`<button type="button" class="btn solid" onclick="copiar(ACS_CONECTOR)">${UI.ic('copiar')}Copiar endereço</button>`] });
   acsEspera(cab() + UI.esqueleto(4));
   const r = await acsRpc('agentes_lista'); if (!acsAqui(vez)) return;
   if (!r.ok){ $('#main').innerHTML = UI.cab({ titulo:'Agentes de IA' }) + acsSemLeitura(r, 'os agentes'); return; }
   const peso = a => ['vencido', 'ativo', 'suspenso', 'revogado'].indexOf(a.situacao), l = acsC.agentes = r.agentes.slice().sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, 'pt')), sem = r.sem_cadastro || [], vivos = l.filter(a => a.situacao === 'ativo').length;
-  $('#main').innerHTML = cab(l.length ? `${vivos} de ${l.length} ${l.length === 1 ? 'ativo' : 'ativos'}.` : '')
+  $('#main').innerHTML = cab(l.length ? `${vivos} de ${l.length} registrados ${vivos === 1 ? 'está ativo' : 'estão ativos'}.` : '')
     + (sem.length ? UI.nota('atencao', `<b>${sem.length === 1 ? '1 assistente conectado' : `${sem.length} assistentes conectados`} sem registro.</b><p>${sem.map(s => `${esc(s.conector || 'Sem nome')}, em ${s.pessoas === 1 ? '1 conta' : `${s.pessoas} contas`}.`).join(' ')}</p><div class="n-acoes">${sem.map(s => `<button type="button" class="btn ghost mini" onclick="acsAgenteForm(null,'${esc(s.conector_id)}')">Registrar ${sem.length > 1 ? esc(s.conector || '') : ''}</button>`).join('')}</div>`) : '')
-    + `<div class="n-objeto"><div>${l.length ? `<div class="acs-ags">${l.map(acsAgenteCartao).join('')}</div>` : UI.vazio({ titulo:'Nenhum agente registrado.', acaoHtml:'<button type="button" class="btn ghost" onclick="acsAgenteForm()">Registrar agente</button>' })}</div>
-      <aside class="n-lateral">${UI.secao({ titulo:'Ações não permitidas', info:'Só uma pessoa, no portal, executa estas ações.', corpoHtml:`<ul class="acs-nunca">${ACS_NUNCA.map(t => `<li>${UI.ic('fechar')}<span>${esc(t)}</span></li>`).join('')}</ul>` })}</aside></div>`;
+    + acsIntegracao()
+    + `<section class="acs-registrados"><div class="n-tit"><h2>Agentes registrados</h2><button type="button" class="btn ghost mini" onclick="acsAgenteForm()">Registrar agente</button></div>${l.length ? `<div class="acs-ags">${l.map(acsAgenteCartao).join('')}</div>` : UI.vazio({ titulo:'Nenhum agente registrado.' })}</section>`;
   if (id) acsAgenteFez(decodeURIComponent(id));
 }
 const acsAgente = id => acsC.agentes.find(a => a.id === id);

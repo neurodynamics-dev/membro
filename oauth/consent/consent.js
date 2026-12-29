@@ -11,6 +11,7 @@
     'Suas atividades e as dos quadros que você vê',
     'Agenda como você a vê: eventos, marcos e ausências',
     'Seus check-ins e a sua sequência no LABBIO',
+    'Quem está no LABBIO agora e quem planeja ir, como na tela Presença',
     'Suas reuniões gerais: presença, faltas e justificativas',
     'Equipe: nome, cargo, grupos e e-mail institucional',
     'Suas notificações do SOMA, e o resumo do dia se você ligar',

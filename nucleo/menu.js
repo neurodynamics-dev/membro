@@ -72,8 +72,8 @@ function espacosDoMenu(){
         f('Meus acessos', '#/acessos'), f('Sistemas', '#/acessos/sistemas', '^acessos/sistemas'),
         f('Cofre de senhas', '#/acessos/cofre', '^(acessos/cofre|servicos/cofre)'),
         ...(adm ? [f('Contas', '#/acessos/contas', '^acessos/contas')] : []),   /* convidar e bloquear conta é de quem administra: o banco nega aos demais */
-        ...(gere || adm ? [f('Agentes', '#/acessos/agentes', '^acessos/agentes'),
-          f('Revisões', '#/acessos/revisoes', '^acessos/revisoes'), f('Registro', '#/acessos/registro')] : [])] },
+        f('Agentes', '#/acessos/agentes', '^acessos/agentes'),   /* é de lá que cada pessoa conecta o próprio assistente */
+        ...(gere || adm ? [f('Revisões', '#/acessos/revisoes', '^acessos/revisoes'), f('Registro', '#/acessos/registro')] : [])] },
       { k:'diretorio', rot:'Diretório Ativo', ic:'grupo', href:'#/diretorio', casa:'^diretorio', filhos:[
         f('Meus grupos', '#/diretorio', '^diretorio/solicitar'), f('Grupos', '#/diretorio/grupos', '^diretorio/grupos'), f('Recursos', '#/diretorio/recursos'),
         ...(gere || adm ? [f('Conexões', '#/diretorio/conexoes', '^diretorio/conexoes')] : [])] },

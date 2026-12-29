@@ -266,7 +266,7 @@ console.log('\nTema');
 
 /* ---------- 6: por papel ---------- */
 console.log('\nPor papel');
-const DE_GESTOR = { 'Solicitações':['Atendimento', 'Fluxos de aprovação'], Pessoas:['Entradas e saídas'], Acessos:['Contas', 'Agentes', 'Revisões', 'Registro'] };
+const DE_GESTOR = { 'Solicitações':['Atendimento', 'Fluxos de aprovação'], Pessoas:['Entradas e saídas'], Acessos:['Contas', 'Revisões', 'Registro'] };
 for (const [papel, gestao, gere] of [['leitura', null, false], /* 3.0.0: o Painel com os números é de quem administra; os ajustes viraram Configurações */ ['selecao', 'Seleção|Configurações', false], ['pessoal', 'Painel|Seleção|Relatórios|Configurações', true], ['lideranca', 'Seleção|Comunicação|Relatórios|Configurações', true]]){
   const { ctx, p } = await abrir({ stub:stubDe(papel) });
   const arv = await arvore(p), g = filhosDe(arv, 'Gestão');

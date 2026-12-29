@@ -28,6 +28,12 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.2.1', data:'2026-12-29', titulo:'Presença no LABBIO pelo assistente', itens:[
+    ['novo', 'O assistente responde **quem está no LABBIO agora**, pelos check-ins das últimas 4 horas, e **quem planeja ir**, pelos intervalos marcados em Presença e pelos confirmados nos eventos com sala.'],
+    ['novo', '**Acessos, Agentes** ([#/acessos/agentes](#/acessos/agentes)), agora no menu de todo membro, mostra o que a integração faz, o que não faz e como conectar cada assistente.'],
+    ['correcao', 'Os trackers não ampliam mais com a pinça, que tirava o desenho do lugar.'],
+    ['aviso', 'Precisa da nova publicação da função `mcp`. Sem migração.'],
+  ] },
   { v:'3.2.0', data:'2026-12-28', titulo:'Conector de IA único', itens:[
     ['novo', '**Trackers**: eventos, prazos, checklists e solicitações aparecem desenhados na conversa com o assistente, com contagem, itens que se marcam e resposta ao convite.'],
     ['novo', 'Pelo assistente, todo membro **abre e acompanha solicitações** e **cria treinamentos**, que seguem para a revisão de quem gere os treinamentos.'],
