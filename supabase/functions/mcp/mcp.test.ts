@@ -38,7 +38,7 @@ let receptor = (h: Headers, corpo: string) => { recebidos.push({ h, corpo }); re
 let cenario: {
   estado?: Record<string, unknown> | null;
   ativa?: boolean; usuarioOk?: boolean; semPessoas?: boolean; semAusencia?: boolean; storageFalha?: boolean;
-  rpc?: Record<string, unknown>;
+  rpc?: Record<string, unknown>; lab?: { checkins: unknown[]; marcados: unknown[]; vao: unknown[] };
   status?: string;
 } = {};
 /** O que as funções de escrita do banco respondem, quando o cenário não diz outra coisa. */
@@ -85,6 +85,7 @@ function responder(status: number, corpo: unknown) {
   if (p === "/marca/skill/marca.md") return new Response("# Marca");
   if (p === "/rest/v1/rpc/papeis_atuais") return responder(200, ["lideranca", "leitura"]);
   if (p === "/rest/v1/rpc/agenda_itens") {
+    if (cenario.lab) return responder(200, cenario.rpc!.agenda_itens);
     return responder(200, [
       { titulo: "Reunião geral", origem: "evento", ref: "11111111-2222-3333-4444-555555555555", data_inicio: "2026-12-17", hora_inicio: "14:00:00", hora_fim: "15:00:00",
         sou_dono: false, sou_convidado: true, minha_resposta: "vou", meet_url: "https://meet.google.com/x" },
@@ -117,7 +118,10 @@ function responder(status: number, corpo: unknown) {
     return responder(200, [{ id: "k1", titulo: "Passos", itens: [{ id: "i2", texto: "B", feito: false, ordem: 2 }, { id: "i1", texto: "A", feito: true, ordem: 1 }] }]);
   }
   if (p === "/rest/v1/studio_publicacoes") return responder(200, [{ codigo: "PUB-0039", titulo: "Fim de ano", status: "pronta", data_publicacao: "2026-12-30T12:00:00+00:00", responsavel: 9, redes: ["instagram"], formato: "imagem", pilar: "conectar", notas: null }]);
-  if (p === "/rest/v1/agenda_ausencias") return responder(200, cenario.semAusencia ? [] : [{ id: "x" }]);
+  if (p === "/rest/v1/agenda_ausencias") return responder(200, cenario.lab ? cenario.lab.marcados : cenario.semAusencia ? [] : [{ id: "x" }]);
+  if (cenario.lab && p === "/rest/v1/presencas") return responder(200, cenario.lab.checkins);
+  if (cenario.lab && p === "/rest/v1/espacos") return responder(200, [{ nome: "Oficina mecânica" }]);
+  if (cenario.lab && p === "/rest/v1/evento_participantes") return responder(200, cenario.lab.vao);
   if (p === "/rest/v1/notificacoes") {
     return responder(200, [{ id: 5, tipo: "mencao", titulo: "Você foi mencionado", corpo: null, href: "#/atividades/card/ORT-14", lida: false }]);
   }
@@ -515,13 +519,46 @@ const EV = "11111111-2222-3333-4444-555555555555";
   cenario = {};
 }
 
+/* ---------------- quem está e quem vai ao LABBIO ---------------- */
+
+{
+  const h = m.hojeSP(), am = m.somarDias(h, 1), ha = (min: number) => new Date(Date.now() - min * 6e4).toISOString();
+  const ev = (ref: string, titulo: string, mais = {}) => ({ titulo, origem: "evento", ref, data_inicio: am, hora_inicio: "14:00:00", hora_fim: "16:00:00", ...mais });
+  const E2 = EV.replace("1111", "2222"), E3 = EV.replace("1111", "3333");
+  cenario = {
+    lab: {
+      checkins: [{ registro: 9, registrado_em: ha(20) }, { registro: 7, registrado_em: ha(60) }, { registro: 9, registrado_em: ha(200) }],
+      marcados: [{ registro: 3, inicio: `${am}T16:30:00+00:00`, fim: `${am}T21:00:00+00:00`, dia_inteiro: false, observacao: "consulta médica antes" }],
+      vao: [{ evento_id: EV, registro: 3 }, { evento_id: E2, registro: 7 }],
+    },
+    rpc: { agenda_itens: [ev(EV, "Usinagem", { local: "Oficina mecânica" }), ev(E2, "Montagem", { local: "Sala 2, LABBIO" }), ev(E3, "Reunião remota", { local: null }),
+      { titulo: "No LABBIO", origem: "ausencia", ref: E3, data_inicio: am, local: null }] },
+  };
+  chamadas = [];
+  let r = await chamar("quem_no_labbio"), s = r.structuredContent;
+  ok("quem_no_labbio: agora, uma vez cada um, com a hora do último check-in", s.agora.total === 2 && s.agora.pessoas.map((x: { nome: string }) => x.nome).join() === "Caio Reis,Ana Souza" && /^\d\d:\d\d$/.test(s.agora.pessoas[0].checkin), s.agora);
+  const q = (t: string) => new URL(chamadas.find((c) => c.url.includes(`/rest/v1/${t}`))!.url).searchParams;
+  ok("quem_no_labbio: só as últimas 4 horas, com o token da pessoa", Math.abs(Date.parse(q("presencas").get("registrado_em")!.slice(4)) - (Date.now() - 4 * 36e5)) < 6e4 && chamadas.every((c) => !c.url.includes("/rest/") || c.auth === `Bearer ${TOKEN}`), q("presencas").toString());
+  ok("quem_no_labbio: quem marcou que vai, na hora de São Paulo", s.planejado.marcaram_que_vao.length === 1 && s.planejado.marcaram_que_vao[0].nome === "Bruno Lima" && s.planejado.marcaram_que_vao[0].horario === "13h30 às 18h" && s.planejado.marcaram_que_vao[0].data === am, s.planejado.marcaram_que_vao);
+  ok("quem_no_labbio: a observação do intervalo não sai, nem é lida", !JSON.stringify(r).includes("médica") && q("agenda_ausencias").get("tipo") === "eq.no_lab" && !q("agenda_ausencias").get("select")!.includes("observacao"));
+  ok("quem_no_labbio: só evento com sala, e quem confirmou", s.planejado.eventos_com_sala.map((e: { titulo: string }) => e.titulo).join() === "Usinagem,Montagem" && s.planejado.eventos_com_sala[0].confirmados.join() === "Bruno Lima", s.planejado.eventos_com_sala);
+  ok("quem_no_labbio: 7 dias por padrão", s.planejado.de === h && s.planejado.ate === m.somarDias(h, 6));
+  r = await chamar("quem_no_labbio", { dia: am });
+  ok("quem_no_labbio: um dia só", r.structuredContent.planejado.de === am && r.structuredContent.planejado.ate === am);
+  ok("quem_no_labbio: o passado e além de 14 dias, não", (await chamar("quem_no_labbio", { dia: m.somarDias(h, -1) })).isError && (await chamar("quem_no_labbio", { dia: m.somarDias(h, 15) })).isError);
+  cenario = { lab: { checkins: [], marcados: [], vao: [] }, rpc: { agenda_itens: [] } };
+  r = await chamar("quem_no_labbio");
+  ok("quem_no_labbio: ninguém, sem erro", !r.isError && r.structuredContent.agora.total === 0 && r.structuredContent.planejado.eventos_com_sala.length === 0, r);
+  cenario = {};
+}
+
 /* ---------------- a lista do que o conector faz ---------------- */
 
 ok("um conector, uma lista: nada além do que a gestão liberou", m.FERRAMENTAS.map((f: { name: string }) => f.name).sort().join(" ") === [
   "abrir_solicitacao", "agenda", "ajustar_avisos", "atualizar_tracker", "buscar_fotos", "buscar_tarefas", "catalogo_solicitacoes", "colegas", "comentar_solicitacao", "comentar_tarefa",
   "criar_evento", "criar_publicacao", "criar_tarefa", "criar_treinamento", "cronograma_publicacoes", "editar_tarefa", "enviar_reporte", "enviar_treinamento", "escrever_publicacao", "evento",
   "gerar_peca", "gerar_tracker", "guia_da_marca", "justificar_ausencia", "ler_tracker", "meus_checkins", "meus_trackers", "meus_treinamentos", "minhas_reunioes_gerais", "minhas_solicitacoes", "minhas_tarefas", "notificacoes",
-  "preencher_reporte", "previa_solicitacao", "publicacoes_feed", "quadros", "quem_sou_eu", "rascunho_email", "rascunhos_email", "reporte_semanal", "responder_convite", "responder_solicitacao", "resumo",
+  "preencher_reporte", "previa_solicitacao", "publicacoes_feed", "quadros", "quem_no_labbio", "quem_sou_eu", "rascunho_email", "rascunhos_email", "reporte_semanal", "responder_convite", "responder_solicitacao", "resumo",
   "solicitacao", "tarefa"].sort().join(" "), m.FERRAMENTAS.map((f: { name: string }) => f.name));
 
 const corpoDe = (nome: string) => corpoRpc(nome)?.p;

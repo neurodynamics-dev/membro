@@ -17,7 +17,7 @@
    informação na sua superfície, caixa de frase, Synapse uma vez.
    ============================================================ */
 
-export const URI_CARTAO = "ui://soma/cartao-1.html";
+export const URI_CARTAO = "ui://soma/cartao-2.html"; // o assistente guarda a página pelo endereço: mudou o desenho, muda o número
 export const MIME_CARTAO = "text/html;profile=mcp-app";
 
 export const TIPOS_CARTAO = ["ticket", "prazo", "checklist", "agenda", "status"] as const;
@@ -263,6 +263,12 @@ export function ligarCartao(FAM: any, op: any, pronto: any): void {
   const contarAoModelo = (texto: string) => { pedir("ui/update-model-context", { content: [{ type: "text", text: texto }] }).catch(() => {}); };
   const tema = (c: any) => { if (c && c.theme) document.documentElement.dataset.tema = c.theme === "dark" ? "escuro" : "claro"; };
 
+  // o cartão não amplia: pinça e Ctrl com a roda ficam parados; rolar segue
+  const parar = (ev: any) => ev.preventDefault(), firme = { passive: false };
+  ["gesturestart", "gesturechange"].forEach((n) => document.addEventListener(n, parar, firme));
+  document.addEventListener("touchmove", (ev: any) => { if (ev.touches.length > 1) ev.preventDefault(); }, firme);
+  document.addEventListener("wheel", (ev: any) => { if (ev.ctrlKey || ev.metaKey) ev.preventDefault(); }, firme);
+
   raiz.addEventListener("click", (ev: any) => {
     const b = ev.target.closest("[data-item],[data-resposta],.abrir");
     if (!b) return;
@@ -342,6 +348,8 @@ const ESTILO = `
 @media (prefers-color-scheme:dark){:root:not([data-tema=claro]){--mesa:#0E1614;--sup:#18211E;--tinta:#EEF3F1;--tinta2:#C6D0CC;--tinta3:#9AA5A1;--linha:#2B3632;--acao:#93E8DB;--sobre:#0B1210;color-scheme:dark}}
 :root[data-tema=escuro]{--mesa:#0E1614;--sup:#18211E;--tinta:#EEF3F1;--tinta2:#C6D0CC;--tinta3:#9AA5A1;--linha:#2B3632;--acao:#93E8DB;--sobre:#0B1210;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
+/* sem zoom: o iOS ignora o viewport, então o toque também só rola, e ligarCartao segura a pinça */
+html{touch-action:pan-x pan-y;overflow-x:hidden}
 body{background:transparent;color:var(--tinta);font:400 14px/1.45 'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-text-size-adjust:100%}
 #cartao{max-width:480px;background:var(--mesa);border-radius:14px;padding:6px;display:grid;gap:6px;overflow-wrap:anywhere}
 #cartao:empty{min-height:120px}
@@ -412,7 +420,7 @@ export function paginaDoCartao(portal: string, cartao: Cartao | null = null): st
     `@font-face{font-family:'${n === "archivo" ? "Archivo" : "Instrument Sans"}';src:url('${portal}/ui/fontes/${n}.woff2') format('woff2');font-weight:100 900;font-display:swap}`).join("");
   const op = { logo: `${portal}/studio/nro-imagotipo-branco.png`, labbio: `${portal}/studio/labbio-curto.png` };
   // esbuild e afins podem dar nome às funções com __name(); aqui ele não faz nada
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(cartao?.titulo ?? "Tracker")}</title><style>${letras}${ESTILO}</style></head>` +
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escHtml(cartao?.titulo ?? "Tracker")}</title><style>${letras}${ESTILO}</style></head>` +
     `<body><main id="cartao"></main><script>var __name=function(f){return f};\n${PARA_A_PAGINA.map(String).join("\n")}\nligarCartao(${paraScript(cores)},${paraScript(op)},${paraScript(cartao)});</script></body></html>`;
 }
 

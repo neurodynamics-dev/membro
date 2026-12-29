@@ -68,7 +68,7 @@ const env = (nome: string): string =>
 const URL_BASE = env("SUPABASE_URL").replace(/\/+$/, "");
 const CHAVE_ANON = env("SUPABASE_ANON_KEY");
 
-export const VERSAO = "1.3.0";
+export const VERSAO = "1.3.1";
 export { FAMILIAS, forcaDaLuz }; // moram em cartao.ts, com o resto do desenho
 /** As versões do protocolo MCP que este servidor fala, da mais nova à mais velha. */
 export const PROTOCOLOS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -2679,8 +2679,10 @@ const FERRAMENTAS_FEED: Ferramenta[] = [
 
 /* ============================================================
    CHECK-INS E REUNIÕES GERAIS
-   Só os da própria pessoa: o RLS de presencas deixa a equipe toda ver
-   quem está no LABBIO, então o filtro pelo registro dela é daqui.
+   O histórico é só o da própria pessoa: o RLS de presencas deixa a equipe
+   toda ler, então o filtro pelo registro dela é daqui. Dos outros sai só o
+   que a tela Presença mostra a qualquer membro: quem fez check-in nas
+   últimas 4 horas e quem marcou que vai.
    ============================================================ */
 
 const DIAS_CHECKIN = 60;
@@ -2690,11 +2692,70 @@ const FALTA: Record<string, string> = { aguarda: "aguarda a justificativa", pedi
   recusada: "justificativa recusada", nao_enviada: "sem justificativa no prazo", presente: "presença registrada" };
 const minhasReunioes = async (cx: Conexao) => exigirOk(await rpc<Retorno>(cx, "reunioes_minhas"), "ler as reuniões gerais").reunioes as ReuniaoGeral[];
 
+const HORAS_NO_LAB = 4; // a mesma janela da tela Presença (mod-presenca.js)
+const horaSP = (iso: string) => new Date(Date.parse(iso) - 3 * 36e5).toISOString().slice(11, 16);
+
 const FERRAMENTAS_PRESENCA: Ferramenta[] = [
+  {
+    name: "quem_no_labbio",
+    title: "Quem está e quem vai ao LABBIO",
+    description:
+      "Quem está no LABBIO (o laboratório, o lab) agora, pelos check-ins das últimas 4 horas, e quem planeja ir: os intervalos marcados na Presença e as pessoas confirmadas " +
+      "nos eventos com sala que a pessoa conectada vê na agenda. Planejado: de hoje até 14 dias; padrão, hoje e os próximos 6 dias. Não há check-out: quem saiu há pouco ainda aparece. " +
+      "Lista vazia não prova que ninguém está ou vai, só que ninguém registrou.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dia: { type: "string", description: "Só o planejado deste dia (AAAA-MM-DD), de hoje até 14 dias." },
+        dias: { type: "integer", minimum: 1, maximum: 14, description: "Quantos dias de planejado, contando hoje. Padrão: 7. Não vale junto com dia." },
+      },
+      additionalProperties: false,
+    },
+    rodar: async (cx, a) => {
+      const hoje = hojeSP(), dia = dataValida(a.dia, "dia");
+      if (dia && (dia < hoje || dia > somarDias(hoje, 14))) throw new ErroFerramenta("dia vai de hoje até 14 dias. O que já passou não é consultado por aqui.");
+      const de = dia ?? hoje, ate = dia ?? somarDias(hoje, inteiro(a.dias, 7, 1, 14) - 1), agora = new Date();
+      const [checkins, status, marcados, itens, salas] = await Promise.all([
+        ler<{ registro: number; registrado_em: string }>(cx, `presencas?select=registro,registrado_em&registrado_em=gte.${enc(new Date(agora.getTime() - HORAS_NO_LAB * 36e5).toISOString())}&order=registrado_em.desc&limit=300`),
+        ler<{ registro: number; local: string | null }>(cx, `status_membro?select=registro,local&tipo=eq.find_me_at&definido_em=gte.${enc(`${hoje}T00:00:00-03:00`)}`).catch(() => []),
+        ler<{ registro: number; inicio: string; fim: string; dia_inteiro: boolean }>(cx, `agenda_ausencias?select=registro,inicio,fim,dia_inteiro&tipo=eq.no_lab&fim=gt.${enc(de === hoje ? agora.toISOString() : `${de}T00:00:00-03:00`)}&inicio=lt.${enc(`${somarDias(ate, 1)}T00:00:00-03:00`)}&order=inicio.asc&limit=200`),
+        rpc<Record<string, unknown>[]>(cx, "agenda_itens", { p_de: de, p_ate: ate }).then((x) => x ?? []),
+        ler<{ nome: string }>(cx, "espacos?select=nome").catch(() => []),
+      ]);
+      // no evento, a sala vem pelo nome; quem escreveu o local à mão costuma pôr LABBIO
+      const nomes = new Set(salas.map((s) => s.nome)), hm = new Date(agora.getTime() - 3 * 36e5).toISOString().slice(11, 16);
+      const eventos = itens.filter((i) => i.origem === "evento" && i.ref && (nomes.has(String(i.local)) || /lab\W?bio/i.test(String(i.local ?? ""))) &&
+        !(String(i.data_fim ?? i.data_inicio) === hoje && i.hora_fim && String(i.hora_fim).slice(0, 5) <= hm))
+        .sort((x, y) => String(x.data_inicio).localeCompare(String(y.data_inicio)) || String(x.hora_inicio ?? "").localeCompare(String(y.hora_inicio ?? ""))).slice(0, 40);
+      const vao = eventos.length ? await ler<{ evento_id: string; registro: number }>(cx, `evento_participantes?select=evento_id,registro&resposta=eq.vou&evento_id=in.(${eventos.map((e) => e.ref).join(",")})&limit=1000`) : [];
+      const la = new Map<number, string>();
+      for (const c of checkins) if (!la.has(c.registro)) la.set(c.registro, c.registrado_em);
+      const ms = await membrosPorRegistro(cx, [...la.keys(), ...marcados.map((x) => x.registro), ...vao.map((x) => x.registro)]);
+      const onde = new Map(status.map((s) => [s.registro, s.local] as [number, string | null]));
+      return {
+        agora: {
+          total: la.size, janela: `check-ins das últimas ${HORAS_NO_LAB} horas`,
+          pessoas: [...la].map(([r, em]) => ({ nome: nomeDe(ms, r), registro: r, checkin: horaSP(em), local: onde.get(r) ?? null })),
+        },
+        planejado: {
+          de, ate,
+          marcaram_que_vao: marcados.map((x) => ({
+            nome: nomeDe(ms, x.registro), registro: x.registro, data: hojeSP(new Date(x.inicio)), data_fim: hojeSP(new Date(Date.parse(x.fim) - 1000)),
+            horario: x.dia_inteiro ? "dia inteiro" : horario(horaSP(x.inicio), horaSP(x.fim)), ja_esta_la: la.has(x.registro),
+          })),
+          eventos_com_sala: eventos.map((e) => ({
+            evento_id: e.ref, titulo: e.titulo, data: e.data_inicio, horario: horario(e.hora_inicio as string, e.hora_fim as string) ?? "dia inteiro", local: e.local,
+            confirmados: vao.filter((v) => v.evento_id === e.ref).map((v) => nomeDe(ms, v.registro)),
+          })),
+        },
+        link: `${PORTAL}/#/pessoas/presenca`,
+      };
+    },
+  },
   {
     name: "meus_checkins",
     title: "Meus check-ins",
-    description: "Os check-ins da própria pessoa no LABBIO, por dia, com os horários, e a sequência atual, o recorde e os dias deste mês. Até 60 dias para trás; padrão, 30. Só os dela: não há consulta a check-in de outra pessoa.",
+    description: "Os check-ins da própria pessoa no LABBIO, por dia, com os horários, e a sequência atual, o recorde e os dias deste mês. Até 60 dias para trás; padrão, 30. Só os dela: não há histórico de outra pessoa. Para quem está no laboratório agora, quem_no_labbio.",
     inputSchema: { type: "object", properties: { dias: { type: "integer", minimum: 1, maximum: DIAS_CHECKIN, description: "Quantos dias para trás, contando hoje. Padrão: 30." } }, additionalProperties: false },
     rodar: async (cx, a) => {
       const dias = a.dias == null ? 30 : Number(a.dias);
@@ -2978,8 +3039,8 @@ export async function atender(p: Pedido, pessoa: Pessoa): Promise<Record<string,
     case "resources/templates/list":
       return ok({ resourceTemplates: [] });
     case "resources/read":
-      if (p.params?.uri !== URI_CARTAO) return erro(p.id, -32002, "Recurso não encontrado.");
-      return ok({ contents: [{ uri: URI_CARTAO, mimeType: MIME_CARTAO, text: paginaDoCartao(PORTAL), _meta: metaDoCartao(PORTAL) }] });
+      if (!/^ui:\/\/soma\/cartao-\d+\.html$/.test(String(p.params?.uri))) return erro(p.id, -32002, "Recurso não encontrado.");
+      return ok({ contents: [{ uri: p.params!.uri, mimeType: MIME_CARTAO, text: paginaDoCartao(PORTAL), _meta: metaDoCartao(PORTAL) }] });
     case "events/list":
       return ok({ events: EVENTOS });
     case "events/subscribe":

@@ -11,6 +11,7 @@
     'Suas atividades e as dos quadros que você vê',
     'Agenda como você a vê: eventos, marcos e ausências',
     'Seus check-ins e a sua sequência no LABBIO',
+    'Quem está no LABBIO agora e quem planeja ir, como na tela Presença',
     'Suas reuniões gerais: presença, faltas e justificativas',
     'Equipe: nome, cargo, grupos e e-mail institucional',
     'Suas notificações do SOMA, e o resumo do dia se você ligar',
@@ -76,17 +77,16 @@
     if (await chamar('conta_ativa') === false)
       return desenhar(`Conectar ${nome} ao SOMA`, nota('erro', 'Esta conta não pode conectar aplicativos: o vínculo foi encerrado, é sob demanda ou é de fora da equipe.') + `<div class="cs-acoes">${bt('Recusar', 'recusar')}</div>`);
     /* o rascunho de e-mail é só do NRO_LEADERSHIP e as peças, de quem entra no Studio: quem decide é o banco */
-    const [email, studio, feed, ag, pr] = await Promise.all([chamar('email_rascunho_pode'), chamar('studio_pode_acessar'), chamar('feed_pode_propor'), chamar('agentes_lista'), chamar('conector_preferencias_minhas')]);
+    const [email, studio, feed, pr] = await Promise.all([chamar('email_rascunho_pode'), chamar('studio_pode_acessar'), chamar('feed_pode_propor'), chamar('conector_preferencias_minhas')]);
     const faz = [...FAZ, ...(email === true ? ['Deixar rascunhos de e-mail na sua Caixa, sem enviar, porque você está no NRO_LEADERSHIP'] : []), ...(studio === true ? ['Criar ideias, publicações e peças da marca, porque você tem acesso ao Studio'] : []), ...(feed === true ? ['Escrever histórias e reportagens para a mesa editorial do feed'] : [])];
     modo = pr?.status === 'ok' ? (pr.conectores || []).find(c => c.conector_id === cliente.id)?.so_leitura === true : null;
-    const dono = (ag?.agentes || []).find(a => a.conector_id && a.conector_id === cliente.id && a.situacao === 'ativo');
     /* as listas e o endereço ficam à vista: são a decisão da pessoa, não explicação */
     desenhar(`Conectar ${nome} ao SOMA`, `
       ${guia(`Endereço de volta: <b>${esc(host)}</b>. O nome é o que o aplicativo informou.`)}
       <h2>Leitura</h2>${lista(LE)}
       <h2>Ações em seu nome</h2>${lista(faz)}
       <h2>Não incluído no conector</h2>${lista(NAO)}
-      <p class="cs-nota">${dono ? `Responsável no SOMA: <b>${esc(dono.dono?.nome)}</b>. ` : ''}Quem permite responde pelo que for feito, marcado como <b>via ${esc(nome)}</b>.</p>
+      <p class="cs-nota">O assistente é registrado em seu nome, para uso geral. Quem permite responde pelo que for feito, marcado como <b>via ${esc(nome)}</b>.</p>
       <p class="cs-nota">O que for lido passa pelo serviço de ${esc(nome)}.${escopos.length ? ` Dados da conta incluídos: ${esc(escopos.join(', '))}.` : ''}</p>
       <p class="cs-nota">Para revogar: <a href="./">Aplicativos conectados</a>. A conexão vale 60 dias.</p>
       ${modo === null ? '' : `<label class="n-marca"><input type="checkbox" id="so-leitura" ${modo ? 'checked' : ''}> Só leitura, sem as ações em seu nome</label>`}

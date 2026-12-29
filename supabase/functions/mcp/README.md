@@ -38,6 +38,7 @@ chama**, com o token da pessoa: o assistente não pode nada que ela não possa.
 | `evento` | um evento: convidados e respostas, a resposta da pessoa, se ela pode editar | `agenda_evento()` |
 | `notificacoes` | as notificações da própria pessoa | `notificacoes` (filtrado pelo registro dela) |
 | `meus_checkins` | os check-ins da própria pessoa por dia, até 60 dias, e a sequência | `presencas` (filtrado pelo registro dela), `labbio_placar()` |
+| `quem_no_labbio` | quem fez check-in no LABBIO nas últimas 4 horas e quem planeja ir (hoje até 14 dias): intervalos marcados e confirmados nos eventos com sala | `presencas`, `status_membro`, `agenda_ausencias` (só `no_lab`, sem a observação), `agenda_itens()`, `evento_participantes` |
 | `minhas_reunioes_gerais` | as reuniões gerais, com a presença, a falta e o prazo da justificativa dela | `reunioes_minhas()` (3.2.0) |
 | `colegas` | a equipe com cargo, grupos, gestor e **e-mail institucional** | `membros` |
 
@@ -53,7 +54,7 @@ chama**, com o token da pessoa: o assistente não pode nada que ela não possa.
 | `justificar_ausencia` | a justificativa da própria pessoa para uma reunião geral | `reuniao_justificar` (3.2.0) |
 
 Saíram na 1.3.0, por não estarem na lista da gestão: ausências, marcos, status do
-dia, quem está no LABBIO, placar, editar e cancelar evento, checklist, bandeira e
+dia, placar, editar e cancelar evento, checklist, bandeira e
 seguir atividade, editar e excluir comentário, marcar notificação como lida, a arte
 antiga e o envio de e-mail. O código está no histórico do git (1.1.0).
 

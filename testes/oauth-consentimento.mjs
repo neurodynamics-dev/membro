@@ -59,7 +59,7 @@ try {
     confere('com o pedido no endereço de volta', new URL(p.url()).searchParams.get('voltar') === `${PAG}?authorization_id=a1`, p.url());
     await p.getByLabel('E-mail').fill(ana.email); await p.getByLabel('Senha', { exact:true }).fill(ana.senha); await bt(p, /^Entrar$/).click();
     confere('depois de entrar, vê o pedido', await titulo(p, 'Conectar Muse ao SOMA') === true && p.url().endsWith('?authorization_id=a1'));
-    confere('mostra o que ele vai ler', await secao(p, 'Leitura').count() === 12);
+    confere('mostra o que ele vai ler', await secao(p, 'Leitura').count() === 13 && (await secao(p, 'Leitura').allTextContents()).some(x => /Quem está no LABBIO agora/.test(x)));
     confere('mostra o que ele vai fazer', await secao(p, 'Ações em seu nome').count() === 7);
     confere('e o que ele não pode', /Enviar e-mails[\s\S]*Aprovar ou recusar solicitações/.test((await secao(p, 'Não incluído no conector').allInnerTexts()).join('\n')));
     confere('sem e-mail nem peças para quem não é do NRO_LEADERSHIP nem do Studio', !/e-mail|peças/.test((await secao(p, 'Ações em seu nome').allInnerTexts()).join()));
@@ -70,13 +70,13 @@ try {
     await fechar(t);
   }
 
-  console.log('Liderança com Studio, e aplicativo com responsável');
+  console.log('Liderança com Studio, e o responsável');
   {
-    const t = await abrir('?authorization_id=a1', { rpc:{ email_rascunho_pode:true, studio_pode_acessar:true, feed_pode_propor:true, agentes_lista:{ status:'ok', agentes:[{ conector_id:'cli-1', situacao:'ativo', dono:{ registro:3, nome:'Dora Alves' } }] } } }), { p } = t;
+    const t = await abrir('?authorization_id=a1', { rpc:{ email_rascunho_pode:true, studio_pode_acessar:true, feed_pode_propor:true } }), { p } = t;
     await titulo(p, 'Conectar Muse');
     const faz = (await secao(p, 'Ações em seu nome').allInnerTexts()).join();
     confere('lista o e-mail e a arte', await secao(p, 'Ações em seu nome').count() === 10 && faz.includes('sem enviar') && faz.includes('Studio') && faz.includes('mesa editorial'), faz);
-    confere('diz quem responde por ele', /Responsável no SOMA: Dora Alves/.test(await p.locator('#passo').innerText()));
+    confere('diz quem responde por ele', /registrado em seu nome, para uso geral\. Quem permite responde/.test(await p.locator('#passo').innerText()));
     await fechar(t);
   }
 

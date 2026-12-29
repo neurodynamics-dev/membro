@@ -190,7 +190,7 @@ function adpCuidados(d){
   }
   sis.filter(s => s.sem_dono).forEach(s => poe('sistema', `${s.nome} sem responsável`, s.pessoas ? adpQtd(s.pessoas, 'pessoa com acesso', 'pessoas com acesso') : '', '#/acessos/sistemas/' + (s.chave || s.id)));
   if (d.agentes.ok){ const v = (d.agentes.agentes || []).filter(a => a.situacao === 'vencido'), sem = d.agentes.sem_cadastro || [];
-    if (sem.length) poe('agente', `${adpQtd(sem.length, 'agente', 'agentes')} sem cadastro`, 'Cadastre ou desconecte', '#/acessos/agentes');
+    if (sem.length) poe('agente', `${adpQtd(sem.length, 'agente', 'agentes')} em conta sem ficha`, 'Vincule ou bloqueie a conta', '#/acessos/contas');
     if (v.length) poe('agente', `${adpQtd(v.length, 'agente', 'agentes')} com prazo vencido`, nomes(v.map(a => a.nome)), '#/acessos/agentes'); }
   if (d.contas.ok && d.contas.contas?.length) poe('conta', `${adpQtd(d.contas.contas.length, 'conta', 'contas')} sem ficha`, '', '#/acessos/contas');
   return l;
