@@ -52,6 +52,7 @@ const CHAVE_SERVICO = env("SUPABASE_SERVICE_ROLE_KEY");
    renomeação para soma.neurodynamics.dev — e é só isto, porque o
    e-mail não tem nada de congelado como o UID do iCal. */
 import { esc, moldura, esp, titulo, texto, botao, MONO, CORTEX, PESSOAL } from "./marca.ts";
+import { mandar, type Destino } from "./gancho.ts";
 import { patrimonioEmail, type EnvioPatrimonio } from "./patrimonio.ts";
 import { acompanhamentoEmail, type EnvioAcompanhamento } from "./acompanhamento.ts";
 import { nroDocsEmail, DOCS_PADRAO, REMETENTE_NRODOCS, type EnvioNroDocs } from "./nrodocs.ts";
@@ -1298,8 +1299,9 @@ async function rpc(nome: string, corpo: unknown): Promise<unknown> {
     },
     body: JSON.stringify(corpo),
   });
-  if (!r.ok) throw new Error(`${nome}: ${r.status} ${await r.text()}`);
-  return await r.json();
+  const t = await r.text();
+  if (!r.ok) throw new Error(`${nome}: ${r.status} ${t}`);
+  return t ? JSON.parse(t) : null;   // função que devolve void responde 204, sem corpo
 }
 
 /* ============================================================
@@ -1563,6 +1565,31 @@ async function enviarPush(): Promise<Record<string, unknown>> {
            ...(ultimoErro ? { push_detalhe: ultimoErro } : {}) };
 }
 
+interface EntregaAssistente { id: string; assinatura_id: string; url: string; segredo: string; segredo_antigo: string | null; evento: string; dados: unknown; ocorreu_em: string }
+/** Os avisos e o resumo que a pessoa mandou o assistente dela acompanhar
+    (MCP Events). Quem pode, o que vai e as novas tentativas são do banco. */
+export async function enviarAssistentes(dns?: Parameters<typeof mandar>[3]): Promise<Record<string, unknown>> {
+  let lote: EntregaAssistente[];
+  try { lote = (await rpc("conector_entregas_lote", { p_limite: 100 })) as EntregaAssistente[] ?? []; }
+  catch (e) { return semMigracao32(e) ? {} : { assistentes: "erro", assistentes_detalhe: String(e) }; }
+  if (!lote.length) return {};
+  const ok: string[] = [], mortas: string[] = [], recusadas: string[] = [], falhas: { id: string; erro: string }[] = [];
+  const um = async (e: EntregaAssistente) => {
+    const d: Destino = { id: e.assinatura_id, url: e.url, segredo: e.segredo, segredo_antigo: e.segredo_antigo };
+    try {
+      const r = await mandar(d, e.id, { eventId: e.id, name: e.evento, timestamp: new Date(e.ocorreu_em).toISOString(), data: e.dados, cursor: null }, dns);
+      if (r.status >= 200 && r.status < 300) ok.push(e.id);
+      else if (r.status === 410) mortas.push(e.assinatura_id);
+      else if (r.status === 413) recusadas.push(e.id);
+      else falhas.push({ id: e.id, erro: r.motivo ?? `http ${r.status}` });
+    } catch (x) { falhas.push({ id: e.id, erro: String(x) }); }
+  };
+  for (let i = 0; i < lote.length; i += 10) await Promise.all(lote.slice(i, i + 10).map(um));
+  try { await rpc("conector_entregas_baixa", { p: { ok, mortas, recusadas, falhas } }); }
+  catch (e) { return { assistentes: ok.length, assistentes_detalhe: "enviou, mas não deu baixa: " + String(e) }; }
+  return { assistentes: ok.length, ...(falhas.length ? { assistentes_falhas: falhas.length, assistentes_detalhe: falhas[0].erro } : {}) };
+}
+
 export async function servir(req: Request): Promise<Response> {
   /* a sondagem do navegador responde e para por aqui: ela não é o
      pedido de verdade, e executá-la mandaria e-mail à toa */
@@ -1623,7 +1650,7 @@ export async function servir(req: Request): Promise<Response> {
 async function passada(): Promise<[Record<string, unknown>, number]> {
   /* o aparelho primeiro: é rápido, é o que tem pressa, e não depende do
      provedor de e-mail estar configurado */
-  const push = await enviarPush();
+  const push = { ...(await enviarPush()), ...(await enviarAssistentes()) };
 
   /* Sem provedor configurado a função não é um erro: ela não tem o que
      fazer. Dizer isso em voz alta, com o nome do segredo que falta, é

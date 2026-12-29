@@ -28,6 +28,30 @@
    um módulo, um recurso) vai no minor (2.19.0); os patches (2.19.1,
    2.19.2) só têm melhorias e correções. */
 const NOTAS_VERSAO = [
+  { v:'3.2.1', data:'2026-12-29', titulo:'Ocorrências na ficha e abertura mais leve', itens:[
+    ['melhoria', 'As telas abrem com cerca de metade do estilo que baixavam, e o que cada uma usa começa a chegar antes.'],
+    ['melhoria', 'O formulário da PCM e da PERMA usa a largura da tela: a escala na linha da pergunta, e o prazo, as partes e os botões ao lado.'],
+    ['correcao', 'A conversa registrada numa sinalização vale em todos os lugares: a ocorrência passa a *Conversa registrada*, e o acordo aparece na ficha da pessoa, na linha do tempo e no relatório.'],
+    ['aviso', 'Precisa da migração `db/3.1.1_4_ocorrencias_e_ficha.sql`.'],
+  ] },
+  { v:'3.2.0', data:'2026-12-28', titulo:'Conector de IA único', itens:[
+    ['novo', '**Trackers**: eventos, prazos, checklists e solicitações aparecem desenhados na conversa com o assistente, com contagem, itens que se marcam e resposta ao convite.'],
+    ['novo', 'Pelo assistente, todo membro **abre e acompanha solicitações** e **cria treinamentos**, que seguem para a revisão de quem gere os treinamentos.'],
+    ['novo', 'Quem tem liderados **preenche o reporte semanal** **e envia**, com sinalização, depois de confirmar pela conversa cada pessoa sinalizada.'],
+    ['novo', 'O assistente **escreve histórias e reportagens** para o feed, com as fontes. O texto entra na mesa editorial, e quem publica é ela.'],
+    ['novo', '**Avisos do SOMA pelo assistente**, para a maioria das notificações, e um **resumo** diário ou semanal para quem ligar. No ChatGPT chegam sozinhos; nos outros, junto da próxima resposta.'],
+    ['novo', '**Modo só leitura** por assistente, na conexão ou em Conta, Segurança.'],
+    ['novo', 'A conexão de um assistente vale **60 dias**, com aviso uma semana antes, e cai na hora quando a pessoa sai da equipe ou tem a conta bloqueada.'],
+    ['novo', 'Quem entra no Studio consulta o **cronograma de publicações** e registra ideias.'],
+    ['novo', 'Cada membro consulta os **próprios check-ins** dos últimos 60 dias e a sequência, e **justifica ausência em reunião geral** pela conversa.'],
+    ['novo', 'O assistente de quem está no NRO_LEADERSHIP deixa **rascunhos de e-mail na Caixa**. O envio é confirmado pela pessoa, no SOMA.'],
+    ['melhoria', 'O SOMA passa a ter **um conector só**, com um endereço. Pelo assistente, atividades mudam só na descrição e no status, e saem as ações de excluir, cancelar evento, ausências, marcos, status do dia e placar. No portal, tudo continua.'],
+    ['melhoria', 'Pelo assistente, eventos são criados só nos **próximos 30 dias**. No portal, nada muda.'],
+    ['aviso', 'Precisa das migrações `db/3.2.0_1` a `_5` e da nova publicação das funções `mcp` e `notificar-email`.'],
+  ] },
+  { v:'3.1.0', data:'2026-12-28', titulo:'Skill de IA da marca', itens:[
+    ['novo', '**Skill de IA**, em Marca: ensina a marca ao Claude, ao ChatGPT e a outros assistentes, com login no SOMA. Quem tem acesso ao Studio cria publicações, documentos, apresentações e vídeos; todo membro ativo busca fotos, revisa layout e cuida da agenda pela conversa.'],
+  ] },
   { v:'3.0.0', data:'2026-12-28', titulo:'Portal novo, acompanhamento e reuniões gerais', itens:[
     ['novo', '**Início** com avisos no alto e as suas pendências logo abaixo: aprovações, atividades, eventos e solicitações em blocos que mudam de tamanho conforme o que pede atenção.'],
     ['novo', '**Caixa**: tudo o que espera uma decisão ou uma ação sua num lugar só, com aprovação ali mesmo.'],
@@ -50,11 +74,8 @@ const NOTAS_VERSAO = [
     ['melhoria', 'Nas sequências de check-in, o ponto facultativo e o dia perto de feriado são de tolerância: o check-in conta, a falta não quebra. A semana com um desses dias também não quebra. O Progresso conta como o placar.'],
     ['melhoria', 'Textos mais curtos e o mesmo nome em todas as telas: *solicitação*, *quadro de atividades*, *salvar*. A explicação que faz falta fica no (i) ao lado do título.'],
     ['melhoria', 'O zoom por pinça funciona em todas as telas do celular.'],
-    ['melhoria', 'As telas abrem com cerca de metade do estilo que baixavam, e o que cada uma usa começa a chegar antes.'],
-    ['melhoria', 'O formulário da PCM e da PERMA usa a largura da tela: a escala na linha da pergunta, e o prazo, as partes e os botões ao lado.'],
-    ['correcao', 'A conversa registrada numa sinalização vale em todos os lugares: a ocorrência passa a *Conversa registrada*, e o acordo aparece na ficha da pessoa, na linha do tempo e no relatório.'],
     ['correcao', 'Os PDF e as planilhas de **Relatórios** e a lista de e-mails de candidatos voltam a sair.'],
-    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das quatro `db/3.1.1_*`, que são desta mesma versão. Exige ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
+    ['aviso', 'Precisa das migrações `db/3.0.0_*`, na ordem de `_3.0/PASSAGEM.md`, depois da 2.42.0, e em seguida das `db/3.1.0_*`, de 1 a 6, e das três `db/3.1.1_*`, que são desta mesma versão. Exige ainda os passos 3 e 4 da parte 9 de `_3.0/SSO.md` e a função `notificar-email` publicada de novo.']
   ]},
   { v:'2.42.0', data:'2026-12-16', titulo:'Boas festas no quadro de avisos', itens:[
     ['novo', 'Layout **Boas festas** no quadro de avisos: uma árvore feita de rede neural, com os nós piscando, sinais correndo pelas ligações e neve de pontos de sinal. A banda fica escura também no tema claro, e com movimento reduzido a arte fica parada. *palavra* no título sai em Synapse.'],

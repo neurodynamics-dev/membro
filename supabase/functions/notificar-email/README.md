@@ -167,19 +167,20 @@ Tudo pelo navegador, sem instalar nada.
 3. no campo do nome, escreva exatamente `notificar-email` (com hífen, tudo
    minúsculo — é esse nome que vira o endereço);
 4. o editor abre com um código de exemplo. **Apague tudo** o que estiver lá;
-5. a função tem **cinco arquivos**, e os cinco precisam ir juntos, com
+5. a função tem **seis arquivos**, e os seis precisam ir juntos, com
    estes nomes, na mesma pasta: `index.ts` (a entrada), `marca.ts` (a
    moldura e as paletas do brand), `patrimonio.ts` (os e-mails do
    patrimônio, desde a 2.32.0), `nrodocs.ts` (os do NRO Docs, desde a
-   2.38.0) e `acompanhamento.ts` (os das ferramentas de acompanhamento,
-   desde a 3.1.0). Para cada um, abra o arquivo nesta pasta do repositório
+   2.38.0), `acompanhamento.ts` (os das ferramentas de acompanhamento,
+   desde a 3.1.0) e `gancho.ts` (os avisos aos assistentes de IA, desde a
+   3.2.0). Para cada um, abra o arquivo nesta pasta do repositório
    (`supabase/functions/notificar-email/`), clique em **Copy raw file** e
    cole no editor do Supabase, criando o arquivo com o mesmo nome (o botão
    de arquivo novo fica ao lado da lista de arquivos do editor). Os testes
    (`*.test.ts`) e este README **não** vão;
 6. botão **Deploy function**. Leva menos de um minuto.
 
-> **O jeito curto, em uso desde a 3.1.0**: no lugar dos cinco arquivos, um
+> **O jeito curto, em uso desde a 3.1.0**: no lugar dos seis arquivos, um
 > `index.ts` só, que aponta para um commit deste repositório. O pacote é
 > montado na publicação e não busca nada depois, e o que está no ar fica com
 > o commit escrito:
@@ -190,8 +191,8 @@ Tudo pelo navegador, sem instalar nada.
 >
 > Para publicar outra versão, troque o commit. Ele precisa já estar no GitHub.
 
-> **Sem os cinco arquivos, a publicação falha** com "Module not found": o
-> `index.ts` importa os outros quatro. Foi o que deixou os e-mails do
+> **Sem os seis arquivos, a publicação falha** com "Module not found": o
+> `index.ts` importa os outros cinco. Foi o que deixou os e-mails do
 > patrimônio parados em produção até a 2.40.0: a função publicada era de
 > antes da 2.32.0, só com `index.ts` e `marca.ts`. Pela CLI, que manda a
 > pasta inteira, o comando é o do fim deste arquivo.

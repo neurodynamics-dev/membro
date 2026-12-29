@@ -10,19 +10,29 @@
     'Seu nome, registro, cargo e papéis no SOMA',
     'Suas atividades e as dos quadros que você vê',
     'Agenda como você a vê: eventos, marcos e ausências',
-    'Presença no LABBIO e placar do mês',
+    'Seus check-ins e a sua sequência no LABBIO',
+    'Suas reuniões gerais: presença, faltas e justificativas',
     'Equipe: nome, cargo, grupos e e-mail institucional',
-    'Suas notificações do SOMA',
+    'Suas notificações do SOMA, e o resumo do dia se você ligar',
+    'Suas solicitações e o catálogo do que pode solicitar',
+    'Treinamentos disponíveis para você e as suas propostas',
+    'Reporte semanal dos seus liderados, se você tem equipe, e o cronograma do Studio, se você entra nele',
+    'Publicações do feed da equipe',
+    'Fotos aprovadas do banco de imagens da marca',
   ];
   const FAZ = [
-    'Criar, editar, comentar e arquivar atividades nos quadros em que você participa, e atribuir a colegas',
-    'Criar, mudar e cancelar seus eventos, convidar pessoas e responder convites',
-    'Marcar ausências, trabalho remoto, marcos pessoais e seu status do dia',
-    'Marcar suas notificações como lidas',
+    'Criar e comentar atividades nos quadros em que você participa, e mudar a descrição e o status delas',
+    'Criar eventos nos próximos 30 dias, convidar pessoas e responder convites',
+    'Justificar a sua ausência em reuniões gerais',
+    'Abrir solicitações em seu nome, comentar e responder nas suas',
+    'Criar treinamentos e enviar para a revisão',
+    'Preencher e enviar o reporte semanal, com as sinalizações que você confirmar, se você tem equipe',
+    'Guardar trackers seus',
   ];
   /* o que não existe entre as ferramentas da função mcp. Não é promessa sobre
      o token: quem o limita é o banco (_3.0/SSO.md, parte 6). */
   const NAO = [
+    'Enviar e-mails, publicar no feed, excluir atividades ou cancelar eventos',
     'Aprovar ou recusar solicitações',
     'Conceder ou revogar acessos',
     'Ver senhas, e-mail pessoal ou telefone de colegas',
@@ -35,7 +45,7 @@
   /* dentro de um quadro de outro site, o botão de permitir seria isca para clique */
   if (window.top !== window.self) { document.body.textContent = 'Abra a solicitação numa aba própria.'; return; }
 
-  let sso, sb, eu = null, cliente = null;
+  let sso, sb, eu = null, cliente = null, modo = null;
   try { sso = NROSSO.iniciar({ lerEndereco:false }); sb = sso.sb; } catch (e) { console.error(e); }
 
   /* info: a regra que ninguém vê, no (i) ao lado do título */
@@ -65,9 +75,10 @@
     const escopos = String(data.scope || '').split(/\s+/).filter(Boolean).map(s => ESCOPOS[s] || s);
     if (await chamar('conta_ativa') === false)
       return desenhar(`Conectar ${nome} ao SOMA`, nota('erro', 'Esta conta não pode conectar aplicativos: o vínculo foi encerrado, é sob demanda ou é de fora da equipe.') + `<div class="cs-acoes">${bt('Recusar', 'recusar')}</div>`);
-    /* o e-mail é só da Liderança e a arte, de quem entra no Studio: quem decide é o banco */
-    const [email, studio, ag] = await Promise.all([chamar('email_aviso_pode'), chamar('studio_pode_acessar'), chamar('agentes_lista')]);
-    const faz = [...FAZ, ...(email === true ? ['Enviar avisos por e-mail para a equipe, porque você é da Liderança'] : []), ...(studio === true ? ['Gerar artes de convite e comunicado, porque você tem acesso ao Studio'] : [])];
+    /* o rascunho de e-mail é só do NRO_LEADERSHIP e as peças, de quem entra no Studio: quem decide é o banco */
+    const [email, studio, feed, ag, pr] = await Promise.all([chamar('email_rascunho_pode'), chamar('studio_pode_acessar'), chamar('feed_pode_propor'), chamar('agentes_lista'), chamar('conector_preferencias_minhas')]);
+    const faz = [...FAZ, ...(email === true ? ['Deixar rascunhos de e-mail na sua Caixa, sem enviar, porque você está no NRO_LEADERSHIP'] : []), ...(studio === true ? ['Criar ideias, publicações e peças da marca, porque você tem acesso ao Studio'] : []), ...(feed === true ? ['Escrever histórias e reportagens para a mesa editorial do feed'] : [])];
+    modo = pr?.status === 'ok' ? (pr.conectores || []).find(c => c.conector_id === cliente.id)?.so_leitura === true : null;
     const dono = (ag?.agentes || []).find(a => a.conector_id && a.conector_id === cliente.id && a.situacao === 'ativo');
     /* as listas e o endereço ficam à vista: são a decisão da pessoa, não explicação */
     desenhar(`Conectar ${nome} ao SOMA`, `
@@ -77,7 +88,8 @@
       <h2>Não incluído no conector</h2>${lista(NAO)}
       <p class="cs-nota">${dono ? `Responsável no SOMA: <b>${esc(dono.dono?.nome)}</b>. ` : ''}Quem permite responde pelo que for feito, marcado como <b>via ${esc(nome)}</b>.</p>
       <p class="cs-nota">O que for lido passa pelo serviço de ${esc(nome)}.${escopos.length ? ` Dados da conta incluídos: ${esc(escopos.join(', '))}.` : ''}</p>
-      <p class="cs-nota">Para revogar: <a href="./">Aplicativos conectados</a>.</p>
+      <p class="cs-nota">Para revogar: <a href="./">Aplicativos conectados</a>. A conexão vale 60 dias.</p>
+      ${modo === null ? '' : `<label class="n-marca"><input type="checkbox" id="so-leitura" ${modo ? 'checked' : ''}> Só leitura, sem as ações em seu nome</label>`}
       <div class="cs-acoes">${bt('Recusar', 'recusar')}${bt('Permitir', 'permitir', 'confirma')}</div>`, 'Confira se o endereço é o do aplicativo em que a conexão começou. Em caso de dúvida, recuse.');
   }
 
@@ -91,6 +103,11 @@
     botoes.forEach(b => { b.disabled = true; }); avisar();
     /* quem ligou a segunda etapa usa a segunda etapa: a senha sozinha não abre a conta a um agente */
     if (sim && (await sso.exigirNivel('aal2', { minutos:null, ir:false })).motivo === 'falta_codigo') return sso.irParaEntrada(undefined, { nivel:'aal2', troca:false });
+    const quer = $('#so-leitura')?.checked;
+    if (sim && modo !== null && quer !== modo) {
+      if ((await chamar('conector_preferencias_salvar', { p:{ conector_id:cliente.id, so_leitura:quer } }))?.status !== 'ok') { soltar(); return avisar('erro', 'O modo só leitura não foi salvo, e nada foi permitido. Tente de novo.'); }
+      modo = quer;
+    }
     const o = sb.auth.oauth, { data, error } = await (sim ? o.approveAuthorization(ID, { skipBrowserRedirect:true }) : o.denyAuthorization(ID, { skipBrowserRedirect:true }));
     if (error) { soltar(); return avisar('erro', semRede(error) ? SEM_RESPOSTA : VENCIDO.test(`${error.code} ${error.message}`) ? 'A solicitação venceu. Volte ao aplicativo e comece de novo.' : 'O servidor recusou. Tente de novo em instantes.'); }
     if (data?.redirect_url) { avisar('ok', sim ? 'Permitido. Voltando ao aplicativo.' : 'Recusado. Voltando ao aplicativo.'); return voltar(data.redirect_url); }

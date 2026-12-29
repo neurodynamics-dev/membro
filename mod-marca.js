@@ -19,7 +19,7 @@ const MARCA_ITENS=[
  ['convite','Convite','convite-cortex',true],['selo','Selo','certificado',true],['cracha','Crachá','cracha-ficha',true],['cartao','Cartão de visita','cartao-frente',true]
 ];
 
-const marcaSecoes=atual=>UI.secoes([['','Modelos','#/marca'],['fotos','Galeria de fotos','#/marca/fotos'],['linkedin','Capas do LinkedIn','#/marca/linkedin'],['assinatura','Assinatura de e-mail','#/marca/assinatura'],docGestor()&&['config','Configurações','#/marca/config']],atual,'Marca');
+const marcaSecoes=atual=>UI.secoes([['','Modelos','#/marca'],['fotos','Galeria de fotos','#/marca/fotos'],['linkedin','Capas do LinkedIn','#/marca/linkedin'],['assinatura','Assinatura de e-mail','#/marca/assinatura'],['skill','Skill de IA','#/marca/skill'],docGestor()&&['config','Configurações','#/marca/config']],atual,'Marca');
 /* mod-fotos recebe esta função para desenhar a galeria com o cabeçalho da Marca */
 const marcaTopo=(titulo,atual,{info,guia,acoes}={})=>UI.cab({titulo,info,guia,acoes})+marcaSecoes(atual);
 const marcaErro=(titulo,e,fazer)=>UI.nota('erro',`<b>${esc(titulo)}</b><p>${esc(e.message||String(e))}. Confira a conexão e tente de novo.</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="${fazer}">Tentar de novo</button></div>`);
@@ -37,6 +37,7 @@ async function pageMarca(sub){
  }
  if(sub==='linkedin')return marcaLinkedin();
  if(sub==='assinatura')return marcaAssinatura();
+ if(sub==='skill')return marcaSkill();
  if(sub==='config'&&!docGestor()){location.hash='#/marca';return;}
  const topo=marcaTopo(sub==='config'?'Configurações':'Modelos',sub||'');
  $('#main').innerHTML=topo+UI.secao({corpoHtml:UI.esqueleto(6)});
@@ -134,6 +135,29 @@ function marcaInterfaces(){
 }
 
 /* ---------------- a assinatura de e-mail ---------------- */
+/* ---------------- a skill de IA (3.1.0) ----------------
+   O zip e o guia nascem no brand (_skill/neurodynamics) e chegam em marca/skill/
+   por scripts/empacotar-skill.py; não edite aqui. O conector é o mesmo
+   de todo o SOMA (função mcp): quem confere o membro e o acesso ao Studio é o servidor. */
+const MARCA_CONECTOR='https://rxzmkyjttzzpwtodqkve.supabase.co/functions/v1/mcp';
+const MARCA_IAS={
+ claude:['Claude',['Em Customize, Connectors, adicione um conector personalizado com o endereço desta tela.','Entre com a conta do SOMA e escolha Permitir.','Em Customize, Skills, escolha Upload a skill e envie o arquivo baixado. A execução de código precisa estar ligada.']],
+ chatgpt:['ChatGPT',['Em Settings, crie um conector com o endereço desta tela e autenticação OAuth.','Entre com a conta do SOMA e escolha Permitir.','No menu do perfil, em Skills, crie uma skill com o arquivo baixado.']],
+ outras:['Outra IA',['Adicione um servidor MCP remoto com o endereço desta tela.','Entre com a conta do SOMA e escolha Permitir.','Se a IA aceitar skills, envie o arquivo baixado. Sem ela, funcionam as peças, as fotos, a revisão e a agenda.']]};
+const marcaIaRecorte=()=>UI.recorte(Object.entries(MARCA_IAS).map(([k,[n]])=>[k,n]),marca.ia||'claude','marcaIa','Assistente');
+const marcaIaPassos=()=>MARCA_IAS[marca.ia||'claude'][1].map(p=>`<li>${esc(p)}</li>`).join('');
+function marcaIa(k){marca.ia=k;$('#marca-ia-qual').innerHTML=marcaIaRecorte();$('#marca-ia-passos').innerHTML=marcaIaPassos();document.querySelector('#marca-ia-qual [aria-pressed="true"]')?.focus();}
+function marcaSkill(){
+ const cria=podeStudio();
+ $('#main').innerHTML=marcaTopo('Skill de IA','skill',{info:'Ensina a marca ao seu assistente de IA e liga ele ao SOMA. Funciona para membros ativos, com login.',
+   acoes:[`<a class="btn solid" href="marca/skill/neurodynamics.zip" download="neurodynamics.zip">${UI.ic('baixar')}Baixar a skill</a>`]})
+  +`<div class="marca-sig"><div>${UI.secao({titulo:'Recursos',info:'Criar exige acesso ao Studio, liberado pela gestão do Studio. A publicação continua no Studio.',
+    corpoHtml:UI.pares([...['Publicações','Documentos','Apresentações','Vídeos'].map(x=>[x,cria?'Liberado':'Exige acesso ao Studio']),['Banco de imagens','Liberado'],['Revisão de layout','Liberado'],['Agenda','Liberado']])})}</div>
+   <div>${UI.secao({titulo:'Endereço do conector',corpoHtml:`<p class="n-cod marca-endereco">${esc(MARCA_CONECTOR)}</p><div class="n-acoes"><button type="button" class="btn ghost" onclick="copiar(MARCA_CONECTOR)">${UI.ic('copiar')}Copiar endereço</button></div>`})}
+   ${UI.secao({titulo:'Instalação',info:'Conector próprio e skills dependem do plano da IA e de quem administra a conta. Para desligar, use Aplicativos conectados.',
+    corpoHtml:`<div id="marca-ia-qual">${marcaIaRecorte()}</div><div role="status"><ol class="marca-passos" id="marca-ia-passos">${marcaIaPassos()}</ol></div><div class="n-acoes"><a class="btn ghost" href="oauth/consent/">Aplicativos conectados</a></div>`})}</div></div>`;
+}
+
 const MARCA_CLIENTES={gmail:['Gmail',['Abra Configurações, Ver todas as configurações, Geral, Assinatura.','Cole a assinatura e salve.']],outlook:['Outlook',['Abra Configurações, Contas, Assinaturas.','Cole a assinatura e salve.']],outros:['Outro',['Cole a assinatura no editor de assinaturas do programa de e-mail.']]};
 const marcaPassos=()=>MARCA_CLIENTES[marca.cliente][1].map(p=>`<li>${esc(p)}</li>`).join('');
 function marcaAssinatura(){

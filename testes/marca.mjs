@@ -23,6 +23,16 @@ try{for(const papel of ['admin','leitura']){
  await p.locator('#marca-sig-pronomes').fill('ela/dela');assert.ok((await p.locator('#marca-sig-previa').getAttribute('srcdoc')).includes('ela/dela'));n++;
  await p.getByRole('button',{name:'Resposta',exact:true}).click();assert.ok(!(await p.locator('#marca-sig-previa').getAttribute('srcdoc')).includes('Nova mensagem'));n++;
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));n++;
+ /* a skill de IA (3.1.0): o arquivo existe, o endereço é o do conector do SOMA, e a criação segue o acesso ao Studio */
+ await p.evaluate(()=>location.hash='#/marca/skill');await p.getByRole('heading',{name:'Skill de IA',exact:true}).waitFor();
+ const zip=p.getByRole('link',{name:'Baixar a skill'}),resposta=await p.request.get(await zip.evaluate(a=>a.href));
+ assert.equal(resposta.status(),200);assert.equal((await resposta.body()).subarray(0,2).toString(),'PK');n++;
+ for(const f of ['marca.md','fontes/archivo-400.ttf','fontes/archivo-450.ttf','fontes/instrument-sans-400.ttf','fontes/instrument-sans-500.ttf']){assert.equal((await p.request.get('http://localhost:8765/marca/skill/'+f)).status(),200,f);n++;}
+ assert.ok((await p.locator('.marca-endereco').textContent()).endsWith('/functions/v1/mcp'));n++;
+ assert.equal(await p.locator('#main').getByText('Exige acesso ao Studio',{exact:true}).count(),await p.evaluate(()=>podeStudio()?0:4));n++;
+ await p.getByRole('button',{name:'ChatGPT',exact:true}).click();assert.ok((await p.locator('#marca-ia-passos').textContent()).includes('OAuth'));n++;
+ assert.equal(await p.locator('#main .btn.solid').count(),1);n++;
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));n++;
  await p.evaluate(()=>location.hash='#/marca/interfaces');await p.getByRole('heading',{name:'Interfaces'}).waitFor();assert.ok(await p.getByRole('link',{name:'Manual da marca'}).isVisible());n++;
  await p.evaluate(()=>location.hash='#/marca/config');await p.waitForTimeout(500);
  if(papel==='admin'){assert.ok(await p.getByRole('button',{name:'Salvar vínculos'}).isVisible());n++;}else{assert.equal(await p.evaluate(()=>location.hash),'#/marca');n++;}

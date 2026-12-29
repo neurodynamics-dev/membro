@@ -7,6 +7,7 @@
      #/caixa/avisos       notificações. Não contam no número
      #/caixa/resolvidos   o que ela já decidiu
      #/caixa/<id>         abre a seção certa com aquele item à mostra
+     #/caixa/email/<id>   o rascunho de e-mail do assistente, para revisar e enviar
      ?tipo=evento,pedido  em decidir e em fazer, mostra só esses tipos
 
    No computador, a lista fica à esquerda e o detalhe à direita: escolher uma
@@ -41,7 +42,8 @@ const cxDeLote = i => !!i?.acao?.lote && i.acao.tipo === 'decidir';
 /* ============================================================
    A TELA
    ============================================================ */
-async function pageCaixa(sub){
+async function pageCaixa(sub, sub2){
+  if (sub === 'email') return cxEmail(sub2);
   const id = sub && !CX_SECOES[sub] ? sub : null;
   cxM.lote = null; cxM.sec = id ? cxM.sec : sub || 'decidir';
   const pede = new URLSearchParams(location.hash.split('?')[1] || '').get('tipo');
@@ -196,6 +198,54 @@ async function cxTarefa(i, vez){
   const { data:t } = await sb.from('atividades').select('codigo,descricao').eq('codigo', cod).maybeSingle().then(r => r, () => ({}));
   const el = $('#cx-mais'); if (!t?.descricao || !el || vez !== cxM.vez) return;
   el.innerHTML = `<div class="cx-texto">${typeof md === 'function' ? md(String(t.descricao).slice(0, 1200)) : esc(t.descricao)}</div>`;
+}
+
+/* ============================================================
+   O RASCUNHO DE E-MAIL (3.2.0)
+   O assistente de IA de quem está no NRO_LEADERSHIP escreve; aqui a pessoa lê e
+   envia. O banco recusa o envio de um conector e a versão que não é a da tela.
+   A prévia é isolada (sandbox sem scripts): o HTML veio de fora do portal.
+   ============================================================ */
+const CX_EMAIL = { sem_permissao:'Os rascunhos de e-mail são do NRO_LEADERSHIP.', nao_encontrado:'Rascunho não encontrado.', ja_enviado:'Este e-mail já foi enviado.',
+  sem_destinatarios:'Não foi possível enviar: ninguém do destino tem e-mail.', conflito:'O rascunho mudou depois que a tela abriu. Confira a versão nova.' };
+const cxEmailPara = r => r.todos ? 'Equipe toda' : [...r.grupos, ...r.pessoas].map(x => x.nome).join(', ');
+async function cxEmail(id){
+  const topo = (titulo, o = {}) => UI.cab({ voltar:['Caixa', '#/caixa/fazer'], titulo, ...o });
+  $('#main').innerHTML = topo('Rascunho de e-mail') + UI.esqueleto(5);
+  const { data, error } = await sb.rpc('email_rascunhos_meus', { p_id:id }).then(x => x, e => ({ error:e || {} }));
+  if (!$('#main') || !location.hash.startsWith('#/caixa/email/')) return;
+  const r = data?.rascunhos?.[0];
+  if (!r){
+    const caiu = error && !caixaFaltaFuncao(error) && error.code !== '22P02';
+    $('#main').innerHTML = topo('Rascunho de e-mail') + `<section class="n-superficie">${UI.vazio({ titulo:caiu ? 'O servidor não respondeu.' : CX_EMAIL[data?.status] || CX_EMAIL.nao_encontrado,
+      acaoHtml:caiu ? '<button type="button" class="btn solid" onclick="render()">Tentar de novo</button>' : '<a class="btn solid" href="#/caixa/fazer">Ver a Caixa</a>' })}</section>`;
+    return;
+  }
+  cxM.email = r;
+  const n = r.destinatarios;
+  $('#main').innerHTML = topo('Rascunho de e-mail', { info:'Para mudar o texto ou o destino, solicite ao assistente. Depois do envio, o e-mail não volta.',
+      acoes:[`<button type="button" class="btn ghost" onclick="cxEmailExcluir(this)">${UI.ic('excluir')}Excluir</button>`, `<button type="button" class="btn solid" id="cx-email-enviar" onclick="cxEmailEnviar(this)" ${n ? '' : 'disabled'}>${UI.ic('enviar')}Enviar</button>`] })
+    + UI.secao({ corpoHtml:UI.pares([['Assunto', esc(r.assunto)], ['Para', esc(`${cxEmailPara(r)}, ${n === 1 ? '1 pessoa' : `${n} pessoas`}`)], ['Remetente', esc(r.remetente_nome)],
+      ['Atualizado', esc([UI.quando(r.atualizado_em), r.via_conector ? `via ${r.via_conector}` : ''].filter(Boolean).join(', '))]]) })
+    + UI.secao({ titulo:'Prévia', info:'O nome aparece como no e-mail que você receberia.', corpoHtml:'<iframe class="cx-email" title="Prévia do e-mail" sandbox="" tabindex="0"></iframe>' });
+  const nome = String(state.perfil?.nome || '').trim();
+  $('.cx-email').srcdoc = String(r.html).replace(/\{\{\s*(primeiro_nome|nome)\s*\}\}/g, (_, k) => esc(k === 'nome' ? nome : nome.split(/\s+/)[0]));
+}
+async function cxEmailAto(fn, args, feito){
+  const { data, error } = await sb.rpc(fn, args).then(x => x, e => ({ error:e || {} }));
+  if (data?.status === 'ok'){ toast(feito); location.hash = '#/caixa/fazer'; return lerCaixa(); }
+  toast(error ? 'O servidor não respondeu. Tente de novo.' : CX_EMAIL[data?.status] || 'Não foi possível concluir. Tente de novo.', true);
+  if (['conflito', 'nao_encontrado', 'ja_enviado'].includes(data?.status)) return cxEmail(cxM.email.id);
+}
+async function cxEmailEnviar(bt){
+  const r = cxM.email, n = r.destinatarios;
+  if (!await NRO.perguntar({ titulo:'Enviar o e-mail?', texto:`"${r.assunto}" vai para ${n === 1 ? '1 pessoa' : `${n} pessoas`} (${cxEmailPara(r)}). O envio não tem volta.`, botao:'Enviar', confirma:true })) return;
+  await NRO.ocupado(bt, () => cxEmailAto('email_rascunho_enviar', { p_id:r.id, p_versao:r.versao }, 'E-mail na fila de envio.'));
+}
+async function cxEmailExcluir(bt){
+  const r = cxM.email;
+  if (!await NRO.perguntar({ titulo:'Excluir o rascunho?', texto:`"${r.assunto}" sai da Caixa e não é enviado.`, botao:'Excluir', perigo:true })) return;
+  await NRO.ocupado(bt, () => cxEmailAto('email_rascunho_excluir', { p_id:r.id }, 'Rascunho excluído.'));
 }
 
 /* ============================================================
